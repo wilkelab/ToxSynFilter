@@ -11,3 +11,6 @@ pyarrow
 fastexcel
 ipykernel
 seaborn
+umap-learn
+xgboost
+plotly

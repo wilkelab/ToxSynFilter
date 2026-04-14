@@ -1,0 +1,7 @@
+Metric,Value
+Training Accuracy,0.9354910714285715
+Test Accuracy,0.9748097837768129
+Precision (weighted),0.9793408932795896
+Recall (weighted),0.9748097837768129
+F1 (weighted),0.9762129819343018
+MCC,0.9138689285534368

@@ -405,16 +405,269 @@ cm_plot = (
 cm_plot.save(os.path.join(output_dir, "confusion_matrix.png"), dpi=300)
 print(f"Saved: {os.path.join(output_dir, 'confusion_matrix.png')}")
 
-print(f"\n{'='*50}")
-print("ALL OUTPUTS SAVED SUCCESSFULLY")
-print(f"{'='*50}")
-print(f"Output directory: {output_dir}")
-print("Files saved:")
-print("  - density_plot.png")
-print("  - pca_unbalanced.png")
-print("  - pca_balanced.png")
-print("  - confusion_matrix.png")
-print("  - test_performance_metrics.csv")
-print("  - classification_report.csv")
-print("  - confusion_matrix.csv")
-print("  - embeddings.csv (cached for future runs)")
+
+# ==================== PREDICT FULL DATASET ====================
+# Add this section after the existing confusion matrix visualization
+# and before the "ALL OUTPUTS SAVED" block
+
+print(f"\n{'='*60}")
+print("FULL DATASET PREDICTION")
+print(f"{'='*60}")
+
+# PCA transform the full dataset using the PCA fitted on balanced training data
+# We need to refit PCA on balanced data first (reuse the same pipeline)
+pca_model = PCA(n_components=n_components)
+pca_model.fit(features_balanced)  # fit on balanced training features
+
+X_full_pca = pca_model.transform(features)  # transform ALL samples
+y_full = embed_df['label'].to_numpy()
+
+# Refit SVM with probability support on balanced PCA data
+X_train_pca = pca_model.transform(features_balanced)
+y_train_bal = embed_df_balanced['label'].to_numpy()
+
+clf_proba = SVC(kernel='rbf', random_state=seed, probability=True)
+clf_proba.fit(X_train_pca, y_train_bal)
+
+# Predict on full dataset with probabilities
+toxic_threshold = 0.83
+y_full_proba = clf_proba.predict_proba(X_full_pca)[:, 1]  # P(toxic)
+y_full_pred = (y_full_proba >= toxic_threshold).astype(int)
+
+# Add predictions and probabilities to data
+full_predictions = embed_df.select(['ID', 'label']).with_columns([
+    pl.Series('predicted_label', y_full_pred),
+    pl.Series('toxic_probability', y_full_proba),
+    pl.when(pl.Series('predicted_label', y_full_pred) == 1)
+      .then(pl.lit('toxic'))
+      .otherwise(pl.lit('nontoxic'))
+      .alias('predicted_class'),
+    pl.when(pl.col('label') == 1)
+      .then(pl.lit('toxic'))
+      .otherwise(pl.lit('nontoxic'))
+      .alias('actual_class')
+])
+# ==================== THRESHOLD ANALYSIS ====================
+# Add after the full dataset prediction section (after y_full_proba is computed)
+
+print(f"\n{'='*60}")
+print("THRESHOLD ANALYSIS")
+print(f"{'='*60}")
+
+from sklearn.metrics import precision_recall_curve
+
+# --- 1. Probability Distribution by Actual Class ---
+prob_df = pl.DataFrame({
+    'toxic_probability': y_full_proba,
+    'Actual': ['toxic' if y == 1 else 'nontoxic' for y in y_full]
+})
+
+prob_density_plot = (
+    pln.ggplot(prob_df, pln.aes(x='toxic_probability', fill='Actual'))
+    + pln.geom_histogram(bins=50, alpha=0.6, position='identity')
+    + pln.scale_fill_manual(values={'toxic': '#F8766D', 'nontoxic': '#00BFC4'})
+    + pln.geom_vline(xintercept=0.5, linetype='dashed', color='black', alpha=0.5)
+    + pln.labs(
+        title='Predicted Toxic Probability by Actual Class',
+        x='P(toxic)',
+        y='Count',
+        fill='Actual Class'
+    )
+    + pln.theme_bw()
+    + pln.theme(figure_size=(7, 4))
+)
+prob_density_plot.save(os.path.join(output_dir, "probability_distribution.png"), dpi=300)
+print(f"Saved: {os.path.join(output_dir, 'probability_distribution.png')}")
+
+# --- 2. Precision, Recall, F1 vs Threshold ---
+thresholds_range = np.arange(0.05, 1.0, 0.01)
+
+precisions_t = []
+recalls_t = []
+f1s_t = []
+
+for t in thresholds_range:
+    y_pred_t = (y_full_proba >= t).astype(int)
+    p = precision_score(y_full, y_pred_t, zero_division=0)
+    r = recall_score(y_full, y_pred_t, zero_division=0)
+    f = f1_score(y_full, y_pred_t, zero_division=0)
+    precisions_t.append(p)
+    recalls_t.append(r)
+    f1s_t.append(f)
+
+threshold_df = pl.DataFrame({
+    'Threshold': np.tile(thresholds_range, 3),
+    'Score': precisions_t + recalls_t + f1s_t,
+    'Metric': ['Precision'] * len(thresholds_range) + ['Recall'] * len(thresholds_range) + ['F1'] * len(thresholds_range)
+})
+
+# Find optimal threshold (max F1)
+best_idx = np.argmax(f1s_t)
+best_threshold = thresholds_range[best_idx]
+best_f1_val = f1s_t[best_idx]
+print(f"\nOptimal threshold (max F1): {best_threshold:.2f} (F1 = {best_f1_val:.3f})")
+print(f"  At this threshold -> Precision: {precisions_t[best_idx]:.3f}, Recall: {recalls_t[best_idx]:.3f}")
+
+threshold_plot = (
+    pln.ggplot(threshold_df, pln.aes(x='Threshold', y='Score', color='Metric'))
+    + pln.geom_line(size=1)
+    + pln.geom_vline(xintercept=best_threshold, linetype='dashed', color='black', alpha=0.7)
+    + pln.annotate('text', x=best_threshold + 0.03, y=0.95, 
+                   label=f'Best F1={best_f1_val:.2f}\n(t={best_threshold:.2f})',
+                   size=8, ha='left')
+    + pln.scale_color_manual(values={'Precision': '#e74c3c', 'Recall': '#3498db', 'F1': '#2ecc71'})
+    + pln.labs(
+        title='Precision / Recall / F1 vs Classification Threshold',
+        x='Threshold',
+        y='Score'
+    )
+    + pln.theme_bw()
+    + pln.theme(figure_size=(7, 4))
+    + pln.ylim(0, 1)
+)
+threshold_plot.save(os.path.join(output_dir, "threshold_analysis.png"), dpi=300)
+print(f"Saved: {os.path.join(output_dir, 'threshold_analysis.png')}")
+
+# --- 3. Precision-Recall Curve (sklearn) ---
+sk_precision, sk_recall, sk_thresholds = precision_recall_curve(y_full, y_full_proba)
+
+pr_curve_df = pl.DataFrame({
+    'Recall': sk_recall[:-1],
+    'Precision': sk_precision[:-1],
+    'Threshold': sk_thresholds
+})
+
+pr_curve_plot = (
+    pln.ggplot(pr_curve_df, pln.aes(x='Recall', y='Precision', color='Threshold'))
+    + pln.geom_line(size=1.2)
+    + pln.scale_color_gradient(low='#3498db', high='#e74c3c')
+    + pln.labs(
+        title='Precision-Recall Curve (Full Dataset)',
+        x='Recall',
+        y='Precision',
+        color='Threshold'
+    )
+    + pln.theme_bw()
+    + pln.theme(figure_size=(6, 5))
+)
+pr_curve_plot.save(os.path.join(output_dir, "precision_recall_curve.png"), dpi=300)
+print(f"Saved: {os.path.join(output_dir, 'precision_recall_curve.png')}")
+
+# Save predictions
+full_predictions.write_csv(os.path.join(output_dir, "full_dataset_predictions.csv"))
+print(f"Saved: {os.path.join(output_dir, 'full_dataset_predictions.csv')}")
+
+# Full dataset metrics
+full_acc = accuracy_score(y_full, y_full_pred)
+full_prec = precision_score(y_full, y_full_pred)
+full_rec = recall_score(y_full, y_full_pred)
+full_f1 = f1_score(y_full, y_full_pred)
+
+print(f"\nFull Dataset Performance (threshold={toxic_threshold}):")
+print(f"  Accuracy:  {full_acc:.2%}")
+print(f"  Precision: {full_prec:.3f}")
+print(f"  Recall:    {full_rec:.3f}")
+print(f"  F1 Score:  {full_f1:.3f}")
+print(f"\nClassification Report (Full Dataset):")
+print(classification_report(y_full, y_full_pred, target_names=['nontoxic', 'toxic']))
+
+cm_full = confusion_matrix(y_full, y_full_pred)
+
+# ==================== RANDOM BASELINE (Full Dataset) ====================
+
+print(f"\n{'-'*60}")
+print("Random Baseline (guessing based on class distribution)...")
+print(f"{'-'*60}")
+
+# Class prevalence from full dataset
+toxic_prevalence = np.mean(y_full == 1)
+print(f"  Toxic prevalence: {toxic_prevalence:.3f}")
+
+# Random guessing: predict toxic with probability = prevalence
+rng = np.random.RandomState(seed)
+y_random_pred = rng.binomial(1, toxic_prevalence, size=len(y_full))
+
+random_acc = accuracy_score(y_full, y_random_pred)
+random_prec = precision_score(y_full, y_random_pred, zero_division=0)
+random_rec = recall_score(y_full, y_random_pred)
+random_f1 = f1_score(y_full, y_random_pred)
+
+print(f"  Accuracy:  {random_acc:.2%}")
+print(f"  Precision: {random_prec:.3f}")
+print(f"  Recall:    {random_rec:.3f}")
+print(f"  F1 Score:  {random_f1:.3f}")
+print(f"\nClassification Report (Random Baseline):")
+print(classification_report(y_full, y_random_pred, 
+                            target_names=['nontoxic', 'toxic'], zero_division=0))
+
+cm_random = confusion_matrix(y_full, y_random_pred)
+
+# ==================== TRIPLE CONFUSION MATRIX VISUALIZATION ====================
+
+# Build combined dataframe for all three matrices
+confusion_matrices_all = {
+    'Full Dataset': cm_full,
+    'Random Baseline': cm_random
+}
+
+cm_all_data = []
+for matrix_name, cm_mat in confusion_matrices_all.items():
+    total = cm_mat.sum()
+    cm_pct_mat = cm_mat / total * 100
+    cm_all_data.extend([
+        {'Source': matrix_name, 'actual': 'nontoxic', 'predicted': 'nontoxic',
+         'count': int(cm_mat[0, 0]), 'percentage': cm_pct_mat[0, 0]},
+        {'Source': matrix_name, 'actual': 'nontoxic', 'predicted': 'toxic',
+         'count': int(cm_mat[0, 1]), 'percentage': cm_pct_mat[0, 1]},
+        {'Source': matrix_name, 'actual': 'toxic', 'predicted': 'nontoxic',
+         'count': int(cm_mat[1, 0]), 'percentage': cm_pct_mat[1, 0]},
+        {'Source': matrix_name, 'actual': 'toxic', 'predicted': 'toxic',
+         'count': int(cm_mat[1, 1]), 'percentage': cm_pct_mat[1, 1]},
+    ])
+
+cm_all_df = pl.DataFrame(cm_all_data)
+
+# Create labels
+cm_all_df = cm_all_df.with_columns([
+    pl.col('count').cast(pl.Utf8).alias('count_label'),
+    pl.concat_str([
+        pl.lit('('),
+        pl.col('percentage').round(1).cast(pl.Utf8),
+        pl.lit('%)')
+    ]).alias('pct_label')
+])
+
+# Set facet order
+cm_all_df = cm_all_df.with_columns(
+    pl.col('Source').cast(pl.Categorical)
+)
+
+cm_triple_plot = (
+    pln.ggplot(cm_all_df, pln.aes(x='predicted', y='actual', fill='count'))
+    + pln.geom_tile(color='white', size=1.5)
+    + pln.geom_text(pln.aes(label='count_label'), size=14, color='white')
+    + pln.geom_text(pln.aes(label='pct_label'), size=9, color='white', nudge_y=-0.15)
+    + pln.facet_wrap('~Source', ncol=2)
+    + pln.scale_fill_gradient(low='#3498db', high='#e74c3c')
+    + pln.scale_x_discrete(limits=['toxic', 'nontoxic'])
+    + pln.scale_y_discrete(limits=['nontoxic', 'toxic'])
+    + pln.labs(x='Predicted', y='Actual', fill='Count')
+    + pln.theme_minimal()
+    + pln.theme(
+        figure_size=(9, 4),
+        strip_text=pln.element_text(size=11, weight='bold')
+    )
+)
+cm_triple_plot.save(os.path.join(output_dir, "confusion_matrices_comparison.png"), dpi=300)
+print(f"Saved: {os.path.join(output_dir, 'confusion_matrices_comparison.png')}")
+
+# Save full dataset metrics
+full_metrics = pl.DataFrame({
+    'Source': ['Test Set', 'Full Dataset', 'Random Baseline'],
+    'Accuracy': [test_accuracy, full_acc, random_acc],
+    'Precision': [precision, full_prec, random_prec],
+    'Recall': [recall, full_rec, random_rec],
+    'F1': [f1, full_f1, random_f1]
+})
+full_metrics.write_csv(os.path.join(output_dir, "full_dataset_metrics_comparison.csv"))
+print(f"Saved: {os.path.join(output_dir, 'full_dataset_metrics_comparison.csv')}")
