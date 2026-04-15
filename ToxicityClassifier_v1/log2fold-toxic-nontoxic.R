@@ -14,7 +14,7 @@ p <- data |>
     toxicity = fct_relevel(toxicity, "toxic", "nontoxic")
   ) |>
   ggplot() +
-  aes(log2FoldChange, after_stat(count), color = toxicity, fill = toxicity) +
+  aes(log2FoldChange, after_stat(density), color = toxicity, fill = toxicity) +
   geom_density(trim = TRUE, alpha = 0.5) +
   scale_x_continuous(
     name = "log2 fold change"
@@ -31,14 +31,17 @@ p <- data |>
   theme_minimal_grid(12, rel_small = 1) +
   panel_border(color = "black") +
   theme(
-    text = element_text(family = "Arial"),
-    legend.position = "inside",
+legend.position = "inside",
     legend.position.inside = c(0.03, 0.96),
     legend.justification = c(0, 1),
-    legend.box.background = element_rect(fill = "white", color = "transparent")
+    legend.box.background = element_rect(fill = "white", color = "transparent"),
+    legend.text = element_text(size = rel(1.5)),
+    legend.key.size = unit(1, "cm"),
+    axis.text = element_text(size = rel(1.5)),
+    axis.title = element_text(size = rel(1.5))
   )
 
 p
 
-ggsave("./outputs/log2fold-toxic-nontoxic.svg", p, width = 5, height = 4, bg = "white")
+ggsave("./outputs/log2fold-toxic-nontoxic.png", p, width = 5, height = 4, bg = "white")
 

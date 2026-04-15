@@ -1,4 +1,5 @@
 import os
+import pickle
 import random
 
 import numpy as np
@@ -32,6 +33,11 @@ torch.cuda.empty_cache()
 # Create outputs directory if it doesn't exist
 embedding_dir = "outputs"
 output_dir = "outputs_BCtrainOnly"
+
+models_dir = os.path.join("..", "models")
+os.makedirs(models_dir, exist_ok=True)
+# Name encodes: model type, kernel, PCA dims, balancing method, training set
+model_output_path = os.path.join(models_dir, "svm_pca20_Round1_BC_only_ToxFilter.pkl")
 os.makedirs(output_dir, exist_ok=True)
 print(f"Output directory: {output_dir}")
 
@@ -179,117 +185,109 @@ pca_plot = (
 pca_plot.save(os.path.join(output_dir, "pca_unbalanced.png"), dpi=300)
 print(f"Saved: {os.path.join(output_dir, 'pca_unbalanced.png')}")
 
-# ==================== Downsample Nontoxic Class (K-means cluster)=================
+# ==================== Train-test split (before balancing) ====================
 
-print(f"\n{'='*60}")
-print("DOWNSAMPLING NONTOXIC CLASS")
-print(f"{'='*60}")
-
-# Check original class distribution
-print("\nOriginal class distribution:")
+print(f"\nOriginal class distribution:")
 print(embed_df['label'].value_counts())
 
-# Separate toxic and nontoxic samples
-toxic_mask = embed_df['label'] == 1
-nontoxic_mask = embed_df['label'] == 0
+features_np = features.to_numpy()
+labels = embed_df['label'].to_numpy()
 
-toxic_df = embed_df.filter(toxic_mask)
-nontoxic_df = embed_df.filter(nontoxic_mask)
+# Split on raw features so test set is never touched during balancing or PCA fitting
+X_train_raw, X_test_raw, y_train_raw, y_test_raw, idx_train, idx_test = train_test_split(
+    features_np, labels, range(len(embed_df)),
+    test_size=0.2, random_state=seed, stratify=labels
+)
 
-toxic_features = features.filter(toxic_mask).to_numpy()
-nontoxic_features = features.filter(nontoxic_mask).to_numpy()
+print(f"\nTraining samples (pre-balance): {len(X_train_raw)}")
+print(f"Test samples: {len(X_test_raw)}")
 
-n_toxic = len(toxic_df)
-n_nontoxic = len(nontoxic_df)
+# ==================== Downsample Nontoxic Class on TRAINING SET ONLY ====================
+
+print(f"\n{'='*60}")
+print("DOWNSAMPLING NONTOXIC CLASS (training set only)")
+print(f"{'='*60}")
+
+train_toxic_mask = y_train_raw == 1
+train_nontoxic_mask = y_train_raw == 0
+
+toxic_features_train = X_train_raw[train_toxic_mask]
+nontoxic_features_train = X_train_raw[train_nontoxic_mask]
+
+n_toxic = train_toxic_mask.sum()
+n_nontoxic = train_nontoxic_mask.sum()
 
 print(f"\nToxic samples: {n_toxic}")
 print(f"Nontoxic samples: {n_nontoxic}")
 print(f"Imbalance ratio: {n_nontoxic/n_toxic:.2f}:1")
 
-# Downsample nontoxic using K-means clustering
-target_nontoxic = n_toxic
-n_clusters = target_nontoxic
+n_clusters = n_toxic
 print(f"\nDownsampling using K-means clustering into {n_clusters} groups...")
 
 kmeans = KMeans(n_clusters=n_clusters, random_state=seed, n_init=10)
-cluster_labels = kmeans.fit_predict(nontoxic_features)
-
+cluster_labels = kmeans.fit_predict(nontoxic_features_train)
 
 selected_indices = []
 for cluster_id in range(n_clusters):
     cluster_mask = cluster_labels == cluster_id
     cluster_indices = np.where(cluster_mask)[0]
-    
     if len(cluster_indices) > 0:
-        cluster_features = nontoxic_features[cluster_indices]
+        cluster_features = nontoxic_features_train[cluster_indices]
         centroid = kmeans.cluster_centers_[cluster_id]
         distances = np.linalg.norm(cluster_features - centroid, axis=1)
         closest_idx = cluster_indices[np.argmin(distances)]
         selected_indices.append(closest_idx)
 
-nontoxic_downsampled_df = nontoxic_df[selected_indices]
-features_balanced = pl.concat([
-    features.filter(toxic_mask),
-    features.filter(nontoxic_mask)[selected_indices]
+features_balanced = np.vstack([
+    toxic_features_train,
+    nontoxic_features_train[selected_indices]
+])
+y_balanced = np.concatenate([
+    y_train_raw[train_toxic_mask],
+    y_train_raw[train_nontoxic_mask][selected_indices]
 ])
 
-# Combine toxic and downsampled nontoxic
-embed_df_balanced = pl.concat([toxic_df, nontoxic_downsampled_df])
+print(f"\nDownsampled training class distribution:")
+unique, counts = np.unique(y_balanced, return_counts=True)
+for u, c in zip(unique, counts):
+    print(f"  {'toxic' if u == 1 else 'nontoxic'}: {c}")
+print(f" Downsampling complete: {n_nontoxic} → {len(selected_indices)} nontoxic, {n_toxic} toxic kept")
 
-print(f"\nDownsampled class distribution:")
-print(embed_df_balanced['label'].value_counts())
+# ==================== PCA: fit on balanced training set only ====================
 
-# Update PCA with balanced data
-print(f"\nRecomputing PCA on balanced dataset...")
-X_pca_balanced = PCA(n_components=n_components).fit_transform(features_balanced)
+print(f"\nFitting PCA on balanced training set...")
+pca_balanced = PCA(n_components=n_components)
+X_train = pca_balanced.fit_transform(features_balanced)
+X_test = pca_balanced.transform(X_test_raw)   # transform only — never fit on test data
 
-# Update labels
-y_balanced = embed_df_balanced['label']
+y_train = y_balanced
+y_test = y_test_raw
 
-print(f" Downsampling complete...")
-print(f"  Original: {n_nontoxic} nontoxic, {n_toxic} toxic")
-print(f"  Balanced: {len(nontoxic_downsampled_df)} nontoxic, {n_toxic} toxic")
+# ==================== Visualize Balanced Training PCA ====================
 
-# ==================== Visualize Balanced PCA ====================
-
-# Create PCA dataframe for balanced data
 pca_df_balanced = pl.DataFrame({
-    'PC1': X_pca_balanced[:, 0],
-    'PC2': X_pca_balanced[:, 1],
-    'label': embed_df_balanced['label']
+    'PC1': X_train[:, 0],
+    'PC2': X_train[:, 1],
+    'label': y_train.tolist()
 })
-
-# Create toxicity label column
 pca_df_balanced = pca_df_balanced.with_columns(
     pl.when(pl.col('label') == 1)
     .then(pl.lit('toxic'))
     .otherwise(pl.lit('nontoxic'))
     .alias('Toxicity')
 )
-
-# Sort so toxic points are plotted last
 pca_df_balanced_sorted = pca_df_balanced.sort('Toxicity')
 
-# Plot balanced PCA
 pca_plot_balanced = (
     pln.ggplot(pca_df_balanced_sorted, pln.aes(x='PC1', y='PC2', color='Toxicity'))
     + pln.geom_point(size=1.5, alpha=.7)
     + pln.scale_color_manual(values={'toxic': '#F8766D', 'nontoxic': '#00BFC4'})
-    + pln.labs(title='PCA: Balanced Dataset')
+    + pln.labs(title='PCA: Balanced Training Set')
     + pln.theme_bw()
-    + pln.theme(
-        figure_size=(5, 3.5)
-    )
+    + pln.theme(figure_size=(5, 3.5))
 )
 pca_plot_balanced.save(os.path.join(output_dir, "pca_balanced.png"), dpi=300)
 print(f"Saved: {os.path.join(output_dir, 'pca_balanced.png')}")
-
-# ==================== Train-test-split on balanced data PCA ====================
-y = y_balanced
-#we train model on dimension-reduced dataset due to not enough samples for this run.
-X_train, X_test, y_train, y_test = train_test_split(
-    X_pca_balanced, y, test_size=0.2, random_state=seed, stratify=y
-)
 
 # ======== Use SVM Classifier (was best-performing in multi-model analysis) ============
 print(f"\nTraining samples: {len(X_train)}")
@@ -297,12 +295,32 @@ print(f"Test samples: {len(X_test)}")
 
 # train SVM
 print(f"\nTraining classifier on {n_components} principal components...")
-clf = SVC(kernel='rbf', random_state=seed)
+clf = SVC(kernel='rbf', random_state=seed, probability=True)
 clf.fit(X_train, y_train)
-    
+
+# save model
+with open(model_output_path, 'wb') as f:
+    pickle.dump({'pca': pca_balanced, 'clf': clf}, f)
+print(f"Saved model to {model_output_path}")
+
+# load model from pkl for predictions
+with open(model_output_path, 'rb') as f:
+    saved_model = pickle.load(f)
+pca_loaded = saved_model['pca']
+clf_loaded = saved_model['clf']
+print(f"Loaded model from {model_output_path}")
+
+# re-transform through loaded PCA to verify the full saved pipeline
+X_train_loaded = pca_loaded.transform(features_balanced)
+X_test_loaded = pca_loaded.transform(X_test_raw)
+
 # make predictions
-y_train_pred = clf.predict(X_train)
-y_test_pred = clf.predict(X_test)
+y_train_pred = clf_loaded.predict(X_train_loaded)
+y_test_pred = clf_loaded.predict(X_test_loaded)
+
+# probabilities: columns are [P(nontoxic), P(toxic)]
+y_test_proba = clf_loaded.predict_proba(X_test_loaded)
+y_test_proba_toxic = y_test_proba[:, 1]
     # ==========================evaluate performance=================================
 train_accuracy = accuracy_score(y_train, y_train_pred)
 test_accuracy = accuracy_score(y_test, y_test_pred)
@@ -367,6 +385,16 @@ cm_csv = pl.DataFrame({
 })
 cm_csv.write_csv(os.path.join(output_dir, "confusion_matrix.csv"))
 print(f"Saved: {os.path.join(output_dir, 'confusion_matrix.csv')}")
+
+# Save per-sample test set predictions with probabilities
+test_predictions = pl.DataFrame({
+    'actual': y_test.tolist(),
+    'predicted': y_test_pred.tolist(),
+    'prob_nontoxic': y_test_proba[:, 0].tolist(),
+    'prob_toxic': y_test_proba[:, 1].tolist(),
+})
+test_predictions.write_csv(os.path.join(output_dir, "test_predictions_proba.csv"))
+print(f"Saved: {os.path.join(output_dir, 'test_predictions_proba.csv')}")
     
     
 # =================create confusion matrix visualization==========================
@@ -421,4 +449,6 @@ print("  - confusion_matrix.png")
 print("  - test_performance_metrics.csv")
 print("  - classification_report.csv")
 print("  - confusion_matrix.csv")
+print("  - test_predictions_proba.csv")
 print("  - embeddings.csv (cached for future runs)")
+print(f"  - {os.path.basename(model_output_path)} (trained PCA + SVM)")
