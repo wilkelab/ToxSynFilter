@@ -1,4 +1,10 @@
 import os
+import sys
+from pathlib import Path
+# ==================== COLOR PALETTE ====================
+# Loading color palette from colors.py — customizable
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from colors import TOXIC, NONTOXIC, GENERATED, NATURAL, TOX_CM_LOW, TOX_CM_HIGH, NAT_CM_LOW, NAT_CM_HIGH
 import pandas as pd
 import matplotlib.pyplot as plt
 
@@ -15,7 +21,7 @@ df['Toxicity'] = df['toxicity_label'].map({1: 'toxic', 0: 'non-toxic'})
 groups = {'BindCraft': df[df['Sequence Origin'] == 'Bindcraft'],
           'Natural':   df[df['Sequence Origin'] == 'natural']}
 
-colors = ["#c93f3f", "#bcc1c7"]  # red for toxic, blue for non-toxic
+colors = [TOXIC, NONTOXIC]
 
 fig, axes = plt.subplots(1, 2, figsize=(10, 5))
 

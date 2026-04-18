@@ -1,5 +1,11 @@
 import os
 import random
+import sys
+from pathlib import Path
+# ==================== COLOR PALETTE ====================
+# Loading color palette from colors.py — customizable
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from colors import TOXIC, NONTOXIC, GENERATED, NATURAL, TOX_CM_LOW, TOX_CM_HIGH, NAT_CM_LOW, NAT_CM_HIGH
 
 import numpy as np
 import pandas as pd
@@ -30,7 +36,7 @@ torch.cuda.empty_cache()
 # ==================== SETUP ====================
 
 # Create outputs directory if it doesn't exist
-OUTPUT_DIR = "/stor/home/dhc837/EEB384K-workshops-main/weeks8-10/milestone2_2_1/outputs" #change to own directory; I did this to prevent large embedding data storage on Github
+output_dir = "/stor/home/dhc837/EEB384K-workshops-main/weeks8-10/milestone2_2_1/outputs" #change to own directory; I did this to prevent large embedding data storage on Github
 os.makedirs(output_dir, exist_ok=True)
 print(f"Output directory: {output_dir}")
 
@@ -174,7 +180,7 @@ pca_plot = (
     pln.ggplot(pca_df_sorted, pln.aes(x='PC1', y='PC2', color='Toxicity'))
     + pln.geom_point(size=1.5, alpha=.7)
     + pln.labs(title='PCA: Unbalanced Dataset')    
-    + pln.scale_color_manual(values={'toxic': '#F8766D', 'nontoxic': '#00BFC4'})
+    + pln.scale_color_manual(values={'toxic': TOXIC, 'nontoxic': NONTOXIC})
     + pln.theme_bw()
     + pln.theme(
         figure_size = (5, 3.5)
@@ -279,7 +285,7 @@ pca_df_balanced_sorted = pca_df_balanced.sort('Toxicity')
 pca_plot_balanced = (
     pln.ggplot(pca_df_balanced_sorted, pln.aes(x='PC1', y='PC2', color='Toxicity'))
     + pln.geom_point(size=1.5, alpha=.7)
-    + pln.scale_color_manual(values={'toxic': '#F8766D', 'nontoxic': '#00BFC4'})
+    + pln.scale_color_manual(values={'toxic': TOXIC, 'nontoxic': NONTOXIC})
     + pln.labs(title='PCA: Balanced Dataset')
     + pln.theme_bw()
     + pln.theme(
@@ -397,7 +403,7 @@ cm_plot = (
     + pln.geom_tile(color = 'white', size = 1.5)
     + pln.geom_text(pln.aes(label = 'count_label'), size = 20, color = 'white')
     + pln.geom_text(pln.aes(label = 'pct_label'), size = 12, color = 'white', nudge_y = -0.15)
-    + pln.scale_fill_gradient(low = '#3498db', high = '#e74c3c')
+    + pln.scale_fill_gradient(low = TOX_CM_LOW, high = TOX_CM_HIGH)
     + pln.scale_x_discrete(limits = ['toxic', 'nontoxic'])
     + pln.scale_y_discrete(limits = ['nontoxic', 'toxic'])
     + pln.labs(

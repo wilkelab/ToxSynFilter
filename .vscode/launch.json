@@ -1,0 +1,17 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "MMseqs cluster split",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${file}",
+            "args": [
+                "--input-a", "/stor/home/dhc837/ToxFilter_data/Naturalness_classification/embeddings/30kembeddings.csv",
+                "--class-a", "metagenomic",
+                "--input-b", "/stor/home/dhc837/ToxFilter_data/Naturalness_classification/embeddings/BC_R1_embeddings.csv",
+                "--class-b", "bindcraft"
+            ]
+        }
+    ]
+}

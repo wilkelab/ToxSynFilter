@@ -1,5 +1,11 @@
 import os
 import random
+import sys
+from pathlib import Path
+# ==================== COLOR PALETTE ====================
+# Loading color palette from colors.py — customizable
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from colors import TOXIC, NONTOXIC, GENERATED, NATURAL, TOX_CM_LOW, TOX_CM_HIGH, NAT_CM_LOW, NAT_CM_HIGH
 
 import numpy as np
 import pandas as pd
@@ -155,7 +161,7 @@ if projected_frames:
     (
         pln.ggplot(nat_overlay_df, pln.aes(x='PC1', y='PC2', color='Dataset'))
         + pln.geom_point(size=1.5, alpha=0.7)
-        + pln.scale_color_manual(values={'generated': '#F8766D', 'natural': '#00BFC4'})
+        + pln.scale_color_manual(values={'generated': GENERATED, 'natural': NATURAL})
         + pln.theme_bw()
         + pln.theme(figure_size=(7, 5))
         + pln.labs(x=pc1_lbl, y=pc2_lbl, title='Naturalness + projected datasets')
@@ -175,7 +181,7 @@ if projected_frames:
     (
         pln.ggplot(tox_overlay_df, pln.aes(x='PC1', y='PC2', color='Category'))
         + pln.geom_point(size=1.5, alpha=0.25)
-        + pln.scale_color_manual(values={'toxic': '#F8766D', 'nontoxic': '#00BFC4'})
+        + pln.scale_color_manual(values={'toxic': TOXIC, 'nontoxic': NONTOXIC})
         + pln.theme_bw()
         + pln.theme(figure_size=(7, 5))
         + pln.labs(x=pc1_lbl, y=pc2_lbl, title='Toxicity + projected datasets')
@@ -187,7 +193,7 @@ if projected_frames:
     pca_ordered = pl.concat([pca_others, pca_highlight])
 
     datasets_ordered = pca_ordered['Dataset'].unique().to_list()
-    color_map = {ds: ('#00BFC4' if ds == highlight_dataset else 'gray') for ds in datasets_ordered}
+    color_map = {ds: (NATURAL if ds == highlight_dataset else 'gray') for ds in datasets_ordered}
 
     pca_multi_plot = (
         pln.ggplot(pca_ordered, pln.aes(x='PC1', y='PC2', color='Dataset'))
@@ -254,7 +260,7 @@ if umap_raw:
     (
         pln.ggplot()
         + pln.geom_point(data=umap_others, mapping=pln.aes(x='UMAP1', y='UMAP2'), color='gray', size=0.5, alpha=0.1)
-        + pln.geom_point(data=umap_first, mapping=pln.aes(x='UMAP1', y='UMAP2'), color='#00BFC4', size=0.5, alpha=0.1)
+        + pln.geom_point(data=umap_first, mapping=pln.aes(x='UMAP1', y='UMAP2'), color=NATURAL, size=0.5, alpha=0.1)
         + pln.theme_bw()
         + pln.theme(figure_size=(7, 5))
         + pln.labs(title=f'UMAP: {highlight_dataset} (teal) vs. rest (gray)')
@@ -262,7 +268,7 @@ if umap_raw:
 
     # Interactive plotly plot — hover to see sequence ID
     umap_pd_interactive = umap_df.to_pandas()
-    color_discrete = {highlight_dataset: '#00BFC4'}
+    color_discrete = {highlight_dataset: NATURAL}
     fig_interactive = px.scatter(
         umap_pd_interactive,
         x='UMAP1', y='UMAP2',

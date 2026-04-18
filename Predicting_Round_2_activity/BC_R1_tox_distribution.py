@@ -11,6 +11,12 @@ Change accordingly, since embeddings folder is large
 """
 
 import os
+import sys
+from pathlib import Path
+# ==================== COLOR PALETTE ====================
+# Loading color palette from colors.py — customizable
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from colors import TOXIC, NONTOXIC, GENERATED, NATURAL, TOX_CM_LOW, TOX_CM_HIGH, NAT_CM_LOW, NAT_CM_HIGH
 import pandas as pd
 import polars as pl
 import plotnine as pln
@@ -106,7 +112,7 @@ bar_plot = (
         va="bottom",
         size=8,
     )
-    + pln.scale_fill_manual(values={"Toxic": "#e74c3c", "Nontoxic": "#3498db"})
+    + pln.scale_fill_manual(values={"Toxic": TOX_CM_HIGH, "Nontoxic": TOX_CM_LOW})
     + pln.scale_y_continuous(
         limits=[0, 105],
         labels=lambda l: [f"{v:.0f}%" for v in l]

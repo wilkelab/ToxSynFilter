@@ -207,4 +207,4 @@ marimo/_lsp/
 __marimo__/
 
 #workspace
-PropertyAnalysis/ToxicityFilterWorkspace.code-workspace
+ToxicityFilterWorkspace.code-workspace
