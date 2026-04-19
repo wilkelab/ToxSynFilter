@@ -9,7 +9,7 @@ ToxicityClassifier_v1/CrossCheckModels/predict_toxicity_bcVSnat_mmseqs.py
 models/logistic_regression_pca20_BC_lowCoverage_MMseqs2_ToxFilter_weighted.pkl
 models/logistic_regression_pca20_Natural_lowCoverage_MMseqs2_ToxFilter_weighted.pkl
 >
-CrossvalidationModelSelectionMMseqs_classweight.py
+ToxicityClassifier_v1/CrossCheckModels/GridsearchCV_ToxFilter_classweight.py
 >
 TRAIN_CSV  = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_natural_train.csv"
 TEST_CSV   = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_natural_test.csv"
