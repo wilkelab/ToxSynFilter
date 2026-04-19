@@ -1,5 +1,6 @@
 Notes for myself:
 To get current best version models, going from top-to-bottom retroactively:
+For Toxicity:
 
 ToxicityClassifier_v1/CrossCheckModels/outputs_BCvsNat_mmseqs2
 >
@@ -22,3 +23,15 @@ ToxicityClassifier_v1/outputs/embeddings.csv
 ToxicityClassifier_v1/ToxClassifier012826.py
 >
 ToxicityClassifier_v1/data/Round1AcrToxData.csv
+
+===================================================================================
+For naturalness:
+
+NaturalnessClassification/naturalnessBinaryClassificationMMseqs2
+>
+/home/dhc837/ToxicityFilter/NaturalnessClassification/NatClassMMseqs2.py
+>
+TRAIN_CSV  = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output_naturalnessFilterSplits/train.csv"
+TEST_CSV   = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output_naturalnessFilterSplits/test.csv"
+>
+NaturalnessClassification/MMseqs_cluster_split_Naturalness.py

@@ -5,7 +5,7 @@ from pathlib import Path
 # ==================== COLOR PALETTE ====================
 # Loading color palette from colors.py — customizable
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import TOXIC, NONTOXIC, GENERATED, NATURAL, TOX_CM_LOW, TOX_CM_HIGH, NAT_CM_LOW, NAT_CM_HIGH
+from colors import TOXIC, NONTOXIC, GENERATED, NATURAL, TOX_CM_LOW, TOX_CM_HIGH, NATURALNESS_CM_LOW, NATURALNESS_CM_HIGH
 import random
 
 import numpy as np
@@ -225,11 +225,13 @@ pl.DataFrame({
     f'Predicted_{LABEL_B}':    [cm[0, 1], cm[1, 1]],
 }).write_csv(os.path.join(OUTPUT_DIR, "confusion_matrix.csv"))
 
+percentages = [cm_pct[0,0], cm_pct[0,1], cm_pct[1,0], cm_pct[1,1]]
 cm_df = pl.DataFrame({
     'actual':     [LABEL_A, LABEL_A, LABEL_B, LABEL_B],
     'predicted':  [LABEL_A, LABEL_B, LABEL_A, LABEL_B],
     'count':      [cm[0,0], cm[0,1], cm[1,0], cm[1,1]],
-    'percentage': [cm_pct[0,0], cm_pct[0,1], cm_pct[1,0], cm_pct[1,1]],
+    'percentage': percentages,
+    'text_color': ['white' if p > 50 else 'black' for p in percentages],
 }).with_columns([
     pl.col('count').cast(pl.Utf8).alias('count_label'),
     pl.concat_str([
@@ -241,15 +243,17 @@ cm_df = pl.DataFrame({
 
 (
     pln.ggplot(cm_df, pln.aes(x='predicted', y='actual', fill='percentage'))
-    + pln.geom_tile(color='white', size=1.5)
-    + pln.geom_text(pln.aes(label='count_label'), size=20, color='white')
-    + pln.geom_text(pln.aes(label='pct_label'), size=12, color='white', nudge_y=-0.15)
-    + pln.scale_fill_gradient(low=NAT_CM_LOW, high=NAT_CM_HIGH)
+    + pln.geom_tile(color='#888888', size=1.5)
+    + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=20)
+    + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=12, nudge_y=-0.15)
+    + pln.scale_color_identity()
+    + pln.scale_fill_gradient(low=NATURALNESS_CM_LOW, high=NATURALNESS_CM_HIGH)
     + pln.scale_x_discrete(limits=[LABEL_B, LABEL_A])
     + pln.scale_y_discrete(limits=[LABEL_A, LABEL_B])
     + pln.labs(x='Predicted', y='Actual', fill='%')
     + pln.theme_minimal()
-    + pln.theme(figure_size=(5, 3.5))
+    + pln.theme(figure_size=(5, 3.5),
+                legend_background=pln.element_rect(color='#888888', size=0.8))
 ).save(os.path.join(OUTPUT_DIR, "confusion_matrix.png"), dpi=300)
 
 print(f"\n{'='*50}")

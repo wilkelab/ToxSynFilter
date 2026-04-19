@@ -12,5 +12,10 @@ NATURAL   = '#00BFC4'   # teal    (metagenomic / natural)
 TOX_CM_LOW  = '#3498db'  # blue
 TOX_CM_HIGH = '#e74c3c'  # red
 
+# confusion-matrix fill gradient for natural dataset
 NAT_CM_LOW  = '#2ecc71'  # green
 NAT_CM_HIGH = '#8e44ad'  # purple
+
+#Confusuion matrix colors for naturalness filter
+NATURALNESS_CM_LOW  = "#ffffff"  # white
+NATURALNESS_CM_HIGH = "#000000"  # black
