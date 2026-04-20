@@ -1,3 +1,4 @@
+#%%
 import os
 import random
 import sys
@@ -55,6 +56,17 @@ seed = 1282026  # Fixed seed for reproducibility, was used for DARPA report
 model_threshold = 0.5  # Probability threshold for classifying (default would be 0.5)
 highlight_dataset = "cdhit90PDB_embeddings"  # <-- dataset to highlight in teal, plotted on top
 
+# Rename dataset labels in UMAP legend. Key = filename stem, value = display name.
+# Add an entry for any dataset you want renamed; unlisted datasets keep their filename.
+DATASET_LABELS = {
+    # "cdhit90PDB_embeddings": "PDB (cd-hit 90%)",
+     "30kembeddings":         "Metagenomically mined",
+     "merged_BindCraft":      "BindCraft",
+     "combined_RFDiffusion3": "RFDiffusion3",
+     "combined_boltzgen": "Boltzgen",
+     "uniref50_sample_embeddings": "Uniref50 (control)"
+}
+
 np.random.seed(seed)
 random.seed(seed)
 torch.manual_seed(seed)
@@ -93,7 +105,8 @@ pc3_lbl = f'PC3 ({var[2]*100:.1f}%)'
 # ==================== PROJECT ADDITIONAL EMBEDDINGS ONTO EXISTING PCA SPACE ====================
 
 # Scan embeddings folder for CSVs, skipping the base file
-skip_files = {"embeddingsNaturalness.csv", "cdhit90PDB_embeddings.csv","combined_bindcraft.csv", "BC_R1_embeddings.csv"}
+skip_files = {"embeddingsNaturalness.csv", "synthetic_pdb_embeddings.csv", "combined_bindcraft.csv", "BC_R1_embeddings.csv"}
+skip_prefixes = ("cdhit90",)
 #"30kembeddings.csv" put back in if u want
 # Seed with the base dataset already projected, split by naturalness label
 base_nat_labels = embed_df.select(
@@ -114,7 +127,7 @@ projected_frames = [pl.DataFrame({
 })]
 
 for fname in sorted(os.listdir(embed_dir)):
-    if not fname.endswith('.csv') or fname in skip_files:
+    if not fname.endswith('.csv') or fname in skip_files or fname.startswith(skip_prefixes):
         continue
 
     fpath = os.path.join(embed_dir, fname)
@@ -228,7 +241,7 @@ else:
     print("No additional embedding files with 960 embedding columns found.")
 
 # ==================== UMAP (additional CSVs only, no Naturalness base data) ====================
-
+#%%
 if umap_raw:
     all_feats_umap = np.vstack([f for _, f in umap_raw])
     all_labels_umap = np.concatenate([[name] * len(f) for name, f in umap_raw])
@@ -244,37 +257,47 @@ if umap_raw:
         'ID': umap_ids,
     })
 
+    # Sort largest group first (drawn underneath), smallest last (drawn on top)
+    group_sizes = umap_df.group_by('Dataset').agg(pl.len().alias('n'))
+    umap_df = (
+        umap_df
+        .join(group_sizes, on='Dataset')
+        .sort('n', descending=True)
+        .drop('n')
+    )
+
+    # Apply display-name remapping before plotting
+    umap_df = umap_df.with_columns(
+        pl.col('Dataset').replace(DATASET_LABELS).alias('Dataset')
+    )
+
+    # Build a shared color map so static and interactive plots match
+    dataset_order = umap_df['Dataset'].unique().sort().to_list()
+    palette = plt.cm.tab10.colors
+    shared_colors = {ds: '#{:02x}{:02x}{:02x}'.format(
+        int(palette[i % len(palette)][0] * 255),
+        int(palette[i % len(palette)][1] * 255),
+        int(palette[i % len(palette)][2] * 255),
+    ) for i, ds in enumerate(dataset_order)}
+
     (
         pln.ggplot(umap_df, pln.aes(x='UMAP1', y='UMAP2', color='Dataset'))
-        + pln.geom_point(size=0.5, alpha=0.2)
+        + pln.geom_point(size=0.5, alpha=0.7)
+        + pln.scale_color_manual(values=shared_colors)
         + pln.theme_bw()
         + pln.theme(figure_size=(7, 5))
-        + pln.guides(color=pln.guide_legend(override_aes={'size': 4}))
+        + pln.guides(color=pln.guide_legend(override_aes={'size': 4, 'alpha': 1}))
         + pln.labs(title='UMAP of additional embedding datasets (excl. Naturalness)')
     ).save(os.path.join(OUT_DIR, "umap_all.png"), dpi=150)
 
-    # Second plot: highlight_dataset in teal, rest gray
-    umap_pd = umap_df.to_pandas()
-    umap_others = umap_pd[umap_pd['Dataset'] != highlight_dataset]
-    umap_first = umap_pd[umap_pd['Dataset'] == highlight_dataset]
-    (
-        pln.ggplot()
-        + pln.geom_point(data=umap_others, mapping=pln.aes(x='UMAP1', y='UMAP2'), color='gray', size=0.5, alpha=0.1)
-        + pln.geom_point(data=umap_first, mapping=pln.aes(x='UMAP1', y='UMAP2'), color=NATURAL, size=0.5, alpha=0.1)
-        + pln.theme_bw()
-        + pln.theme(figure_size=(7, 5))
-        + pln.labs(title=f'UMAP: {highlight_dataset} (teal) vs. rest (gray)')
-    ).save(os.path.join(OUT_DIR, "umap_highlight.png"), dpi=150)
-
     # Interactive plotly plot — hover to see sequence ID
     umap_pd_interactive = umap_df.to_pandas()
-    color_discrete = {highlight_dataset: NATURAL}
     fig_interactive = px.scatter(
         umap_pd_interactive,
         x='UMAP1', y='UMAP2',
         color='Dataset',
         hover_data={'ID': True, 'Dataset': True, 'UMAP1': False, 'UMAP2': False},
-        color_discrete_map=color_discrete,
+        color_discrete_map=shared_colors,
         title='UMAP (interactive — hover for sequence ID)',
         opacity=0.5,
     )
@@ -283,3 +306,5 @@ if umap_raw:
 else:
     print("No additional CSV files found for UMAP.")
 
+
+# %%
