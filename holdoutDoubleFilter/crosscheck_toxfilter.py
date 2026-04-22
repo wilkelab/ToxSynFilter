@@ -2,10 +2,10 @@
 holdoutDoubleFilter/crosscheck_toxfilter.py
 
 Cross-applies BC-trained and NAT-trained ToxFilter models to each other's test splits:
-  - toxfilter_bindcraft  → Test_bindcraft  (matched)
-  - toxfilter_bindcraft  → Test_natural    (cross)
-  - toxfilter_natural    → Test_natural    (matched)
-  - toxfilter_natural    → Test_bindcraft  (cross)
+  - toxfilter_bindcraft    → Test_bindcraft    (matched)
+  - toxfilter_bindcraft    → Test_metagenomic  (cross)
+  - toxfilter_metagenomic  → Test_metagenomic  (matched)
+  - toxfilter_metagenomic  → Test_bindcraft    (cross)
 
 Outputs to OUTPUT_DIR:
   - performance_metrics.csv
@@ -36,7 +36,7 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 # ==================== LOAD MODELS ====================
 
 models = {}
-for tag, fname in [("BC", "toxfilter_bindcraft_pca20.pkl"), ("NAT", "toxfilter_natural_pca20.pkl")]:
+for tag, fname in [("BC", "toxfilter_bindcraft_pca20.pkl"), ("NAT", "toxfilter_metagenomic_pca20.pkl")]:
     path = os.path.join(MODELS_DIR, fname)
     print(f"Loading {tag} model from {path} ...")
     with open(path, 'rb') as f:
@@ -49,7 +49,7 @@ for tag, fname in [("BC", "toxfilter_bindcraft_pca20.pkl"), ("NAT", "toxfilter_n
 feature_cols = [f'column_{i}' for i in range(N_EMBED_DIMS)]
 
 splits = {}
-for tag, fname in [("Bindcraft", "Test_bindcraft.csv"), ("Natural", "Test_natural.csv")]:
+for tag, fname in [("Bindcraft", "Test_bindcraft.csv"), ("Metagenomic", "Test_metagenomic.csv")]:
     path = os.path.join(SPLITS_DIR, fname)
     print(f"\nLoading {tag} test split from {path} ...")
     df = pl.read_csv(path)

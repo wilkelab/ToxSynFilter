@@ -4,9 +4,11 @@ holdoutDoubleFilter/03_train_natfilter.py
 Trains a 3-class NatFilter (metagenomic vs bindcraft vs uniref) classifier:
   1. Loading Train_metagenomic.csv + Train_bindcraft.csv + Train_uniref.csv
   2. Downsampling all classes to minority size (train only)
-  3. Training a LinearSVC via BaggingClassifier(n_jobs=N_JOBS) on PCA-reduced embeddings
-     Note: SVC cache_size is set to CACHE_MB to speed up kernel evaluations.
+  3. Training an RBF SVC on PCA-reduced embeddings
   4. Evaluating on Test_combined.csv with a 3-class confusion matrix
+     - Standard run:    argmax of predicted probabilities  → OUTPUT_DIR
+     - Thresholded run: predict metagenomic if P(metagenomic) >= THRESHOLD,
+                        else argmax over all classes       → OUTPUT_DIR_THRESH
 
 Saved model: natfilter_pca{N_PCA}.pkl  (contains pca + clf)
 
@@ -16,17 +18,24 @@ Usage:
 """
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_30pct"
-OUTPUT_DIR = "outputs_natfilter"
-MODELS_DIR = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
+SPLITS_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_30pct"
+OUTPUT_DIR       = "outputs_natfilter"
+OUTPUT_DIR_THRESH = "outputs_natfilter_thresh0.25"
+MODELS_DIR       = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
 SEED         = 1282026
 N_PCA        = 20
 N_EMBED_DIMS = 960
 CACHE_MB     = 2000   # SVC kernel cache in MB; larger = fewer recomputations
+# Ratio threshold: classify as metagenomic when
+#   P(meta) / (P(meta) + P(bc)) >= THRESHOLD  AND argmax was bindcraft.
+# Only fires on the meta-vs-bc decision; uniref predictions are never overridden.
+THRESHOLD    = 0.25
 
 # Classes in order — index becomes the integer label
 CLASSES        = ["bindcraft", "metagenomic", "uniref"]
 DISPLAY_LABELS = ["BindCraft Designed", "Metagenomically mined", "UniRef50"]
+META_IDX       = CLASSES.index("metagenomic")
+BC_IDX         = CLASSES.index("bindcraft")
 # =======================================================
 
 import os
@@ -52,15 +61,20 @@ from sklearn.svm import SVC
 import argparse
 
 _parser = argparse.ArgumentParser(description="Train 3-class NatFilter classifier")
-_parser.add_argument('--splits-dir', default=SPLITS_DIR)
-_parser.add_argument('--output-dir', default=OUTPUT_DIR)
-_parser.add_argument('--models-dir', default=MODELS_DIR)
+_parser.add_argument('--splits-dir',        default=SPLITS_DIR)
+_parser.add_argument('--output-dir',        default=OUTPUT_DIR)
+_parser.add_argument('--output-dir-thresh', default=OUTPUT_DIR_THRESH)
+_parser.add_argument('--models-dir',        default=MODELS_DIR)
+_parser.add_argument('--threshold',         type=float, default=THRESHOLD)
 _args, _ = _parser.parse_known_args()
-SPLITS_DIR = _args.splits_dir
-OUTPUT_DIR = _args.output_dir
-MODELS_DIR = _args.models_dir
+SPLITS_DIR        = _args.splits_dir
+OUTPUT_DIR        = _args.output_dir
+OUTPUT_DIR_THRESH = _args.output_dir_thresh
+MODELS_DIR        = _args.models_dir
+THRESHOLD         = _args.threshold
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
+os.makedirs(OUTPUT_DIR_THRESH, exist_ok=True)
 os.makedirs(MODELS_DIR, exist_ok=True)
 np.random.seed(SEED)
 random.seed(SEED)
@@ -189,93 +203,119 @@ print(f"\nTraining RBF SVC (cache_size={CACHE_MB}MB) on {N_PCA} PCs ...")
 clf = SVC(kernel='rbf', random_state=SEED, probability=True, cache_size=CACHE_MB)
 clf.fit(X_pca_balanced, y_train)
 
+proba_balanced = clf.predict_proba(X_pca_balanced)
+proba_test     = clf.predict_proba(X_pca_test)
+
 y_train_pred = clf.predict(X_pca_balanced)
 y_test_pred  = clf.predict(X_pca_test)
 
-# ── Evaluate ─────────────────────────────────────────────────────────────────
-train_acc = accuracy_score(y_train, y_train_pred)
-test_acc  = accuracy_score(y_test,  y_test_pred)
-prec = precision_score(y_test, y_test_pred, average='macro', zero_division=0)
-rec  = recall_score(y_test,    y_test_pred, average='macro', zero_division=0)
-f1   = f1_score(y_test,        y_test_pred, average='macro', zero_division=0)
+def apply_ratio_threshold(proba: np.ndarray, base_pred: np.ndarray,
+                           threshold: float) -> np.ndarray:
+    """Option B ratio threshold: only overrides bindcraft→metagenomic.
+    Fires when argmax==bindcraft AND P(meta)/(P(meta)+P(bc)) >= threshold.
+    Uniref predictions are never touched.
+    """
+    ratio = proba[:, META_IDX] / (proba[:, META_IDX] + proba[:, BC_IDX] + 1e-12)
+    return np.where((base_pred == BC_IDX) & (ratio >= threshold), META_IDX, base_pred)
 
-print(f"\n{'='*50}\nCLASSIFICATION RESULTS\n{'='*50}")
-print(f"Training Accuracy: {train_acc:.2%}")
-print(f"Test Accuracy:     {test_acc:.2%}")
-print(f"\nTest Set Performance (macro avg):")
-print(f"  Precision: {prec:.3f}")
-print(f"  Recall:    {rec:.3f}")
-print(f"  F1 Score:  {f1:.3f}")
-print(f"\nTest Set Classification Report:")
-print(classification_report(y_test, y_test_pred, target_names=DISPLAY_LABELS))
 
-cm     = confusion_matrix(y_test, y_test_pred)
-cm_pct = cm / cm.sum(axis=1, keepdims=True) * 100
+y_train_pred_thresh = apply_ratio_threshold(proba_balanced, y_train_pred, THRESHOLD)
+y_test_pred_thresh  = apply_ratio_threshold(proba_test,     y_test_pred,  THRESHOLD)
 
-print("Test Set Confusion Matrix (rows=actual, cols=predicted):")
-header = "".join(f"{lbl:>22s}" for lbl in DISPLAY_LABELS)
-print(f"{'':>22s}{header}")
-for i, lbl in enumerate(DISPLAY_LABELS):
-    row = "".join(f"  {cm[i,j]:5d}({cm_pct[i,j]:4.1f}%)" for j in range(len(CLASSES)))
-    print(f"  {lbl:>20s}{row}")
 
-# ── Save metrics ─────────────────────────────────────────────────────────────
-pl.DataFrame({
-    'Metric': ['Precision (macro)', 'Recall (macro)', 'F1 Score (macro)',
-               'Test Accuracy', 'Training Accuracy'],
-    'Value':  [prec, rec, f1, test_acc, train_acc],
-}).write_csv(os.path.join(OUTPUT_DIR, "performance_metrics.csv"))
+def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train, out_dir, tag):
+    train_acc = accuracy_score(y_true_train, y_pred_train)
+    test_acc  = accuracy_score(y_true_test,  y_pred_test)
+    prec = precision_score(y_true_test, y_pred_test, average='macro', zero_division=0)
+    rec  = recall_score(y_true_test,    y_pred_test, average='macro', zero_division=0)
+    f1   = f1_score(y_true_test,        y_pred_test, average='macro', zero_division=0)
 
-pd.DataFrame(
-    classification_report(y_test, y_test_pred, target_names=DISPLAY_LABELS, output_dict=True)
-).transpose().to_csv(os.path.join(OUTPUT_DIR, "classification_report.csv"))
+    print(f"\n{'='*50}\nCLASSIFICATION RESULTS  [{tag}]\n{'='*50}")
+    print(f"Training Accuracy: {train_acc:.2%}")
+    print(f"Test Accuracy:     {test_acc:.2%}")
+    print(f"  Precision (macro): {prec:.3f}  Recall: {rec:.3f}  F1: {f1:.3f}")
+    print(f"\nTest Set Classification Report:")
+    print(classification_report(y_true_test, y_pred_test, target_names=DISPLAY_LABELS))
 
-pl.DataFrame(
-    {**{'Actual': DISPLAY_LABELS},
-     **{f'Predicted_{lbl}': [int(cm[i, j]) for i in range(len(CLASSES))]
-        for j, lbl in enumerate(DISPLAY_LABELS)}}
-).write_csv(os.path.join(OUTPUT_DIR, "confusion_matrix.csv"))
+    cm     = confusion_matrix(y_true_test, y_pred_test, labels=list(range(len(CLASSES))))
+    cm_pct = cm / cm.sum(axis=1, keepdims=True) * 100
 
-# ── Confusion matrix plot ─────────────────────────────────────────────────────
-cm_rows = []
-for i, actual in enumerate(DISPLAY_LABELS):
-    for j, predicted in enumerate(DISPLAY_LABELS):
-        count = int(cm[i, j])
-        pct   = float(cm_pct[i, j])
-        cm_rows.append({
-            'actual':      actual,
-            'predicted':   predicted,
-            'count':       count,
-            'percentage':  pct,
-            'text_color':  'white' if pct > 50 else 'black',
-            'count_label': str(count),
-            'pct_label':   f'({pct:.1f}%)',
-        })
+    header = "".join(f"{lbl:>22s}" for lbl in DISPLAY_LABELS)
+    print(f"{'':>22s}{header}")
+    for i, lbl in enumerate(DISPLAY_LABELS):
+        row = "".join(f"  {cm[i,j]:5d}({cm_pct[i,j]:4.1f}%)" for j in range(len(CLASSES)))
+        print(f"  {lbl:>20s}{row}")
 
-cm_df = pl.DataFrame(cm_rows)
-(
-    pln.ggplot(cm_df, pln.aes(x='predicted', y='actual', fill='percentage'))
-    + pln.geom_tile(color='#888888', size=1.0)
-    + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=14)
-    + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=9, nudge_y=-0.18)
-    + pln.scale_color_identity()
-    + pln.scale_fill_gradient(low=NATURALNESS_CM_LOW, high=NATURALNESS_CM_HIGH)
-    + pln.scale_x_discrete(limits=DISPLAY_LABELS)
-    + pln.scale_y_discrete(limits=list(reversed(DISPLAY_LABELS)))
-    + pln.labs(x='Predicted', y='Actual', fill='%')
-    + pln.coord_fixed(ratio=1)
-    + pln.theme_minimal()
-    + pln.theme(figure_size=(6, 5),
-                axis_text_x=pln.element_text(angle=35, hjust=1),
-                legend_background=pln.element_rect(color='#888888', size=0.8))
-).save(os.path.join(OUTPUT_DIR, "confusion_matrix.png"), dpi=300)
+    pl.DataFrame({
+        'Metric': ['Precision (macro)', 'Recall (macro)', 'F1 Score (macro)',
+                   'Test Accuracy', 'Training Accuracy'],
+        'Value':  [prec, rec, f1, test_acc, train_acc],
+    }).write_csv(os.path.join(out_dir, "performance_metrics.csv"))
+
+    pd.DataFrame(
+        classification_report(y_true_test, y_pred_test,
+                               target_names=DISPLAY_LABELS, output_dict=True)
+    ).transpose().to_csv(os.path.join(out_dir, "classification_report.csv"))
+
+    pl.DataFrame(
+        {**{'Actual': DISPLAY_LABELS},
+         **{f'Predicted_{lbl}': [int(cm[i, j]) for i in range(len(CLASSES))]
+            for j, lbl in enumerate(DISPLAY_LABELS)}}
+    ).write_csv(os.path.join(out_dir, "confusion_matrix.csv"))
+
+    cm_rows = []
+    for i, actual in enumerate(DISPLAY_LABELS):
+        for j, predicted in enumerate(DISPLAY_LABELS):
+            count = int(cm[i, j])
+            pct   = float(cm_pct[i, j])
+            cm_rows.append({
+                'actual':      actual,
+                'predicted':   predicted,
+                'count':       count,
+                'percentage':  pct,
+                'text_color':  'white' if pct > 50 else 'black',
+                'count_label': str(count),
+                'pct_label':   f'({pct:.1f}%)',
+            })
+
+    (
+        pln.ggplot(pl.DataFrame(cm_rows), pln.aes(x='predicted', y='actual', fill='percentage'))
+        + pln.geom_tile(color='#888888', size=1.0)
+        + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=14)
+        + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=9, nudge_y=-0.18)
+        + pln.scale_color_identity()
+        + pln.scale_fill_gradient(low=NATURALNESS_CM_LOW, high=NATURALNESS_CM_HIGH)
+        + pln.scale_x_discrete(limits=DISPLAY_LABELS)
+        + pln.scale_y_discrete(limits=list(reversed(DISPLAY_LABELS)))
+        + pln.labs(x='Predicted', y='Actual', fill='%')
+        + pln.coord_fixed(ratio=1)
+        + pln.theme_minimal()
+        + pln.theme(figure_size=(6, 5),
+                    axis_text_x=pln.element_text(angle=35, hjust=1),
+                    legend_background=pln.element_rect(color='#888888', size=0.8))
+    ).save(os.path.join(out_dir, "confusion_matrix.png"), dpi=300)
+    print(f"  Outputs saved to: {out_dir}")
+
+
+# ── Standard evaluation (argmax) ──────────────────────────────────────────────
+evaluate_and_save(y_test, y_test_pred, y_train, y_train_pred,
+                  OUTPUT_DIR, tag="standard argmax")
+
+# ── Thresholded evaluation ────────────────────────────────────────────────────
+n_overridden = ((y_test_pred == BC_IDX) & (y_test_pred_thresh == META_IDX)).sum()
+print(f"\nRatio threshold: P(meta)/(P(meta)+P(bc)) >= {THRESHOLD}, applied only when argmax=bindcraft")
+print(f"  Bindcraft→metagenomic overrides on test set: {n_overridden} / {len(y_test_pred)}")
+evaluate_and_save(y_test, y_test_pred_thresh, y_train, y_train_pred_thresh,
+                  OUTPUT_DIR_THRESH, tag=f"threshold={THRESHOLD}")
 
 # ── Save model ────────────────────────────────────────────────────────────────
 pkl_path = os.path.join(MODELS_DIR, f"natfilter_pca{N_PCA}.pkl")
 with open(pkl_path, 'wb') as f:
-    pickle.dump({'pca': pca, 'clf': clf}, f)
+    pickle.dump({'pca': pca, 'clf': clf, 'threshold': THRESHOLD,
+                 'classes': CLASSES, 'meta_idx': META_IDX, 'bc_idx': BC_IDX}, f)
 print(f"\nSaved model: {pkl_path}")
 
 print(f"\n{'='*50}\nALL NATFILTER OUTPUTS SAVED\n{'='*50}")
-print(f"Output directory: {OUTPUT_DIR}")
-print(f"Model:            {pkl_path}")
+print(f"Standard outputs:    {OUTPUT_DIR}")
+print(f"Thresholded outputs: {OUTPUT_DIR_THRESH}  (threshold={THRESHOLD})")
+print(f"Model:               {pkl_path}")
