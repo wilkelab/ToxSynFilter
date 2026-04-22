@@ -211,3 +211,21 @@ ToxicityFilterWorkspace.code-workspace
 
 # Generated outputs (plots, CSVs, predictions) — too large and noisy for version control
 **/outputs_*/
+KE_classifier_toxfilter/
+
+
+#Folders I want to ignore as they're previous versions
+NaturalnessClassification/*
+!PlotEmbeddingsPCA_UMAP.py
+!convertDNA.py
+!embedFASTA.py
+!filter_syntheticPDB.py
+!makePieChart.py
+
+Predicting_Round_2_activity/
+
+ToxicityClassifier_v1/*
+!data/
+!log2fold-toxic-nontoxic.R
+!notes.txt
+!Rplots.pdf
