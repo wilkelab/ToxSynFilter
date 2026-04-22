@@ -42,6 +42,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
+from matplotlib_venn import venn2, venn2_circles
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import (TOXIC, NONTOXIC, NATURAL, GENERATED,
@@ -97,27 +98,31 @@ def save_venn_diagram(n_nontox, n_natural, n_both,
     n_natural_only = n_natural - n_both
 
     fig, ax = plt.subplots(figsize=(7, 5))
-    ax.set_xlim(0, 1); ax.set_ylim(0.1, 1)
-    ax.set_aspect('equal'); ax.axis('off')
+    v = venn2(subsets=(n_nontox_only, n_natural_only, n_both),
+              set_labels=('Non-toxic', 'Metagenomic'),
+              set_colors=(NONTOXIC, NATURAL), alpha=0.55, ax=ax)
 
-    r    = 0.28; cx_l = 0.38; cx_r = 0.62; cy = 0.52
-    ax.add_patch(mpatches.Circle((cx_l, cy), r, alpha=0.45, color=NONTOXIC, zorder=2))
-    ax.add_patch(mpatches.Circle((cx_r, cy), r, alpha=0.45, color=NATURAL,  zorder=2))
+    # Style circles outline
+    venn2_circles(subsets=(n_nontox_only, n_natural_only, n_both),
+                  linewidth=1.0, color='#888888', ax=ax)
 
-    ax.text(cx_l - 0.09, cy + 0.18, 'Non-toxic',   ha='center', va='center',
-            fontsize=13, fontweight='bold', zorder=5)
-    ax.text(cx_r + 0.09, cy + 0.18, 'Metagenomic', ha='center', va='center',
-            fontsize=13, fontweight='bold', zorder=5)
-    ax.text(cx_l - 0.1,  cy, str(n_nontox_only),   ha='center', va='center',
-            fontsize=18, fontweight='bold', zorder=5)
-    ax.text(cx_r + 0.1,  cy, str(n_natural_only),  ha='center', va='center',
-            fontsize=18, fontweight='bold', zorder=5)
-    ax.text(0.5, cy + 0.05, str(n_both), ha='center', va='center',
-            fontsize=18, fontweight='bold', zorder=5)
+    # Replace default subset labels with bold counts
+    for patch_id, count in [('10', n_nontox_only), ('01', n_natural_only), ('11', n_both)]:
+        lbl = v.get_label_by_id(patch_id)
+        if lbl is not None:
+            lbl.set_text(str(count))
+            lbl.set_fontsize(16)
+            lbl.set_fontweight('bold')
+
+    # Add breakdown annotation in intersection if needed
     if n_nat_in_both > 0:
-        ax.text(0.5, cy - 0.06,
-                f'{n_bc_in_both} bindcraft\n{n_nat_in_both} metagenomic',
-                ha='center', va='center', fontsize=9, color='#333333', zorder=5)
+        inter_lbl = v.get_label_by_id('11')
+        if inter_lbl is not None:
+            x, y = inter_lbl.get_position()
+            ax.text(x, y - 0.06,
+                    f'{n_bc_in_both} bindcraft\n{n_nat_in_both} metagenomic',
+                    ha='center', va='center', fontsize=8, color='#333333')
+
     ax.set_title(title, fontsize=12, pad=10)
     plt.tight_layout()
     plt.savefig(fname, dpi=300, bbox_inches='tight')
