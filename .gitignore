@@ -216,16 +216,16 @@ KE_classifier_toxfilter/
 
 #Folders I want to ignore as they're previous versions
 NaturalnessClassification/*
-!PlotEmbeddingsPCA_UMAP.py
-!convertDNA.py
-!embedFASTA.py
-!filter_syntheticPDB.py
-!makePieChart.py
+!NaturalnessClassification/PlotEmbeddingsPCA_UMAP.py
+!NaturalnessClassification/convertDNA.py
+!NaturalnessClassification/embedFASTA.py
+!NaturalnessClassification/filter_syntheticPDB.py
+!NaturalnessClassification/makePieChart.py
 
 Predicting_Round_2_activity/
 
 ToxicityClassifier_v1/*
-!data/
-!log2fold-toxic-nontoxic.R
-!notes.txt
-!Rplots.pdf
+!ToxicityClassifier_v1/data/
+!ToxicityClassifier_v1/log2fold-toxic-nontoxic.R
+!ToxicityClassifier_v1/notes.txt
+!ToxicityClassifier_v1/Rplots.pdf
