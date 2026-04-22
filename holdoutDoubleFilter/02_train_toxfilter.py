@@ -2,18 +2,18 @@
 holdoutDoubleFilter/02_train_toxfilter.py
 
 Trains two ToxFilter classifiers (GridSearchCV, class_weight=balanced, MCC scoring):
-  - one on Train_natural.csv   → saved as toxfilter_natural_pca{N_PCA}.pkl
+  - one on Train_metagenomic.csv   → saved as toxfilter_metagenomic_pca{N_PCA}.pkl
   - one on Train_bindcraft.csv → saved as toxfilter_bindcraft_pca{N_PCA}.pkl
 
 Each model is evaluated on its matching test set AND the paired test set
-(BC-trained on Test_natural and vice versa) to enable cross-comparison.
+(BC-trained on Test_metagenomic and vice versa) to enable cross-comparison.
 
 Usage:
     python 02_train_toxfilter.py
 """
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits"
+SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_30pct"
 OUTPUT_DIR = "outputs_toxfilter"
 MODELS_DIR = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
 SEED       = 4152026
@@ -263,7 +263,7 @@ def train_and_save(split_name, train_path, test_nat_path, test_bc_path):
     print(f"\n  Evaluating on test sets:")
     rows = []
     for tag, X_raw, y_true in [
-        (f"Test_natural (trained_on={split_name})",   X_test_nat_raw, y_test_nat),
+        (f"Test_metagenomic (trained_on={split_name})",   X_test_nat_raw, y_test_nat),
         (f"Test_bindcraft (trained_on={split_name})", X_test_bc_raw,  y_test_bc),
     ]:
         result = evaluate_on(best_clf, pca, X_raw, y_true, tag)
@@ -288,15 +288,15 @@ splits_dir = Path(SPLITS_DIR)
 
 all_eval_rows = []
 all_eval_rows += train_and_save(
-    "natural",
-    splits_dir / "Train_natural.csv",
-    splits_dir / "Test_natural.csv",
+    "metagenomic",
+    splits_dir / "Train_metagenomic.csv",
+    splits_dir / "Test_metagenomic.csv",
     splits_dir / "Test_bindcraft.csv",
 )
 all_eval_rows += train_and_save(
     "bindcraft",
     splits_dir / "Train_bindcraft.csv",
-    splits_dir / "Test_natural.csv",
+    splits_dir / "Test_metagenomic.csv",
     splits_dir / "Test_bindcraft.csv",
 )
 

@@ -1,6 +1,0 @@
-Metric,Value
-Precision (macro),0.8488896117534743
-Recall (macro),0.8664465254373304
-F1 Score (macro),0.8528765664336794
-Test Accuracy,0.8157763631331304
-Training Accuracy,0.8693502824858758

@@ -1,26 +1,34 @@
 """
 holdoutDoubleFilter/01_prepare_splits.py
 
-Takes a single embeddings CSV (ID, sequence, column_0..959, label) and:
-  1. Derives naturalness from ID prefix  (BINDCRAFT_PREFIX → bindcraft, else → natural)
-  2. Creates a 4-class compound label:  {natural|bindcraft}_{toxic|nontoxic}
-  3. Runs MMseqs2 easy-cluster at MIN_SEQ_ID identity on ALL sequences
-  4. Cluster-stratified train/test split (no sequence-identity leakage)
-  5. Saves 5 CSVs:
-       Train_natural.csv   Test_natural.csv
-       Train_bindcraft.csv Test_bindcraft.csv
+Takes a combined embeddings CSV (ID, sequence, column_0..959, label) for
+metagenomic + bindcraft sequences, plus a separate uniref50 embeddings CSV.
+
+  1. Derives source class from ID prefix  (BINDCRAFT_PREFIX → bindcraft, else → metagenomic)
+  2. Creates compound label for labeled seqs: {metagenomic|bindcraft}_{toxic|nontoxic}
+     UniRef50 sequences get compound label "uniref" (no toxicity dimension)
+  3. Runs MMseqs2 easy-cluster at MIN_SEQ_ID identity on ALL sequences combined
+  4. Cluster-stratified train/test split:
+       - metagenomic + bindcraft: stratified by compound label (no leakage)
+       - uniref: proportional random split at the same test_size ratio
+  5. Saves CSVs to OUTPUT_DIR:
+       Train_metagenomic.csv   Test_metagenomic.csv
+       Train_bindcraft.csv     Test_bindcraft.csv
+       Train_uniref.csv        Test_uniref.csv
+       train.csv               test.csv
        Test_combined.csv
 
 Usage:
     python 01_prepare_splits.py
-    python 01_prepare_splits.py --input /path/to/embeddings.csv --min-seq-id 0.50
+    python 01_prepare_splits.py --input /path/to/embeddings.csv --min-seq-id 0.30
 """
 
 # ==================== CONFIGURATION ====================
 INPUT_CSV        = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original.csv"
-OUTPUT_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits"
-BINDCRAFT_PREFIX = "T0"      # IDs starting with this → bindcraft, else → natural
-MIN_SEQ_ID       = 0.50
+UNIREF_CSV       = "/stor/home/dhc837/ToxFilter_data/Naturalness_classification/embeddings/uniref50_sample_embeddings.csv"
+OUTPUT_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_30pct"
+BINDCRAFT_PREFIX = "T0"      # IDs starting with this → bindcraft, else → metagenomic
+MIN_SEQ_ID       = 0.30
 COVERAGE         = 0.80
 TEST_SIZE        = 0.20
 SEED             = 1282026
@@ -46,6 +54,7 @@ EMBED_PREFIX       = "column_"
 MMSEQS_THREADS     = os.cpu_count()
 SOURCE_CLASS_COL   = "source_class"
 COMPOUND_LABEL_COL = "compound_label"
+UNIREF_LABEL       = "uniref"
 
 
 def get_embedding_cols(df):
@@ -125,8 +134,12 @@ def attach_clusters(df, cluster_df, id_col):
 
 
 def cluster_based_split(df, test_size, seed):
+    # ── Labeled sequences: stratified by compound_label ──────────────────────
+    labeled = df.filter(pl.col(SOURCE_CLASS_COL) != UNIREF_LABEL)
+    uniref  = df.filter(pl.col(SOURCE_CLASS_COL) == UNIREF_LABEL)
+
     rep_labels = (
-        df.group_by("cluster_rep")
+        labeled.group_by("cluster_rep")
         .agg(pl.col(COMPOUND_LABEL_COL).mode().first().alias("rep_class"))
     )
     rep_ids   = rep_labels["cluster_rep"].to_numpy()
@@ -135,21 +148,29 @@ def cluster_based_split(df, test_size, seed):
     min_needed = math.ceil(1.0 / test_size)
     too_few    = {cls: cnt for cls, cnt in Counter(label_arr).items()
                   if cnt < min_needed}
-
     strat = label_arr
     if too_few:
         print(f"  WARNING: stratified split not possible for classes "
               f"(need ≥{min_needed}): "
               + ", ".join(f"'{k}': {v}" for k, v in too_few.items()))
-        print("  Falling back to random (unstratified) split.")
+        print("  Falling back to random (unstratified) split for labeled sequences.")
         strat = None
 
     train_reps, test_reps = train_test_split(
         rep_ids, test_size=test_size, stratify=strat, random_state=seed,
     )
+
+    # ── UniRef sequences: proportional random split ───────────────────────────
+    uniref_reps = uniref["cluster_rep"].unique().to_numpy()
+    uniref_train_reps, uniref_test_reps = train_test_split(
+        uniref_reps, test_size=test_size, random_state=seed,
+    )
+
     split_map = pl.DataFrame({
-        "cluster_rep": list(train_reps) + list(test_reps),
-        "split":       ["train"] * len(train_reps) + ["test"] * len(test_reps),
+        "cluster_rep": (list(train_reps) + list(test_reps) +
+                        list(uniref_train_reps) + list(uniref_test_reps)),
+        "split":       (["train"] * len(train_reps)       + ["test"] * len(test_reps) +
+                        ["train"] * len(uniref_train_reps) + ["test"] * len(uniref_test_reps)),
     })
     return df.join(split_map, on="cluster_rep", how="left")
 
@@ -158,7 +179,7 @@ def print_split_summary(df):
     print(f"\n  Split summary")
     print(f"  {'─' * 55}")
     for split in ["train", "test"]:
-        sub = df.filter(pl.col("split") == split)
+        sub        = df.filter(pl.col("split") == split)
         n_seqs     = len(sub)
         n_clusters = sub["cluster_rep"].n_unique()
         print(f"  {split.upper():6s}  seqs={n_seqs:>7,}  clusters={n_clusters:>6,}  "
@@ -169,23 +190,24 @@ def print_split_summary(df):
 
 def main():
     parser = argparse.ArgumentParser(description="Prepare holdout double-filter splits")
-    parser.add_argument("--input",        default=INPUT_CSV)
-    parser.add_argument("--output-dir",   default=OUTPUT_DIR)
+    parser.add_argument("--input",            default=INPUT_CSV)
+    parser.add_argument("--uniref",           default=UNIREF_CSV)
+    parser.add_argument("--output-dir",       default=OUTPUT_DIR)
     parser.add_argument("--bindcraft-prefix", default=BINDCRAFT_PREFIX)
-    parser.add_argument("--min-seq-id",   type=float, default=MIN_SEQ_ID)
-    parser.add_argument("--coverage",     type=float, default=COVERAGE)
-    parser.add_argument("--test-size",    type=float, default=TEST_SIZE)
-    parser.add_argument("--seed",         type=int,   default=SEED)
-    parser.add_argument("--id-col",       default=ID_COL)
-    parser.add_argument("--label-col",    default=LABEL_COL)
-    parser.add_argument("--keep-tmp",     action="store_true")
+    parser.add_argument("--min-seq-id",       type=float, default=MIN_SEQ_ID)
+    parser.add_argument("--coverage",         type=float, default=COVERAGE)
+    parser.add_argument("--test-size",        type=float, default=TEST_SIZE)
+    parser.add_argument("--seed",             type=int,   default=SEED)
+    parser.add_argument("--id-col",           default=ID_COL)
+    parser.add_argument("--label-col",        default=LABEL_COL)
+    parser.add_argument("--keep-tmp",         action="store_true")
     args = parser.parse_args()
 
     out = Path(args.output_dir)
     out.mkdir(parents=True, exist_ok=True)
     print(f"Output directory: {out}")
 
-    # ── Load ──────────────────────────────────────────────────────────────────
+    # ── Load main CSV (metagenomic + bindcraft) ───────────────────────────────
     print(f"\nLoading {args.input} ...")
     df = pl.read_csv(args.input, ignore_errors=True)
     embed_cols = get_embedding_cols(df)
@@ -195,6 +217,10 @@ def main():
     removed = before - len(df)
     if removed:
         print(f"  Removed {removed:,} rows with IDs matching F+digit pattern")
+    # Drop stale columns from any previous run to avoid join conflicts
+    for col in ['cluster_rep', 'split', SOURCE_CLASS_COL, COMPOUND_LABEL_COL]:
+        if col in df.columns:
+            df = df.drop(col)
     print(f"  {len(df):,} rows  |  {len(embed_cols)} embedding dims")
 
     seq_col = next((c for c in SEQ_COL_CANDIDATES if c in df.columns), None)
@@ -204,15 +230,13 @@ def main():
         sys.exit(f"ID column '{args.id_col}' not found.")
     if args.label_col not in df.columns:
         sys.exit(f"Label column '{args.label_col}' not found.")
-
     if seq_col != "sequence":
         df = df.rename({seq_col: "sequence"})
 
-    # ── Derive compound label ─────────────────────────────────────────────────
     df = df.with_columns([
         pl.when(pl.col(args.id_col).str.starts_with(args.bindcraft_prefix))
         .then(pl.lit("bindcraft"))
-        .otherwise(pl.lit("natural"))
+        .otherwise(pl.lit("metagenomic"))
         .alias(SOURCE_CLASS_COL),
 
         pl.when(pl.col(args.label_col) == 1)
@@ -224,6 +248,29 @@ def main():
         .alias(COMPOUND_LABEL_COL)
     ).drop("_tox_str")
 
+    # ── Load uniref50 CSV ─────────────────────────────────────────────────────
+    print(f"\nLoading uniref50: {args.uniref} ...")
+    df_uniref = pl.read_csv(args.uniref, ignore_errors=True)
+    uniref_embed_cols = get_embedding_cols(df_uniref)
+    df_uniref = df_uniref.filter(~pl.any_horizontal(pl.col(uniref_embed_cols).is_null()))
+    uniref_seq_col = next((c for c in SEQ_COL_CANDIDATES if c in df_uniref.columns), None)
+    if uniref_seq_col is None:
+        sys.exit(f"No sequence column found in uniref CSV. Tried: {SEQ_COL_CANDIDATES}")
+    if args.id_col not in df_uniref.columns:
+        sys.exit(f"ID column '{args.id_col}' not found in uniref CSV.")
+    if uniref_seq_col != "sequence":
+        df_uniref = df_uniref.rename({uniref_seq_col: "sequence"})
+    for col in ['cluster_rep', 'split', SOURCE_CLASS_COL, COMPOUND_LABEL_COL]:
+        if col in df_uniref.columns:
+            df_uniref = df_uniref.drop(col)
+    df_uniref = df_uniref.with_columns([
+        pl.lit(UNIREF_LABEL).alias(SOURCE_CLASS_COL),
+        pl.lit(UNIREF_LABEL).alias(COMPOUND_LABEL_COL),
+    ])
+    print(f"  {len(df_uniref):,} rows  |  {len(uniref_embed_cols)} embedding dims")
+
+    # ── Combine ───────────────────────────────────────────────────────────────
+    df = pl.concat([df, df_uniref], how="diagonal")
     print(f"\n  Class distribution:")
     print(df[COMPOUND_LABEL_COL].value_counts().sort(COMPOUND_LABEL_COL))
 
@@ -244,21 +291,20 @@ def main():
     train = df.filter(pl.col("split") == "train")
     test  = df.filter(pl.col("split") == "test")
 
-    train_nat = train.filter(pl.col(SOURCE_CLASS_COL) == "natural")
-    test_nat  = test.filter(pl.col(SOURCE_CLASS_COL)  == "natural")
-    train_bc  = train.filter(pl.col(SOURCE_CLASS_COL) == "bindcraft")
-    test_bc   = test.filter(pl.col(SOURCE_CLASS_COL)  == "bindcraft")
-
     saves = {
-        "Train_natural.csv":   train_nat,
-        "Test_natural.csv":    test_nat,
-        "Train_bindcraft.csv": train_bc,
-        "Test_bindcraft.csv":  test_bc,
-        "Test_combined.csv":   test,
+        "Train_metagenomic.csv": train.filter(pl.col(SOURCE_CLASS_COL) == "metagenomic"),
+        "Test_metagenomic.csv":  test.filter(pl.col(SOURCE_CLASS_COL)  == "metagenomic"),
+        "Train_bindcraft.csv":   train.filter(pl.col(SOURCE_CLASS_COL) == "bindcraft"),
+        "Test_bindcraft.csv":    test.filter(pl.col(SOURCE_CLASS_COL)  == "bindcraft"),
+        "Train_uniref.csv":      train.filter(pl.col(SOURCE_CLASS_COL) == UNIREF_LABEL),
+        "Test_uniref.csv":       test.filter(pl.col(SOURCE_CLASS_COL)  == UNIREF_LABEL),
+        "train.csv":             train,
+        "test.csv":              test,
+        "Test_combined.csv":     test,
     }
     for fname, subset in saves.items():
         subset.write_csv(out / fname)
-        print(f"  Saved {fname:25s}  ({len(subset):,} rows)")
+        print(f"  Saved {fname:30s}  ({len(subset):,} rows)")
 
     (
         cluster_df.group_by("rep_id")

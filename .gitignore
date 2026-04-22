@@ -208,3 +208,6 @@ __marimo__/
 
 #workspace
 ToxicityFilterWorkspace.code-workspace
+
+# Generated outputs (plots, CSVs, predictions) — too large and noisy for version control
+**/outputs_*/
