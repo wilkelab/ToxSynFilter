@@ -229,3 +229,6 @@ ToxicityClassifier_v1/*
 !ToxicityClassifier_v1/log2fold-toxic-nontoxic.R
 !ToxicityClassifier_v1/notes.txt
 !ToxicityClassifier_v1/Rplots.pdf
+
+#notes to myself
+ToxicityClassifier_v1/notes.txt

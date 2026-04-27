@@ -35,3 +35,8 @@ TRAIN_CSV  = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output_naturalnessFilterS
 TEST_CSV   = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output_naturalnessFilterSplits/test.csv"
 >
 NaturalnessClassification/MMseqs_cluster_split_Naturalness.py
+
+============================================================================
+04/22/2026
+currently important directories:
+holdoutDoubleFilter/ and /home/dhc837/ToxicityFilter/PropertyAnalysis/analyze_naturalness.ipynb and /home/dhc837/ToxicityFilter/NaturalnessClassification/PlotEmbeddingsPCA_UMAP.py and /home/dhc837/ToxicityFilter/NaturalnessClassification/MMseqs_cluster_split_5class_BC_Boltz_RFD.py and /home/dhc837/ToxicityFilter/NaturalnessClassification/NatClassMMseqs2_5class_BC_Boltz_RFD.py

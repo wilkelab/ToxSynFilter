@@ -1,22 +1,35 @@
 """
 holdoutDoubleFilter/01_prepare_splits.py
 
-Takes a combined embeddings CSV (ID, sequence, column_0..959, label) for
-metagenomic + bindcraft sequences, plus a separate uniref50 embeddings CSV.
+Constructs homology-aware train/test splits across three sequence datasets:
+  - Metagenomic peptides    (toxicity-labeled)
+  - BindCraft designs       (toxicity-labeled)
+  - UniRef50 sample         (unlabeled; used only for naturalness classification)
 
-  1. Derives source class from ID prefix  (BINDCRAFT_PREFIX → bindcraft, else → metagenomic)
-  2. Creates compound label for labeled seqs: {metagenomic|bindcraft}_{toxic|nontoxic}
-     UniRef50 sequences get compound label "uniref" (no toxicity dimension)
-  3. Runs MMseqs2 easy-cluster at MIN_SEQ_ID identity on ALL sequences combined
-  4. Cluster-stratified train/test split:
-       - metagenomic + bindcraft: stratified by compound label (no leakage)
-       - uniref: proportional random split at the same test_size ratio
-  5. Saves CSVs to OUTPUT_DIR:
+Pipeline
+--------
+  1. Assign source class from ID prefix (BINDCRAFT_PREFIX → bindcraft, else → metagenomic).
+     UniRef50 sequences are tagged as "uniref" with no toxicity label.
+
+  2. Cluster all sequences together (MMseqs2 easy-cluster, MIN_SEQ_ID identity,
+     COVERAGE bidirectional coverage). Clustering spans all three datasets so that
+     sequences similar across datasets are placed in the same cluster, preventing
+     homology leakage between train and test regardless of source.
+
+  3. Assign train/test splits at the cluster level (not the sequence level):
+       - Labeled clusters (metagenomic + bindcraft): stratified by compound label
+         {source}_{toxic|nontoxic} to preserve class proportions.
+       - UniRef clusters that overlap with labeled clusters inherit the labeled
+         cluster's split assignment directly, ensuring no uniref sequence is
+         similar to a sequence in the opposing split.
+       - Pure-uniref clusters (no labeled members) are split randomly at the
+         same test_size ratio.
+
+  4. Save per-source CSVs to OUTPUT_DIR:
        Train_metagenomic.csv   Test_metagenomic.csv
        Train_bindcraft.csv     Test_bindcraft.csv
        Train_uniref.csv        Test_uniref.csv
-       train.csv               test.csv
-       Test_combined.csv
+       train.csv               test.csv  (all sources combined)
 
 Usage:
     python 01_prepare_splits.py
@@ -155,15 +168,20 @@ def cluster_based_split(df, test_size, seed):
               + ", ".join(f"'{k}': {v}" for k, v in too_few.items()))
         print("  Falling back to random (unstratified) split for labeled sequences.")
         strat = None
-
+    
     train_reps, test_reps = train_test_split(
         rep_ids, test_size=test_size, stratify=strat, random_state=seed,
     )
 
-    # ── UniRef sequences: proportional random split ───────────────────────────
-    uniref_reps = uniref["cluster_rep"].unique().to_numpy()
+    # ── UniRef sequences: inherit labeled split for mixed clusters, random otherwise ──
+    # Uniref sequences whose cluster_rep is already assigned by the labeled split
+    # inherit that assignment. Only pure-uniref cluster reps are split independently,
+    # guaranteeing no uniref sequence is similar to a sequence in the opposing split.
+    labeled_reps = set(train_reps) | set(test_reps)
+    pure_uniref_reps = [r for r in uniref["cluster_rep"].unique().to_list()
+                        if r not in labeled_reps]
     uniref_train_reps, uniref_test_reps = train_test_split(
-        uniref_reps, test_size=test_size, random_state=seed,
+        pure_uniref_reps, test_size=test_size, random_state=seed,
     )
 
     split_map = pl.DataFrame({
