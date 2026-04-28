@@ -36,6 +36,9 @@ MANIFEST
 pip-log.txt
 pip-delete-this-directory.txt
 
+# Local project context for Claude
+CLAUDE.md
+
 # Unit test / coverage reports
 htmlcov/
 .tox/
@@ -143,6 +146,7 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+.venv_cuda #cuda-compatible venv
 
 # Spyder project settings
 .spyderproject
@@ -232,3 +236,4 @@ ToxicityClassifier_v1/*
 
 #notes to myself
 ToxicityClassifier_v1/notes.txt
+
