@@ -217,6 +217,7 @@ KE_classifier_toxfilter/
 #Folders I want to ignore as they're previous versions
 NaturalnessClassification/*
 !NaturalnessClassification/PlotEmbeddingsPCA_UMAP.py
+!NaturalnessClassification/umap_neighbors_sweep.py
 !NaturalnessClassification/convertDNA.py
 !NaturalnessClassification/embedFASTA.py
 !NaturalnessClassification/filter_syntheticPDB.py
