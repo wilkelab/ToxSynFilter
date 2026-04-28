@@ -285,6 +285,7 @@ new_src = re.sub(
     r"METRICS\s*=\s*\[.*?\]\n",
     new_metrics_block,
     src,
+    count=1,
     flags=re.DOTALL,
 )
 Path(fig_path).write_text(new_src)

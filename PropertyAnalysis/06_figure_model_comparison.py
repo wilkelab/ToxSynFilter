@@ -36,40 +36,19 @@ MIN_D_SIG       = 0.35  # additionally show if |d| >= this AND FDR < threshold
 # Format: (column_name_in_stats_csv, display_label, category)
 METRICS = [
     # ── Charged composition ───────────────────────────────
+    ("ratio_KE", "K+E fraction", "Charged composition"),
     ("ratio_K", "Lys (K) fraction", "Charged composition"),
     ("ratio_R", "Arg (R) fraction", "Charged composition"),
-    ("ratio_KE", "K+E fraction", "Charged composition"),
     ("ratio_negative", "Negative (D+E)", "Charged composition"),
-    ("net_charge_per_res", "Net charge/residue", "Charged composition"),
-    ("ratio_D", "Asp (D) fraction", "Charged composition"),
-    ("ratio_positive", "Positive (K+R)", "Charged composition"),
-    ("min_charge_len_20", "Min charge (w=20)", "Charged composition"),
     # ── Structural AAs ────────────────────────────────────
     ("ratio_pro", "Pro fraction", "Structural AAs"),
-    ("ratio_hydrophobic", "Hydrophobic residues", "Structural AAs"),
-    ("hydrophobic_moment", "Hydrophobic moment", "Structural AAs"),
     ("ratio_aliphatic_aa", "Aliphatic (I+L+V)", "Structural AAs"),
-    ("ratio_aromatic", "Aromatic (F+W+Y)", "Structural AAs"),
-    ("ratio_gly", "Gly fraction", "Structural AAs"),
-    ("ratio_polar", "Polar (S+T+N+Q)", "Structural AAs"),
-    ("num_cysteines", "Num cysteines", "Structural AAs"),
-    # ── Bulk properties ───────────────────────────────────
-    ("instability_index", "Instability index", "Bulk properties"),
-    ("aa_sequence_entropy", "AA sequence entropy", "Bulk properties"),
-    ("max_gravy_len_20", "Max GRAVY (w=20)", "Bulk properties"),
-    ("gravy_score", "GRAVY score", "Bulk properties"),
-    ("seq_length", "Sequence length", "Bulk properties"),
-    ("max_gravy_window_9", "Max GRAVY (w=9)", "Bulk properties"),
-    ("min_gravy_len_20", "Min GRAVY (w=20)", "Bulk properties"),
+    ("hydrophobic_moment", "Hydrophobic moment", "Structural AAs"),
     # ── Secondary structure ───────────────────────────────
     ("helix_fraction", "α-Helix fraction", "Secondary structure"),
     ("turn_fraction", "Turn fraction", "Secondary structure"),
-    ("sheet_fraction", "β-Sheet fraction", "Secondary structure"),
     # ── Repeats ───────────────────────────────────────────
-    ("longest_stretch_of_R", "Max R run", "Repeats"),
     ("longest_stretch_of_K", "Max K run", "Repeats"),
-    ("longest_stretch_of_A", "Max A run", "Repeats"),
-    ("longest_stretch_of_E", "Max E run", "Repeats"),
 ]
 
 # ── Colour palette (matches project colors.py) ─────────────────────────────
@@ -132,43 +111,7 @@ def _divergent(col):
 keep = {col for col in all_cols
         if col in must_include or _qualifies(col) or _divergent(col)}
 
-METRICS = [
-    # ── Charged composition ───────────────────────────────
-    ("ratio_K", "Lys (K) fraction", "Charged composition"),
-    ("ratio_R", "Arg (R) fraction", "Charged composition"),
-    ("ratio_KE", "K+E fraction", "Charged composition"),
-    ("ratio_negative", "Negative (D+E)", "Charged composition"),
-    ("net_charge_per_res", "Net charge/residue", "Charged composition"),
-    ("ratio_D", "Asp (D) fraction", "Charged composition"),
-    ("ratio_positive", "Positive (K+R)", "Charged composition"),
-    ("min_charge_len_20", "Min charge (w=20)", "Charged composition"),
-    # ── Structural AAs ────────────────────────────────────
-    ("ratio_pro", "Pro fraction", "Structural AAs"),
-    ("ratio_hydrophobic", "Hydrophobic residues", "Structural AAs"),
-    ("hydrophobic_moment", "Hydrophobic moment", "Structural AAs"),
-    ("ratio_aliphatic_aa", "Aliphatic (I+L+V)", "Structural AAs"),
-    ("ratio_aromatic", "Aromatic (F+W+Y)", "Structural AAs"),
-    ("ratio_gly", "Gly fraction", "Structural AAs"),
-    ("ratio_polar", "Polar (S+T+N+Q)", "Structural AAs"),
-    ("num_cysteines", "Num cysteines", "Structural AAs"),
-    # ── Bulk properties ───────────────────────────────────
-    ("instability_index", "Instability index", "Bulk properties"),
-    ("aa_sequence_entropy", "AA sequence entropy", "Bulk properties"),
-    ("max_gravy_len_20", "Max GRAVY (w=20)", "Bulk properties"),
-    ("gravy_score", "GRAVY score", "Bulk properties"),
-    ("seq_length", "Sequence length", "Bulk properties"),
-    ("max_gravy_window_9", "Max GRAVY (w=9)", "Bulk properties"),
-    ("min_gravy_len_20", "Min GRAVY (w=20)", "Bulk properties"),
-    # ── Secondary structure ───────────────────────────────
-    ("helix_fraction", "α-Helix fraction", "Secondary structure"),
-    ("turn_fraction", "Turn fraction", "Secondary structure"),
-    ("sheet_fraction", "β-Sheet fraction", "Secondary structure"),
-    # ── Repeats ───────────────────────────────────────────
-    ("longest_stretch_of_R", "Max R run", "Repeats"),
-    ("longest_stretch_of_K", "Max K run", "Repeats"),
-    ("longest_stretch_of_A", "Max A run", "Repeats"),
-    ("longest_stretch_of_E", "Max E run", "Repeats"),
-]
+METRICS = [(col, lbl, cat) for col, lbl, cat in METRICS if col in keep]
 print(f"Displaying {len(METRICS)}/{len(all_cols)} metrics "
       f"(top-{TOP_N_PER_MODEL} per model + |d|≥{MIN_D_SIG}&FDR<{FDR_THRESHOLD} + divergent)")
 
