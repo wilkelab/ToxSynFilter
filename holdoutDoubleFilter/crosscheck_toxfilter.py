@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import TOXIC, NONTOXIC, GENERATED, NATURAL, TOX_CM_LOW, TOX_CM_HIGH, NAT_CM_LOW, NAT_CM_HIGH
+from colors import TOXIC, NONTOXIC, GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP
 
 import polars as pl
 import plotnine as pln
@@ -59,14 +59,14 @@ for tag, fname in [("Bindcraft", "Test_bindcraft.csv"), ("Metagenomic", "Test_me
 # ==================== COLOR SCHEME ====================
 
 MODEL_COLORS = {
-    'BC':  (TOX_CM_LOW,  TOX_CM_HIGH),
-    'NAT': (NAT_CM_LOW,  NAT_CM_HIGH),
+    'BC':  TOX_CM_CMAP,
+    'NAT': META_CM_CMAP,
 }
 
 CLASS_LABELS = ['nontoxic', 'toxic']
 
 def make_cm_plot(cm, title, model_name):
-    low, high = MODEL_COLORS[model_name]
+    cmap = MODEL_COLORS[model_name]
     row_sums = cm.sum(axis=1, keepdims=True)
     cm_pct = cm / row_sums * 100
     cm_df = pl.DataFrame({
@@ -83,7 +83,7 @@ def make_cm_plot(cm, title, model_name):
         + pln.geom_tile(color='white', size=1.5)
         + pln.geom_text(pln.aes(label='count_label'), size=20, color='white')
         + pln.geom_text(pln.aes(label='pct_label'), size=12, color='white', nudge_y=-0.15)
-        + pln.scale_fill_gradient(low=low, high=high, limits=(0, 100))
+        + pln.scale_fill_cmap(cmap, limits=(0, 100))
         + pln.scale_x_discrete(limits=['toxic', 'nontoxic'])
         + pln.scale_y_discrete(limits=['nontoxic', 'toxic'])
         + pln.labs(title=title, x='Predicted', y='Actual', fill='%')

@@ -4,7 +4,7 @@ from pathlib import Path
 # ==================== COLOR PALETTE ====================
 # Loading color palette from colors.py — customizable
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import TOXIC, NONTOXIC, GENERATED, NATURAL, TOX_CM_LOW, TOX_CM_HIGH, NAT_CM_LOW, NAT_CM_HIGH
+from colors import TOXIC, NONTOXIC, GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP
 import pandas as pd
 import matplotlib.pyplot as plt
 

@@ -13,8 +13,8 @@ Label convention (Leah 12k):
   leah_12k_detected = False → toxic    (label=1)
 
 Color convention:
-  mpnn group   → BC palette  (TOX_CM_LOW / TOX_CM_HIGH)
-  nompnn group → NAT palette (NAT_CM_LOW / NAT_CM_HIGH)
+  mpnn group   → BC palette  (TOX_CM_CMAP = viridis)
+  nompnn group → NAT palette (META_CM_CMAP = inferno)
 
 Models saved:
   toxfilter_leah_mpnn_pca20.pkl
@@ -52,7 +52,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import TOXIC, NONTOXIC, TOX_CM_LOW, TOX_CM_HIGH, NAT_CM_LOW, NAT_CM_HIGH
+from colors import TOXIC, NONTOXIC, TOX_CM_CMAP, META_CM_CMAP
 
 import numpy as np
 import pandas as pd
@@ -288,7 +288,7 @@ def evaluate_on(clf, pca, X_raw, y_true, tag):
             "cm": confusion_matrix(y_true, y_pred)}
 
 
-def save_cm_plot(cm, title, fname, cm_low, cm_high):
+def save_cm_plot(cm, title, fname, cmap):
     row0 = cm[0].sum()
     row1 = cm[1].sum()
     cm_data = [
@@ -313,7 +313,7 @@ def save_cm_plot(cm, title, fname, cm_low, cm_high):
         + pln.geom_tile(color="white", size=1)
         + pln.geom_text(pln.aes(label="count_label"), size=14, color="white")
         + pln.geom_text(pln.aes(label="Pct"), size=9, color="white", nudge_y=-0.2)
-        + pln.scale_fill_gradient(low=cm_low, high=cm_high, limits=(0, 100))
+        + pln.scale_fill_cmap(cmap, limits=(0, 100))
         + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
         + pln.scale_y_discrete(limits=["nontoxic", "toxic"])
         + pln.labs(title=title, x="Predicted", y="Actual", fill="%")
@@ -357,9 +357,9 @@ print(f"  mpnn_used=False: {len(no_mpnn_df):,}")
 
 trained_models = {}
 
-for group_name, group_df, cm_low, cm_high in [
-    ("mpnn",   mpnn_df,    TOX_CM_LOW, TOX_CM_HIGH),
-    ("nompnn", no_mpnn_df, NAT_CM_LOW, NAT_CM_HIGH),
+for group_name, group_df, cmap in [
+    ("mpnn",   mpnn_df,    TOX_CM_CMAP),
+    ("nompnn", no_mpnn_df, META_CM_CMAP),
 ]:
     print(f"\n{'#'*60}\nGROUP: leah_{group_name}\n{'#'*60}")
 
@@ -426,7 +426,7 @@ for group_name, group_df, cm_low, cm_high in [
         result["cm"],
         f"Leah {group_name} model → Leah test",
         os.path.join(OUTPUT_DIR, f"cm_{group_name}_leah_test.png"),
-        cm_low, cm_high,
+        cmap,
     )
 
     pkl_path = os.path.join(MODELS_DIR, f"toxfilter_leah_{group_name}_pca{N_PCA}.pkl")
@@ -434,7 +434,7 @@ for group_name, group_df, cm_low, cm_high in [
         pickle.dump({"pca": pca, "clf": best_clf, "model_name": best_name,
                      "trained_on": f"leah_{group_name}"}, fh)
     print(f"  Saved model: {pkl_path}")
-    trained_models[group_name] = (pca, best_clf, cm_low, cm_high)
+    trained_models[group_name] = (pca, best_clf, cmap)
 
 
 # ── PHASE 4: Evaluate on BC / meta embeddings ─────────────────────────────────
@@ -453,7 +453,7 @@ meta_df = eval_df.filter(~pl.col(EVAL_ID_COL).str.starts_with(EVAL_BINDCRAFT_PRE
 print(f"  BindCraft: {len(bc_df):,}  |  Metagenomic: {len(meta_df):,}")
 
 eval_summary = []
-for group_name, (pca, clf, cm_low, cm_high) in trained_models.items():
+for group_name, (pca, clf, cmap) in trained_models.items():
     print(f"\n{'='*50}\nLeah {group_name} model\n{'='*50}")
     for subset_name, subset_df in [("bindcraft", bc_df), ("metagenomic", meta_df)]:
         X_raw  = subset_df.select(feature_cols).to_numpy()
@@ -464,7 +464,7 @@ for group_name, (pca, clf, cm_low, cm_high) in trained_models.items():
             result["cm"],
             f"Leah {group_name} → {subset_name}",
             os.path.join(OUTPUT_DIR, f"cm_{group_name}_on_{subset_name}.png"),
-            cm_low, cm_high,
+            cmap,
         )
         eval_summary.append({
             **{k: v for k, v in result.items() if k != "cm"},

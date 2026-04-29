@@ -46,7 +46,6 @@ from matplotlib_venn import venn2, venn2_circles
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import (TOXIC, NONTOXIC, NATURAL, GENERATED,
-                    TOX_CM_LOW, TOX_CM_HIGH,
                     NATURALNESS_CM_LOW, NATURALNESS_CM_HIGH)
 
 import argparse

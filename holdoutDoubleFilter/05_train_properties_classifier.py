@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import TOXIC, NONTOXIC, TOX_CM_LOW, TOX_CM_HIGH, NAT_CM_LOW, NAT_CM_HIGH
+from colors import TOXIC, NONTOXIC, TOX_CM_CMAP, META_CM_CMAP
 
 import numpy as np
 import pandas as pd
@@ -232,7 +232,7 @@ def evaluate_on(clf, scaler, X_raw, y_true, tag):
             'cm': confusion_matrix(y_true, y_pred)}
 
 
-def save_cm_plot(cm, title, fname, cm_low=TOX_CM_LOW, cm_high=TOX_CM_HIGH):
+def save_cm_plot(cm, title, fname, cmap=TOX_CM_CMAP):
     row0, row1 = cm[0].sum(), cm[1].sum()
     cm_data = [
         {'Actual': 'nontoxic', 'Predicted': 'nontoxic', 'Count': int(cm[0,0]),
@@ -252,7 +252,7 @@ def save_cm_plot(cm, title, fname, cm_low=TOX_CM_LOW, cm_high=TOX_CM_HIGH):
         + pln.geom_tile(color='white', size=1)
         + pln.geom_text(pln.aes(label='count_label'), size=14, color='white')
         + pln.geom_text(pln.aes(label='Pct'), size=9, color='white', nudge_y=-0.2)
-        + pln.scale_fill_gradient(low=cm_low, high=cm_high, limits=(0, 100))
+        + pln.scale_fill_cmap(cmap, limits=(0, 100))
         + pln.scale_x_discrete(limits=['toxic', 'nontoxic'])
         + pln.scale_y_discrete(limits=['nontoxic', 'toxic'])
         + pln.labs(title=title, x='Predicted', y='Actual', fill='%')
@@ -262,7 +262,7 @@ def save_cm_plot(cm, title, fname, cm_low=TOX_CM_LOW, cm_high=TOX_CM_HIGH):
 
 
 def train_and_save(split_name, train_path, test_nat_path, test_bc_path):
-    cm_low, cm_high = (NAT_CM_LOW, NAT_CM_HIGH) if split_name == "metagenomic" else (TOX_CM_LOW, TOX_CM_HIGH)
+    cmap = META_CM_CMAP if split_name == "metagenomic" else TOX_CM_CMAP
     print(f"\n{'#'*60}\nTRAINING PROPERTIES CLASSIFIER: {split_name.upper()}\n{'#'*60}")
 
     X_train_raw, y_train       = compute_and_load(train_path,    f"train_{split_name}")
@@ -309,7 +309,7 @@ def train_and_save(split_name, train_path, test_nat_path, test_bc_path):
         save_cm_plot(
             result['cm'], tag,
             os.path.join(OUTPUT_DIR, f"cm_{split_name}_on_{tag.split()[0].split('_')[1]}.png"),
-            cm_low=cm_low, cm_high=cm_high,
+            cmap=cmap,
         )
 
     pkl_path = os.path.join(MODELS_DIR, f"PropertiesClassifier_{split_name}.pkl")

@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import TOXIC, NONTOXIC, TOX_CM_LOW, TOX_CM_HIGH, NAT_CM_LOW, NAT_CM_HIGH
+from colors import TOXIC, NONTOXIC, TOX_CM_CMAP, META_CM_CMAP
 
 import numpy as np
 import pandas as pd
@@ -57,7 +57,7 @@ def load_split(path):
 
 
 def train_and_evaluate(split_name, train_path, test_nat_path, test_bc_path):
-    cm_low, cm_high = (NAT_CM_LOW, NAT_CM_HIGH) if split_name == "metagenomic" else (TOX_CM_LOW, TOX_CM_HIGH)
+    cmap = META_CM_CMAP if split_name == "metagenomic" else TOX_CM_CMAP
     print(f"\n{'#'*60}\nKE-RATIO CLASSIFIER: {split_name.upper()}\n{'#'*60}")
 
     X_train, y_train       = load_split(train_path)
@@ -178,7 +178,7 @@ def train_and_evaluate(split_name, train_path, test_nat_path, test_bc_path):
             + pln.geom_tile(color="white", size=1)
             + pln.geom_text(pln.aes(label="count_label"), size=14, color="white")
             + pln.geom_text(pln.aes(label="Pct"), size=9, color="white", nudge_y=-0.2)
-            + pln.scale_fill_gradient(low=cm_low, high=cm_high, limits=(0, 100))
+            + pln.scale_fill_cmap(cmap, limits=(0, 100))
             + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
             + pln.scale_y_discrete(limits=["nontoxic", "toxic"])
             + pln.labs(title=tag, x="Predicted", y="Actual", fill="%")
