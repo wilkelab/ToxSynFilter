@@ -239,6 +239,10 @@ def main():
     for col in ['cluster_rep', 'split', SOURCE_CLASS_COL, COMPOUND_LABEL_COL]:
         if col in df.columns:
             df = df.drop(col)
+    before_dedup = len(df)
+    df = df.unique(subset=[args.id_col], keep="first")
+    if len(df) < before_dedup:
+        print(f"  Removed {before_dedup - len(df):,} duplicate IDs")
     print(f"  {len(df):,} rows  |  {len(embed_cols)} embedding dims")
 
     seq_col = next((c for c in SEQ_COL_CANDIDATES if c in df.columns), None)
@@ -281,6 +285,10 @@ def main():
     for col in ['cluster_rep', 'split', SOURCE_CLASS_COL, COMPOUND_LABEL_COL]:
         if col in df_uniref.columns:
             df_uniref = df_uniref.drop(col)
+    before_dedup = len(df_uniref)
+    df_uniref = df_uniref.unique(subset=[args.id_col], keep="first")
+    if len(df_uniref) < before_dedup:
+        print(f"  Removed {before_dedup - len(df_uniref):,} duplicate IDs in uniref")
     df_uniref = df_uniref.with_columns([
         pl.lit(UNIREF_LABEL).alias(SOURCE_CLASS_COL),
         pl.lit(UNIREF_LABEL).alias(COMPOUND_LABEL_COL),
@@ -316,8 +324,6 @@ def main():
         "Test_bindcraft.csv":    test.filter(pl.col(SOURCE_CLASS_COL)  == "bindcraft"),
         "Train_uniref.csv":      train.filter(pl.col(SOURCE_CLASS_COL) == UNIREF_LABEL),
         "Test_uniref.csv":       test.filter(pl.col(SOURCE_CLASS_COL)  == UNIREF_LABEL),
-        "train.csv":             train,
-        "test.csv":              test,
         "Test_combined.csv":     test,
     }
     for fname, subset in saves.items():

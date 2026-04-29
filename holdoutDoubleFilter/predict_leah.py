@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter/03_predict_leah.py
+holdoutDoubleFilter/predict_leah.py
 
 Applies BC-trained and NAT-trained ToxFilter models to the Leah 12k embeddings.
 If a label column is present, also computes performance metrics and confusion matrices.
@@ -11,8 +11,8 @@ Output files (in OUTPUT_DIR):
   confusion_matrix_NAT.png
 
 Usage:
-    python 03_predict_leah.py
-    python 03_predict_leah.py --embeddings /path/to/embeddings.csv --label leah_12k_detected
+    python predict_leah.py
+    python predict_leah.py --embeddings /path/to/embeddings.csv --label leah_12k_detected
 """
 #%%
 # ==================== CONFIGURATION ====================
