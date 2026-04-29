@@ -166,7 +166,7 @@ def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
         print(f"  CV F1:        {row['CV F1 (mean)']:.3f} ± {row['CV F1 (std)']:.3f}")
         print(f"  CV MCC:       {row['CV MCC (mean)']:.3f} ± {row['CV MCC (std)']:.3f}")
 
-    cv_df = pd.DataFrame(cv_results).sort_values('CV F1 (mean)', ascending=False)
+    cv_df = pd.DataFrame(cv_results).sort_values('CV MCC (mean)', ascending=False)
     cv_df.to_csv(os.path.join(OUTPUT_DIR, f"cv_results_{tag}.csv"), index=False)
     print(f"\nSaved: cv_results_{tag}.csv")
     return best_models, cv_df

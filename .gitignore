@@ -36,9 +36,6 @@ MANIFEST
 pip-log.txt
 pip-delete-this-directory.txt
 
-# Local project context for Claude
-CLAUDE.md
-
 # Unit test / coverage reports
 htmlcov/
 .tox/
