@@ -64,9 +64,6 @@ os.makedirs(MODELS_DIR, exist_ok=True)
 np.random.seed(SEED)
 random.seed(SEED)
 
-device = 'cuda:0' if __import__('torch').cuda.is_available() else 'cpu'
-print(f"Device: {device}")
-
 feature_cols = [f'column_{i}' for i in range(N_EMBED_DIMS)]
 
 
@@ -99,7 +96,7 @@ def make_classifiers(scale_pos_weight):
         ),
         # 'XGBoost': (
         #     xgb.XGBClassifier(random_state=SEED, eval_metric='logloss', verbosity=0,
-        #                        device=device, scale_pos_weight=scale_pos_weight,
+        #                        scale_pos_weight=scale_pos_weight,
         #                        n_jobs=1, tree_method='hist'),
         #     {'n_estimators': [50, 100, 200], 'max_depth': [3, 6, 9],
         #      'learning_rate': [0.01, 0.1, 0.3]},
