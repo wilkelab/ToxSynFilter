@@ -97,12 +97,13 @@ def make_classifiers(scale_pos_weight):
             {'n_estimators': [50, 100, 200], 'max_depth': [None, 10, 20],
              'min_samples_split': [2, 5]},
         ),
-        'XGBoost': (
-            xgb.XGBClassifier(random_state=SEED, eval_metric='logloss', verbosity=0,
-                               device=device, scale_pos_weight=scale_pos_weight),
-            {'n_estimators': [50, 100, 200], 'max_depth': [3, 6, 9],
-             'learning_rate': [0.01, 0.1, 0.3]},
-        ),
+        # 'XGBoost': (
+        #     xgb.XGBClassifier(random_state=SEED, eval_metric='logloss', verbosity=0,
+        #                        device=device, scale_pos_weight=scale_pos_weight,
+        #                        n_jobs=1, tree_method='hist'),
+        #     {'n_estimators': [50, 100, 200], 'max_depth': [3, 6, 9],
+        #      'learning_rate': [0.01, 0.1, 0.3]},
+        # ),
         'MLP': (
             MLPClassifier(max_iter=500, random_state=SEED, early_stopping=True,
                           validation_fraction=0.1),
@@ -129,7 +130,7 @@ def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
         print(f"  Grid size: {n_combos} combinations × {N_CV_FOLDS} folds")
 
         gs = GridSearchCV(base_clf, param_grid, cv=cv_strategy, scoring=scoring,
-                          refit=True, n_jobs=60, return_train_score=True)
+                          refit=True, n_jobs=20, return_train_score=True)
         gs.fit(X_train, y_train)
         best_models[name] = gs.best_estimator_
 
@@ -143,7 +144,7 @@ def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
                 'accuracy':  make_scorer(accuracy_score),
                 'mcc':       make_scorer(matthews_corrcoef),
             },
-            return_train_score=False, n_jobs=60,
+            return_train_score=False, n_jobs=20,
         )
         row = {
             'Model':               name,
@@ -166,7 +167,7 @@ def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
         print(f"  CV F1:        {row['CV F1 (mean)']:.3f} ± {row['CV F1 (std)']:.3f}")
         print(f"  CV MCC:       {row['CV MCC (mean)']:.3f} ± {row['CV MCC (std)']:.3f}")
 
-    cv_df = pd.DataFrame(cv_results).sort_values('CV MCC (mean)', ascending=False)
+    cv_df = pd.DataFrame(cv_results).sort_values('CV F1 (mean)', ascending=False) # temporarily adjusted to F1 for reproducibility
     cv_df.to_csv(os.path.join(OUTPUT_DIR, f"cv_results_{tag}.csv"), index=False)
     print(f"\nSaved: cv_results_{tag}.csv")
     return best_models, cv_df
@@ -204,14 +205,17 @@ def save_cm_plot(cm, title, fname, cmap=TOX_CM_CMAP):
          'Count': int(cm[1,1]), 'Percentage': 100*cm[1,1]/row1,
          'Pct': f'({100*cm[1,1]/row1:.1f}%)'},
     ]
+    for r in cm_data:
+        r['text_color'] = 'white' if r['Percentage'] > 50 else 'black'
     cm_df = pl.DataFrame(cm_data).with_columns(
         pl.col('Count').cast(pl.Utf8).alias('count_label')
     )
     (
         pln.ggplot(cm_df, pln.aes(x='Predicted', y='Actual', fill='Percentage'))
         + pln.geom_tile(color='white', size=1)
-        + pln.geom_text(pln.aes(label='count_label'), size=14, color='white')
-        + pln.geom_text(pln.aes(label='Pct'), size=9, color='white', nudge_y=-0.2)
+        + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=14)
+        + pln.geom_text(pln.aes(label='Pct', color='text_color'), size=9, nudge_y=-0.2)
+        + pln.scale_color_identity()
         + pln.scale_fill_cmap(cmap, limits=(0, 100))
         + pln.scale_x_discrete(limits=['toxic', 'nontoxic'])
         + pln.scale_y_discrete(limits=['nontoxic', 'toxic'])

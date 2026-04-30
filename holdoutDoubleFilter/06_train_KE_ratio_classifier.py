@@ -169,6 +169,8 @@ def train_and_evaluate(split_name, train_path, test_nat_path, test_bc_path):
             {"Actual": "toxic",    "Predicted": "toxic",    "Count": int(cm[1,1]),
              "Percentage": 100*cm[1,1]/row1, "Pct": f"({100*cm[1,1]/row1:.1f}%)"},
         ]
+        for r in cm_data:
+            r["text_color"] = "white" if r["Percentage"] > 50 else "black"
         cm_df = pl.DataFrame(cm_data).with_columns(
             pl.col("Count").cast(pl.Utf8).alias("count_label")
         )
@@ -176,8 +178,9 @@ def train_and_evaluate(split_name, train_path, test_nat_path, test_bc_path):
         (
             pln.ggplot(cm_df, pln.aes(x="Predicted", y="Actual", fill="Percentage"))
             + pln.geom_tile(color="white", size=1)
-            + pln.geom_text(pln.aes(label="count_label"), size=14, color="white")
-            + pln.geom_text(pln.aes(label="Pct"), size=9, color="white", nudge_y=-0.2)
+            + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=14)
+            + pln.geom_text(pln.aes(label="Pct", color="text_color"), size=9, nudge_y=-0.2)
+            + pln.scale_color_identity()
             + pln.scale_fill_cmap(cmap, limits=(0, 100))
             + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
             + pln.scale_y_discrete(limits=["nontoxic", "toxic"])

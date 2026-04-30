@@ -16,10 +16,10 @@ Usage:
 """
 #%%
 # ==================== CONFIGURATION ====================
-EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_no_mpnn.csv"
+EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_all_results_esmc_embeddings.csv"
 RESULTS_CSV    = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"  # source of leah_12k_twist_dna_detected
 MODELS_DIR     = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
-OUTPUT_DIR     = "outputs_leah_inference_no_mpnn"
+OUTPUT_DIR     = "outputs_leah_inference_all"
 ID_COL         = "global_id"
 LABEL_COL      = "leah_12k_detected"   # set to "" to skip metric computation
 # Maps raw label values → 1 (toxic) / 0 (nontoxic).
@@ -149,12 +149,14 @@ for model_name, (pca, clf) in models.items():
         cmap = MODEL_COLORS[model_name]
         row_sums  = cm.sum(axis=1, keepdims=True)
         cm_pct    = cm / row_sums * 100
+        pcts = [float(cm_pct[0,0]), float(cm_pct[0,1]),
+                float(cm_pct[1,0]), float(cm_pct[1,1])]
         cm_plot_df = pl.DataFrame({
             "actual":     ["recovered", "recovered",     "not recovered", "not recovered"],
             "predicted":  ["nontoxic",  "toxic",         "nontoxic",      "toxic"],
             "count":      [int(cm[0,0]), int(cm[0,1]), int(cm[1,0]), int(cm[1,1])],
-            "percentage": [float(cm_pct[0,0]), float(cm_pct[0,1]),
-                           float(cm_pct[1,0]), float(cm_pct[1,1])],
+            "percentage": pcts,
+            "text_color": ["white" if p > 50 else "black" for p in pcts],
         }).with_columns([
             pl.col("count").cast(pl.Utf8).alias("count_label"),
             pl.concat_str([pl.lit("("),
@@ -166,8 +168,9 @@ for model_name, (pca, clf) in models.items():
         (
             pln.ggplot(cm_plot_df, pln.aes(x="predicted", y="actual", fill="percentage"))
             + pln.geom_tile(color="white", size=1.5)
-            + pln.geom_text(pln.aes(label="count_label"), size=20, color="white")
-            + pln.geom_text(pln.aes(label="pct_label"), size=12, color="white", nudge_y=-0.15)
+            + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=20)
+            + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=12, nudge_y=-0.15)
+            + pln.scale_color_identity()
             + pln.scale_fill_cmap(cmap, limits=(0, 100))
             + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
             + pln.scale_y_discrete(limits=["recovered", "not recovered"])

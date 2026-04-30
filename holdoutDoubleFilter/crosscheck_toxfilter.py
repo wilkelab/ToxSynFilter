@@ -69,11 +69,13 @@ def make_cm_plot(cm, title, model_name):
     cmap = MODEL_COLORS[model_name]
     row_sums = cm.sum(axis=1, keepdims=True)
     cm_pct = cm / row_sums * 100
+    pcts = [float(cm_pct[0,0]), float(cm_pct[0,1]), float(cm_pct[1,0]), float(cm_pct[1,1])]
     cm_df = pl.DataFrame({
         'actual':     [CLASS_LABELS[i] for i in [0, 0, 1, 1]],
         'predicted':  [CLASS_LABELS[j] for j in [0, 1, 0, 1]],
         'count':      [int(cm[0,0]), int(cm[0,1]), int(cm[1,0]), int(cm[1,1])],
-        'percentage': [float(cm_pct[0,0]), float(cm_pct[0,1]), float(cm_pct[1,0]), float(cm_pct[1,1])],
+        'percentage': pcts,
+        'text_color': ['white' if p > 50 else 'black' for p in pcts],
     }).with_columns([
         pl.col('count').cast(pl.Utf8).alias('count_label'),
         pl.concat_str([pl.lit('('), pl.col('percentage').round(1).cast(pl.Utf8), pl.lit('%)')]).alias('pct_label'),
@@ -81,8 +83,9 @@ def make_cm_plot(cm, title, model_name):
     return (
         pln.ggplot(cm_df, pln.aes(x='predicted', y='actual', fill='percentage'))
         + pln.geom_tile(color='white', size=1.5)
-        + pln.geom_text(pln.aes(label='count_label'), size=20, color='white')
-        + pln.geom_text(pln.aes(label='pct_label'), size=12, color='white', nudge_y=-0.15)
+        + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=20)
+        + pln.geom_text(pln.aes(label='pct_label', color='text_color'), size=12, nudge_y=-0.15)
+        + pln.scale_color_identity()
         + pln.scale_fill_cmap(cmap, limits=(0, 100))
         + pln.scale_x_discrete(limits=['toxic', 'nontoxic'])
         + pln.scale_y_discrete(limits=['nontoxic', 'toxic'])

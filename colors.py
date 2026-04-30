@@ -9,8 +9,8 @@ GENERATED = '#F8766D'   # salmon  (BindCraft / synthetic)
 NATURAL   = '#00BFC4'   # teal    (metagenomic / natural)
 
 # Confusion-matrix colormaps
-TOX_CM_CMAP = 'viridis'
-META_CM_CMAP = 'inferno'
+TOX_CM_CMAP = 'YlOrRd'
+META_CM_CMAP = 'YlGnBu'
 
 #Confusuion matrix colors for naturalness filter
 NATURALNESS_CM_LOW  = "#ffffff"  # white

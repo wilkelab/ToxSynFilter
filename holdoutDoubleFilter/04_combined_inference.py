@@ -30,7 +30,7 @@ OUTPUT_DIR_THRESH = "outputs_combined_inference_30pct_thresh0.25"
 ROUND1_DATA_CSV   = "/stor/home/dhc837/ToxicityFilter/data/Round1AcrToxData.csv"
 N_PCA             = 20
 N_EMBED_DIMS      = 960
-NAT_THRESHOLD     = 0.25   # ratio threshold for natfilter (see above)
+NAT_THRESHOLD     = 0.15   # ratio threshold for natfilter (see above)
 # =======================================================
 
 import os
