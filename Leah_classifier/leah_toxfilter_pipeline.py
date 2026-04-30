@@ -193,12 +193,12 @@ def make_classifiers(scale_pos_weight):
             {"C": [0.1, 1, 10, 100], "gamma": ["scale", "auto", 0.01, 0.1]},
         ),
         "Random Forest": (
-            RandomForestClassifier(random_state=SEED, n_jobs=60, class_weight="balanced"),
+            RandomForestClassifier(random_state=SEED, n_jobs=1, class_weight="balanced"),
             {"n_estimators": [50, 100, 200], "max_depth": [None, 10, 20],
              "min_samples_split": [2, 5]},
         ),
         "Extra Trees": (
-            ExtraTreesClassifier(random_state=SEED, n_jobs=60, class_weight="balanced"),
+            ExtraTreesClassifier(random_state=SEED, n_jobs=1, class_weight="balanced"),
             {"n_estimators": [50, 100, 200], "max_depth": [None, 10, 20],
              "min_samples_split": [2, 5]},
         ),
@@ -231,7 +231,7 @@ def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
         print(f"  Grid size: {n_combos} combinations × {N_CV_FOLDS} folds")
 
         gs = GridSearchCV(base_clf, param_grid, cv=cv_strategy, scoring=scoring,
-                          refit=True, n_jobs=60, return_train_score=True)
+                          refit=True, n_jobs=20, return_train_score=True)
         gs.fit(X_train, y_train)
         best_models[name] = gs.best_estimator_
 
@@ -245,7 +245,7 @@ def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
                 "accuracy":  make_scorer(accuracy_score),
                 "mcc":       make_scorer(matthews_corrcoef),
             },
-            return_train_score=False, n_jobs=60,
+            return_train_score=False, n_jobs=20,
         )
         row = {
             "Model":               name,

@@ -29,7 +29,7 @@ Usage (run from repo root):
 
 # ==================== CONFIGURATION ====================
 PREDICTIONS_CSV = "holdoutDoubleFilter/outputs_combined_inference_30pct_thresh0.25/test_combined_all_predictions.csv"
-OUTPUT_DIR      = "PropertyAnalysis/outputs_physicochemical"
+OUTPUT_DIR      = "PropertyAnalysis/outputs_physicochemical_test"
 TOP_N_METRICS   = 20   # top metrics to plot per comparison
 RANDOM_SEED     = 42
 # =======================================================
@@ -97,18 +97,29 @@ def _clean(seq: str) -> str:
 # ---------------------------------------------------------------------------
 
 def _gravy(seq):
-    return ProteinAnalysis(_clean(seq)).gravy()
+    cleaned = _clean(seq)
+    if not cleaned:
+        return 0.0
+    return ProteinAnalysis(cleaned).gravy()
 
 def _entropy(seq):
-    freqs = ProteinAnalysis(_clean(seq)).amino_acids_percent
+    cleaned = _clean(seq)
+    if not cleaned:
+        return 0.0
+    freqs = ProteinAnalysis(cleaned).amino_acids_percent
     return sum(-(p/100) * math.log2(p/100) for p in freqs.values() if p > 0)
 
 def _charge(seq):
-    return ProteinAnalysis(_clean(seq)).charge_at_pH(7.0)
+    cleaned = _clean(seq)
+    if not cleaned:
+        return 0.0
+    return ProteinAnalysis(cleaned).charge_at_pH(7.0)
 
 def _window_metric(seq, fn, window):
     seq = _clean(seq)
     n = len(seq)
+    if n == 0:
+        return 0.0
     if n <= window:
         return fn(seq)
     return max(fn(seq[i:i+window]) for i in range(n - window + 1))
@@ -116,6 +127,8 @@ def _window_metric(seq, fn, window):
 def _window_metric_min(seq, fn, window):
     seq = _clean(seq)
     n = len(seq)
+    if n == 0:
+        return 0.0
     if n <= window:
         return fn(seq)
     return min(fn(seq[i:i+window]) for i in range(n - window + 1))
@@ -162,19 +175,34 @@ def _longest_dup(seq):
 # ---------------------------------------------------------------------------
 
 def _isoelectric_point(seq):
-    return ProteinAnalysis(_clean(seq)).isoelectric_point()
+    cleaned = _clean(seq)
+    if not cleaned:
+        return 0.0
+    return ProteinAnalysis(cleaned).isoelectric_point()
 
 def _molecular_weight(seq):
-    return ProteinAnalysis(_clean(seq)).molecular_weight()
+    cleaned = _clean(seq)
+    if not cleaned:
+        return 0.0
+    return ProteinAnalysis(cleaned).molecular_weight()
 
 def _aromaticity(seq):
-    return ProteinAnalysis(_clean(seq)).aromaticity()
+    cleaned = _clean(seq)
+    if not cleaned:
+        return 0.0
+    return ProteinAnalysis(cleaned).aromaticity()
 
 def _instability_index(seq):
-    return ProteinAnalysis(_clean(seq)).instability_index()
+    cleaned = _clean(seq)
+    if not cleaned:
+        return 0.0
+    return ProteinAnalysis(cleaned).instability_index()
 
 def _secondary_structure(seq):
-    return ProteinAnalysis(_clean(seq)).secondary_structure_fraction()  # (helix, turn, sheet)
+    cleaned = _clean(seq)
+    if not cleaned:
+        return (0.0, 0.0, 0.0)
+    return ProteinAnalysis(cleaned).secondary_structure_fraction()  # (helix, turn, sheet)
 
 def _aliphatic_index(seq):
     """(A + 2.9*V + 3.9*(I+L)) / length (per-residue, ×100 by convention)."""
@@ -207,6 +235,32 @@ def _hydrophobic_moment(seq, window=11, angle_deg=100.0):
 
 def _max_gravy_window9(seq):
     return _window_metric(seq, lambda s: ProteinAnalysis(s).gravy() if s else 0.0, 9)
+
+
+def _num_e_repeats(seq):
+    count = cur = 0
+    for aa in seq:
+        if aa == "E":
+            cur += 1
+            if cur >= 2:
+                count += 1
+        else:
+            cur = 0
+    return count
+
+
+def _aa_ratios_dict(seq):
+    """All 20 standard amino acid ratios as 0-1 fractions.
+
+    Biopython's amino_acids_percent returns values on a 0-100 scale despite the
+    name; divide by 100 to keep parity with the manual count/length ratios used
+    elsewhere in this module.
+    """
+    cleaned = _clean(seq)
+    if not cleaned:
+        return {f'ratio_{aa}': 0.0 for aa in "ACDEFGHIKLMNPQRSTVWY"}
+    aa_pct = ProteinAnalysis(cleaned).amino_acids_percent
+    return {f'ratio_{aa}': aa_pct.get(aa, 0.0) / 100.0 for aa in "ACDEFGHIKLMNPQRSTVWY"}
 
 
 # ---------------------------------------------------------------------------
@@ -250,10 +304,10 @@ def compute_metrics(df: pd.DataFrame, seq_col: str = "sequence") -> pd.DataFrame
 
     print("  Amino acid composition ratios...")
     df["net_charge_per_res"]   = df["seq_charge"] / df["seq_length"]
-    df["ratio_K"]              = seqs.apply(lambda s: _ratio(s, ["K"]))
-    df["ratio_R"]              = seqs.apply(lambda s: _ratio(s, ["R"]))
-    df["ratio_E"]              = seqs.apply(lambda s: _ratio(s, ["E"]))
-    df["ratio_D"]              = seqs.apply(lambda s: _ratio(s, ["D"]))
+
+    aa_ratios = pd.DataFrame(seqs.apply(_aa_ratios_dict).tolist(), index=df.index)
+    df = pd.concat([df, aa_ratios], axis=1)
+
     df["ratio_KE"]             = seqs.apply(lambda s: _ratio(s, ["K", "E"]))
     df["ratio_positive"]       = seqs.apply(lambda s: _ratio(s, ["K", "R"]))
     df["ratio_negative"]       = seqs.apply(lambda s: _ratio(s, ["D", "E"]))
@@ -270,6 +324,7 @@ def compute_metrics(df: pd.DataFrame, seq_col: str = "sequence") -> pd.DataFrame
     df["longest_stretch_of_E"] = seqs.apply(lambda s: _longest_stretch(s, "E"))
     df["longest_stretch_of_A"] = seqs.apply(lambda s: _longest_stretch(s, "A"))
     df["longest_stretch_of_R"] = seqs.apply(lambda s: _longest_stretch(s, "R"))
+    df["num_E_repeats_aa"]     = seqs.apply(_num_e_repeats)
 
     print("  Longest duplicated substring (slow — ~1-3 min)...")
     dup = seqs.apply(lambda s: pd.Series(_longest_dup(s),
@@ -445,12 +500,16 @@ metric_cols = [
     'max_charge_len_20', 'min_charge_len_20',
     'max_gravy_len_20', 'min_gravy_len_20', 'max_gravy_window_9',
     'net_charge_per_res',
-    'ratio_K', 'ratio_R', 'ratio_E', 'ratio_D', 'ratio_KE',
-    'ratio_positive', 'ratio_negative', 'ratio_charged',
+    'ratio_A', 'ratio_C', 'ratio_D', 'ratio_E', 'ratio_F',
+    'ratio_G', 'ratio_H', 'ratio_I', 'ratio_K', 'ratio_L',
+    'ratio_M', 'ratio_N', 'ratio_P', 'ratio_Q', 'ratio_R',
+    'ratio_S', 'ratio_T', 'ratio_V', 'ratio_W', 'ratio_Y',
+    'ratio_KE', 'ratio_positive', 'ratio_negative', 'ratio_charged',
     'ratio_aromatic', 'ratio_aliphatic_aa', 'ratio_polar',
     'ratio_pro', 'ratio_gly', 'ratio_hydrophobic',
     'longest_stretch_of_K', 'longest_stretch_of_E',
     'longest_stretch_of_A', 'longest_stretch_of_R',
+    'num_E_repeats_aa',
     'longest_dup_substr_len', 'longest_dup_occurrences', 'total_duplicated_residues',
 ]
 

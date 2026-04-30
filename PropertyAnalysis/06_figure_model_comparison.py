@@ -16,16 +16,16 @@ To update after new data: re-run the full pipeline and update the two paths belo
 
 # ==================== PATHS (update these when re-running) ====================
 # ── test-set only (smaller n) ──────────────────────────────────────────────
-# STATS_BC   = "PropertyAnalysis/outputs_physicochemical/stats_tox_bcmodel_bindcraft.csv"
-# STATS_META = "PropertyAnalysis/outputs_physicochemical/stats_tox_natmodel_metagenomic.csv"
-# OUTPUT_PNG = "PropertyAnalysis/outputs_physicochemical/figure_model_comparison.png"
-# OUTPUT_PDF = "PropertyAnalysis/outputs_physicochemical/figure_model_comparison.pdf"
+# STATS_BC   = "PropertyAnalysis/outputs_physicochemical_test/stats_tox_bcmodel_bindcraft.csv"
+# STATS_META = "PropertyAnalysis/outputs_physicochemical_test/stats_tox_natmodel_metagenomic.csv"
+# OUTPUT_PNG = "PropertyAnalysis/outputs_physicochemical_test/figure_model_comparison.png"
+# OUTPUT_PDF = "PropertyAnalysis/outputs_physicochemical_test/figure_model_comparison.pdf"
 
 # ── full libraries: train + test (recommended) ─────────────────────────────
-STATS_BC   = "PropertyAnalysis/outputs_physicochemical/stats_bcmodel_all_bc.csv"
-STATS_META = "PropertyAnalysis/outputs_physicochemical/stats_natmodel_all_meta.csv"
-OUTPUT_PNG = "PropertyAnalysis/outputs_physicochemical/figure_model_comparison_full.png"
-OUTPUT_PDF = "PropertyAnalysis/outputs_physicochemical/figure_model_comparison_full.pdf"
+STATS_BC   = 'PropertyAnalysis/outputs_physicochemical_groundTruth/stats_bcmodel_all_bc.csv'
+STATS_META = 'PropertyAnalysis/outputs_physicochemical_groundTruth/stats_natmodel_all_meta.csv'
+OUTPUT_PNG = 'PropertyAnalysis/outputs_physicochemical_groundTruth/figure_model_comparison_full.png'
+OUTPUT_PDF = 'PropertyAnalysis/outputs_physicochemical_groundTruth/figure_model_comparison_full.pdf'
 FDR_THRESHOLD  = 0.05
 TOP_N_PER_MODEL = 5     # always show top-N strongest metrics per model
 MIN_D_SIG       = 0.35  # additionally show if |d| >= this AND FDR < threshold

@@ -77,7 +77,7 @@ def train_and_evaluate(split_name, train_path, test_nat_path, test_bc_path):
         cv=cv,
         scoring=mcc_scorer,
         refit=True,
-        n_jobs=N_CV_FOLDS,
+        n_jobs=1,
     )
     gs.fit(X_train, y_train)
     clf = gs.best_estimator_
@@ -118,7 +118,7 @@ def train_and_evaluate(split_name, train_path, test_nat_path, test_bc_path):
             "accuracy":  make_scorer(accuracy_score),
             "mcc":       make_scorer(matthews_corrcoef),
         },
-        n_jobs=N_CV_FOLDS,
+        n_jobs=1,
     )
     print(f"\n  CV Precision: {extra_cv['test_precision'].mean():.3f} ± {extra_cv['test_precision'].std():.3f}")
     print(f"  CV Recall:    {extra_cv['test_recall'].mean():.3f} ± {extra_cv['test_recall'].std():.3f}")

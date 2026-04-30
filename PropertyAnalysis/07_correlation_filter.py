@@ -41,7 +41,7 @@ from scipy.spatial.distance import squareform
 
 _repo_root = Path(__file__).resolve().parents[1]
 
-# All candidate metrics (same order as 05/05b)
+# All candidate metrics (same order as 05/05b METRIC_COLS)
 ALL_METRICS = [
     "seq_length", "gravy_score", "aa_sequence_entropy", "num_cysteines",
     "seq_charge", "isoelectric_point", "molecular_weight", "aromaticity",
@@ -50,12 +50,16 @@ ALL_METRICS = [
     "max_charge_len_20", "min_charge_len_20",
     "max_gravy_len_20", "min_gravy_len_20", "max_gravy_window_9",
     "net_charge_per_res",
-    "ratio_K", "ratio_R", "ratio_E", "ratio_D", "ratio_KE",
-    "ratio_positive", "ratio_negative", "ratio_charged",
+    "ratio_A", "ratio_C", "ratio_D", "ratio_E", "ratio_F",
+    "ratio_G", "ratio_H", "ratio_I", "ratio_K", "ratio_L",
+    "ratio_M", "ratio_N", "ratio_P", "ratio_Q", "ratio_R",
+    "ratio_S", "ratio_T", "ratio_V", "ratio_W", "ratio_Y",
+    "ratio_KE", "ratio_positive", "ratio_negative", "ratio_charged",
     "ratio_aromatic", "ratio_aliphatic_aa", "ratio_polar",
     "ratio_pro", "ratio_gly", "ratio_hydrophobic",
     "longest_stretch_of_K", "longest_stretch_of_E",
     "longest_stretch_of_A", "longest_stretch_of_R",
+    "num_E_repeats_aa",
     "longest_dup_substr_len", "longest_dup_occurrences", "total_duplicated_residues",
 ]
 
@@ -81,10 +85,28 @@ DISPLAY = {
     "min_gravy_len_20":      "Min GRAVY (w=20)",
     "max_gravy_window_9":    "Max GRAVY (w=9)",
     "net_charge_per_res":    "Net charge/residue",
-    "ratio_K":               "Lys (K) fraction",
-    "ratio_R":               "Arg (R) fraction",
-    "ratio_E":               "Glu (E) fraction",
+    # Individual AA ratios (all 20)
+    "ratio_A":               "Ala (A) fraction",
+    "ratio_C":               "Cys (C) fraction",
     "ratio_D":               "Asp (D) fraction",
+    "ratio_E":               "Glu (E) fraction",
+    "ratio_F":               "Phe (F) fraction",
+    "ratio_G":               "Gly (G) fraction",
+    "ratio_H":               "His (H) fraction",
+    "ratio_I":               "Ile (I) fraction",
+    "ratio_K":               "Lys (K) fraction",
+    "ratio_L":               "Leu (L) fraction",
+    "ratio_M":               "Met (M) fraction",
+    "ratio_N":               "Asn (N) fraction",
+    "ratio_P":               "Pro (P) fraction",
+    "ratio_Q":               "Gln (Q) fraction",
+    "ratio_R":               "Arg (R) fraction",
+    "ratio_S":               "Ser (S) fraction",
+    "ratio_T":               "Thr (T) fraction",
+    "ratio_V":               "Val (V) fraction",
+    "ratio_W":               "Trp (W) fraction",
+    "ratio_Y":               "Tyr (Y) fraction",
+    # Grouped ratios
     "ratio_KE":              "K+E fraction",
     "ratio_positive":        "Positive (K+R)",
     "ratio_negative":        "Negative (D+E)",
@@ -99,6 +121,7 @@ DISPLAY = {
     "longest_stretch_of_E":  "Max E run",
     "longest_stretch_of_A":  "Max A run",
     "longest_stretch_of_R":  "Max R run",
+    "num_E_repeats_aa":      "E repeat count",
     "longest_dup_substr_len":     "Longest dup substr",
     "longest_dup_occurrences":    "Dup occurrences",
     "total_duplicated_residues":  "Total dup residues",
@@ -109,11 +132,19 @@ CATEGORY = {
     # Charged composition
     "ratio_K": "Charged composition",   "ratio_R": "Charged composition",
     "ratio_E": "Charged composition",   "ratio_D": "Charged composition",
+    "ratio_H": "Charged composition",
     "ratio_KE": "Charged composition",  "ratio_positive": "Charged composition",
     "ratio_negative": "Charged composition", "ratio_charged": "Charged composition",
     "net_charge_per_res": "Charged composition",
     "min_charge_len_20": "Charged composition",
     # Structural AAs & hydrophobicity
+    "ratio_A": "Structural AAs",        "ratio_C": "Structural AAs",
+    "ratio_F": "Structural AAs",        "ratio_G": "Structural AAs",
+    "ratio_I": "Structural AAs",        "ratio_L": "Structural AAs",
+    "ratio_M": "Structural AAs",        "ratio_N": "Structural AAs",
+    "ratio_Q": "Structural AAs",        "ratio_S": "Structural AAs",
+    "ratio_T": "Structural AAs",        "ratio_V": "Structural AAs",
+    "ratio_W": "Structural AAs",        "ratio_Y": "Structural AAs",
     "ratio_pro": "Structural AAs",      "ratio_gly": "Structural AAs",
     "ratio_aliphatic_aa": "Structural AAs", "ratio_hydrophobic": "Structural AAs",
     "hydrophobic_moment": "Structural AAs", "ratio_aromatic": "Structural AAs",
@@ -131,6 +162,7 @@ CATEGORY = {
     # Repeat / stretch patterns
     "longest_stretch_of_K": "Repeats", "longest_stretch_of_E": "Repeats",
     "longest_stretch_of_A": "Repeats", "longest_stretch_of_R": "Repeats",
+    "num_E_repeats_aa": "Repeats",
     "longest_dup_substr_len": "Repeats", "total_duplicated_residues": "Repeats",
 }
 DEFAULT_CAT = "Bulk properties"   # fallback — should not be needed

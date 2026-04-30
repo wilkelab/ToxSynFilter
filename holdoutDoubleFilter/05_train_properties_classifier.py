@@ -30,6 +30,7 @@ import os
 import pickle
 import random
 import sys
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -54,19 +55,77 @@ np.random.seed(SEED)
 random.seed(SEED)
 
 FEATURE_COLS = [
-    'gravy_score', 'aa_sequence_entropy', 'num_cysteines', 'seq_charge',
-    'max_charge_len_20', 'min_charge_len_20', 'max_gravy_len_20', 'min_gravy_len_20',
-    'longest_stretch_of_K', 'longest_stretch_of_E', 'longest_stretch_of_A',
-    'ratio_K', 'ratio_E', 'ratio_KE',
+    'seq_length', 'gravy_score', 'aa_sequence_entropy', 'num_cysteines',
+    'seq_charge', 'isoelectric_point', 'molecular_weight', 'aromaticity',
+    'instability_index', 'helix_fraction', 'turn_fraction', 'sheet_fraction',
+    'aliphatic_index', 'hydrophobic_moment',
+    'max_charge_len_20', 'min_charge_len_20',
+    'max_gravy_len_20', 'min_gravy_len_20', 'max_gravy_window_9',
+    'net_charge_per_res',
+    'ratio_A', 'ratio_C', 'ratio_D', 'ratio_E', 'ratio_F',
+    'ratio_G', 'ratio_H', 'ratio_I', 'ratio_K', 'ratio_L',
+    'ratio_M', 'ratio_N', 'ratio_P', 'ratio_Q', 'ratio_R',
+    'ratio_S', 'ratio_T', 'ratio_V', 'ratio_W', 'ratio_Y',
+    'ratio_KE', 'ratio_positive', 'ratio_negative', 'ratio_charged',
+    'ratio_aromatic', 'ratio_aliphatic_aa', 'ratio_polar',
+    'ratio_pro', 'ratio_gly', 'ratio_hydrophobic',
+    'longest_stretch_of_K', 'longest_stretch_of_E',
+    'longest_stretch_of_A', 'longest_stretch_of_R',
     'num_E_repeats_aa',
     'longest_dup_substr_len', 'longest_dup_occurrences', 'total_duplicated_residues',
 ]
 
 _STANDARD_AA = set("ACDEFGHIKLMNPQRSTVWY")
 
+# Eisenberg normalized consensus hydrophobicity scale (Eisenberg 1984)
+_EISENBERG = {
+    'A':  0.25, 'R': -1.76, 'N': -0.64, 'D': -0.72, 'C':  0.04,
+    'Q': -0.69, 'E': -0.62, 'G':  0.16, 'H': -0.40, 'I':  0.73,
+    'L':  0.53, 'K': -1.10, 'M':  0.26, 'F':  0.61, 'P': -0.07,
+    'S': -0.26, 'T': -0.18, 'W':  0.37, 'Y':  0.02, 'V':  0.54,
+}
+
 
 def _clean(seq):
-    return "".join(aa for aa in seq if aa in _STANDARD_AA)
+    return "".join(aa for aa in seq.upper() if aa in _STANDARD_AA)
+
+
+def _aliphatic_index(seq):
+    """(A + 2.9*V + 3.9*(I+L)) / length × 100. Operates on a cleaned sequence."""
+    n = len(seq)
+    if n == 0:
+        return 0.0
+    c = Counter(seq)
+    return (c['A'] + 2.9 * c['V'] + 3.9 * (c['I'] + c['L'])) / n * 100
+
+
+def _hydrophobic_moment(seq, window=11, angle_deg=100.0):
+    """Max hydrophobic moment (Eisenberg 1984) over a sliding alpha-helix window."""
+    n = len(seq)
+    if n == 0:
+        return 0.0
+    window = min(window, n)
+    delta = math.radians(angle_deg)
+    max_hm = 0.0
+    for start in range(n - window + 1):
+        win = seq[start:start + window]
+        sin_sum = sum(_EISENBERG.get(aa, 0.0) * math.sin(j * delta)
+                      for j, aa in enumerate(win))
+        cos_sum = sum(_EISENBERG.get(aa, 0.0) * math.cos(j * delta)
+                      for j, aa in enumerate(win))
+        hm = math.sqrt(sin_sum ** 2 + cos_sum ** 2) / window
+        if hm > max_hm:
+            max_hm = hm
+    return max_hm
+
+
+def _max_gravy_window9(seq):
+    n = len(seq)
+    if n == 0:
+        return 0.0
+    if n <= 9:
+        return ProteinAnalysis(seq).gravy()
+    return max(ProteinAnalysis(seq[i:i+9]).gravy() for i in range(n - 9 + 1))
 
 
 def _longest_stretch(seq, char):
@@ -118,42 +177,79 @@ def _num_e_repeats(seq):
 
 def compute_features(seq):
     cleaned = _clean(seq)
+    n = len(cleaned)
+
+    if n == 0:
+        return {col: 0.0 for col in FEATURE_COLS}
+
     pa = ProteinAnalysis(cleaned)
-    aa_pct = pa.amino_acids_percent
+    aa_pct = pa.amino_acids_percent  # Biopython returns percentages (0-100)
+    aa_frac = {aa: p / 100.0 for aa, p in aa_pct.items()}
 
     gravy = pa.gravy()
-    entropy = sum(-p * math.log2(p) for p in aa_pct.values() if p > 0)
+    entropy = sum(-p * math.log2(p) for p in aa_frac.values() if p > 0)
     charge = pa.charge_at_pH(7.0)
+    isoelectric = pa.isoelectric_point()
+    mw = pa.molecular_weight()
+    aromaticity = pa.aromaticity()
+    instability = pa.instability_index()
+    helix, turn, sheet = pa.secondary_structure_fraction()
 
-    if len(cleaned) < 20:
+    if n < 20:
         windows = [cleaned]
     else:
-        windows = [cleaned[i:i+20] for i in range(len(cleaned) - 19)]
+        windows = [cleaned[i:i+20] for i in range(n - 19)]
     charges = [ProteinAnalysis(w).charge_at_pH(7.0) for w in windows]
     gravies = [ProteinAnalysis(w).gravy() for w in windows]
 
     dup_len, dup_occ = _longest_dup_substr(seq)
 
-    return {
+    feats = {
+        'seq_length':           n,
         'gravy_score':          gravy,
         'aa_sequence_entropy':  entropy,
-        'num_cysteines':        seq.count("C"),
+        'num_cysteines':        cleaned.count("C"),
         'seq_charge':           charge,
+        'isoelectric_point':    isoelectric,
+        'molecular_weight':     mw,
+        'aromaticity':          aromaticity,
+        'instability_index':    instability,
+        'helix_fraction':       helix,
+        'turn_fraction':        turn,
+        'sheet_fraction':       sheet,
+        'aliphatic_index':      _aliphatic_index(cleaned),
+        'hydrophobic_moment':   _hydrophobic_moment(cleaned),
         'max_charge_len_20':    max(charges),
         'min_charge_len_20':    min(charges),
         'max_gravy_len_20':     max(gravies),
         'min_gravy_len_20':     min(gravies),
+        'max_gravy_window_9':   _max_gravy_window9(cleaned),
+        'net_charge_per_res':   charge / n,
         'longest_stretch_of_K': _longest_stretch(seq, "K"),
         'longest_stretch_of_E': _longest_stretch(seq, "E"),
         'longest_stretch_of_A': _longest_stretch(seq, "A"),
-        'ratio_K':              seq.upper().count("K") / len(seq) if seq else 0.0,
-        'ratio_E':              seq.upper().count("E") / len(seq) if seq else 0.0,
-        'ratio_KE':             (seq.upper().count("K") + seq.upper().count("E")) / len(seq) if seq else 0.0,
+        'longest_stretch_of_R': _longest_stretch(seq, "R"),
         'num_E_repeats_aa':     _num_e_repeats(seq),
         'longest_dup_substr_len':    dup_len,
         'longest_dup_occurrences':   dup_occ,
         'total_duplicated_residues': dup_len * dup_occ,
     }
+
+    for aa in "ACDEFGHIKLMNPQRSTVWY":
+        feats[f'ratio_{aa}'] = aa_frac.get(aa, 0.0)
+
+    feats['ratio_KE']           = aa_frac.get('K', 0.0) + aa_frac.get('E', 0.0)
+    feats['ratio_positive']     = aa_frac.get('K', 0.0) + aa_frac.get('R', 0.0)
+    feats['ratio_negative']     = aa_frac.get('D', 0.0) + aa_frac.get('E', 0.0)
+    feats['ratio_charged']      = sum(aa_frac.get(a, 0.0) for a in "KRDE")
+    feats['ratio_aromatic']     = sum(aa_frac.get(a, 0.0) for a in "FWY")
+    feats['ratio_aliphatic_aa'] = sum(aa_frac.get(a, 0.0) for a in "ILV")
+    feats['ratio_polar']        = sum(aa_frac.get(a, 0.0) for a in "STNQ")
+    feats['ratio_pro']          = aa_frac.get('P', 0.0)
+    feats['ratio_gly']          = aa_frac.get('G', 0.0)
+    feats['ratio_hydrophobic']  = sum(aa_frac.get(a, 0.0) for a in "AVILMFWP")
+
+    return feats
 
 
 def compute_and_load(path, split_tag):
@@ -182,7 +278,7 @@ def run_lassocv(X_scaled, y_train, split_name):
         scoring=make_scorer(matthews_corrcoef),
         max_iter=5000,
         random_state=SEED,
-        n_jobs=60,
+        n_jobs=1,
         refit=True,
         use_legacy_attributes=False,  # adopt new sklearn 1.10 attribute shapes now
     )
@@ -209,7 +305,7 @@ def run_lassocv(X_scaled, y_train, split_name):
             'accuracy':  make_scorer(accuracy_score),
             'mcc':       make_scorer(matthews_corrcoef),
         },
-        n_jobs=60,
+        n_jobs=1,
     )
     print(f"\n  CV Precision: {extra_cv['test_precision'].mean():.3f} ± {extra_cv['test_precision'].std():.3f}")
     print(f"  CV Recall:    {extra_cv['test_recall'].mean():.3f} ± {extra_cv['test_recall'].std():.3f}")

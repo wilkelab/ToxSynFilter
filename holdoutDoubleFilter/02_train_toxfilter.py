@@ -64,7 +64,7 @@ os.makedirs(MODELS_DIR, exist_ok=True)
 np.random.seed(SEED)
 random.seed(SEED)
 
-device = 'cuda' if __import__('torch').cuda.is_available() else 'cpu'
+device = 'cuda:0' if __import__('torch').cuda.is_available() else 'cpu'
 print(f"Device: {device}")
 
 feature_cols = [f'column_{i}' for i in range(N_EMBED_DIMS)]
@@ -88,12 +88,12 @@ def make_classifiers(scale_pos_weight):
             {'C': [0.1, 1, 10, 100], 'gamma': ['scale', 'auto', 0.01, 0.1]},
         ),
         'Random Forest': (
-            RandomForestClassifier(random_state=SEED, n_jobs=60, class_weight='balanced'),
+            RandomForestClassifier(random_state=SEED, n_jobs=1, class_weight='balanced'),
             {'n_estimators': [50, 100, 200], 'max_depth': [None, 10, 20],
              'min_samples_split': [2, 5]},
         ),
         'Extra Trees': (
-            ExtraTreesClassifier(random_state=SEED, n_jobs=60, class_weight='balanced'),
+            ExtraTreesClassifier(random_state=SEED, n_jobs=1, class_weight='balanced'),
             {'n_estimators': [50, 100, 200], 'max_depth': [None, 10, 20],
              'min_samples_split': [2, 5]},
         ),
