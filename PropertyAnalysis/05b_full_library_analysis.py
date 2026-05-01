@@ -27,7 +27,7 @@ Usage (from repo root):
 # ==================== CONFIGURATION ====================
 SPLITS_DIR  = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_30pct"
 MODELS_DIR  = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
-OUTPUT_DIR  = "PropertyAnalysis/outputs_physicochemical_groundTruth"
+OUTPUT_DIR  = "PropertyAnalysis/outputs_physicochemical_FullLib"
 TOP_N       = 20
 N_PCA       = 20
 N_EMBED     = 960
@@ -137,7 +137,7 @@ for label, df, pred_col, tag in [
              TOP_N, os.path.join(OUTPUT_DIR, f"top_metrics_{tag}.png"))
 
 print(f"\nDone. Now update STATS_BC / STATS_META in 06_figure_model_comparison.py:")
-print(f"  STATS_BC   = 'PropertyAnalysis/outputs_physicochemical_groundTruth/stats_bcmodel_all_bc.csv'")
-print(f"  STATS_META = 'PropertyAnalysis/outputs_physicochemical_groundTruth/stats_natmodel_all_meta.csv'")
-print(f"  OUTPUT_PNG = 'PropertyAnalysis/outputs_physicochemical_groundTruth/figure_model_comparison_full.png'")
-print(f"  OUTPUT_PDF = 'PropertyAnalysis/outputs_physicochemical_groundTruth/figure_model_comparison_full.pdf'")
+print(f"  STATS_BC   = 'PropertyAnalysis/outputs_physicochemical_FullLib/stats_bcmodel_all_bc.csv'")
+print(f"  STATS_META = 'PropertyAnalysis/outputs_physicochemical_FullLib/stats_natmodel_all_meta.csv'")
+print(f"  OUTPUT_PNG = 'PropertyAnalysis/outputs_physicochemical_FullLib/figure_model_comparison_full.png'")
+print(f"  OUTPUT_PDF = 'PropertyAnalysis/outputs_physicochemical_FullLib/figure_model_comparison_full.pdf'")

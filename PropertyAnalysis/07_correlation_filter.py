@@ -15,11 +15,11 @@ Usage (from repo root):
 """
 
 # ==================== CONFIGURATION ====================
-METRICS_BC   = "PropertyAnalysis/outputs_physicochemical/metrics_all_bindcraft.csv"
-METRICS_META = "PropertyAnalysis/outputs_physicochemical/metrics_all_metagenomic.csv"
-STATS_BC     = "PropertyAnalysis/outputs_physicochemical/stats_bcmodel_all_bc.csv"
-STATS_META   = "PropertyAnalysis/outputs_physicochemical/stats_natmodel_all_meta.csv"
-OUTPUT_DIR   = "PropertyAnalysis/outputs_physicochemical"
+METRICS_BC   = "PropertyAnalysis/outputs_physicochemical_groundtruth/metrics_groundtruth_bindcraft.csv"
+METRICS_META = "PropertyAnalysis/outputs_physicochemical_groundtruth/metrics_groundtruth_metagenomic.csv"
+STATS_BC     = "PropertyAnalysis/outputs_physicochemical_groundtruth/stats_groundtruth_all_bc.csv"
+STATS_META   = "PropertyAnalysis/outputs_physicochemical_groundtruth/stats_groundtruth_all_meta.csv"
+OUTPUT_DIR   = "PropertyAnalysis/outputs_physicochemical_groundtruth"
 FIGURE_SCRIPT= "PropertyAnalysis/06_figure_model_comparison.py"
 
 CORR_THRESHOLD = 0.85   # remove a metric if |r| > this with an already-kept metric

@@ -22,10 +22,10 @@ To update after new data: re-run the full pipeline and update the two paths belo
 # OUTPUT_PDF = "PropertyAnalysis/outputs_physicochemical_test/figure_model_comparison.pdf"
 
 # ── full libraries: train + test (recommended) ─────────────────────────────
-STATS_BC   = 'PropertyAnalysis/outputs_physicochemical_groundTruth/stats_bcmodel_all_bc.csv'
-STATS_META = 'PropertyAnalysis/outputs_physicochemical_groundTruth/stats_natmodel_all_meta.csv'
-OUTPUT_PNG = 'PropertyAnalysis/outputs_physicochemical_groundTruth/figure_model_comparison_full.png'
-OUTPUT_PDF = 'PropertyAnalysis/outputs_physicochemical_groundTruth/figure_model_comparison_full.pdf'
+STATS_BC   = 'PropertyAnalysis/outputs_physicochemical_groundtruth/stats_groundtruth_all_bc.csv'
+STATS_META = 'PropertyAnalysis/outputs_physicochemical_groundtruth/stats_groundtruth_all_meta.csv'
+OUTPUT_PNG = 'PropertyAnalysis/outputs_physicochemical_groundtruth/figure_model_comparison_groundtruth.png'
+OUTPUT_PDF = 'PropertyAnalysis/outputs_physicochemical_groundtruth/figure_model_comparison_groundtruth.pdf'
 FDR_THRESHOLD  = 0.05
 TOP_N_PER_MODEL = 5     # always show top-N strongest metrics per model
 MIN_D_SIG       = 0.35  # additionally show if |d| >= this AND FDR < threshold
@@ -36,19 +36,42 @@ MIN_D_SIG       = 0.35  # additionally show if |d| >= this AND FDR < threshold
 # Format: (column_name_in_stats_csv, display_label, category)
 METRICS = [
     # ── Charged composition ───────────────────────────────
-    ("ratio_KE", "K+E fraction", "Charged composition"),
     ("ratio_K", "Lys (K) fraction", "Charged composition"),
     ("ratio_R", "Arg (R) fraction", "Charged composition"),
+    ("ratio_KE", "K+E fraction", "Charged composition"),
     ("ratio_negative", "Negative (D+E)", "Charged composition"),
+    ("min_charge_len_20", "Min charge (w=20)", "Charged composition"),
+    ("net_charge_per_res", "Net charge/residue", "Charged composition"),
+    ("ratio_D", "Asp (D) fraction", "Charged composition"),
+    ("ratio_H", "His (H) fraction", "Charged composition"),
+    ("ratio_positive", "Positive (K+R)", "Charged composition"),
     # ── Structural AAs ────────────────────────────────────
-    ("ratio_pro", "Pro fraction", "Structural AAs"),
-    ("ratio_aliphatic_aa", "Aliphatic (I+L+V)", "Structural AAs"),
+    ("ratio_hydrophobic", "Hydrophobic residues", "Structural AAs"),
+    ("ratio_Q", "Gln (Q) fraction", "Structural AAs"),
     ("hydrophobic_moment", "Hydrophobic moment", "Structural AAs"),
+    ("ratio_A", "Ala (A) fraction", "Structural AAs"),
+    ("ratio_I", "Ile (I) fraction", "Structural AAs"),
+    ("ratio_Y", "Tyr (Y) fraction", "Structural AAs"),
+    ("ratio_M", "Met (M) fraction", "Structural AAs"),
+    ("ratio_T", "Thr (T) fraction", "Structural AAs"),
+    ("ratio_L", "Leu (L) fraction", "Structural AAs"),
+    ("num_cysteines", "Num cysteines", "Structural AAs"),
+    ("ratio_aromatic", "Aromatic (F+W+Y)", "Structural AAs"),
+    ("ratio_polar", "Polar (S+T+N+Q)", "Structural AAs"),
+    ("ratio_aliphatic_aa", "Aliphatic (I+L+V)", "Structural AAs"),
+    # ── Bulk properties ───────────────────────────────────
+    ("ratio_P", "Pro (P) fraction", "Bulk properties"),
+    ("instability_index", "Instability index", "Bulk properties"),
+    ("gravy_score", "GRAVY score", "Bulk properties"),
     # ── Secondary structure ───────────────────────────────
     ("helix_fraction", "α-Helix fraction", "Secondary structure"),
     ("turn_fraction", "Turn fraction", "Secondary structure"),
+    ("sheet_fraction", "β-Sheet fraction", "Secondary structure"),
     # ── Repeats ───────────────────────────────────────────
+    ("longest_stretch_of_R", "Max R run", "Repeats"),
     ("longest_stretch_of_K", "Max K run", "Repeats"),
+    ("longest_stretch_of_A", "Max A run", "Repeats"),
+    ("num_E_repeats_aa", "E repeat count", "Repeats"),
 ]
 
 # ── Colour palette (matches project colors.py) ─────────────────────────────

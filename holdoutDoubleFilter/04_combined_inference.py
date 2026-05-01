@@ -129,6 +129,43 @@ def save_venn_diagram(n_nontox, n_natural, n_both,
     print(f"  Saved: {fname}")
 
 
+def _misclassified_tox_plot(df, tox_label_col, title, fname, out_dir):
+    """Stacked bar: x=predicted tox, fill=actual tox category (or unlabeled)."""
+    n_total = len(df)
+    if n_total == 0:
+        print(f"  Skipped (empty group): {fname}")
+        return
+    df2 = df.with_columns(
+        pl.when(pl.col("label").is_null())
+          .then(pl.lit("unlabeled"))
+          .when(pl.col("label") == 0)
+          .then(pl.lit("nontoxic (actual)"))
+          .otherwise(pl.lit("toxic (actual)"))
+          .alias("actual_tox_label")
+    )
+    counts = (
+        df2.group_by([tox_label_col, "actual_tox_label"])
+           .agg(pl.len().alias("n"))
+           .to_pandas()
+    )
+    actual_order  = ["nontoxic (actual)", "toxic (actual)", "unlabeled"]
+    actual_colors = {
+        "nontoxic (actual)": NONTOXIC,
+        "toxic (actual)":    TOXIC,
+        "unlabeled":         "#BBBBBB",
+    }
+    (
+        pln.ggplot(counts, pln.aes(x=tox_label_col, y="n", fill="actual_tox_label"))
+        + pln.geom_bar(stat="identity", position="stack", color="white", size=0.3)
+        + pln.scale_fill_manual(values=actual_colors, limits=actual_order)
+        + pln.labs(x="Predicted Toxicity", y="Count", fill="Actual Toxicity",
+                   title=f"{title}\n(n={n_total})")
+        + pln.theme_minimal()
+        + pln.theme(figure_size=(5, 4))
+    ).save(os.path.join(out_dir, fname), dpi=300)
+    print(f"  Saved: {fname}")
+
+
 def nat_cm_plot(y_true, y_pred, out_dir):
     nat_cm     = confusion_matrix(y_true, y_pred, labels=list(range(len(NAT_CLASSES))))
     nat_cm_pct = nat_cm / nat_cm.sum(axis=1, keepdims=True) * 100
@@ -248,6 +285,40 @@ def run_natfilter_analysis(test_df, pred_nat, pred_tox_nat, pred_tox_bc,
                 if stat_cols:
                     print(f"\n  {grp_label} Round1 preview:")
                     print(joined.select(stat_cols).sort('log2FoldChange', descending=True))
+
+    # ── Misclassified-by-NatFilter toxicity breakdown ─────────────────────────
+    print(f"\n--- NatFilter misclassifications [{tag}] ---")
+
+    pred_meta_act_bc = results.filter(
+        (pl.col("pred_nat_str") == "metagenomic") & (pl.col("source_class") == "bindcraft")
+    )
+    pred_bc_act_meta = results.filter(
+        (pl.col("pred_nat_str") == "bindcraft") & (pl.col("source_class") == "metagenomic")
+    )
+
+    print(f"\n  Pred-metagenomic / Actually-BindCraft: {len(pred_meta_act_bc):,}")
+    if len(pred_meta_act_bc) > 0:
+        print(f"    BC-ToxFilter predictions:\n{pred_meta_act_bc['pred_tox_bc_label'].value_counts()}")
+        labeled_g1 = pred_meta_act_bc.filter(pl.col("label").is_not_null())
+        if len(labeled_g1):
+            print(f"    Actual toxicity (n={len(labeled_g1)} labeled):\n{labeled_g1['label'].value_counts()}")
+    _misclassified_tox_plot(
+        pred_meta_act_bc, "pred_tox_bc_label",
+        "Pred-Metagenomic / Actually-BindCraft\n(BC-trained ToxFilter)",
+        "misclassified_pred_meta_act_bc.png", out_dir,
+    )
+
+    print(f"\n  Pred-BindCraft / Actually-metagenomic: {len(pred_bc_act_meta):,}")
+    if len(pred_bc_act_meta) > 0:
+        print(f"    Meta-ToxFilter predictions:\n{pred_bc_act_meta['pred_tox_nat_label'].value_counts()}")
+        labeled_g2 = pred_bc_act_meta.filter(pl.col("label").is_not_null())
+        if len(labeled_g2):
+            print(f"    Actual toxicity (n={len(labeled_g2)} labeled):\n{labeled_g2['label'].value_counts()}")
+    _misclassified_tox_plot(
+        pred_bc_act_meta, "pred_tox_nat_label",
+        "Pred-BindCraft / Actually-Metagenomic\n(Meta-trained ToxFilter)",
+        "misclassified_pred_bc_act_meta.png", out_dir,
+    )
 
     # Summary
     total      = len(results)
