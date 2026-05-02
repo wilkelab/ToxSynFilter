@@ -16,8 +16,8 @@ Usage:
 """
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR   = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_30pct"
-OUTPUT_DIR   = "KE_classifier_toxfilter"
+SPLITS_DIR   = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
+OUTPUT_DIR   = "KE_classifier_toxfilter_GSAF"
 MODELS_DIR   = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
 EMBED_OUTPUT = "outputs_toxfilter"
 SEED         = 4152026
@@ -411,7 +411,7 @@ def train_and_save(split_name, train_path, test_nat_path, test_bc_path):
             cmap=cmap,
         )
 
-    pkl_path = os.path.join(MODELS_DIR, f"PropertiesClassifier_{split_name}.pkl")
+    pkl_path = os.path.join(MODELS_DIR, f"PropertiesClassifier_GSAF_{split_name}.pkl")
     with open(pkl_path, 'wb') as f:
         pickle.dump({
             'scaler':             scaler,

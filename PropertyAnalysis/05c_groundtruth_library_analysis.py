@@ -23,8 +23,8 @@ Usage (from repo root):
 """
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_30pct"
-OUTPUT_DIR = "PropertyAnalysis/outputs_physicochemical_groundtruth"
+SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
+OUTPUT_DIR = "PropertyAnalysis/outputs_physicochemical_groundtruth_GSAF"
 TOP_N      = 20
 # =======================================================
 

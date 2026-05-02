@@ -37,9 +37,9 @@ Usage:
 """
 
 # ==================== CONFIGURATION ====================
-INPUT_CSV        = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original.csv"
+INPUT_CSV        = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original_20260501.csv"
 UNIREF_CSV       = "/stor/home/dhc837/ToxFilter_data/Naturalness_classification/embeddings/uniref50_sample_embeddings.csv"
-OUTPUT_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_30pct"
+OUTPUT_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
 BINDCRAFT_PREFIX = "T0"      # IDs starting with this → bindcraft, else → metagenomic
 MIN_SEQ_ID       = 0.30
 COVERAGE         = 0.80
@@ -235,8 +235,10 @@ def main():
     removed = before - len(df)
     if removed:
         print(f"  Removed {removed:,} rows with IDs matching F+digit pattern")
-    # Drop stale columns from any previous run to avoid join conflicts
-    for col in ['cluster_rep', 'split', SOURCE_CLASS_COL, COMPOUND_LABEL_COL]:
+    # Drop stale columns from any previous run to avoid join conflicts.
+    # SOURCE_CLASS_COL is intentionally kept when present — it may have been set
+    # explicitly by 00_consolidate_data.py and should not be overwritten.
+    for col in ['cluster_rep', 'split', COMPOUND_LABEL_COL]:
         if col in df.columns:
             df = df.drop(col)
     before_dedup = len(df)
@@ -255,12 +257,17 @@ def main():
     if seq_col != "sequence":
         df = df.rename({seq_col: "sequence"})
 
-    df = df.with_columns([
-        pl.when(pl.col(args.id_col).str.starts_with(args.bindcraft_prefix))
-        .then(pl.lit("bindcraft"))
-        .otherwise(pl.lit("metagenomic"))
-        .alias(SOURCE_CLASS_COL),
+    if SOURCE_CLASS_COL not in df.columns:
+        df = df.with_columns(
+            pl.when(pl.col(args.id_col).str.starts_with(args.bindcraft_prefix))
+            .then(pl.lit("bindcraft"))
+            .otherwise(pl.lit("metagenomic"))
+            .alias(SOURCE_CLASS_COL)
+        )
+    else:
+        print(f"  Using existing '{SOURCE_CLASS_COL}' column from input CSV.")
 
+    df = df.with_columns([
         pl.when(pl.col(args.label_col) == 1)
         .then(pl.lit("toxic"))
         .otherwise(pl.lit("nontoxic"))

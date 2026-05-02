@@ -11,8 +11,8 @@ Usage:
 """
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR    = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_30pct"
-OUTPUT_DIR    = "KE_classifier_toxfilter"
+SPLITS_DIR    = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
+OUTPUT_DIR    = "KE_classifier_toxfilter_GSAF"
 MODELS_DIR    = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
 EMBED_OUTPUT  = "outputs_toxfilter"
 PROPS_OUTPUT  = "KE_classifier_toxfilter"

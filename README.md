@@ -45,49 +45,41 @@ colors.py                   Shared color palette for all plots
 
 ### Back up models first
 
-```bash
-cp -r models/holdoutDoubleFilter \
-      models/holdoutDoubleFilter_$(date +%Y%m%d)
-```
-
-Each training script overwrites models in place with no warning.
+Models are **auto-backed-up** to a timestamped sibling directory
+(`models/holdoutDoubleFilter_YYYYMMDD_HHMMSS/`) at the start of each training run.
+No manual backup step is needed.
 
 ---
 
 ### Step 0 — Consolidate inputs into `df_original.csv`
 
-**There is no script for this step.** `df_original.csv` must be rebuilt manually by joining:
-1. New sequences as a CSV with `ID` and `sequence` columns (BindCraft IDs must start with `T0`)
-2. ESMC embeddings (see Step 0b)
-3. Toxicity labels from `data/Round1AcrToxData.csv` joined on `ID`
-
-**Step 0b — Generate ESMC embeddings** for any new sequences:
-
 ```bash
 cd holdoutDoubleFilter
-python extract_esmc_embeddings.py \
-    --input  /path/to/new_sequences.csv \
-    --id     ID \
-    --seq    sequence \
-    --label  label \
-    --output /stor/home/dhc837/ToxFilter_data/MMseqs2_output/new_embeddings.csv
+python 00_consolidate_data.py \
+    --bindcraft-deseq   /path/to/bc_deseq2_results.csv \
+    --metagenomic-deseq /path/to/meta_deseq2_results.csv \
+    --bindcraft-fasta   /path/to/bc_reference.fa \
+    --metagenomic-fasta /path/to/meta_reference.fa
 ```
 
-Then merge new embeddings with the existing `df_original.csv` (example using polars):
+- **Reads**: two DESeq2 output CSVs (`baseMean, log2FoldChange, lfcSE, pvalue, padj, ID`)
+  and two reference FASTA files mapping IDs to sequences
+- **Filters**: drops rows with `baseMean < 5`; drops rows with `mpnn` in the ID
+  (metagenomic batch only)
+- **Labels**: `padj < 0.05 AND log2FoldChange < -1` → `label=1` (toxic), else `label=0`
+- **Writes**:
+  - `ToxFilter_data/MMseqs2_output/combined_labeled.csv` — DESeq2 stats + sequences +
+    labels + `source_class` (no embeddings; analogous to `data/Round1AcrToxData.csv`)
+  - `ToxFilter_data/MMseqs2_output/df_original.csv` — above + ESMC embeddings
+    (`column_0`–`column_959`)
+- **Note**: `source_class` column (`bindcraft` / `metagenomic`) is set explicitly here,
+  so `01_prepare_splits.py` does not need to infer it from ID prefixes.
+  The T0-prefix inference remains as a fallback for legacy data.
+- **Runtime**: embedding extraction uses GPU and may take 10–30+ min depending on
+  sequence count.
 
-```python
-import polars as pl
-
-existing = pl.read_csv("/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original.csv")
-new_emb  = pl.read_csv("/stor/home/dhc837/ToxFilter_data/MMseqs2_output/new_embeddings.csv")
-merged   = pl.concat([existing, new_emb], how="diagonal")
-merged.write_csv("/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original.csv")
-```
-
-**TODO**: formalize this as `00_consolidate_data.py`.
-
-**Check before moving on**: `df_original.csv` has `ID`, `sequence`, `label`, and
-`column_0`–`column_959` columns; labeled rows have `label` of 0 or 1.
+**Check before moving on**: `df_original.csv` has `ID`, `Protein_Sequence`, `label`,
+`source_class`, and `column_0`–`column_959` columns.
 
 ---
 
@@ -248,10 +240,15 @@ This uses the same split data but is independent of the holdoutDoubleFilter pipe
 
 ---
 
-## Known Gaps / TODOs
+## Orchestration
 
-1. **No `00_consolidate_data.py`** — Step 0 is manual. A script to join new sequences,
-   embeddings, and labels into `df_original.csv` would make reruns reproducible.
-2. **No master orchestration script** — steps must be run manually in order.
-3. **Model files are overwritten silently** — always back up `models/holdoutDoubleFilter/`
-   before retraining (see "Back up models first" above).
+Run the full pipeline (steps 01–04) with:
+
+```bash
+./run_pipeline.sh                       # steps 1–4
+./run_pipeline.sh --from 2 --to 4       # retrain ToxFilter onward
+./run_pipeline.sh --include-properties  # also run PropertyAnalysis
+```
+
+Step 0 is not included in the orchestrator because it requires dataset-specific
+input paths. Run `00_consolidate_data.py` directly when new data arrives (see Step 0 above).

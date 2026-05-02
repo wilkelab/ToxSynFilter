@@ -20,9 +20,23 @@ ID_COL     = "global_id"
 SEQ_COL    = "sequence"
 LABEL_COL  = "leah_12k_detected"   # set to "" to omit
 MODEL_NAME = "esmc_300m"
+DEVICE     = "cuda:1"              # physical device; "cpu" also valid
 
 import argparse
 import os
+
+# Set CUDA_VISIBLE_DEVICES before torch import so the process never touches
+# other GPUs. Parse --device with a lightweight pre-pass so the env var is
+# set before torch is imported below.
+import argparse as _ap
+_pp = _ap.ArgumentParser(add_help=False)
+_pp.add_argument("--device", default=DEVICE)
+_pre, _ = _pp.parse_known_args()
+if _pre.device.startswith("cuda:"):
+    os.environ["CUDA_VISIBLE_DEVICES"] = _pre.device.split(":", 1)[1]
+    _RESOLVED_DEVICE = "cuda:0"
+else:
+    _RESOLVED_DEVICE = _pre.device  # "cpu"
 
 import polars as pl
 import torch
@@ -32,7 +46,7 @@ from esm.models.esmc import ESMC
 from esm.tokenization import get_esmc_model_tokenizers
 
 
-def extract(input_csv, output_csv, id_col, seq_col, label_col, model_name):
+def extract(input_csv, output_csv, id_col, seq_col, label_col, model_name, device=None):
     if os.path.exists(output_csv):
         print(f"Embeddings already exist at {output_csv} — skipping extraction.")
         return
@@ -49,7 +63,8 @@ def extract(input_csv, output_csv, id_col, seq_col, label_col, model_name):
     df = df.select(keep).drop_nulls()
     print(f"  {len(df):,} sequences")
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device is None:
+        device = _RESOLVED_DEVICE if torch.cuda.is_available() else "cpu"
     print(f"Loading {model_name} on {device} ...")
     tokenizer = get_esmc_model_tokenizers()
     model = ESMC.from_pretrained(model_name).to(torch.float32).to(device)
@@ -96,10 +111,13 @@ def main():
     parser.add_argument("--seq",        default=SEQ_COL,   dest="seq_col")
     parser.add_argument("--label",      default=LABEL_COL, dest="label_col")
     parser.add_argument("--model",      default=MODEL_NAME)
+    parser.add_argument("--device",     default=DEVICE,
+                        help="Physical CUDA device (e.g. cuda:1) or cpu. "
+                             "Sets CUDA_VISIBLE_DEVICES automatically.")
     args = parser.parse_args()
 
     extract(args.input, args.output, args.id_col, args.seq_col,
-            args.label_col, args.model)
+            args.label_col, args.model, device=_RESOLVED_DEVICE)
 
 
 if __name__ == "__main__":

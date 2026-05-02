@@ -13,18 +13,19 @@ Usage:
 """
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_30pct"
-OUTPUT_DIR = "outputs_toxfilter"
+SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
+OUTPUT_DIR = "outputs_toxfilter_GSAF"
 MODELS_DIR = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
 SEED       = 4152026
 N_PCA      = 20
-N_CV_FOLDS = 10
+N_CV_FOLDS = 5
 N_EMBED_DIMS = 960
 # =======================================================
 
 import os
 import pickle
 import random
+import shutil
 import sys
 from pathlib import Path
 
@@ -81,8 +82,8 @@ def make_classifiers(scale_pos_weight):
             {'C': [0.01, 0.1, 1, 10, 100], 'solver': ['lbfgs', 'liblinear']},
         ),
         'SVM': (
-            SVC(kernel='rbf', random_state=SEED, probability=True, class_weight='balanced'),
-            {'C': [0.1, 1, 10, 100], 'gamma': ['scale', 'auto', 0.01, 0.1]},
+            SVC(kernel='rbf', random_state=SEED, probability=True, class_weight='balanced', cache_size=2000),
+            {'C': [0.1, 1, 10, 100], 'gamma': ['scale', 0.01, 0.1]},
         ),
         'Random Forest': (
             RandomForestClassifier(random_state=SEED, n_jobs=1, class_weight='balanced'),
@@ -127,7 +128,7 @@ def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
         print(f"  Grid size: {n_combos} combinations × {N_CV_FOLDS} folds")
 
         gs = GridSearchCV(base_clf, param_grid, cv=cv_strategy, scoring=scoring,
-                          refit=True, n_jobs=20, return_train_score=True)
+                          refit=True, n_jobs=20, return_train_score=True, verbose=2)
         gs.fit(X_train, y_train)
         best_models[name] = gs.best_estimator_
 
@@ -164,7 +165,7 @@ def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
         print(f"  CV F1:        {row['CV F1 (mean)']:.3f} ± {row['CV F1 (std)']:.3f}")
         print(f"  CV MCC:       {row['CV MCC (mean)']:.3f} ± {row['CV MCC (std)']:.3f}")
 
-    cv_df = pd.DataFrame(cv_results).sort_values('CV F1 (mean)', ascending=False) # temporarily adjusted to F1 for reproducibility
+    cv_df = pd.DataFrame(cv_results).sort_values('CV MCC (mean)', ascending=False) # temporarily adjusted to F1 for reproducibility
     cv_df.to_csv(os.path.join(OUTPUT_DIR, f"cv_results_{tag}.csv"), index=False)
     print(f"\nSaved: cv_results_{tag}.csv")
     return best_models, cv_df
@@ -286,7 +287,6 @@ def train_and_save(split_name, train_path, test_nat_path, test_bc_path):
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
-
 splits_dir = Path(SPLITS_DIR)
 
 all_eval_rows = []

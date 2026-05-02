@@ -18,9 +18,9 @@ Usage:
 """
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_30pct"
-OUTPUT_DIR       = "outputs_natfilter"
-OUTPUT_DIR_THRESH = "outputs_natfilter_thresh0.25"
+SPLITS_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
+OUTPUT_DIR       = "outputs_natfilter_GSAF"
+OUTPUT_DIR_THRESH = "outputs_natfilter_GSAFthresh0.25"
 MODELS_DIR       = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
 SEED         = 1282026
 N_PCA        = 20
@@ -41,6 +41,7 @@ BC_IDX         = CLASSES.index("bindcraft")
 import os
 import pickle
 import random
+import shutil
 import sys
 from pathlib import Path
 

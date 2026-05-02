@@ -23,11 +23,12 @@ Usage:
 """
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR        = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_30pct"
+SPLITS_DIR        = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
 MODELS_DIR        = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
-OUTPUT_DIR        = "outputs_combined_inference_30pct"
-OUTPUT_DIR_THRESH = "outputs_combined_inference_30pct_thresh0.25"
-ROUND1_DATA_CSV   = "/stor/home/dhc837/ToxicityFilter/data/Round1AcrToxData.csv"
+OUTPUT_DIR        = "outputs_combined_inference_GSAF"
+OUTPUT_DIR_THRESH = "outputs_combined_inference__GSAF_thresh0.25"
+T2_BINDCRAFT_CSV  = "/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
+T2_META_CSV       = "/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv"
 N_PCA             = 20
 N_EMBED_DIMS      = 960
 NAT_THRESHOLD     = 0.15   # ratio threshold for natfilter (see above)
@@ -197,7 +198,7 @@ def nat_cm_plot(y_true, y_pred, out_dir):
 
 
 def run_natfilter_analysis(test_df, pred_nat, pred_tox_nat, pred_tox_bc,
-                           y_nat_true_all, out_dir, tag, round1=None):
+                           y_nat_true_all, out_dir, tag, t2_data=None):
     """Full natfilter-dependent analysis: metrics, CM, double-filter, venn, cross-ref, summary."""
 
     pred_nat_pass_strict  = (pred_nat == META_IDX)
@@ -270,21 +271,20 @@ def run_natfilter_analysis(test_df, pred_nat, pred_tox_nat, pred_tox_bc,
         fname=os.path.join(out_dir, "venn_groupB_bindcraft_only.png"),
     )
 
-    # Cross-reference
-    if round1 is not None:
+    # Cross-reference with T2 DESeq2 data
+    if t2_data is not None:
         for grp_label, group in [("GroupA", group_a), ("GroupB", group_b), ("BothAgree", group_ab)]:
-            bc_in_group = group.filter(pl.col("source_class") == "bindcraft")
-            if len(bc_in_group) == 0:
+            joined = group.join(t2_data, on="ID", how="inner")
+            if len(joined) == 0:
                 continue
-            joined = bc_in_group.join(round1, on="ID", how="inner")
-            if len(joined) > 0:
-                joined.write_csv(os.path.join(out_dir,
-                    f"bindcraft_double_filter_{grp_label}_round1_data.csv"))
-                stat_cols = [c for c in ['baseMean', 'log2FoldChange', 'padj', 'ID']
-                             if c in joined.columns]
-                if stat_cols:
-                    print(f"\n  {grp_label} Round1 preview:")
-                    print(joined.select(stat_cols).sort('log2FoldChange', descending=True))
+            joined.write_csv(os.path.join(out_dir,
+                f"double_filter_{grp_label}_t2_data.csv"))
+            stat_cols = [c for c in ['source_class', 'ID', 'baseMean', 'log2FoldChange', 'padj']
+                         if c in joined.columns]
+            if stat_cols:
+                print(f"\n  {grp_label} T2 data (n={len(joined)}):")
+                print(joined.select(stat_cols).sort('log2FoldChange', descending=True).head(5))
+                print(f"    By source_class: {joined['source_class'].value_counts()}")
 
     # ── Misclassified-by-NatFilter toxicity breakdown ─────────────────────────
     print(f"\n--- NatFilter misclassifications [{tag}] ---")
@@ -458,24 +458,26 @@ pl.DataFrame(metrics_rows).write_csv(
     os.path.join(OUTPUT_DIR, "toxfilter_performance.csv")
 )
 
-# ── Load Round1 data once ─────────────────────────────────────────────────────
-round1 = None
+# ── Load T2 DESeq2 data (both sources) once ───────────────────────────────────
+t2_data = None
 try:
-    round1 = pl.read_csv(ROUND1_DATA_CSV, ignore_errors=True)
-    print(f"\n  Loaded {len(round1):,} entries from Round1AcrToxData.csv")
-except FileNotFoundError:
-    print(f"\n  WARNING: {ROUND1_DATA_CSV} not found — skipping cross-reference.")
+    t2_bc   = pl.read_csv(T2_BINDCRAFT_CSV,  ignore_errors=True)
+    t2_meta = pl.read_csv(T2_META_CSV, ignore_errors=True)
+    t2_data = pl.concat([t2_bc, t2_meta])
+    print(f"\n  Loaded T2 data: {len(t2_bc):,} bindcraft + {len(t2_meta):,} metagenomic = {len(t2_data):,} total")
+except FileNotFoundError as e:
+    print(f"\n  WARNING: T2 data file not found ({e}) — skipping cross-reference.")
 
 # ── Standard analysis (argmax natfilter) ──────────────────────────────────────
 print(f"\n{'='*60}\nSTANDARD NATFILTER (argmax)\n{'='*60}")
 run_natfilter_analysis(test_df, pred_nat, pred_tox_nat, pred_tox_bc,
-                       y_nat_true_all, OUTPUT_DIR, tag="standard", round1=round1)
+                       y_nat_true_all, OUTPUT_DIR, tag="standard", t2_data=t2_data)
 
 # ── Thresholded analysis ──────────────────────────────────────────────────────
 print(f"\n{'='*60}\nTHRESHOLDED NATFILTER (ratio={NAT_THRESHOLD})\n{'='*60}")
 run_natfilter_analysis(test_df, pred_nat_thresh, pred_tox_nat, pred_tox_bc,
                        y_nat_true_all, OUTPUT_DIR_THRESH,
-                       tag=f"thresh={NAT_THRESHOLD}", round1=round1)
+                       tag=f"thresh={NAT_THRESHOLD}", t2_data=t2_data)
 
 print(f"\nAll outputs saved.")
 print(f"  Standard:    {OUTPUT_DIR}")
