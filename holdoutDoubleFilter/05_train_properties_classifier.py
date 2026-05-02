@@ -26,6 +26,7 @@ N_LASSO_CS   = 50
 # =======================================================
 
 import math
+import multiprocessing
 import os
 import pickle
 import random
@@ -255,7 +256,8 @@ def compute_features(seq):
 def compute_and_load(path, split_tag):
     df = pd.read_csv(path)
     print(f"  Computing sequence metrics for {len(df):,} sequences ({split_tag})...")
-    feats = pd.DataFrame([compute_features(s) for s in df['sequence']])
+    with multiprocessing.Pool(processes=8) as pool:
+        feats = pd.DataFrame(pool.map(compute_features, df['sequence']))
     df = pd.concat([df[['ID', 'sequence', 'label']], feats], axis=1)
     df.to_csv(os.path.join(OUTPUT_DIR, f"metrics_{split_tag}.csv"), index=False)
     print(f"  Saved: metrics_{split_tag}.csv")

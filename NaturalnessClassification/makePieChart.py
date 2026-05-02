@@ -1,43 +1,53 @@
 import os
 import sys
 from pathlib import Path
-# ==================== COLOR PALETTE ====================
-# Loading color palette from colors.py — customizable
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import TOXIC, NONTOXIC, GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP
-import pandas as pd
+from colors import TOXIC, NONTOXIC
+
+import polars as pl
 import matplotlib.pyplot as plt
 
-output_dir = "outputs"
-os.makedirs(output_dir, exist_ok=True)
+# ==================== CONFIGURATION ====================
+SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
+OUTPUT_DIR = "outputs"
+# =======================================================
 
-df = pd.read_csv("ForMatrixToxSynth.csv", usecols=['ID', 'toxicity_label', 'label'])
+os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-# Map labels to readable names
-df['Sequence Origin'] = df['label'].map({1: 'Bindcraft', 0: 'natural'})
-df['Toxicity'] = df['toxicity_label'].map({1: 'toxic', 0: 'non-toxic'})
+# Load train + test for each library
+df = pl.concat([
+    pl.read_csv(f"{SPLITS_DIR}/Train_bindcraft.csv").select(['ID', 'sequence', 'label', 'source_class']),
+    pl.read_csv(f"{SPLITS_DIR}/Test_bindcraft.csv").select(['ID', 'sequence', 'label', 'source_class']),
+    pl.read_csv(f"{SPLITS_DIR}/Train_metagenomic.csv").select(['ID', 'sequence', 'label', 'source_class']),
+    pl.read_csv(f"{SPLITS_DIR}/Test_metagenomic.csv").select(['ID', 'sequence', 'label', 'source_class']),
+])
 
-# Build counts per origin
-groups = {'BindCraft': df[df['Sequence Origin'] == 'Bindcraft'],
-          'Natural':   df[df['Sequence Origin'] == 'natural']}
-
-colors = [TOXIC, NONTOXIC]
+groups = {
+    'BindCraft':   df.filter(pl.col('source_class') == 'bindcraft'),
+    'Metagenomic': df.filter(pl.col('source_class') == 'metagenomic'),
+}
 
 fig, axes = plt.subplots(1, 2, figsize=(10, 5))
 
 for ax, (origin, subset) in zip(axes, groups.items()):
-    counts = subset['Toxicity'].value_counts().reindex(['toxic', 'non-toxic'], fill_value=0)
+    n_toxic    = subset.filter(pl.col('label') == 1).height
+    n_nontoxic = subset.filter(pl.col('label') == 0).height
+    counts = [n_toxic, n_nontoxic]
+    labels = [f'toxic\n(n={n_toxic})', f'nontoxic\n(n={n_nontoxic})']
     ax.pie(
         counts,
-        labels=counts.index,
+        labels=labels,
         autopct='%1.1f%%',
-        colors=colors,
+        colors=[TOXIC, NONTOXIC],
         startangle=90,
-        wedgeprops=dict(edgecolor='white')
+        wedgeprops=dict(edgecolor='white'),
     )
-    ax.set_title(origin, fontsize=14)
+    ax.set_title(f'{origin}\n(n={subset.height:,})', fontsize=13)
 
-fig.suptitle('Toxicity by Sequence Origin', fontsize=16)
+fig.suptitle('Toxicity by Sequence Origin', fontsize=15)
 plt.tight_layout()
-plt.savefig(os.path.join(output_dir, "toxicity_by_origin.png"), dpi=300, bbox_inches='tight')
+out_path = os.path.join(OUTPUT_DIR, "toxicity_by_origin.png")
+plt.savefig(out_path, dpi=300, bbox_inches='tight')
 plt.close()
+print(f"Saved: {out_path}")

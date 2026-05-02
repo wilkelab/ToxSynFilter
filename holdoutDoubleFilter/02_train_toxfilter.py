@@ -14,10 +14,10 @@ Usage:
 
 # ==================== CONFIGURATION ====================
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
-OUTPUT_DIR = "outputs_toxfilter_GSAF"
-MODELS_DIR = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
+OUTPUT_DIR = "outputs_toxfilter_GSAF_pca100"
+MODELS_DIR = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_pca100"
 SEED       = 4152026
-N_PCA      = 20
+N_PCA      = 100
 N_CV_FOLDS = 5
 N_EMBED_DIMS = 960
 # =======================================================
@@ -113,7 +113,7 @@ def make_classifiers(scale_pos_weight):
 
 def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
     cv_strategy = StratifiedKFold(n_splits=N_CV_FOLDS, shuffle=True, random_state=SEED)
-    scoring     = make_scorer(matthews_corrcoef)
+    scoring     = make_scorer(f1_score)
 
     print(f"\n{'='*60}")
     print(f"GRIDSEARCHCV [{tag}] — {N_CV_FOLDS}-fold stratified CV")
@@ -165,7 +165,7 @@ def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
         print(f"  CV F1:        {row['CV F1 (mean)']:.3f} ± {row['CV F1 (std)']:.3f}")
         print(f"  CV MCC:       {row['CV MCC (mean)']:.3f} ± {row['CV MCC (std)']:.3f}")
 
-    cv_df = pd.DataFrame(cv_results).sort_values('CV MCC (mean)', ascending=False) # temporarily adjusted to F1 for reproducibility
+    cv_df = pd.DataFrame(cv_results).sort_values('CV F1 (mean)', ascending=False) # temporarily adjusted to F1 for reproducibility
     cv_df.to_csv(os.path.join(OUTPUT_DIR, f"cv_results_{tag}.csv"), index=False)
     print(f"\nSaved: cv_results_{tag}.csv")
     return best_models, cv_df
