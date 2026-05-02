@@ -23,11 +23,6 @@ output_dir = "/stor/home/dhc837/ToxFilter_data/Naturalness_classification/embedd
 os.makedirs(output_dir, exist_ok=True)
 print(f"Output directory: {output_dir}")
 
-seed = 1282026  # Fixed seed for reproducibility
-np.random.seed(seed)
-random.seed(seed)
-torch.manual_seed(seed)
-
 device = 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
 print(f'Device: {device}')
 

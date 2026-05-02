@@ -238,3 +238,7 @@ ToxicityClassifier_v1/notes.txt
 # Archived files — kept on disk for reference, not tracked in git
 _archive/
 
+# Collaboration project scraps
+/Dowook_colab
+
+

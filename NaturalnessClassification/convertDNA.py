@@ -28,7 +28,7 @@ def find_and_translate(dna_sequence):
         return "Translation error"
 
 # Read FASTA file
-input_file = "Ref_Cas12fs.fa"  # Change to your filename
+input_file = "/home/dhc837/ToxicityFilter/Dowook_colab/Ref_EvoCas.fa"  # Change to your filename
 records = [
     {"ID": record.id, "Sequence": str(record.seq)}
     for record in SeqIO.parse(input_file, "fasta")
@@ -39,7 +39,7 @@ df = pd.DataFrame(records)
 df['Protein'] = df['Sequence'].apply(find_and_translate)
 
 # Save to CSV
-output_file = "Ref_Cas12fs.csv"
+output_file = "/home/dhc837/ToxicityFilter/Dowook_colab/Ref_EvoCas.csv"
 df.to_csv(output_file, index=False)
 
 print(f"Done! Results saved to {output_file}")
