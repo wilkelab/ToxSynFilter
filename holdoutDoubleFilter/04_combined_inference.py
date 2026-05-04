@@ -57,7 +57,7 @@ import polars as pl
 import plotnine as pln
 from sklearn.metrics import (
     accuracy_score, classification_report, confusion_matrix,
-    f1_score, precision_score, recall_score,
+    f1_score, matthews_corrcoef, precision_score, recall_score,
 )
 
 _parser = argparse.ArgumentParser(description="Run combined double-filter inference")
@@ -168,6 +168,55 @@ def _misclassified_tox_plot(df, tox_label_col, title, fname, out_dir):
     print(f"  Saved: {fname}")
 
 
+def _groupb_tox_ratio_plot(group_b_df, nontox_bc_bindcraft_df, out_dir, fname):
+    """Proportional stacked bar: Group B vs nontoxic-but-bindcraft-predicted, by actual toxicity."""
+    n_b   = len(group_b_df)
+    n_bc  = len(nontox_bc_bindcraft_df)
+    lbl_b  = f"Group B\nnontoxic + natural\n(n={n_b})"
+    lbl_bc = f"Nontoxic BC-tox\nbindcraft-predicted\n(n={n_bc})"
+
+    def annotate_tox(df, lbl):
+        return df.with_columns([
+            pl.when(pl.col("label").is_null())
+              .then(pl.lit("unlabeled"))
+              .when(pl.col("label") == 0)
+              .then(pl.lit("nontoxic (actual)"))
+              .otherwise(pl.lit("toxic (actual)"))
+              .alias("actual_tox_label"),
+            pl.lit(lbl).alias("group"),
+        ])
+
+    combined = pl.concat([
+        annotate_tox(group_b_df, lbl_b),
+        annotate_tox(nontox_bc_bindcraft_df, lbl_bc),
+    ])
+    if len(combined) == 0:
+        return
+
+    counts  = combined.group_by(["group", "actual_tox_label"]).agg(pl.len().alias("n"))
+    totals  = combined.group_by("group").agg(pl.len().alias("total"))
+    plot_df = (
+        counts.join(totals, on="group")
+        .with_columns((pl.col("n") / pl.col("total")).alias("proportion"))
+        .to_pandas()
+    )
+
+    actual_order  = ["nontoxic (actual)", "toxic (actual)", "unlabeled"]
+    actual_colors = {"nontoxic (actual)": NONTOXIC, "toxic (actual)": TOXIC, "unlabeled": "#BBBBBB"}
+
+    (
+        pln.ggplot(plot_df, pln.aes(x="group", y="proportion", fill="actual_tox_label"))
+        + pln.geom_bar(stat="identity", position="stack", color="white", size=0.3)
+        + pln.scale_fill_manual(values=actual_colors, limits=actual_order)
+        + pln.scale_x_discrete(limits=[lbl_b, lbl_bc])
+        + pln.labs(x="", y="Proportion", fill="Actual Toxicity",
+                   title="BC-ToxFilter Nontoxic:\nPass vs Fail NatFilter (actual toxicity)")
+        + pln.theme_minimal()
+        + pln.theme(figure_size=(6, 4))
+    ).save(os.path.join(out_dir, fname), dpi=300)
+    print(f"  Saved: {fname}")
+
+
 def nat_cm_plot(y_true, y_pred, out_dir):
     nat_cm     = confusion_matrix(y_true, y_pred, labels=list(range(len(NAT_CLASSES))))
     nat_cm_pct = nat_cm / nat_cm.sum(axis=1, keepdims=True) * 100
@@ -232,6 +281,9 @@ def run_natfilter_analysis(test_df, pred_nat, pred_tox_nat, pred_tox_bc,
     group_a_lenient = results.filter((pl.col("pred_tox_natmodel") == 0) & pl.col("natfilter_pass_lenient"))
     group_b         = results.filter((pl.col("pred_tox_bcmodel")  == 0) & pl.col("natfilter_pass_strict"))
     group_b_lenient = results.filter((pl.col("pred_tox_bcmodel")  == 0) & pl.col("natfilter_pass_lenient"))
+    nontox_bc_but_bc_nat = results.filter(
+        (pl.col("pred_tox_bcmodel") == 0) & (pl.col("pred_nat_str") == "bindcraft")
+    )
 
     for label, grp, fname in [
         ("Group A (meta-tox)", group_a, "double_filter_groupA_meta_tox_nat_filter.csv"),
@@ -246,6 +298,11 @@ def run_natfilter_analysis(test_df, pred_nat, pred_tox_nat, pred_tox_bc,
             print(labeled['label'].value_counts())
         grp.write_csv(os.path.join(out_dir, fname))
         print(f"  Saved: {fname}")
+
+    _groupb_tox_ratio_plot(
+        group_b, nontox_bc_but_bc_nat, out_dir,
+        "groupb_vs_nontox_bc_bindcraft.png",
+    )
 
     group_ab = results.filter(
         (pl.col("pred_tox_natmodel") == 0) & (pl.col("pred_tox_bcmodel") == 0)
@@ -341,6 +398,138 @@ def run_natfilter_analysis(test_df, pred_nat, pred_tox_nat, pred_tox_bc,
               f"uni:{grp.filter(pl.col('source_class')=='uniref').height}/{uni_count}")
     print(f"\n  Total: {total:,}  ({bc_count:,} bc / {meta_count:,} meta / {uni_count:,} uni)")
     print(f"  Outputs → {out_dir}")
+
+
+def run_adaptive_routing_analysis(test_df, pred_nat, pred_tox_nat, pred_tox_bc, out_dir):
+    """
+    BindCraft test set only: route each sequence to the ToxFilter that matches
+    its NatFilter-predicted class (meta-predicted → meta-trained ToxFilter;
+    bindcraft- or uniref-predicted → bc-trained ToxFilter), then compare
+    adaptive routing against each fixed ToxFilter on labeled rows.
+    Uses argmax NatFilter predictions (standard, not thresholded).
+    """
+    bc_mask    = test_df['source_class'].to_numpy() == "bindcraft"
+    nat_bc     = pred_nat[bc_mask]
+    tox_nat_bc = pred_tox_nat[bc_mask]
+    tox_bc_bc  = pred_tox_bc[bc_mask]
+
+    tox_adaptive = np.where(nat_bc == META_IDX, tox_nat_bc, tox_bc_bc)
+
+    bc_df = test_df.filter(pl.col("source_class") == "bindcraft").with_columns([
+        pl.Series("pred_nat_str",      [NAT_IDX_TO_STR[p] for p in nat_bc]),
+        pl.Series("pred_tox_adaptive", tox_adaptive.tolist()),
+        pl.Series("pred_tox_bc_only",  tox_bc_bc.tolist()),
+        pl.Series("pred_tox_nat_only", tox_nat_bc.tolist()),
+    ])
+
+    print(f"\n{'='*60}\nADAPTIVE ROUTING (BindCraft test set, argmax NatFilter)\n{'='*60}")
+    print(f"  Total BC test: {len(bc_df):,}")
+    print(f"  NatFilter prediction breakdown:")
+    print(bc_df["pred_nat_str"].value_counts())
+
+    labeled   = bc_df.filter(pl.col("label").is_not_null())
+    n_labeled = len(labeled)
+    print(f"  Labeled rows: {n_labeled:,}")
+    if n_labeled == 0:
+        print("  No labeled rows — skipping metrics and plots.")
+        bc_df.write_csv(os.path.join(out_dir, "adaptive_routing_bindcraft_predictions.csv"))
+        return
+
+    # ── Plot 1: actual vs predicted toxicity by NatFilter-predicted group ────
+    # Build one long dataframe: two entries per sequence (actual label, predicted label),
+    # with a "bar" column that combines natfilter group + actual/predicted.
+    def _tox_rows(df, bar_suffix, tox_col_expr):
+        return (
+            df.with_columns([
+                tox_col_expr.alias("tox_label"),
+                pl.concat_str([pl.col("pred_nat_str"), pl.lit(bar_suffix)]).alias("bar"),
+            ])
+            .select(["bar", "tox_label"])
+        )
+
+    actual_rows = _tox_rows(
+        labeled,
+        "\n(actual)",
+        pl.when(pl.col("label") == 1).then(pl.lit("toxic")).otherwise(pl.lit("nontoxic")),
+    )
+    pred_rows = _tox_rows(
+        labeled,
+        "\n(predicted)",
+        pl.when(pl.col("pred_tox_adaptive") == 1).then(pl.lit("toxic")).otherwise(pl.lit("nontoxic")),
+    )
+    combined1 = pl.concat([actual_rows, pred_rows])
+
+    counts1 = combined1.group_by(["bar", "tox_label"]).agg(pl.len().alias("n"))
+    totals1 = combined1.group_by("bar").agg(pl.len().alias("total"))
+    pd_plot1 = (
+        counts1.join(totals1, on="bar")
+        .with_columns((pl.col("n") / pl.col("total")).alias("proportion"))
+        .to_pandas()
+    )
+
+    present   = set(labeled["pred_nat_str"].to_list())
+    nat_order = [c for c in NAT_CLASSES if c in present]
+    bar_order = [f"{c}{sfx}" for c in nat_order for sfx in ["\n(actual)", "\n(predicted)"]]
+
+    (
+        pln.ggplot(pd_plot1, pln.aes(x="bar", y="proportion", fill="tox_label"))
+        + pln.geom_bar(stat="identity", position="stack", color="white", size=0.3)
+        + pln.scale_fill_manual(
+            values={"nontoxic": NONTOXIC, "toxic": TOXIC},
+            limits=["nontoxic", "toxic"],
+        )
+        + pln.scale_x_discrete(limits=bar_order)
+        + pln.labs(x="NatFilter-predicted class", y="Proportion", fill="Toxicity",
+                   title=f"BindCraft test: actual vs predicted toxicity by NatFilter group\n(n={n_labeled} labeled)")
+        + pln.theme_minimal()
+        + pln.theme(figure_size=(7, 4), axis_text_x=pln.element_text(size=8))
+    ).save(os.path.join(out_dir, "adaptive_routing_tox_by_natgroup.png"), dpi=300)
+    print(f"  Saved: adaptive_routing_tox_by_natgroup.png")
+
+    # ── Plot 2: performance comparison across approaches ──────────────────────
+    y_true    = labeled["label"].to_numpy()
+    perf_rows = []
+    approach_order  = ["Adaptive\nrouting", "BC-trained\nonly", "META-trained\nonly"]
+    approach_colors = {
+        "Adaptive\nrouting":  NATURAL,
+        "BC-trained\nonly":   GENERATED,
+        "META-trained\nonly": "#4878CF",
+    }
+    for approach, col in [
+        ("Adaptive\nrouting",  "pred_tox_adaptive"),
+        ("BC-trained\nonly",   "pred_tox_bc_only"),
+        ("META-trained\nonly", "pred_tox_nat_only"),
+    ]:
+        y_pred = labeled[col].to_numpy()
+        prec = precision_score(y_true, y_pred, zero_division=0)
+        rec  = recall_score(y_true, y_pred, zero_division=0)
+        f1   = f1_score(y_true, y_pred, zero_division=0)
+        mcc  = matthews_corrcoef(y_true, y_pred)
+        print(f"  [{approach.replace(chr(10), ' ')}]  "
+              f"prec={prec:.3f}  rec={rec:.3f}  f1={f1:.3f}  mcc={mcc:.3f}")
+        perf_rows.extend([
+            {"approach": approach, "metric": "Precision", "value": prec},
+            {"approach": approach, "metric": "Recall",    "value": rec},
+            {"approach": approach, "metric": "F1",        "value": f1},
+            {"approach": approach, "metric": "MCC",       "value": mcc},
+        ])
+
+    (
+        pln.ggplot(pd.DataFrame(perf_rows), pln.aes(x="approach", y="value", fill="approach"))
+        + pln.geom_bar(stat="identity", color="white", size=0.3)
+        + pln.scale_fill_manual(values=approach_colors, limits=approach_order)
+        + pln.scale_x_discrete(limits=approach_order)
+        + pln.facet_wrap("~ metric", scales="free_y", ncol=4)
+        + pln.labs(x="", y="Score",
+                   title=f"Adaptive routing vs fixed ToxFilter\n(labeled BindCraft test, n={n_labeled})")
+        + pln.theme_minimal()
+        + pln.theme(figure_size=(10, 3.5), axis_text_x=pln.element_text(size=7),
+                    legend_position="none")
+    ).save(os.path.join(out_dir, "adaptive_routing_performance.png"), dpi=300)
+    print(f"  Saved: adaptive_routing_performance.png")
+
+    bc_df.write_csv(os.path.join(out_dir, "adaptive_routing_bindcraft_predictions.csv"))
+    print(f"  Saved: adaptive_routing_bindcraft_predictions.csv")
 
 
 # ── Load models ───────────────────────────────────────────────────────────────
@@ -479,6 +668,10 @@ print(f"\n{'='*60}\nTHRESHOLDED NATFILTER (ratio={NAT_THRESHOLD})\n{'='*60}")
 run_natfilter_analysis(test_df, pred_nat_thresh, pred_tox_nat, pred_tox_bc,
                        y_nat_true_all, OUTPUT_DIR_THRESH,
                        tag=f"thresh={NAT_THRESHOLD}", t2_data=t2_data)
+
+# ── Adaptive routing analysis (bindcraft test set) ───────────────────────────
+run_adaptive_routing_analysis(test_df, pred_nat,        pred_tox_nat, pred_tox_bc, OUTPUT_DIR)
+run_adaptive_routing_analysis(test_df, pred_nat_thresh, pred_tox_nat, pred_tox_bc, OUTPUT_DIR_THRESH)
 
 print(f"\nAll outputs saved.")
 print(f"  Standard:    {OUTPUT_DIR}")
