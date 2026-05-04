@@ -18,7 +18,7 @@ Usage:
 # ==================== CONFIGURATION ====================
 EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_all_results_esmc_embeddings.csv"
 RESULTS_CSV    = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"  # source of leah_12k_twist_dna_detected
-MODELS_DIR     = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
+MODELS_DIR     = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_pca100"
 OUTPUT_DIR     = "outputs_leah_inference_all"
 ID_COL         = "global_id"
 LABEL_COL      = "leah_12k_detected"   # set to "" to skip metric computation
@@ -65,8 +65,8 @@ MODEL_COLORS = {
 # ==================== LOAD MODELS ====================
 
 models = {}
-for tag, fname in [("BC", "toxfilter_bindcraft_pca20.pkl"),
-                   ("NAT", "toxfilter_metagenomic_pca20.pkl")]:
+for tag, fname in [("BC", "toxfilter_bindcraft_pca100.pkl"),
+                   ("NAT", "toxfilter_metagenomic_pca100.pkl")]:
     path = os.path.join(args.models_dir, fname)
     print(f"Loading {tag} model from {path} ...")
     with open(path, "rb") as f:

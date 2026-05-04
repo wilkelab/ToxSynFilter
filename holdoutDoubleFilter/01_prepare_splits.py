@@ -39,9 +39,9 @@ Usage:
 # ==================== CONFIGURATION ====================
 INPUT_CSV        = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original_20260501.csv"
 UNIREF_CSV       = "/stor/home/dhc837/ToxFilter_data/Naturalness_classification/embeddings/uniref50_sample_embeddings.csv"
-OUTPUT_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501_80pct"
+OUTPUT_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
 BINDCRAFT_PREFIX = "T0"      # IDs starting with this → bindcraft, else → metagenomic
-MIN_SEQ_ID       = 0.80
+MIN_SEQ_ID       = 0.30
 COVERAGE         = 0.80
 TEST_SIZE        = 0.20
 SEED             = 1282026

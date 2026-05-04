@@ -69,13 +69,13 @@ def train_and_evaluate(split_name, train_path, test_nat_path, test_bc_path):
     print(f"  Train: {len(y_train):,} seqs  ({n_nontoxic:,} nontoxic / {n_toxic:,} toxic)")
 
     cv = StratifiedKFold(n_splits=N_CV_FOLDS, shuffle=True, random_state=SEED)
-    mcc_scorer = make_scorer(matthews_corrcoef)
+    scorer = make_scorer(f1_score)
 
     gs = GridSearchCV(
         LogisticRegression(class_weight="balanced", max_iter=1000, random_state=SEED),
         param_grid={"C": [0.001, 0.01, 0.1, 1, 10, 100]},
         cv=cv,
-        scoring=mcc_scorer,
+        scoring=scorer,
         refit=True,
         n_jobs=1,
     )
