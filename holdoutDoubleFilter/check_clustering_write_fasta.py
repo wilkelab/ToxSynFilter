@@ -1,6 +1,6 @@
 """Write sequences from the input CSV to a FASTA file for MMseqs2."""
 
-INPUT_CSV = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original.csv"
+INPUT_CSV = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original_20260501.csv"
 OUT_FASTA = "/stor/home/dhc837/ToxFilter_data/check_clustering/seqs.fa"
 ID_COL    = "ID"
 

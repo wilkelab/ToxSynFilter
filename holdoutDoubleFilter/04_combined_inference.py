@@ -24,12 +24,13 @@ Usage:
 
 # ==================== CONFIGURATION ====================
 SPLITS_DIR        = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
-MODELS_DIR        = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
+MODELS_DIR        = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_pca100"
 OUTPUT_DIR        = "outputs_combined_inference_GSAF"
-OUTPUT_DIR_THRESH = "outputs_combined_inference__GSAF_thresh0.25"
+OUTPUT_DIR_THRESH = "outputs_combined_inference__GSAF_thresh0.15"
 T2_BINDCRAFT_CSV  = "/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
 T2_META_CSV       = "/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv"
-N_PCA             = 20
+N_PCA             = 100
+N_PCA_NAT         = 20
 N_EMBED_DIMS      = 960
 NAT_THRESHOLD     = 0.15   # ratio threshold for natfilter (see above)
 # =======================================================
@@ -351,7 +352,7 @@ def load_model(name):
 print("Loading models ...")
 tox_nat = load_model(f"toxfilter_metagenomic_pca{N_PCA}.pkl")
 tox_bc  = load_model(f"toxfilter_bindcraft_pca{N_PCA}.pkl")
-nat     = load_model(f"natfilter_pca{N_PCA}.pkl")
+nat     = load_model(f"natfilter_pca{N_PCA_NAT}.pkl")
 print(f"  ToxFilter (metagenomic-trained): {tox_nat['model_name']}")
 print(f"  ToxFilter (bindcraft-trained):   {tox_bc['model_name']}")
 print(f"  NatFilter: 3-class SVM  ({' / '.join(NAT_CLASSES)})")

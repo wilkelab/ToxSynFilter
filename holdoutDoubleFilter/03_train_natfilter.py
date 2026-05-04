@@ -20,8 +20,8 @@ Usage:
 # ==================== CONFIGURATION ====================
 SPLITS_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
 OUTPUT_DIR       = "outputs_natfilter_GSAF"
-OUTPUT_DIR_THRESH = "outputs_natfilter_GSAFthresh0.25"
-MODELS_DIR       = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
+OUTPUT_DIR_THRESH = "outputs_natfilter_GSAFthresh0.15"
+MODELS_DIR       = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_pca100"
 SEED         = 1282026
 N_PCA        = 20
 N_EMBED_DIMS = 960
@@ -29,7 +29,7 @@ CACHE_MB     = 2000   # SVC kernel cache in MB; larger = fewer recomputations
 # Ratio threshold: classify as metagenomic when
 #   P(meta) / (P(meta) + P(bc)) >= THRESHOLD  AND argmax was bindcraft.
 # Only fires on the meta-vs-bc decision; uniref predictions are never overridden.
-THRESHOLD    = 0.25
+THRESHOLD    = 0.15
 
 # Classes in order — index becomes the integer label
 CLASSES        = ["bindcraft", "metagenomic", "uniref"]

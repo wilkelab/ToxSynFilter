@@ -13,7 +13,7 @@ Usage:
 # ==================== CONFIGURATION ====================
 SPLITS_DIR    = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
 OUTPUT_DIR    = "KE_classifier_toxfilter_GSAF"
-MODELS_DIR    = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
+MODELS_DIR    = "/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_pca100"
 EMBED_OUTPUT  = "outputs_toxfilter"
 PROPS_OUTPUT  = "KE_classifier_toxfilter"
 SEED          = 4152026
