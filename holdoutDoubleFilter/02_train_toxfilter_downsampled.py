@@ -14,8 +14,8 @@ Usage:
 
 # ==================== CONFIGURATION ====================
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
-OUTPUT_DIR = "outputs_toxfilter_GSAF_pca50_downsampled"
-MODELS_DIR = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_pca50_downsampled"
+OUTPUT_DIR = "outputs_toxfilter_GSAF_pca50_downsampled_precision"
+MODELS_DIR = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_pca50_downsampled_precision"
 SEED       = 5022026
 N_PCA      = 50
 N_CV_FOLDS = 10
@@ -41,7 +41,7 @@ from sklearn.ensemble import ExtraTreesClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score, classification_report, confusion_matrix,
-    f1_score, make_scorer, matthews_corrcoef,
+    f1_score, fbeta_score, make_scorer, matthews_corrcoef,
     precision_score, recall_score,
 )
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_validate
@@ -118,7 +118,7 @@ def make_classifiers():
 
 def run_gridsearch(X_train_bal, y_train_bal, tag):
     cv_strategy = StratifiedKFold(n_splits=N_CV_FOLDS, shuffle=True, random_state=SEED)
-    scoring     = make_scorer(f1_score)
+    scoring     = make_scorer(fbeta_score, beta=0.5, pos_label=1)
 
     print(f"\n{'='*60}")
     print(f"GRIDSEARCHCV [{tag}] — {N_CV_FOLDS}-fold stratified CV (downsampled)")
@@ -170,7 +170,7 @@ def run_gridsearch(X_train_bal, y_train_bal, tag):
         print(f"  CV F1:        {row['CV F1 (mean)']:.3f} ± {row['CV F1 (std)']:.3f}")
         print(f"  CV MCC:       {row['CV MCC (mean)']:.3f} ± {row['CV MCC (std)']:.3f}")
 
-    cv_df = pd.DataFrame(cv_results).sort_values('CV F1 (mean)', ascending=False)
+    cv_df = pd.DataFrame(cv_results).sort_values('CV Precision (mean)', ascending=False)
     cv_df.to_csv(os.path.join(OUTPUT_DIR, f"cv_results_{tag}.csv"), index=False)
     print(f"\nSaved: cv_results_{tag}.csv")
     return best_models, cv_df

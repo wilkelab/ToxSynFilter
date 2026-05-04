@@ -20,23 +20,26 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import TOXIC, NONTOXIC, GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP
 
+import numpy as np
 import polars as pl
 import plotnine as pln
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
 
 # ==================== CONFIG ====================
 
-MODELS_DIR  = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
-SPLITS_DIR  = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_30pct"
-OUTPUT_DIR  = "/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter/outputs_combined_inference_30pct"
-N_EMBED_DIMS = 960
+MODELS_DIR       = "/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_pca50_downsampled_precision"
+SPLITS_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
+OUTPUT_DIR       = "/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter/outputs_combined_inference_GSAF_prec"
+N_EMBED_DIMS     = 960
+BC_TOX_THRESHOLD  = 0.70
+NAT_TOX_THRESHOLD = 0.50
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 # ==================== LOAD MODELS ====================
 
 models = {}
-for tag, fname in [("BC", "toxfilter_bindcraft_pca20.pkl"), ("NAT", "toxfilter_metagenomic_pca20.pkl")]:
+for tag, fname in [("BC", "toxfilter_bindcraft_pca50.pkl"), ("NAT", "toxfilter_metagenomic_pca50.pkl")]:
     path = os.path.join(MODELS_DIR, fname)
     print(f"Loading {tag} model from {path} ...")
     with open(path, 'rb') as f:
@@ -67,8 +70,8 @@ CLASS_LABELS = ['nontoxic', 'toxic']
 
 def make_cm_plot(cm, title, model_name):
     cmap = MODEL_COLORS[model_name]
-    row_sums = cm.sum(axis=1, keepdims=True)
-    cm_pct = cm / row_sums * 100
+    col_sums = cm.sum(axis=0, keepdims=True)
+    cm_pct = cm / col_sums * 100
     pcts = [float(cm_pct[0,0]), float(cm_pct[0,1]), float(cm_pct[1,0]), float(cm_pct[1,1])]
     cm_df = pl.DataFrame({
         'actual':     [CLASS_LABELS[i] for i in [0, 0, 1, 1]],
@@ -106,7 +109,8 @@ for model_name, (pca, clf) in models.items():
 
         X = pca.transform(split_df.select(feature_cols).to_numpy())
         y_true = split_df['label'].to_numpy()
-        preds  = clf.predict(X)
+        threshold = BC_TOX_THRESHOLD if model_name == 'BC' else NAT_TOX_THRESHOLD
+        preds = (clf.predict_proba(X)[:, 1] >= threshold).astype(int)
 
         acc  = accuracy_score(y_true, preds)
         prec = precision_score(y_true, preds, zero_division=0)
@@ -128,6 +132,56 @@ for model_name, (pca, clf) in models.items():
         fname = os.path.join(OUTPUT_DIR, f"confusion_matrix_{model_name}_{split_name}.png")
         make_cm_plot(cm, title, model_name).save(fname, dpi=300)
         print(f"  Saved: {fname}")
+
+# ==================== THRESHOLD SWEEP ====================
+
+SWEEP_THRESHOLDS = np.arange(0.10, 1.00, 0.05)
+CHOSEN_THRESHOLD = {'BC': BC_TOX_THRESHOLD, 'NAT': NAT_TOX_THRESHOLD}
+MATCHED_SPLIT    = {'BC': 'Bindcraft',       'NAT': 'Metagenomic'}
+
+print(f"\n{'='*50}\nTHRESHOLD SWEEP\n{'='*50}")
+
+for model_name, (pca, clf) in models.items():
+    split_name = MATCHED_SPLIT[model_name]
+    split_df   = splits[split_name]
+    X_sw       = pca.transform(split_df.select(feature_cols).to_numpy())
+    y_true_sw  = split_df['label'].to_numpy()
+    proba_sw   = clf.predict_proba(X_sw)[:, 1]
+
+    rows = []
+    for t in SWEEP_THRESHOLDS:
+        p = (proba_sw >= t).astype(int)
+        rows.append({
+            'threshold': round(float(t), 2),
+            'Precision': float(precision_score(y_true_sw, p, zero_division=0)),
+            'Recall':    float(recall_score(y_true_sw,    p, zero_division=0)),
+            'F1':        float(f1_score(y_true_sw,        p, zero_division=0)),
+        })
+
+    sweep_df = pl.DataFrame(rows)
+    sweep_df.write_csv(os.path.join(OUTPUT_DIR, f"threshold_sweep_{model_name}.csv"))
+
+    long_rows = [
+        {'threshold': r['threshold'], 'Metric': m, 'Value': r[m]}
+        for r in rows for m in ['Precision', 'Recall', 'F1']
+    ]
+    chosen_t = CHOSEN_THRESHOLD[model_name]
+    (
+        pln.ggplot(pl.DataFrame(long_rows).to_pandas(),
+                   pln.aes(x='threshold', y='Value', color='Metric'))
+        + pln.geom_line(size=1)
+        + pln.geom_point(size=1.5)
+        + pln.geom_vline(xintercept=chosen_t, linetype='dashed', color='black', size=0.7)
+        + pln.scale_color_manual(values={'Precision': TOXIC, 'Recall': '#4477AA', 'F1': '#228833'})
+        + pln.scale_x_continuous(breaks=np.round(np.arange(0.1, 1.0, 0.1), 1))
+        + pln.labs(
+            title=f"Threshold sweep — {model_name} ToxFilter on {split_name}\n(dashed = chosen {chosen_t})",
+            x='P(toxic) threshold', y='Score', color='Metric',
+        )
+        + pln.theme_bw()
+        + pln.theme(figure_size=(6, 4))
+    ).save(os.path.join(OUTPUT_DIR, f"threshold_sweep_{model_name}.png"), dpi=300)
+    print(f"  Saved: threshold_sweep_{model_name}.png")
 
 # ==================== SAVE METRICS ====================
 

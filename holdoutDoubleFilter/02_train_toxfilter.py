@@ -42,7 +42,7 @@ from sklearn.ensemble import ExtraTreesClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score, classification_report, confusion_matrix,
-    f1_score, make_scorer, matthews_corrcoef,
+    f1_score, fbeta_score, make_scorer, matthews_corrcoef,
     precision_score, recall_score,
 )
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_validate
@@ -113,7 +113,7 @@ def make_classifiers(scale_pos_weight):
 
 def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
     cv_strategy = StratifiedKFold(n_splits=N_CV_FOLDS, shuffle=True, random_state=SEED)
-    scoring     = make_scorer(f1_score)
+    scoring     = make_scorer(fbeta_score, beta=0.5, pos_label=1)
 
     print(f"\n{'='*60}")
     print(f"GRIDSEARCHCV [{tag}] — {N_CV_FOLDS}-fold stratified CV")
@@ -165,7 +165,7 @@ def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
         print(f"  CV F1:        {row['CV F1 (mean)']:.3f} ± {row['CV F1 (std)']:.3f}")
         print(f"  CV MCC:       {row['CV MCC (mean)']:.3f} ± {row['CV MCC (std)']:.3f}")
 
-    cv_df = pd.DataFrame(cv_results).sort_values('CV F1 (mean)', ascending=False) # temporarily adjusted to F1 for reproducibility
+    cv_df = pd.DataFrame(cv_results).sort_values('CV Precision (mean)', ascending=False) 
     cv_df.to_csv(os.path.join(OUTPUT_DIR, f"cv_results_{tag}.csv"), index=False)
     print(f"\nSaved: cv_results_{tag}.csv")
     return best_models, cv_df

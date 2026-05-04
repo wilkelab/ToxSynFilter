@@ -24,15 +24,16 @@ Usage:
 
 # ==================== CONFIGURATION ====================
 SPLITS_DIR        = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
-MODELS_DIR        = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_pca100"
-OUTPUT_DIR        = "outputs_combined_inference_GSAF"
-OUTPUT_DIR_THRESH = "outputs_combined_inference__GSAF_thresh0.15"
+MODELS_DIR  = "/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_pca50_downsampled_precision"
+OUTPUT_DIR  = "/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter/outputs_combined_inference_GSAF_prec"
+OUTPUT_DIR_THRESH  = "/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter/outputs_combined_inference_GSAF_thresh0.15_prec"
 T2_BINDCRAFT_CSV  = "/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
 T2_META_CSV       = "/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv"
-N_PCA             = 100
+N_PCA             = 50
 N_PCA_NAT         = 20
 N_EMBED_DIMS      = 960
 NAT_THRESHOLD     = 0.15   # ratio threshold for natfilter (see above)
+BC_TOX_THRESHOLD  = 0.70   # P(toxic) threshold for BC-trained ToxFilter
 # =======================================================
 
 import os
@@ -66,12 +67,14 @@ _parser.add_argument('--models-dir',        default=MODELS_DIR)
 _parser.add_argument('--output-dir',        default=OUTPUT_DIR)
 _parser.add_argument('--output-dir-thresh', default=OUTPUT_DIR_THRESH)
 _parser.add_argument('--nat-threshold',     type=float, default=NAT_THRESHOLD)
+_parser.add_argument('--bc-tox-threshold',  type=float, default=BC_TOX_THRESHOLD)
 _args, _ = _parser.parse_known_args()
 SPLITS_DIR        = _args.splits_dir
 MODELS_DIR        = _args.models_dir
 OUTPUT_DIR        = _args.output_dir
 OUTPUT_DIR_THRESH = _args.output_dir_thresh
 NAT_THRESHOLD     = _args.nat_threshold
+BC_TOX_THRESHOLD  = _args.bc_tox_threshold
 
 for d in [OUTPUT_DIR, OUTPUT_DIR_THRESH]:
     os.makedirs(d, exist_ok=True)
@@ -566,7 +569,7 @@ def predict_proba(bundle, X):
 
 print("\nRunning predictions ...")
 pred_tox_nat = predict(tox_nat, X_raw)
-pred_tox_bc  = predict(tox_bc,  X_raw)
+pred_tox_bc  = (predict_proba(tox_bc, X_raw)[:, 1] >= BC_TOX_THRESHOLD).astype(int)
 pred_nat     = predict(nat,     X_raw)
 proba_nat    = predict_proba(nat, X_raw)
 
@@ -581,7 +584,7 @@ y_nat_true_all = test_df['source_class'].map_elements(
 
 # ── ToxFilter evaluation (run once — independent of natfilter) ────────────────
 pred_tox_nat_labeled = predict(tox_nat, X_raw_label)
-pred_tox_bc_labeled  = predict(tox_bc,  X_raw_label)
+pred_tox_bc_labeled  = (predict_proba(tox_bc, X_raw_label)[:, 1] >= BC_TOX_THRESHOLD).astype(int)
 y_tox_true = has_label['label'].to_numpy()
 
 print(f"\n{'='*60}\nTOXFILTER PERFORMANCE (labeled rows only)\n{'='*60}")
