@@ -11,6 +11,7 @@ Usage:
     python umap_before_after_clustering.py
 """
 
+import argparse
 import os
 import subprocess
 import sys
@@ -44,7 +45,18 @@ POINT_SIZE       = 1
 POINT_ALPHA      = 0.4
 MMSEQS_THREADS   = os.cpu_count()
 
+# Functional hits — confirmed nontoxic, inhibitory activity
+HIT_IDS   = {"T08A0445", "T08A0263", "T08A0152", "T03A0593"}
+HIT_COLOR = "#FFD700"   # gold
+HIT_SIZE  = 40
+
 EMBED_COLS = [f"column_{i}" for i in range(960)]
+
+_parser = argparse.ArgumentParser()
+_parser.add_argument("--show-hits", action="store_true",
+                     help="Overlay confirmed functional hits in gold on top layer")
+_args = _parser.parse_args()
+SHOW_HITS = _args.show_hits
 
 SOURCE_COLORS = {
     "bindcraft":   GENERATED,   # salmon
@@ -148,7 +160,7 @@ def run_umap(embeddings, label):
     return emb
 
 
-def scatter_panel(ax, emb, source_labels, title):
+def scatter_panel(ax, emb, source_labels, title, hit_mask=None):
     # Draw largest group first so smaller groups appear on top
     counts = {src: (source_labels == src).sum() for src in SOURCE_ORDER}
     draw_order = sorted(SOURCE_ORDER, key=lambda s: counts[s], reverse=True)
@@ -161,6 +173,13 @@ def scatter_panel(ax, emb, source_labels, title):
             s=POINT_SIZE, alpha=POINT_ALPHA,
             color=SOURCE_COLORS[src],
             rasterized=True,
+        )
+    if hit_mask is not None and hit_mask.any():
+        ax.scatter(
+            emb[hit_mask, 0], emb[hit_mask, 1],
+            s=HIT_SIZE, alpha=1.0, color=HIT_COLOR,
+            edgecolors="black", linewidths=0.5,
+            zorder=10, rasterized=False,
         )
     ax.set_title(title, fontsize=13, pad=8)
     ax.set_xlabel("UMAP 1", fontsize=9)
@@ -196,6 +215,7 @@ def main():
     rep_mask           = np.array([sid in rep_ids for sid in ids_all])
     embeddings_reps    = embeddings_all[rep_mask]
     source_reps        = source_all[rep_mask]
+    ids_reps           = ids_all[rep_mask]
     n_after            = rep_mask.sum()
     print(f"\n  Cluster reps: {n_after:,} / {len(combined):,} "
           f"({100*rep_mask.mean():.1f}% retained)")
@@ -210,18 +230,29 @@ def main():
 
     # ── Plot ──────────────────────────────────────────────────────────────────
     print("\nPlotting ...")
+    hit_mask_before = np.isin(ids_all,  list(HIT_IDS)) if SHOW_HITS else None
+    hit_mask_after  = np.isin(ids_reps, list(HIT_IDS)) if SHOW_HITS else None
+    if SHOW_HITS:
+        print(f"  Hits in before-UMAP: {hit_mask_before.sum()} / {len(HIT_IDS)}")
+        print(f"  Hits in after-UMAP:  {hit_mask_after.sum()} / {len(HIT_IDS)}")
+
     fig, axes = plt.subplots(1, 2, figsize=(14, 6))
 
     scatter_panel(axes[0], emb_before, source_all,
-                  f"Before clustering\n({len(combined):,} sequences)")
+                  f"Before clustering\n({len(combined):,} sequences)",
+                  hit_mask=hit_mask_before)
     scatter_panel(axes[1], emb_after, source_reps,
                   f"After clustering ({int(MIN_SEQ_ID*100)}% identity)\n"
-                  f"({n_after:,} cluster representatives)")
+                  f"({n_after:,} cluster representatives)",
+                  hit_mask=hit_mask_after)
 
     handles = [
         mpatches.Patch(color=SOURCE_COLORS[src], label=SOURCE_LABELS[src])
         for src in SOURCE_ORDER
     ]
+    if SHOW_HITS:
+        handles.append(mpatches.Patch(color=HIT_COLOR, label="Functional hits",
+                                      edgecolor="black", linewidth=0.5))
     fig.legend(
         handles=handles,
         loc="lower center",

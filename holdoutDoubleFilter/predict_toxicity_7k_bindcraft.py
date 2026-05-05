@@ -106,6 +106,43 @@ n_toxic    = int((y_pred == 1).sum())
     + pln.theme(figure_size=(4, 3.5), legend_position='none')
 ).save(os.path.join(OUTPUT_DIR, 'toxicity_distribution.png'), dpi=300)
 
+# ── true vs predicted comparison barplot ──────────────────────────────────────
+n_true_toxic    = int((y_true == 1).sum())
+n_true_nontoxic = int((y_true == 0).sum())
+n_true_total    = n_true_toxic + n_true_nontoxic
+n_pred_total    = n_toxic + n_nontoxic
+
+cmp_data = pl.DataFrame({
+    'dataset': ['True data', 'True data', 'Predicted', 'Predicted'],
+    'label':   ['Toxic', 'Nontoxic', 'Toxic', 'Nontoxic'],
+    'percentage': [
+        100 * n_true_toxic    / n_true_total,
+        100 * n_true_nontoxic / n_true_total,
+        100 * n_toxic         / n_pred_total,
+        100 * n_nontoxic      / n_pred_total,
+    ],
+    'count': [n_true_toxic, n_true_nontoxic, n_toxic, n_nontoxic],
+}).with_columns(
+    (pl.col('percentage').round(1).cast(pl.Utf8)
+     + pl.lit('%\n(n=')
+     + pl.col('count').cast(pl.Utf8)
+     + pl.lit(')')).alias('bar_label')
+)
+(
+    pln.ggplot(cmp_data, pln.aes(x='dataset', y='percentage', fill='label'))
+    + pln.geom_col(position='dodge', width=0.6)
+    + pln.geom_text(pln.aes(label='bar_label'),
+                    position=pln.position_dodge(width=0.6), va='bottom', size=8)
+    + pln.scale_fill_manual(values={'Toxic': TOXIC, 'Nontoxic': NONTOXIC})
+    + pln.scale_y_continuous(limits=[0, 105],
+                             labels=lambda l: [f'{v:.0f}%' for v in l])
+    + pln.scale_x_discrete(limits=['True data', 'Predicted'])
+    + pln.labs(title='Toxic vs Nontoxic Rate: True vs Predicted (7k bindcraft)',
+               x='Dataset', y='Percentage of sequences', fill='Label')
+    + pln.theme_bw()
+    + pln.theme(figure_size=(6, 4))
+).save(os.path.join(OUTPUT_DIR, 'tox_rate_comparison.png'), dpi=300)
+
 # ── confusion matrix ───────────────────────────────────────────────────────────
 cm     = confusion_matrix(y_true, y_pred)
 row0   = cm[0].sum()

@@ -54,15 +54,23 @@ _parser.add_argument('--splits-dir', default=SPLITS_DIR)
 _parser.add_argument('--output-dir', default=OUTPUT_DIR)
 _parser.add_argument('--sweep', action='store_true', default=False,
                      help='Run UMAP n_neighbors × min_dist sweep')
+_parser.add_argument('--show-hits', action='store_true', default=False,
+                     help='Overlay confirmed functional hits in gold on top layer')
 _args, _ = _parser.parse_known_args()
 SPLITS_DIR = _args.splits_dir
 OUTPUT_DIR = _args.output_dir
 DO_SWEEP   = _args.sweep
+SHOW_HITS  = _args.show_hits
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 np.random.seed(SEED)
 
 feature_cols = [f'column_{i}' for i in range(N_EMBED_DIMS)]
+
+# Functional hits — confirmed nontoxic, inhibitory activity
+HIT_IDS   = {"T08A0445", "T08A0263", "T08A0152", "T03A0593"}
+HIT_COLOR = "#FFD700"   # gold
+HIT_SIZE  = 3
 
 # ── color palettes ─────────────────────────────────────────────────────────────
 TOX_COLORS = {'nontoxic': NONTOXIC, 'toxic': TOXIC, 'unlabeled': '#888888'}
@@ -76,7 +84,8 @@ for fname in ("Train_metagenomic.csv", "Train_bindcraft.csv"):
     dfs.append(df)
 df_all = pl.concat(dfs, how="diagonal")
 
-X_raw = df_all.select(feature_cols).to_numpy()
+X_raw    = df_all.select(feature_cols).to_numpy()
+ids_all  = df_all['ID'].to_list()
 
 # Toxicity label: 0/1 int or null → string category
 tox_labels = (
@@ -104,7 +113,7 @@ def make_scatter_df(x, y, color_col, labels):
 
 
 def pln_scatter(df, color_col, color_map, x_label, y_label, title, fname, alpha=0.5,
-                draw_order=None):
+                draw_order=None, hit_xy=None):
     present = [k for k in color_map if k in df[color_col].to_list()]
     colors  = [color_map[k] for k in present]
     if draw_order:
@@ -115,14 +124,20 @@ def pln_scatter(df, color_col, color_map, x_label, y_label, title, fname, alpha=
         ).sort('_draw_order').drop('_draw_order')
     else:
         df = df.sort(color_col)
-    (
+    p = (
         pln.ggplot(df, pln.aes(x='x', y='y', color=color_col))
         + pln.geom_point(size=0.8, alpha=alpha)
         + pln.scale_color_manual(values=dict(zip(present, colors)))
         + pln.labs(title=title, x=x_label, y=y_label, color=color_col)
         + pln.theme_bw()
-        + pln.theme(figure_size=(5, 4))
-    ).save(fname, dpi=300)
+        + pln.theme(figure_size=(5, 5), aspect_ratio=1)
+    )
+    if hit_xy is not None and len(hit_xy[0]) > 0:
+        hit_df = pl.DataFrame({'x': hit_xy[0].tolist(), 'y': hit_xy[1].tolist()}).to_pandas()
+        p = (p + pln.geom_point(data=hit_df, mapping=pln.aes(x='x', y='y'),
+                                color=HIT_COLOR, size=HIT_SIZE, alpha=1.0,
+                                inherit_aes=False, stroke=0.5))
+    p.save(fname, dpi=300)
     print(f"  Saved: {fname}")
 
 
@@ -137,15 +152,22 @@ pc2_lab = f"PC2 ({var_exp[1]:.1f}%)"
 pca_tox_df = make_scatter_df(X_pca[:, 0], X_pca[:, 1], 'toxicity', tox_labels)
 pca_lib_df = make_scatter_df(X_pca[:, 0], X_pca[:, 1], 'library',  lib_labels)
 
+hit_mask_pca = np.array([id_ in HIT_IDS for id_ in ids_all])
+hit_xy_pca   = (X_pca[hit_mask_pca, 0], X_pca[hit_mask_pca, 1]) if SHOW_HITS else None
+if SHOW_HITS:
+    print(f"  Hits in PCA: {hit_mask_pca.sum()} / {len(HIT_IDS)}")
+
 print("Saving PCA plots...")
 pln_scatter(pca_tox_df, 'toxicity', TOX_COLORS, pc1_lab, pc2_lab,
             f'PCA — toxicity (n={N_PCA})',
             os.path.join(OUTPUT_DIR, 'pca_toxicity.png'),
-            draw_order=['unlabeled', 'nontoxic', 'toxic'])
+            draw_order=['unlabeled', 'nontoxic', 'toxic'],
+            hit_xy=hit_xy_pca)
 pln_scatter(pca_lib_df, 'library', LIB_COLORS, pc1_lab, pc2_lab,
             f'PCA — library origin (n={N_PCA})',
             os.path.join(OUTPUT_DIR, 'pca_library.png'),
-            draw_order=['metagenomic', 'bindcraft'])
+            draw_order=['metagenomic', 'bindcraft'],
+            hit_xy=hit_xy_pca)
 
 
 # ── UMAP (standard) ────────────────────────────────────────────────────────────
@@ -161,15 +183,19 @@ emb = UMAP(
 umap_tox_df = make_scatter_df(emb[:, 0], emb[:, 1], 'toxicity', tox_labels)
 umap_lib_df = make_scatter_df(emb[:, 0], emb[:, 1], 'library',  lib_labels)
 
+hit_xy_umap = (emb[hit_mask_pca, 0], emb[hit_mask_pca, 1]) if SHOW_HITS else None
+
 print("Saving UMAP plots...")
 pln_scatter(umap_tox_df, 'toxicity', TOX_COLORS, 'UMAP 1', 'UMAP 2',
             f'UMAP — toxicity (nn={UMAP_N_NEIGHBORS}, md={UMAP_MIN_DIST})',
             os.path.join(OUTPUT_DIR, 'umap_toxicity.png'),
-            draw_order=['unlabeled', 'nontoxic', 'toxic'])
+            draw_order=['unlabeled', 'nontoxic', 'toxic'],
+            hit_xy=hit_xy_umap)
 pln_scatter(umap_lib_df, 'library', LIB_COLORS, 'UMAP 1', 'UMAP 2',
             f'UMAP — library origin (nn={UMAP_N_NEIGHBORS}, md={UMAP_MIN_DIST})',
             os.path.join(OUTPUT_DIR, 'umap_library.png'),
-            draw_order=['metagenomic', 'bindcraft'])
+            draw_order=['metagenomic', 'bindcraft'],
+            hit_xy=hit_xy_umap)
 
 
 # ── UMAP sweep ─────────────────────────────────────────────────────────────────

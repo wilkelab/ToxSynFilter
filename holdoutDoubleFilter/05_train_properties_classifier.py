@@ -43,8 +43,9 @@ import polars as pl
 import plotnine as pln
 from Bio.SeqUtils.ProtParam import ProteinAnalysis
 from sklearn.linear_model import LogisticRegressionCV
+from sklearn.base import clone
 from sklearn.metrics import (
-    accuracy_score, confusion_matrix, f1_score,
+    accuracy_score, confusion_matrix, f1_score, fbeta_score,
     make_scorer, matthews_corrcoef, precision_score, recall_score,
 )
 from sklearn.model_selection import StratifiedKFold, cross_validate
@@ -277,7 +278,7 @@ def run_lassocv(X_scaled, y_train, split_name):
         solver='saga',
         class_weight='balanced',
         cv=cv,
-        scoring=make_scorer(matthews_corrcoef),
+        scoring=make_scorer(fbeta_score, beta=0.5, pos_label=1),
         max_iter=5000,
         random_state=SEED,
         n_jobs=1,
@@ -304,6 +305,7 @@ def run_lassocv(X_scaled, y_train, split_name):
             'precision': make_scorer(precision_score, zero_division=0),
             'recall':    make_scorer(recall_score),
             'f1':        make_scorer(f1_score),
+            'f05':       make_scorer(fbeta_score, beta=0.5, pos_label=1),
             'accuracy':  make_scorer(accuracy_score),
             'mcc':       make_scorer(matthews_corrcoef),
         },
@@ -312,13 +314,32 @@ def run_lassocv(X_scaled, y_train, split_name):
     print(f"\n  CV Precision: {extra_cv['test_precision'].mean():.3f} ± {extra_cv['test_precision'].std():.3f}")
     print(f"  CV Recall:    {extra_cv['test_recall'].mean():.3f} ± {extra_cv['test_recall'].std():.3f}")
     print(f"  CV F1:        {extra_cv['test_f1'].mean():.3f} ± {extra_cv['test_f1'].std():.3f}")
+    print(f"  CV F0.5:      {extra_cv['test_f05'].mean():.3f} ± {extra_cv['test_f05'].std():.3f}")
     print(f"  CV MCC:       {extra_cv['test_mcc'].mean():.3f} ± {extra_cv['test_mcc'].std():.3f}")
 
     return clf, surviving, extra_cv
 
 
-def evaluate_on(clf, scaler, X_raw, y_true, tag):
-    y_pred = clf.predict(scaler.transform(X_raw))
+def find_f05_threshold(clf, X_train, y_train, cv_strategy):
+    thresholds = np.linspace(0.05, 0.95, 91)
+    fold_best = []
+    for tr_idx, val_idx in cv_strategy.split(X_train, y_train):
+        clf_fold = clone(clf)
+        clf_fold.fit(X_train[tr_idx], y_train[tr_idx])
+        proba = clf_fold.predict_proba(X_train[val_idx])[:, 1]
+        scores = [
+            fbeta_score(y_train[val_idx], (proba >= t).astype(int),
+                        beta=0.5, pos_label=1, zero_division=0)
+            for t in thresholds
+        ]
+        fold_best.append(thresholds[np.argmax(scores)])
+    return float(np.mean(fold_best))
+
+
+def evaluate_on(clf, scaler, X_raw, y_true, tag, threshold=0.5):
+    X_scaled = scaler.transform(X_raw)
+    proba = clf.predict_proba(X_scaled)[:, 1]
+    y_pred = (proba >= threshold).astype(int)
     acc  = accuracy_score(y_true, y_pred)
     prec = precision_score(y_true, y_pred, zero_division=0)
     rec  = recall_score(y_true, y_pred, zero_division=0)
@@ -379,6 +400,10 @@ def train_and_save(split_name, train_path, test_nat_path, test_bc_path):
 
     clf, surviving, extra_cv = run_lassocv(X_train_scaled, y_train, split_name)
 
+    cv_strategy = StratifiedKFold(n_splits=N_CV_FOLDS, shuffle=True, random_state=SEED)
+    opt_threshold = find_f05_threshold(clf, X_train_scaled, y_train, cv_strategy)
+    print(f"  Optimal F0.5 threshold (CV): {opt_threshold:.3f}")
+
     pd.DataFrame(surviving, columns=['feature', 'coefficient']).to_csv(
         os.path.join(OUTPUT_DIR, f"lasso_features_{split_name}.csv"), index=False
     )
@@ -389,6 +414,8 @@ def train_and_save(split_name, train_path, test_nat_path, test_bc_path):
         'Trained on':           split_name,
         'Best C':               clf.C_,
         'n_surviving_features': len(surviving),
+        'CV F0.5 (mean)':       extra_cv['test_f05'].mean(),
+        'CV F0.5 (std)':        extra_cv['test_f05'].std(),
         'CV Precision (mean)':  extra_cv['test_precision'].mean(),
         'CV Precision (std)':   extra_cv['test_precision'].std(),
         'CV Recall (mean)':     extra_cv['test_recall'].mean(),
@@ -397,6 +424,7 @@ def train_and_save(split_name, train_path, test_nat_path, test_bc_path):
         'CV F1 (std)':          extra_cv['test_f1'].std(),
         'CV MCC (mean)':        extra_cv['test_mcc'].mean(),
         'CV MCC (std)':         extra_cv['test_mcc'].std(),
+        'Threshold':            opt_threshold,
     }]).to_csv(os.path.join(OUTPUT_DIR, f"cv_results_{split_name}.csv"), index=False)
 
     print(f"\n  Evaluating on test sets:")
@@ -405,7 +433,7 @@ def train_and_save(split_name, train_path, test_nat_path, test_bc_path):
         (f"Test_metagenomic (trained_on={split_name})", X_test_nat_raw, y_test_nat),
         (f"Test_bindcraft (trained_on={split_name})",   X_test_bc_raw,  y_test_bc),
     ]:
-        result = evaluate_on(clf, scaler, X_raw, y_true, tag)
+        result = evaluate_on(clf, scaler, X_raw, y_true, tag, threshold=opt_threshold)
         eval_rows.append({k: v for k, v in result.items() if k != 'cm'} | {'trained_on': split_name})
         save_cm_plot(
             result['cm'], tag,
@@ -421,6 +449,7 @@ def train_and_save(split_name, train_path, test_nat_path, test_bc_path):
             'feature_cols':       FEATURE_COLS,
             'surviving_features': surviving,
             'trained_on':         split_name,
+            'threshold':          opt_threshold,
         }, f)
     print(f"\n  Saved model: {pkl_path}")
 

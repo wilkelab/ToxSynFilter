@@ -229,8 +229,12 @@ def plot_top(df, stats_df, group_col, group_a, group_b, label_a, label_b, top_n,
         print(f"    No significant metrics — skipping plot"); return
     top = sig["metric"].tolist()
     sub = df[df[group_col].isin([group_a, group_b])][["ID", group_col] + top].copy()
-    sub[group_col] = sub[group_col].map({group_a: label_a, group_b: label_b})
-    colors = {label_a: _GROUP_COLORS.get(group_a,"#888"), label_b: _GROUP_COLORS.get(group_b,"#aaa")}
+    n_a = (sub[group_col] == group_a).sum()
+    n_b = (sub[group_col] == group_b).sum()
+    label_a_n = f"{label_a}\n(n={n_a})"
+    label_b_n = f"{label_b}\n(n={n_b})"
+    sub[group_col] = sub[group_col].map({group_a: label_a_n, group_b: label_b_n})
+    colors = {label_a_n: _GROUP_COLORS.get(group_a,"#888"), label_b_n: _GROUP_COLORS.get(group_b,"#aaa")}
     long = sub.melt(id_vars=["ID", group_col], value_vars=top, var_name="metric", value_name="value")
     long["metric"] = pd.Categorical(long["metric"], categories=top)
     (

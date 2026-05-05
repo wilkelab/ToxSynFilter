@@ -45,6 +45,7 @@ from sklearn.metrics import (
     f1_score, fbeta_score, make_scorer, matthews_corrcoef,
     precision_score, recall_score,
 )
+from sklearn.base import clone
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_validate
 from sklearn.neural_network import MLPClassifier
 from sklearn.svm import SVC
@@ -139,6 +140,7 @@ def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
                 'precision': make_scorer(precision_score, zero_division=0),
                 'recall':    make_scorer(recall_score),
                 'f1':        make_scorer(f1_score),
+                'f05':       make_scorer(fbeta_score, beta=0.5, pos_label=1),
                 'accuracy':  make_scorer(accuracy_score),
                 'mcc':       make_scorer(matthews_corrcoef),
             },
@@ -149,6 +151,8 @@ def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
             'Best Params':         str(gs.best_params_),
             'CV F1 (mean)':        extra_cv['test_f1'].mean(),
             'CV F1 (std)':         extra_cv['test_f1'].std(),
+            'CV F0.5 (mean)':      extra_cv['test_f05'].mean(),
+            'CV F0.5 (std)':       extra_cv['test_f05'].std(),
             'CV Precision (mean)': extra_cv['test_precision'].mean(),
             'CV Precision (std)':  extra_cv['test_precision'].std(),
             'CV Recall (mean)':    extra_cv['test_recall'].mean(),
@@ -163,17 +167,35 @@ def run_gridsearch(X_train, y_train, scale_pos_weight, tag):
         print(f"  CV Precision: {row['CV Precision (mean)']:.3f} ± {row['CV Precision (std)']:.3f}")
         print(f"  CV Recall:    {row['CV Recall (mean)']:.3f} ± {row['CV Recall (std)']:.3f}")
         print(f"  CV F1:        {row['CV F1 (mean)']:.3f} ± {row['CV F1 (std)']:.3f}")
+        print(f"  CV F0.5:      {row['CV F0.5 (mean)']:.3f} ± {row['CV F0.5 (std)']:.3f}")
         print(f"  CV MCC:       {row['CV MCC (mean)']:.3f} ± {row['CV MCC (std)']:.3f}")
 
-    cv_df = pd.DataFrame(cv_results).sort_values('CV Precision (mean)', ascending=False) 
+    cv_df = pd.DataFrame(cv_results).sort_values('CV F0.5 (mean)', ascending=False)
     cv_df.to_csv(os.path.join(OUTPUT_DIR, f"cv_results_{tag}.csv"), index=False)
     print(f"\nSaved: cv_results_{tag}.csv")
     return best_models, cv_df
 
 
-def evaluate_on(clf, pca, X_raw, y_true, tag):
+def find_f05_threshold(clf, X_train, y_train, cv_strategy):
+    thresholds = np.linspace(0.05, 0.95, 91)
+    fold_best = []
+    for tr_idx, val_idx in cv_strategy.split(X_train, y_train):
+        clf_fold = clone(clf)
+        clf_fold.fit(X_train[tr_idx], y_train[tr_idx])
+        proba = clf_fold.predict_proba(X_train[val_idx])[:, 1]
+        scores = [
+            fbeta_score(y_train[val_idx], (proba >= t).astype(int),
+                        beta=0.5, pos_label=1, zero_division=0)
+            for t in thresholds
+        ]
+        fold_best.append(thresholds[np.argmax(scores)])
+    return float(np.mean(fold_best))
+
+
+def evaluate_on(clf, pca, X_raw, y_true, tag, threshold=0.5):
     X_pca = pca.transform(X_raw)
-    y_pred = clf.predict(X_pca)
+    proba = clf.predict_proba(X_pca)[:, 1]
+    y_pred = (proba >= threshold).astype(int)
     acc   = accuracy_score(y_true, y_pred)
     prec  = precision_score(y_true, y_pred, zero_division=0)
     rec   = recall_score(y_true, y_pred, zero_division=0)
@@ -262,6 +284,10 @@ def train_and_save(split_name, train_path, test_nat_path, test_bc_path):
     best_clf  = best_models[best_name]
     print(f"\n  Best model: {best_name}")
 
+    cv_strategy = StratifiedKFold(n_splits=N_CV_FOLDS, shuffle=True, random_state=SEED)
+    opt_threshold = find_f05_threshold(best_clf, X_train, y_train, cv_strategy)
+    print(f"  Optimal F0.5 threshold (CV): {opt_threshold:.3f}")
+
     # Evaluate on both test sets
     print(f"\n  Evaluating on test sets:")
     rows = []
@@ -269,7 +295,7 @@ def train_and_save(split_name, train_path, test_nat_path, test_bc_path):
         (f"Test_metagenomic (trained_on={split_name})",   X_test_nat_raw, y_test_nat),
         (f"Test_bindcraft (trained_on={split_name})", X_test_bc_raw,  y_test_bc),
     ]:
-        result = evaluate_on(best_clf, pca, X_raw, y_true, tag)
+        result = evaluate_on(best_clf, pca, X_raw, y_true, tag, threshold=opt_threshold)
         rows.append({**{k: v for k, v in result.items() if k != 'cm'},
                      'trained_on': split_name})
         save_cm_plot(result['cm'], tag,
@@ -281,7 +307,7 @@ def train_and_save(split_name, train_path, test_nat_path, test_bc_path):
     pkl_path = os.path.join(MODELS_DIR, f"toxfilter_{split_name}_pca{N_PCA}.pkl")
     with open(pkl_path, 'wb') as f:
         pickle.dump({'pca': pca, 'clf': best_clf, 'model_name': best_name,
-                     'trained_on': split_name}, f)
+                     'trained_on': split_name, 'threshold': opt_threshold}, f)
     print(f"\n  Saved model: {pkl_path}")
     return rows
 

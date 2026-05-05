@@ -34,7 +34,7 @@ import polars as pl
 import plotnine as pln
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
-    accuracy_score, confusion_matrix, f1_score,
+    accuracy_score, confusion_matrix, f1_score, fbeta_score,
     make_scorer, matthews_corrcoef, precision_score, recall_score,
 )
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_validate
@@ -69,7 +69,7 @@ def train_and_evaluate(split_name, train_path, test_nat_path, test_bc_path):
     print(f"  Train: {len(y_train):,} seqs  ({n_nontoxic:,} nontoxic / {n_toxic:,} toxic)")
 
     cv = StratifiedKFold(n_splits=N_CV_FOLDS, shuffle=True, random_state=SEED)
-    scorer = make_scorer(f1_score)
+    scorer = make_scorer(fbeta_score, beta=0.5, pos_label=1)
 
     gs = GridSearchCV(
         LogisticRegression(class_weight="balanced", max_iter=1000, random_state=SEED),
@@ -115,6 +115,7 @@ def train_and_evaluate(split_name, train_path, test_nat_path, test_bc_path):
             "precision": make_scorer(precision_score, zero_division=0),
             "recall":    make_scorer(recall_score),
             "f1":        make_scorer(f1_score),
+            "f05":       make_scorer(fbeta_score, beta=0.5, pos_label=1),
             "accuracy":  make_scorer(accuracy_score),
             "mcc":       make_scorer(matthews_corrcoef),
         },
@@ -123,6 +124,7 @@ def train_and_evaluate(split_name, train_path, test_nat_path, test_bc_path):
     print(f"\n  CV Precision: {extra_cv['test_precision'].mean():.3f} ± {extra_cv['test_precision'].std():.3f}")
     print(f"  CV Recall:    {extra_cv['test_recall'].mean():.3f} ± {extra_cv['test_recall'].std():.3f}")
     print(f"  CV F1:        {extra_cv['test_f1'].mean():.3f} ± {extra_cv['test_f1'].std():.3f}")
+    print(f"  CV F0.5:      {extra_cv['test_f05'].mean():.3f} ± {extra_cv['test_f05'].std():.3f}")
     print(f"  CV MCC:       {extra_cv['test_mcc'].mean():.3f} ± {extra_cv['test_mcc'].std():.3f}")
 
     pd.DataFrame([{
@@ -130,6 +132,8 @@ def train_and_evaluate(split_name, train_path, test_nat_path, test_bc_path):
         "Trained on":          split_name,
         "Best C":              gs.best_params_["C"],
         "Threshold (ratio_KE)": threshold,
+        "CV F0.5 (mean)":      extra_cv["test_f05"].mean(),
+        "CV F0.5 (std)":       extra_cv["test_f05"].std(),
         "CV Precision (mean)": extra_cv["test_precision"].mean(),
         "CV Precision (std)":  extra_cv["test_precision"].std(),
         "CV Recall (mean)":    extra_cv["test_recall"].mean(),
