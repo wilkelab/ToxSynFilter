@@ -8,3 +8,9 @@ output was outputs_revamped_OOF, outputs_revamped_figures
 why did I choose 60% precision? because my initial investigations showed that 60% seems to be the sweet spot, when looking at confusion matrices after trying. 
 
 01c_train_toxfilter_oof_multimetris.py can be run also with only specified model types using args and with increased PCA to go deeper into the potential hits. 
+
+
+the above has since been updated
+ended up doing bunch of cv, tried "focused" gridsearchCV run, use threshold 70 as main model freeze. 
+
+metagenomic-running:

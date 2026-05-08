@@ -106,7 +106,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score, confusion_matrix, f1_score, fbeta_score,
     make_scorer, matthews_corrcoef, precision_recall_curve,
-    precision_score, recall_score, roc_auc_score,
+    precision_score, recall_score, roc_auc_score, roc_curve,
 )
 from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold, cross_val_predict
 from sklearn.neural_network import MLPClassifier
@@ -826,6 +826,28 @@ def train_head(head_name, splits_dir):
     pr_df = pd.DataFrame(pr_rows)
     pr_df.to_csv(os.path.join(OOF_CV_DIR, f"pr_curves_{short}.csv"), index=False)
 
+    # ── ROC curves (OOF + Test) ───────────────────────────────────────────────
+    fpr_oof, tpr_oof, roc_thr_oof = roc_curve(y_train, oof_scores, pos_label=1)
+    fpr_tst, tpr_tst, roc_thr_tst = roc_curve(y_test, scores_test, pos_label=1)
+    auc_oof = roc_auc_score(y_train, oof_scores)
+    auc_tst = roc_auc_score(y_test, scores_test)
+    roc_rows = (
+        [{"fpr": float(f), "tpr": float(t), "threshold": float(thr),
+          "curve": "OOF (train)", "roc_auc": float(auc_oof)}
+         for f, t, thr in zip(fpr_oof, tpr_oof, roc_thr_oof)]
+        + [{"fpr": float(f), "tpr": float(t), "threshold": float(thr),
+            "curve": "Test", "roc_auc": float(auc_tst)}
+           for f, t, thr in zip(fpr_tst, tpr_tst, roc_thr_tst)]
+    )
+    roc_df = pd.DataFrame(roc_rows)
+    roc_df.to_csv(os.path.join(OOF_CV_DIR, f"auroc_curves_{short}.csv"), index=False)
+    pd.DataFrame([
+        {"split": "OOF", "roc_auc": auc_oof, "n": len(y_train),
+         "n_toxic": int((y_train == 1).sum())},
+        {"split": "Test", "roc_auc": auc_tst, "n": len(y_test),
+         "n_toxic": int((y_test == 1).sum())},
+    ]).to_csv(os.path.join(OOF_CV_DIR, f"auroc_summary_{short}.csv"), index=False)
+
     # ── Precision sweep ───────────────────────────────────────────────────────
     sweep_results   = []          # rows for thresholds_summary
     point_annots    = []          # precision-target annotation points for PR plot
@@ -935,6 +957,22 @@ def train_head(head_name, splits_dir):
                             data=annot_pl, size=7, nudge_y=0.03)
         )
     pr_plot.save(os.path.join(OOF_CV_DIR, f"pr_curves_{short}.png"), dpi=300)
+
+    roc_pl = pl.from_pandas(roc_df)
+    roc_plot = (
+        pln.ggplot(roc_pl, pln.aes(x="fpr", y="tpr", color="curve"))
+        + pln.geom_abline(intercept=0, slope=1, linetype="dashed",
+                          color="#888888", size=0.5)
+        + pln.geom_line(size=1)
+        + pln.scale_color_manual(values={"OOF (train)": TOXIC, "Test": NONTOXIC})
+        + pln.xlim(0, 1) + pln.ylim(0, 1)
+        + pln.labs(title=f"AUROC Curves — {head_name} ToxFilter\n"
+                         f"OOF AUC={auc_oof:.3f} | Test AUC={auc_tst:.3f}",
+                   x="False positive rate", y="True positive rate", color="")
+        + pln.theme_bw()
+        + pln.theme(figure_size=(6, 4))
+    )
+    roc_plot.save(os.path.join(OOF_CV_DIR, f"auroc_curves_{short}.png"), dpi=300)
 
     # ── Save bundle ───────────────────────────────────────────────────────────
     thresholds_dict = {row["target_p"]: row["t_p"] for row in sweep_results}
