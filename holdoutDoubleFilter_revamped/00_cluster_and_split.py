@@ -1,14 +1,13 @@
 """
 holdoutDoubleFilter_revamped/00_cluster_and_split.py
 
-Homology-aware 70/15/15 train/validation/test split with sentinel cluster holdout.
+Homology-aware 80/20 train/test split with sentinel cluster holdout.
 Sentinel clusters are held out before any splitting and used only as a qualitative
 biological sanity check — not in model fitting, threshold selection, or formal metrics.
 
 Key differences from holdoutDoubleFilter/01_prepare_splits.py:
   - Sentinel cluster holdout before splitting
-  - 70/15/15 three-way split instead of 80/20
-  - Saves validation.csv + Validation_*.csv per source
+  - 80/20 two-way split (train/test) — no validation set
   - Saves sentinel.csv, sentinel_cluster_summary.csv, cluster_assignments.csv
 
 Usage:
@@ -19,12 +18,11 @@ Usage:
 # ==================== CONFIGURATION ====================
 INPUT_CSV        = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original_20260501.csv"
 UNIREF_CSV       = "/stor/home/dhc837/ToxFilter_data/Naturalness_classification/embeddings/uniref50_sample_embeddings.csv"
-OUTPUT_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_0501"
+OUTPUT_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0507"
 BINDCRAFT_PREFIX = "T0"
 MIN_SEQ_ID       = 0.30
 COVERAGE         = 0.80
-TRAIN_FRAC       = 0.70
-VAL_FRAC         = 0.15   # test = 0.15
+TRAIN_FRAC       = 0.80   # test = 0.20
 SEED             = 4152026
 ID_COL           = "ID"
 LABEL_COL        = "label"
@@ -139,9 +137,9 @@ def assign_sentinel_clusters(df, sentinel_ids):
     return df, sentinel_reps
 
 
-def three_way_split(df, train_frac, val_frac, seed):
-    """Split at cluster level: train_frac / val_frac / (1-train_frac-val_frac)."""
-    valtest_frac = 1.0 - train_frac
+def two_way_split(df, train_frac, seed):
+    """Split at cluster level: train_frac / (1 - train_frac) train/test."""
+    test_frac = 1.0 - train_frac
 
     labeled = df.filter(pl.col(SOURCE_CLASS_COL) != UNIREF_LABEL)
     uniref  = df.filter(pl.col(SOURCE_CLASS_COL) == UNIREF_LABEL)
@@ -153,7 +151,7 @@ def three_way_split(df, train_frac, val_frac, seed):
     rep_ids   = rep_labels["cluster_rep"].to_numpy()
     label_arr = rep_labels["rep_class"].to_numpy()
 
-    min_needed = math.ceil(1.0 / valtest_frac)
+    min_needed = math.ceil(1.0 / test_frac)
     too_few = {cls: cnt for cls, cnt in Counter(label_arr).items() if cnt < min_needed}
     strat = label_arr
     if too_few:
@@ -161,37 +159,21 @@ def three_way_split(df, train_frac, val_frac, seed):
               + ", ".join(f"'{k}': {v}" for k, v in too_few.items()))
         strat = None
 
-    train_reps, valtest_reps = train_test_split(
-        rep_ids, test_size=valtest_frac, stratify=strat, random_state=seed,
+    train_reps, test_reps = train_test_split(
+        rep_ids, test_size=test_frac, stratify=strat, random_state=seed,
     )
 
-    # Build label map for valtest stratification
-    label_map = dict(zip(rep_labels["cluster_rep"].to_list(), rep_labels["rep_class"].to_list()))
-    valtest_labels = [label_map[r] for r in valtest_reps]
-
-    val_within_valtest = val_frac / valtest_frac
-    too_few_vt = {cls: cnt for cls, cnt in Counter(valtest_labels).items()
-                  if cnt < math.ceil(1.0 / val_within_valtest)}
-    strat_vt = valtest_labels if not too_few_vt else None
-    if too_few_vt:
-        print(f"  WARNING: val/test stratification not possible, falling back to random.")
-
-    val_reps, test_reps = train_test_split(
-        valtest_reps, test_size=0.5, stratify=strat_vt, random_state=seed,
-    )
-
-    # UniRef: inherit from labeled assignments, split remainder
-    labeled_reps = set(train_reps) | set(val_reps) | set(test_reps)
+    # UniRef: split remainder not already assigned via labeled cluster overlap
+    labeled_reps = set(train_reps) | set(test_reps)
     pure_uniref_reps = [r for r in uniref["cluster_rep"].unique().to_list()
                         if r not in labeled_reps]
-    ui_train, ui_valtest = train_test_split(pure_uniref_reps, test_size=valtest_frac, random_state=seed)
-    ui_val, ui_test = train_test_split(ui_valtest, test_size=0.5, random_state=seed)
+    ui_train, ui_test = train_test_split(pure_uniref_reps, test_size=test_frac, random_state=seed)
 
     split_map = pl.DataFrame({
-        "cluster_rep": (list(train_reps) + list(val_reps) + list(test_reps) +
-                        list(ui_train) + list(ui_val) + list(ui_test)),
-        "split": (["train"] * len(train_reps) + ["validation"] * len(val_reps) + ["test"] * len(test_reps) +
-                  ["train"] * len(ui_train) + ["validation"] * len(ui_val) + ["test"] * len(ui_test)),
+        "cluster_rep": (list(train_reps) + list(test_reps) +
+                        list(ui_train) + list(ui_test)),
+        "split": (["train"] * len(train_reps) + ["test"] * len(test_reps) +
+                  ["train"] * len(ui_train) + ["test"] * len(ui_test)),
     })
     return df.join(split_map, on="cluster_rep", how="left")
 
@@ -199,7 +181,7 @@ def three_way_split(df, train_frac, val_frac, seed):
 def print_split_summary(df):
     print(f"\n  Split summary")
     print(f"  {'─' * 60}")
-    for split in ["train", "validation", "test", "sentinel"]:
+    for split in ["train", "test", "sentinel"]:
         sub = df.filter(pl.col("split") == split)
         if len(sub) == 0:
             continue
@@ -218,7 +200,6 @@ def main():
     parser.add_argument("--min-seq-id",  type=float, default=MIN_SEQ_ID)
     parser.add_argument("--coverage",    type=float, default=COVERAGE)
     parser.add_argument("--train-frac",  type=float, default=TRAIN_FRAC)
-    parser.add_argument("--val-frac",    type=float, default=VAL_FRAC)
     parser.add_argument("--seed",        type=int,   default=SEED)
     parser.add_argument("--keep-tmp",    action="store_true")
     args = parser.parse_args()
@@ -312,9 +293,9 @@ def main():
     n_uniref_sent  = len(df_sentinel.filter(pl.col(SOURCE_CLASS_COL) == UNIREF_LABEL))
     print(f"    Labeled (meta/bc): {n_labeled_sent:,}  |  UniRef: {n_uniref_sent:,}")
 
-    # ── 70/15/15 split ────────────────────────────────────────────────────────
-    print(f"\n{'='*60}\nTRAIN / VALIDATION / TEST SPLIT\n{'='*60}")
-    df_non_sentinel = three_way_split(df_non_sentinel, args.train_frac, args.val_frac, args.seed)
+    # ── 80/20 split ───────────────────────────────────────────────────────────
+    print(f"\n{'='*60}\nTRAIN / TEST SPLIT (80/20)\n{'='*60}")
+    df_non_sentinel = two_way_split(df_non_sentinel, args.train_frac, args.seed)
 
     # Combine back
     df = pl.concat([df_non_sentinel, df_sentinel], how="diagonal")
@@ -334,25 +315,20 @@ def main():
 
     # ── Save ───────────────────────────────────────────────────────────────────
     train = df.filter(pl.col("split") == "train")
-    val   = df.filter(pl.col("split") == "validation")
     test  = df.filter(pl.col("split") == "test")
     sent  = df.filter(pl.col("split") == "sentinel")
 
     saves = {
-        "train.csv":               train,
-        "validation.csv":          val,
-        "test.csv":                test,
-        "sentinel.csv":            sent,
-        "Train_metagenomic.csv":   train.filter(pl.col(SOURCE_CLASS_COL) == "metagenomic"),
-        "Validation_metagenomic.csv": val.filter(pl.col(SOURCE_CLASS_COL) == "metagenomic"),
-        "Test_metagenomic.csv":    test.filter(pl.col(SOURCE_CLASS_COL) == "metagenomic"),
-        "Train_bindcraft.csv":     train.filter(pl.col(SOURCE_CLASS_COL) == "bindcraft"),
-        "Validation_bindcraft.csv": val.filter(pl.col(SOURCE_CLASS_COL) == "bindcraft"),
-        "Test_bindcraft.csv":      test.filter(pl.col(SOURCE_CLASS_COL) == "bindcraft"),
-        "Train_uniref.csv":        train.filter(pl.col(SOURCE_CLASS_COL) == UNIREF_LABEL),
-        "Validation_uniref.csv":   val.filter(pl.col(SOURCE_CLASS_COL) == UNIREF_LABEL),
-        "Test_uniref.csv":         test.filter(pl.col(SOURCE_CLASS_COL) == UNIREF_LABEL),
-        "Test_combined.csv":       test,
+        "train.csv":             train,
+        "test.csv":              test,
+        "sentinel.csv":          sent,
+        "Train_metagenomic.csv": train.filter(pl.col(SOURCE_CLASS_COL) == "metagenomic"),
+        "Test_metagenomic.csv":  test.filter(pl.col(SOURCE_CLASS_COL) == "metagenomic"),
+        "Train_bindcraft.csv":   train.filter(pl.col(SOURCE_CLASS_COL) == "bindcraft"),
+        "Test_bindcraft.csv":    test.filter(pl.col(SOURCE_CLASS_COL) == "bindcraft"),
+        "Train_uniref.csv":      train.filter(pl.col(SOURCE_CLASS_COL) == UNIREF_LABEL),
+        "Test_uniref.csv":       test.filter(pl.col(SOURCE_CLASS_COL) == UNIREF_LABEL),
+        "Test_combined.csv":     test,
     }
     for fname, subset in saves.items():
         subset.write_csv(out / fname)
