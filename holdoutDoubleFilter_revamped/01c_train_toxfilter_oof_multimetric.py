@@ -90,7 +90,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import TOXIC, NONTOXIC, TOX_CM_CMAP, META_CM_CMAP
+from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP
 
 import numpy as np
 import pandas as pd
@@ -938,13 +938,16 @@ def train_head(head_name, splits_dir):
     # ── PR curve plot with annotated target points ─────────────────────────────
     pr_pl     = pl.from_pandas(pr_df)
     annot_pl  = pl.from_pandas(pd.DataFrame(point_annots)) if point_annots else None
+    _main_color = GENERATED if short == "bc" else NATURAL
+    _test_color = _main_color + "80"
     pr_plot = (
-        pln.ggplot(pr_pl, pln.aes(x="recall", y="precision", color="curve"))
+        pln.ggplot(pr_pl, pln.aes(x="recall", y="precision", color="curve", linetype="curve"))
         + pln.geom_line(size=1)
-        + pln.scale_color_manual(values={"OOF (train)": TOXIC, "Test": NONTOXIC})
+        + pln.scale_color_manual(values={"OOF (train)": _main_color, "Test": _test_color})
+        + pln.scale_linetype_manual(values={"OOF (train)": "solid", "Test": "solid"})
         + pln.xlim(0, 1) + pln.ylim(0, 1)
         + pln.labs(title=f"PR Curves — {head_name} ToxFilter",
-                   x="Recall", y="Precision", color="")
+                   x="Recall", y="Precision", color="", linetype="")
         + pln.theme_bw()
         + pln.theme(figure_size=(6, 4))
     )
@@ -958,17 +961,30 @@ def train_head(head_name, splits_dir):
         )
     pr_plot.save(os.path.join(OOF_CV_DIR, f"pr_curves_{short}.png"), dpi=300)
 
-    roc_pl = pl.from_pandas(roc_df)
+    _rnd = pd.DataFrame({
+        "fpr": [0.0, 1.0], "tpr": [0.0, 1.0],
+        "threshold": [float("nan"), float("nan")],
+        "curve": ["Random classifier", "Random classifier"],
+        "roc_auc": [0.5, 0.5],
+    })
+    roc_pl = pl.from_pandas(pd.concat([roc_df, _rnd], ignore_index=True))
     roc_plot = (
-        pln.ggplot(roc_pl, pln.aes(x="fpr", y="tpr", color="curve"))
-        + pln.geom_abline(intercept=0, slope=1, linetype="dashed",
-                          color="#888888", size=0.5)
+        pln.ggplot(roc_pl, pln.aes(x="fpr", y="tpr", color="curve", linetype="curve"))
         + pln.geom_line(size=1)
-        + pln.scale_color_manual(values={"OOF (train)": TOXIC, "Test": NONTOXIC})
+        + pln.scale_color_manual(values={
+            "OOF (train)": _main_color,
+            "Test": _test_color,
+            "Random classifier": "#CCCCCC",
+        })
+        + pln.scale_linetype_manual(values={
+            "OOF (train)": "solid",
+            "Test": "solid",
+            "Random classifier": "dashed",
+        })
         + pln.xlim(0, 1) + pln.ylim(0, 1)
         + pln.labs(title=f"AUROC Curves — {head_name} ToxFilter\n"
                          f"OOF AUC={auc_oof:.3f} | Test AUC={auc_tst:.3f}",
-                   x="False positive rate", y="True positive rate", color="")
+                   x="False positive rate", y="True positive rate", color="", linetype="")
         + pln.theme_bw()
         + pln.theme(figure_size=(6, 4))
     )

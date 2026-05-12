@@ -1,0 +1,455 @@
+"""
+holdoutDoubleFilter_revamped/crosscheck_toxfilter.py
+
+Cross-applies the current OOF-trained BindCraft and metagenomic ToxFilter
+bundles to both revamped test splits.
+
+The OOF bundles contain fitted sklearn Pipelines, including the selected PCA
+step, so this script scores raw embedding columns directly through each bundle
+pipeline. Current operating points:
+  - BC:   CV threshold for 70% precision
+  - META: CV threshold for 20% precision, matching the meta hybrid-p20 run
+"""
+
+import os
+import pickle
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP, NONTOXIC, TOXIC
+
+import numpy as np
+import pandas as pd
+import polars as pl
+import plotnine as pln
+from sklearn.metrics import (
+    accuracy_score,
+    average_precision_score,
+    confusion_matrix,
+    f1_score,
+    fbeta_score,
+    matthews_corrcoef,
+    precision_recall_curve,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+    roc_curve,
+)
+
+# ==================== CONFIG ====================
+
+BC_BUNDLE_PATH = (
+    "/home/dhc837/ToxicityFilter_revamped/models/"
+    "holdoutDoubleFilter_revamped_OOF_multimetric_focused/"
+    "toxfilter_bc_pca300_oof.pkl"
+)
+META_BUNDLE_PATH = (
+    "/home/dhc837/ToxicityFilter_revamped/models/"
+    "holdoutDoubleFilter_revamped_OOF_multimetric_meta_lr_only_hybrid_p20/"
+    "toxfilter_meta_pca500_oof.pkl"
+)
+SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0507"
+OUTPUT_DIR = (
+    "/home/dhc837/ToxicityFilter_revamped/holdoutDoubleFilter_revamped/"
+    "outputs_crosscheck_oof_bc70_meta20"
+)
+N_EMBED_DIMS = 960
+
+OPERATING_PRECISION_TARGET = {
+    "BC": 0.70,
+    "META": 0.15,
+}
+
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+for stale_path in Path(OUTPUT_DIR).glob("threshold_sweep_*"):
+    stale_path.unlink()
+
+# ==================== HELPERS ====================
+
+feature_cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]
+MODEL_COLORS = {"BC": GENERATED, "META": NATURAL}
+SPLIT_COLORS = {"Bindcraft": GENERATED, "Metagenomic": NATURAL}
+CM_CMAPS = {"BC": TOX_CM_CMAP, "META": META_CM_CMAP}
+CLASS_LABELS = ["nontoxic", "toxic"]
+MATCHED_SPLIT = {"BC": "Bindcraft", "META": "Metagenomic"}
+
+
+def load_oof_bundle(tag, path):
+    print(f"Loading {tag} bundle from {path} ...")
+    with open(path, "rb") as f:
+        bundle = pickle.load(f)
+
+    if "pipeline" not in bundle:
+        raise KeyError(f"{path} does not contain a fitted 'pipeline' key.")
+
+    target_p = OPERATING_PRECISION_TARGET[tag]
+    thresholds = bundle.get("thresholds", {})
+    threshold = thresholds.get(target_p, np.nan)
+    if threshold is None or not np.isfinite(threshold):
+        raise ValueError(
+            f"{tag} bundle has no reachable threshold for precision target "
+            f"{target_p:.3f}. Available thresholds: {thresholds}"
+        )
+
+    pipeline = bundle["pipeline"]
+    n_pca = bundle.get("n_pca")
+    if n_pca is None and "pca" in pipeline.named_steps:
+        n_pca = pipeline.named_steps["pca"].n_components
+
+    print(
+        f"  trained_on={bundle.get('trained_on')}  model={bundle.get('model_name')}  "
+        f"stage={bundle.get('selected_stage')}  n_pca={n_pca}  "
+        f"threshold@P{int(target_p * 100)}={threshold:.3f}"
+    )
+    print(f"  params={bundle.get('best_params')}")
+
+    return {
+        "tag": tag,
+        "path": path,
+        "bundle": bundle,
+        "pipeline": pipeline,
+        "threshold": float(threshold),
+        "threshold_target": target_p,
+        "n_pca": n_pca,
+    }
+
+
+def estimator_scores(pipeline, X):
+    if hasattr(pipeline, "predict_proba"):
+        return pipeline.predict_proba(X)[:, 1], "predict_proba"
+    if hasattr(pipeline, "decision_function"):
+        return pipeline.decision_function(X), "decision_function"
+    return pipeline.predict(X), "predict"
+
+
+def make_cm_plot(cm, title, model_name):
+    col_sums = cm.sum(axis=0, keepdims=True)
+    cm_pct = np.divide(
+        cm,
+        col_sums,
+        out=np.zeros_like(cm, dtype=float),
+        where=col_sums != 0,
+    ) * 100
+    pcts = [float(cm_pct[0, 0]), float(cm_pct[0, 1]), float(cm_pct[1, 0]), float(cm_pct[1, 1])]
+    cm_df = pl.DataFrame({
+        "actual": [CLASS_LABELS[i] for i in [0, 0, 1, 1]],
+        "predicted": [CLASS_LABELS[j] for j in [0, 1, 0, 1]],
+        "count": [int(cm[0, 0]), int(cm[0, 1]), int(cm[1, 0]), int(cm[1, 1])],
+        "percentage": pcts,
+        "text_color": ["white" if p > 50 else "black" for p in pcts],
+    }).with_columns([
+        pl.col("count").cast(pl.Utf8).alias("count_label"),
+        pl.concat_str([
+            pl.lit("("),
+            pl.col("percentage").round(1).cast(pl.Utf8),
+            pl.lit("%)"),
+        ]).alias("pct_label"),
+    ])
+
+    return (
+        pln.ggplot(cm_df, pln.aes(x="predicted", y="actual", fill="percentage"))
+        + pln.geom_tile(color="white", size=1.5)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=20)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=12, nudge_y=-0.15)
+        + pln.scale_color_identity()
+        + pln.scale_fill_cmap(CM_CMAPS[model_name], limits=(0, 100))
+        + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
+        + pln.scale_y_discrete(limits=["nontoxic", "toxic"])
+        + pln.labs(title=title, x="Predicted", y="Actual", fill="% of predicted")
+        + pln.theme_minimal()
+        + pln.theme(figure_size=(5, 3.5))
+    )
+
+
+def plot_curve_overlay(curve_df, model_name, curve_type):
+    if curve_type == "roc":
+        x_col, y_col = "fpr", "tpr"
+        title = f"Test ROC curves - {model_name} model"
+        fname = f"roc_overlay_{model_name}.png"
+        x_lab, y_lab = "False positive rate", "True positive rate"
+        rnd = pd.DataFrame({"fpr": [0.0, 1.0], "tpr": [0.0, 1.0],
+                            "split_label": ["Random classifier", "Random classifier"]})
+        plot_data = pd.concat([curve_df, rnd], ignore_index=True)
+        color_map = {**SPLIT_COLORS, "Random classifier": "#CCCCCC"}
+        linetype_map = {**{k: "solid" for k in SPLIT_COLORS}, "Random classifier": "dashed"}
+        p = (
+            pln.ggplot(plot_data, pln.aes(x=x_col, y=y_col, color="split_label", linetype="split_label"))
+            + pln.geom_line(size=1.1)
+            + pln.scale_color_manual(values=color_map)
+            + pln.scale_linetype_manual(values=linetype_map)
+            + pln.labs(title=title, x=x_lab, y=y_lab, color="Test split", linetype="Test split")
+            + pln.theme_bw()
+            + pln.theme(figure_size=(6, 4))
+        )
+    else:
+        x_col, y_col = "recall", "precision"
+        title = f"Test PR curves - {model_name} model"
+        fname = f"pr_overlay_{model_name}.png"
+        x_lab, y_lab = "Recall", "Precision"
+        p = (
+            pln.ggplot(curve_df, pln.aes(x=x_col, y=y_col, color="split_label"))
+            + pln.geom_line(size=1.1)
+            + pln.scale_color_manual(values=SPLIT_COLORS)
+            + pln.labs(title=title, x=x_lab, y=y_lab, color="Test split")
+            + pln.theme_bw()
+            + pln.theme(figure_size=(6, 4))
+        )
+    p.save(os.path.join(OUTPUT_DIR, fname), dpi=300)
+    print(f"  Saved: {fname}")
+
+
+def plot_matched_model_overlay(curve_df, curve_type):
+    if curve_type == "roc":
+        x_col, y_col = "fpr", "tpr"
+        title = "Matched test ROC curves"
+        fname = "roc_overlay_matched_tests.png"
+        x_lab, y_lab = "False positive rate", "True positive rate"
+        matched_df = curve_df[curve_df["matched"]]
+        rnd = pd.DataFrame({"fpr": [0.0, 1.0], "tpr": [0.0, 1.0],
+                            "model_label": ["Random classifier", "Random classifier"],
+                            "matched": [True, True]})
+        plot_data = pd.concat([matched_df, rnd], ignore_index=True)
+        color_map = {**MODEL_COLORS, "Random classifier": "#CCCCCC"}
+        linetype_map = {**{k: "solid" for k in MODEL_COLORS}, "Random classifier": "dashed"}
+        p = (
+            pln.ggplot(plot_data, pln.aes(x=x_col, y=y_col, color="model_label", linetype="model_label"))
+            + pln.geom_line(size=1.1)
+            + pln.scale_color_manual(values=color_map)
+            + pln.scale_linetype_manual(values=linetype_map)
+            + pln.labs(title=title, x=x_lab, y=y_lab, color="Model", linetype="Model")
+            + pln.theme_bw()
+            + pln.theme(figure_size=(6, 4))
+        )
+    else:
+        x_col, y_col = "recall", "precision"
+        title = "Matched test PR curves"
+        fname = "pr_overlay_matched_tests.png"
+        x_lab, y_lab = "Recall", "Precision"
+        p = (
+            pln.ggplot(curve_df[curve_df["matched"]], pln.aes(x=x_col, y=y_col, color="model_label"))
+            + pln.geom_line(size=1.1)
+            + pln.scale_color_manual(values=MODEL_COLORS)
+            + pln.labs(title=title, x=x_lab, y=y_lab, color="Model")
+            + pln.theme_bw()
+            + pln.theme(figure_size=(6, 4))
+        )
+    p.save(os.path.join(OUTPUT_DIR, fname), dpi=300)
+    print(f"  Saved: {fname}")
+
+
+def plot_score_distributions(predictions_df):
+    plot_df = predictions_df.copy()
+    plot_df["actual_label"] = np.where(plot_df["label"] == 1, "toxic", "nontoxic")
+    plot_df["actual_label"] = pd.Categorical(
+        plot_df["actual_label"],
+        categories=["nontoxic", "toxic"],
+        ordered=True,
+    )
+    threshold_df = (
+        plot_df[["model", "split", "threshold"]]
+        .drop_duplicates()
+        .reset_index(drop=True)
+    )
+
+    (
+        pln.ggplot(plot_df, pln.aes(x="score", fill="actual_label"))
+        + pln.geom_density(alpha=0.42, size=0.8)
+        + pln.geom_vline(
+            threshold_df,
+            pln.aes(xintercept="threshold"),
+            linetype="dashed",
+            color="black",
+            size=0.7,
+            inherit_aes=False,
+        )
+        + pln.facet_grid("model ~ split")
+        + pln.scale_fill_manual(values={"nontoxic": NONTOXIC, "toxic": TOXIC})
+        + pln.labs(
+            title="Test score distributions by model and split",
+            x="Toxic score",
+            y="Density",
+            fill="Actual label",
+        )
+        + pln.theme_bw()
+        + pln.theme(figure_size=(8, 5))
+    ).save(os.path.join(OUTPUT_DIR, "score_distribution_by_model_split.png"), dpi=300)
+    print("  Saved: score_distribution_by_model_split.png")
+
+
+# ==================== LOAD MODELS ====================
+
+models = {
+    "BC": load_oof_bundle("BC", BC_BUNDLE_PATH),
+    "META": load_oof_bundle("META", META_BUNDLE_PATH),
+}
+
+# ==================== LOAD TEST SPLITS ====================
+
+splits = {}
+for tag, fname in [("Bindcraft", "Test_bindcraft.csv"), ("Metagenomic", "Test_metagenomic.csv")]:
+    path = os.path.join(SPLITS_DIR, fname)
+    print(f"\nLoading {tag} test split from {path} ...")
+    df = pl.read_csv(path)
+    missing = [c for c in feature_cols + ["label"] if c not in df.columns]
+    if missing:
+        raise ValueError(f"{path} is missing required columns: {missing[:10]}")
+    print(f"  {len(df):,} sequences")
+    splits[tag] = df
+
+# ==================== PREDICT & EVALUATE ====================
+
+metrics_rows = []
+prediction_rows = []
+roc_rows = []
+pr_rows = []
+
+for model_name, model_info in models.items():
+    pipeline = model_info["pipeline"]
+    threshold = model_info["threshold"]
+    threshold_target = model_info["threshold_target"]
+
+    for split_name, split_df in splits.items():
+        print(f"\n{'=' * 50}")
+        print(f"Model: {model_name}  |  Split: {split_name}  (n={len(split_df):,})")
+        print(f"{'=' * 50}")
+
+        X = split_df.select(feature_cols).to_numpy()
+        y_true = split_df["label"].to_numpy()
+        scores, score_method = estimator_scores(pipeline, X)
+        preds = (scores >= threshold).astype(int)
+
+        acc = accuracy_score(y_true, preds)
+        prec = precision_score(y_true, preds, zero_division=0)
+        rec = recall_score(y_true, preds, zero_division=0)
+        f1 = f1_score(y_true, preds, zero_division=0)
+        f05 = fbeta_score(y_true, preds, beta=0.5, zero_division=0)
+        mcc = matthews_corrcoef(y_true, preds)
+        ap = average_precision_score(y_true, scores, pos_label=1)
+        auc = roc_auc_score(y_true, scores)
+
+        print(f"  Score method: {score_method}")
+        print(f"  Threshold:    {threshold:.3f}  (CV P{int(threshold_target * 100)})")
+        print(f"  Accuracy:     {acc:.2%}")
+        print(f"  Precision:    {prec:.3f}")
+        print(f"  Recall:       {rec:.3f}")
+        print(f"  F0.5:         {f05:.3f}")
+        print(f"  F1:           {f1:.3f}")
+        print(f"  MCC:          {mcc:.3f}")
+        print(f"  AP:           {ap:.3f}")
+        print(f"  ROC AUC:      {auc:.3f}")
+
+        matched = split_name == MATCHED_SPLIT[model_name]
+        metrics_rows.append({
+            "model": model_name,
+            "split": split_name,
+            "matched": matched,
+            "n": len(split_df),
+            "n_toxic": int((y_true == 1).sum()),
+            "n_predicted_toxic": int(preds.sum()),
+            "threshold": threshold,
+            "threshold_precision_target": threshold_target,
+            "score_method": score_method,
+            "accuracy": acc,
+            "precision": prec,
+            "recall": rec,
+            "f05": f05,
+            "f1": f1,
+            "mcc": mcc,
+            "avg_precision": ap,
+            "roc_auc": auc,
+        })
+
+        ids = split_df["ID"].to_list() if "ID" in split_df.columns else list(range(len(split_df)))
+        prediction_rows.extend({
+            "model": model_name,
+            "split": split_name,
+            "ID": ids[i],
+            "label": int(y_true[i]),
+            "score": float(scores[i]),
+            "prediction": int(preds[i]),
+            "threshold": threshold,
+        } for i in range(len(y_true)))
+
+        cm = confusion_matrix(y_true, preds)
+        title = f"{model_name} model -> {split_name} sequences"
+        fname = os.path.join(OUTPUT_DIR, f"confusion_matrix_{model_name}_{split_name}.png")
+        make_cm_plot(cm, title, model_name).save(fname, dpi=300)
+        print(f"  Saved: {fname}")
+
+        fpr, tpr, roc_thresholds = roc_curve(y_true, scores, pos_label=1)
+        for x, y, t in zip(fpr, tpr, roc_thresholds):
+            roc_rows.append({
+                "model": model_name,
+                "model_label": model_name,
+                "split": split_name,
+                "split_label": split_name,
+                "matched": matched,
+                "fpr": float(x),
+                "tpr": float(y),
+                "threshold": float(t),
+                "roc_auc": auc,
+            })
+
+        pr_precision, pr_recall, pr_thresholds = precision_recall_curve(y_true, scores, pos_label=1)
+        thresholds_padded = np.r_[pr_thresholds, np.nan]
+        for p, r, t in zip(pr_precision, pr_recall, thresholds_padded):
+            pr_rows.append({
+                "model": model_name,
+                "model_label": model_name,
+                "split": split_name,
+                "split_label": split_name,
+                "matched": matched,
+                "precision": float(p),
+                "recall": float(r),
+                "threshold": float(t) if np.isfinite(t) else np.nan,
+                "avg_precision": ap,
+            })
+
+# ==================== CURVE PLOTS ====================
+
+roc_df = pd.DataFrame(roc_rows)
+pr_df = pd.DataFrame(pr_rows)
+roc_df.to_csv(os.path.join(OUTPUT_DIR, "roc_curves_crosscheck.csv"), index=False)
+pr_df.to_csv(os.path.join(OUTPUT_DIR, "pr_curves_crosscheck.csv"), index=False)
+
+for model_name in models:
+    plot_curve_overlay(roc_df[roc_df["model"] == model_name], model_name, "roc")
+    plot_curve_overlay(pr_df[pr_df["model"] == model_name], model_name, "pr")
+
+plot_matched_model_overlay(roc_df, "roc")
+plot_matched_model_overlay(pr_df, "pr")
+
+# ==================== SAVE TABLES ====================
+
+metrics_df = pd.DataFrame(metrics_rows)
+predictions_df = pd.DataFrame(prediction_rows)
+
+plot_score_distributions(predictions_df)
+
+metrics_path = os.path.join(OUTPUT_DIR, "performance_metrics.csv")
+predictions_path = os.path.join(OUTPUT_DIR, "crosscheck_predictions.csv")
+bundle_summary_path = os.path.join(OUTPUT_DIR, "bundle_summary.csv")
+
+metrics_df.to_csv(metrics_path, index=False)
+predictions_df.to_csv(predictions_path, index=False)
+pd.DataFrame([
+    {
+        "model": tag,
+        "bundle_path": info["path"],
+        "trained_on": info["bundle"].get("trained_on"),
+        "model_name": info["bundle"].get("model_name"),
+        "selected_stage": info["bundle"].get("selected_stage"),
+        "n_pca": info["n_pca"],
+        "threshold_precision_target": info["threshold_target"],
+        "threshold": info["threshold"],
+        "best_params": info["bundle"].get("best_params"),
+    }
+    for tag, info in models.items()
+]).to_csv(bundle_summary_path, index=False)
+
+print(f"\n{'=' * 50}")
+print("ALL OUTPUTS SAVED")
+print(f"{'=' * 50}")
+print(f"Output directory: {OUTPUT_DIR}")
+print(metrics_df)

@@ -46,7 +46,7 @@ from sklearn.model_selection import StratifiedGroupKFold, cross_val_predict
 from sklearn.pipeline import Pipeline
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import NONTOXIC, TOXIC  # noqa: E402
+from colors import GENERATED, NATURAL  # noqa: E402
 
 
 HEAD_NAME = {"bc": "bindcraft", "meta": "metagenomic"}
@@ -186,13 +186,29 @@ def roc_rows(y_true, scores, curve_label):
     return rows, auc
 
 
-def plot_auroc(roc_df, auc_oof, auc_test, title, out_png):
-    plot_df = pl.from_pandas(roc_df)
+def plot_auroc(roc_df, auc_oof, auc_test, title, out_png, head_short="bc"):
+    main_color = GENERATED if head_short == "bc" else NATURAL
+    test_color = main_color + "80"
+    rnd = pd.DataFrame({
+        "fpr": [0.0, 1.0], "tpr": [0.0, 1.0],
+        "threshold": [float("nan"), float("nan")],
+        "curve": ["Random classifier", "Random classifier"],
+        "roc_auc": [0.5, 0.5],
+    })
+    plot_df = pl.from_pandas(pd.concat([roc_df, rnd], ignore_index=True))
     (
-        pln.ggplot(plot_df, pln.aes(x="fpr", y="tpr", color="curve"))
-        + pln.geom_abline(intercept=0, slope=1, linetype="dashed", color="#888888", size=0.5)
+        pln.ggplot(plot_df, pln.aes(x="fpr", y="tpr", color="curve", linetype="curve"))
         + pln.geom_line(size=1)
-        + pln.scale_color_manual(values={"OOF (train)": TOXIC, "Test": NONTOXIC})
+        + pln.scale_color_manual(values={
+            "OOF (train)": main_color,
+            "Test": test_color,
+            "Random classifier": "#CCCCCC",
+        })
+        + pln.scale_linetype_manual(values={
+            "OOF (train)": "solid",
+            "Test": "solid",
+            "Random classifier": "dashed",
+        })
         + pln.xlim(0, 1)
         + pln.ylim(0, 1)
         + pln.labs(
@@ -200,6 +216,7 @@ def plot_auroc(roc_df, auc_oof, auc_test, title, out_png):
             x="False positive rate",
             y="True positive rate",
             color="",
+            linetype="",
         )
         + pln.theme_bw()
         + pln.theme(figure_size=(6, 4))
@@ -264,6 +281,7 @@ def process_output_dir(output_dir, args):
             auc_test,
             title=f"AUROC Curves — {HEAD_NAME[head_short]} ToxFilter",
             out_png=out_png,
+            head_short=head_short,
         )
         print(f"    bundle: {bundle_path}")
         print(f"    saved:  {out_csv}")

@@ -28,7 +28,7 @@ BC_TOX_MODEL = (
     "/stor/home/dhc837/ToxicityFilter_revamped/models/"
     "holdoutDoubleFilter_revamped_OOF_multimetric_focused/toxfilter_bc_pca300_oof.pkl"
 )
-NAT_MODEL = "/stor/home/dhc837/ToxicityFilter_revamped/models/holdoutDoubleFilter_pca100/natfilter_pca20.pkl"
+NAT_MODEL = "/home/dhc837/ToxicityFilter_revamped/models/holdoutDoubleFilter_revamped_OOF/natfilter_pca20.pkl"
 OUTPUT_DIR = (
     "/stor/home/dhc837/ToxicityFilter_revamped/holdoutDoubleFilter_revamped/"
     "outputs_combined_inference_focused_bc_standard"
@@ -219,13 +219,13 @@ def save_venn_diagram(n_nontox, n_natural, n_both, title, fname):
 
     fig, ax = plt.subplots(figsize=(7, 5))
     v = venn2(
-        subsets=(n_nontox_only, n_natural_only, n_both),
-        set_labels=("Non-toxic", "Metagenomic"),
+        subsets=(1, 1, 1),
+        set_labels=("Predicted non-toxic", "Predicted metagenomic-like"),
         set_colors=(NONTOXIC, NATURAL),
         alpha=0.55,
         ax=ax,
     )
-    venn2_circles(subsets=(n_nontox_only, n_natural_only, n_both),
+    venn2_circles(subsets=(1, 1, 1),
                   linewidth=1.0, color="#888888", ax=ax)
     for patch_id, count in [("10", n_nontox_only), ("01", n_natural_only), ("11", n_both)]:
         lbl = v.get_label_by_id(patch_id)
@@ -237,6 +237,57 @@ def save_venn_diagram(n_nontox, n_natural, n_both, title, fname):
     plt.tight_layout()
     plt.savefig(fname, dpi=300, bbox_inches="tight")
     plt.close()
+    print(f"  Saved: {fname}")
+
+
+def _venn_companion_barplot(bc_results, out_dir, fname):
+    """Proportion bar plot for the three Venn regions (labeled BindCraft sequences only)."""
+    region_defs = [
+        ("Nontoxic\nnot metagenomic-like", bc_results.filter(
+            (pl.col("pred_tox_bcmodel") == 0) & ~pl.col("natfilter_pass_strict")
+        )),
+        ("Both filters\npass", bc_results.filter(
+            (pl.col("pred_tox_bcmodel") == 0) & pl.col("natfilter_pass_strict")
+        )),
+        ("Metagenomic-like\nnot nontoxic", bc_results.filter(
+            (pl.col("pred_tox_bcmodel") != 0) & pl.col("natfilter_pass_strict")
+        )),
+    ]
+    rows = []
+    x_order = []
+    for label, df in region_defs:
+        labeled = df.filter(pl.col("label").is_not_null())
+        n = len(labeled)
+        x_label = f"{label}\n(n={n})"
+        x_order.append(x_label)
+        if n == 0:
+            continue
+        n_nontox = labeled.filter(pl.col("label") == 0).height
+        n_tox = labeled.filter(pl.col("label") == 1).height
+        rows.append({"group": x_label, "actual_tox_label": "nontoxic (actual)", "proportion": n_nontox / n})
+        rows.append({"group": x_label, "actual_tox_label": "toxic (actual)", "proportion": n_tox / n})
+
+    if not rows:
+        return
+    plot_df = pd.DataFrame(rows)
+    (
+        pln.ggplot(plot_df, pln.aes(x="group", y="proportion", fill="actual_tox_label"))
+        + pln.geom_bar(stat="identity", position="stack", color="white", size=0.3)
+        + pln.scale_fill_manual(
+            values={"nontoxic (actual)": NONTOXIC, "toxic (actual)": TOXIC},
+            limits=["nontoxic (actual)", "toxic (actual)"],
+        )
+        + pln.scale_x_discrete(limits=x_order)
+        + pln.scale_y_continuous(labels=lambda l: [f"{v:.0%}" for v in l])
+        + pln.labs(
+            x="",
+            y="Proportion",
+            fill="Actual Toxicity",
+            title="Actual toxicity by Venn region\n(labeled BindCraft sequences)",
+        )
+        + pln.theme_minimal()
+        + pln.theme(figure_size=(7, 4))
+    ).save(os.path.join(out_dir, fname), dpi=300)
     print(f"  Saved: {fname}")
 
 
@@ -274,12 +325,11 @@ def nat_cm_plot(y_true, y_pred, out_dir):
 
 
 def _tox_breakdown_plot(df, tox_label_col, title, fname, out_dir):
+    df = df.filter(pl.col("label").is_not_null())
     if len(df) == 0:
         return
     df2 = df.with_columns(
-        pl.when(pl.col("label").is_null())
-        .then(pl.lit("unlabeled"))
-        .when(pl.col("label") == 0)
+        pl.when(pl.col("label") == 0)
         .then(pl.lit("nontoxic (actual)"))
         .otherwise(pl.lit("toxic (actual)"))
         .alias("actual_tox_label")
@@ -291,8 +341,7 @@ def _tox_breakdown_plot(df, tox_label_col, title, fname, out_dir):
         + pln.scale_fill_manual(values={
             "nontoxic (actual)": NONTOXIC,
             "toxic (actual)": TOXIC,
-            "unlabeled": "#BBBBBB",
-        }, limits=["nontoxic (actual)", "toxic (actual)", "unlabeled"])
+        }, limits=["nontoxic (actual)", "toxic (actual)"])
         + pln.labs(x="Predicted Toxicity", y="Count", fill="Actual Toxicity", title=title)
         + pln.theme_minimal()
         + pln.theme(figure_size=(5, 4))
@@ -308,10 +357,8 @@ def _nontox_nat_ratio_plot(nontox_meta_like_df, nontox_bindcraft_like_df, out_di
     fail_label = f"Nontoxic + bindcraft-like\n(n={n_fail})"
 
     def annotate_tox(df, label):
-        return df.with_columns([
-            pl.when(pl.col("label").is_null())
-            .then(pl.lit("unlabeled"))
-            .when(pl.col("label") == 0)
+        return df.filter(pl.col("label").is_not_null()).with_columns([
+            pl.when(pl.col("label") == 0)
             .then(pl.lit("nontoxic (actual)"))
             .otherwise(pl.lit("toxic (actual)"))
             .alias("actual_tox_label"),
@@ -333,11 +380,10 @@ def _nontox_nat_ratio_plot(nontox_meta_like_df, nontox_bindcraft_like_df, out_di
         .to_pandas()
     )
 
-    actual_order = ["nontoxic (actual)", "toxic (actual)", "unlabeled"]
+    actual_order = ["nontoxic (actual)", "toxic (actual)"]
     actual_colors = {
         "nontoxic (actual)": NONTOXIC,
         "toxic (actual)": TOXIC,
-        "unlabeled": "#BBBBBB",
     }
     (
         pln.ggplot(plot_df, pln.aes(x="group", y="proportion", fill="actual_tox_label"))
@@ -471,6 +517,7 @@ def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, 
         title=f"BindCraft pass sets (n={len(bc_results)})\nFocused BC ToxFilter + NatFilter ({tag})",
         fname=os.path.join(out_dir, "venn_focused_bc_bindcraft_only.png"),
     )
+    _venn_companion_barplot(bc_results, out_dir, "venn_companion_tox_breakdown.png")
 
     _tox_breakdown_plot(
         group_strict,
