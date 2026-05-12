@@ -18,6 +18,7 @@ Output: NaturalnessClassification/outputs/neighbors_sweep/
 24 UMAP runs total — expect ~10–30 min depending on dataset size.
 """
 
+import csv
 import os
 import sys
 from pathlib import Path
@@ -27,6 +28,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import polars as pl
+from sklearn.neighbors import NearestNeighbors
 from tqdm import tqdm
 from umap import UMAP
 
@@ -53,6 +55,24 @@ DATASET_LABELS = {
     "uniref50_sample_embeddings": "Uniref50 (control)",
 }
 
+# ID column name per file stem (fallback: f"{label}_{i}")
+ID_COLS = {
+    "merged_BindCraft":           "ID",
+    "combined_boltzgen":          "id",
+    "combined_RFDiffusion3":      "description",
+    "30kembeddings":              "ID",
+    "uniref50_sample_embeddings": "ID",
+}
+
+# canonical UMAP used for the overlap report (separate from the sweep)
+REPORT_N_NEIGHBORS_UMAP = 10
+REPORT_MIN_DIST_UMAP    = 0.1
+REPORT_RANDOM_STATE     = 0    # seeded so the CSV is reproducible
+REPORT_KNN_K            = 10   # nearest neighbors in 2-D to inspect per sequence
+
+NATURAL_DATASETS   = {"Metagenomically mined", "Uniref50 (control)"}
+SYNTHETIC_DATASETS = {"BindCraft", "Boltzgen", "RFDiffusion3"}
+
 # ── load embeddings ───────────────────────────────────────────────────────────
 os.makedirs(OUT_DIR, exist_ok=True)
 
@@ -66,16 +86,22 @@ for fname in sorted(os.listdir(EMBED_DIR)):
     df = pl.read_csv(os.path.join(EMBED_DIR, fname), ignore_errors=True)
     df = df.filter(pl.all_horizontal(pl.col(FEATURE_COLS).is_not_null()))
     feats = df.select(pl.col(FEATURE_COLS)).to_numpy()
-    umap_raw.append((label, feats))
+    id_col = ID_COLS.get(label)
+    if id_col and id_col in df.columns:
+        ids = [str(v) for v in df[id_col].to_list()]
+    else:
+        ids = [f"{label}_{i}" for i in range(len(feats))]
+    umap_raw.append((label, feats, ids))
     print(f"  {len(feats):,} sequences as '{DATASET_LABELS.get(label, label)}'")
 
 if not umap_raw:
     raise RuntimeError("No embedding CSVs found.")
 
-all_feats  = np.vstack([f for _, f in umap_raw])
+all_feats  = np.vstack([f for _, f, _ in umap_raw])
 all_labels = np.concatenate(
-    [[DATASET_LABELS.get(name, name)] * len(f) for name, f in umap_raw]
+    [[DATASET_LABELS.get(name, name)] * len(f) for name, f, _ in umap_raw]
 )
+all_ids = np.array([sid for _, _, ids in umap_raw for sid in ids])
 print(f"\nTotal: {len(all_feats):,} sequences across {len(umap_raw)} dataset(s)\n")
 
 # ── shared color map ──────────────────────────────────────────────────────────
@@ -138,3 +164,58 @@ for min_dist in outer:
     tqdm.write(f"Saved: {out_path}")
 
 print("Done.")
+
+# ── overlap report ─────────────────────────────────────────────────────────────
+print(
+    f"\nRunning canonical UMAP for overlap report "
+    f"(n_neighbors={REPORT_N_NEIGHBORS_UMAP}, min_dist={REPORT_MIN_DIST_UMAP}, "
+    f"random_state={REPORT_RANDOM_STATE}) ..."
+)
+report_emb = UMAP(
+    n_components=2,
+    n_neighbors=REPORT_N_NEIGHBORS_UMAP,
+    min_dist=REPORT_MIN_DIST_UMAP,
+    random_state=REPORT_RANDOM_STATE,
+    verbose=False,
+).fit_transform(all_feats)
+
+print(f"Computing {REPORT_KNN_K}-NN in 2-D UMAP space ...")
+nn_model = NearestNeighbors(n_neighbors=REPORT_KNN_K + 1, algorithm="auto")
+nn_model.fit(report_emb)
+_, nn_indices = nn_model.kneighbors(report_emb)
+
+ds_col_names = {
+    ds: "nn_" + ds.replace(" ", "_").replace("(", "").replace(")", "").rstrip("_")
+    for ds in dataset_order
+}
+
+rows = []
+for i, (seq_id, src_ds) in enumerate(zip(all_ids, all_labels)):
+    neighbor_ds = all_labels[nn_indices[i, 1:]]  # exclude self
+    nn_counts = {ds: int((neighbor_ds == ds).sum()) for ds in dataset_order}
+    natural_nn   = sum(nn_counts[ds] for ds in NATURAL_DATASETS   if ds in nn_counts)
+    synthetic_nn = sum(nn_counts[ds] for ds in SYNTHETIC_DATASETS if ds in nn_counts)
+    crosses = (
+        (src_ds in SYNTHETIC_DATASETS and natural_nn > 0) or
+        (src_ds in NATURAL_DATASETS   and synthetic_nn > 0)
+    )
+    row = {
+        "seq_id":                          seq_id,
+        "source_dataset":                  src_ds,
+        "umap1":                           round(float(report_emb[i, 0]), 4),
+        "umap2":                           round(float(report_emb[i, 1]), 4),
+        "natural_nn_count":                natural_nn,
+        "synthetic_nn_count":              synthetic_nn,
+        "crosses_natural_synthetic_boundary": crosses,
+    }
+    for ds in dataset_order:
+        row[ds_col_names[ds]] = nn_counts.get(ds, 0)
+    rows.append(row)
+
+report_path = os.path.join(OUT_DIR, "umap_overlap_report.csv")
+fieldnames = list(rows[0].keys())
+with open(report_path, "w", newline="") as f:
+    writer = csv.DictWriter(f, fieldnames=fieldnames)
+    writer.writeheader()
+    writer.writerows(rows)
+print(f"Saved overlap report ({len(rows):,} rows): {report_path}")
