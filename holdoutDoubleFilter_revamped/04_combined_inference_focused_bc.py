@@ -25,16 +25,16 @@ Usage:
 # ==================== CONFIGURATION ====================
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0507"
 BC_TOX_MODEL = (
-    "/stor/home/dhc837/ToxicityFilter_revamped/models/"
+    "/stor/stor/home/dhc837/ToxicityFilter/models/"
     "holdoutDoubleFilter_revamped_OOF_multimetric_focused/toxfilter_bc_pca300_oof.pkl"
 )
-NAT_MODEL = "/home/dhc837/ToxicityFilter_revamped/models/holdoutDoubleFilter_revamped_OOF/natfilter_pca20.pkl"
+NAT_MODEL = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_revamped_OOF/natfilter_pca20.pkl"
 OUTPUT_DIR = (
-    "/stor/home/dhc837/ToxicityFilter_revamped/holdoutDoubleFilter_revamped/"
+    "/stor/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter_revamped/"
     "outputs_combined_inference_focused_bc_standard"
 )
 OUTPUT_DIR_THRESH = (
-    "/stor/home/dhc837/ToxicityFilter_revamped/holdoutDoubleFilter_revamped/"
+    "/stor/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter_revamped/"
     "outputs_combined_inference_focused_bc_nat_thresh"
 )
 T2_BINDCRAFT_CSV = "/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"

@@ -43,7 +43,7 @@ Usage:
 # ==================== CONFIGURATION ====================
 SPLITS_DIR   = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0507"
 OUTPUT_DIR   = "outputs_revamped_OOF"
-MODELS_DIR   = "/stor/home/dhc837/ToxicityFilter_revamped/models/holdoutDoubleFilter_revamped_OOF"
+MODELS_DIR   = "/stor/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_revamped_OOF"
 SEED         = 4152026
 N_CV_FOLDS   = 5
 N_EMBED_DIMS = 960

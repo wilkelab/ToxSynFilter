@@ -28,11 +28,11 @@ Usage:
 
 # ==================== CONFIGURATION ====================
 NATFILTER_BUNDLE = (
-    "/home/dhc837/ToxicityFilter_revamped/models/holdoutDoubleFilter_revamped_OOF/natfilter_pca20.pkl"
+    "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_revamped_OOF/natfilter_pca20.pkl"
 )
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0507"
 OUTPUT_DIR = (
-    "/home/dhc837/ToxicityFilter_revamped/holdoutDoubleFilter_revamped/outputs_natfilter_GSAF_OOF"
+    "/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter_revamped/outputs_natfilter_GSAF_OOF"
 )
 N_EMBED_DIMS = 960
 # =======================================================

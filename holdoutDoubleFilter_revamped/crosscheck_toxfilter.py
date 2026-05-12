@@ -40,18 +40,18 @@ from sklearn.metrics import (
 # ==================== CONFIG ====================
 
 BC_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter_revamped/models/"
+    "/stor/home/dhc837/ToxicityFilter/models/"
     "holdoutDoubleFilter_revamped_OOF_multimetric_focused/"
     "toxfilter_bc_pca300_oof.pkl"
 )
 META_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter_revamped/models/"
+    "/stor/home/dhc837/ToxicityFilter/models/"
     "holdoutDoubleFilter_revamped_OOF_multimetric_meta_lr_only_hybrid_p20/"
     "toxfilter_meta_pca500_oof.pkl"
 )
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0507"
 OUTPUT_DIR = (
-    "/home/dhc837/ToxicityFilter_revamped/holdoutDoubleFilter_revamped/"
+    "/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter_revamped/"
     "outputs_crosscheck_oof_bc70_meta20"
 )
 N_EMBED_DIMS = 960

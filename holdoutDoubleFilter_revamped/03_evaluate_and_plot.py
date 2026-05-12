@@ -19,7 +19,7 @@ Usage:
 # ==================== CONFIGURATION ====================
 OOF_DIR    = "outputs_revamped_OOF"
 OUTPUT_DIR = "outputs_revamped_figures"
-MODELS_DIR = "/stor/home/dhc837/ToxicityFilter_revamped/models/holdoutDoubleFilter_revamped_OOF"
+MODELS_DIR = "/stor/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_revamped_OOF"
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0507"
 # =======================================================
 

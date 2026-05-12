@@ -46,12 +46,12 @@ RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
 OUTPUT_DIR = str(SCRIPT_DIR / "outputs_leah_inference_oof_bc70_meta20_no_mpnn")
 
 BC_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter_revamped/models/"
+    "/stor/home/dhc837/ToxicityFilter/models/"
     "holdoutDoubleFilter_revamped_OOF_multimetric_focused/"
     "toxfilter_bc_pca300_oof.pkl"
 )
 META_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter_revamped/models/"
+    "/stor/home/dhc837/ToxicityFilter/models/"
     "holdoutDoubleFilter_revamped_OOF_multimetric_meta_lr_only_hybrid_p20/"
     "toxfilter_meta_pca500_oof.pkl"
 )
