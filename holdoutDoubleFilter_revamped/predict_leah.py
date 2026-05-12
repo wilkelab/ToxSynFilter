@@ -1,0 +1,421 @@
+"""
+holdoutDoubleFilter_revamped/predict_leah.py
+
+Applies the current OOF-trained BindCraft and metagenomic ToxFilter bundles to
+the Leah 12k embeddings. The bundles contain fitted sklearn Pipelines, including
+the selected PCA step, so this script scores raw embedding columns directly.
+
+Operating points match crosscheck_toxfilter.py:
+  - BC:   CV threshold for 70% precision
+  - META: CV threshold for 20% precision
+"""
+
+import argparse
+import os
+import pickle
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP
+
+import numpy as np
+import pandas as pd
+import polars as pl
+import plotnine as pln
+from sklearn.metrics import (
+    accuracy_score,
+    average_precision_score,
+    confusion_matrix,
+    f1_score,
+    fbeta_score,
+    matthews_corrcoef,
+    precision_recall_curve,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+    roc_curve,
+)
+
+# ==================== CONFIGURATION ====================
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+
+EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_no_mpnn.csv"
+RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
+OUTPUT_DIR = str(SCRIPT_DIR / "outputs_leah_inference_oof_bc70_meta20_no_mpnn")
+
+BC_BUNDLE_PATH = (
+    "/home/dhc837/ToxicityFilter_revamped/models/"
+    "holdoutDoubleFilter_revamped_OOF_multimetric_focused/"
+    "toxfilter_bc_pca300_oof.pkl"
+)
+META_BUNDLE_PATH = (
+    "/home/dhc837/ToxicityFilter_revamped/models/"
+    "holdoutDoubleFilter_revamped_OOF_multimetric_meta_lr_only_hybrid_p20/"
+    "toxfilter_meta_pca500_oof.pkl"
+)
+
+ID_COL = "global_id"
+LABEL_COL = "leah_12k_detected"
+TWIST_COL = "leah_12k_twist_dna_detected"
+N_EMBED_DIMS = 960
+
+# Leah label convention:
+#   True  = detected/recovered = nontoxic (0)
+#   False = not detected       = toxic    (1)
+LABEL_MAP = {True: 0, False: 1, "true": 0, "false": 1, "True": 0, "False": 1}
+
+OPERATING_PRECISION_TARGET = {
+    "BC": 0.70,
+    "META": 0.15,
+}
+
+MODEL_COLORS = {"BC": TOX_CM_CMAP, "META": META_CM_CMAP}
+LINE_COLORS = {"BC": GENERATED, "META": NATURAL}
+CLASS_LABELS = ["recovered", "not recovered"]
+
+
+def parse_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--embeddings", default=EMBEDDINGS_CSV)
+    parser.add_argument("--results-csv", default=RESULTS_CSV)
+    parser.add_argument("--output-dir", default=OUTPUT_DIR)
+    parser.add_argument("--bc-bundle", default=BC_BUNDLE_PATH)
+    parser.add_argument("--meta-bundle", default=META_BUNDLE_PATH)
+    parser.add_argument("--id-col", default=ID_COL)
+    parser.add_argument("--label", default=LABEL_COL, dest="label_col")
+    parser.add_argument("--no-twist-filter", action="store_true")
+    return parser.parse_args()
+
+
+def load_oof_bundle(tag, path):
+    print(f"Loading {tag} bundle from {path} ...")
+    with open(path, "rb") as f:
+        bundle = pickle.load(f)
+
+    if "pipeline" not in bundle:
+        raise KeyError(f"{path} does not contain a fitted 'pipeline' key.")
+
+    target_p = OPERATING_PRECISION_TARGET[tag]
+    threshold = bundle.get("thresholds", {}).get(target_p, np.nan)
+    if threshold is None or not np.isfinite(threshold):
+        raise ValueError(
+            f"{tag} bundle has no reachable threshold for precision target "
+            f"{target_p:.3f}."
+        )
+
+    pipeline = bundle["pipeline"]
+    n_pca = bundle.get("n_pca")
+    if n_pca is None and "pca" in pipeline.named_steps:
+        n_pca = pipeline.named_steps["pca"].n_components
+
+    print(
+        f"  trained_on={bundle.get('trained_on')}  model={bundle.get('model_name')}  "
+        f"stage={bundle.get('selected_stage')}  n_pca={n_pca}  "
+        f"threshold@P{int(target_p * 100)}={threshold:.3f}"
+    )
+    print(f"  params={bundle.get('best_params')}")
+
+    return {
+        "tag": tag,
+        "path": path,
+        "bundle": bundle,
+        "pipeline": pipeline,
+        "threshold": float(threshold),
+        "threshold_target": target_p,
+        "n_pca": n_pca,
+    }
+
+
+def estimator_scores(pipeline, X):
+    if hasattr(pipeline, "predict_proba"):
+        return pipeline.predict_proba(X)[:, 1], "predict_proba"
+    if hasattr(pipeline, "decision_function"):
+        return pipeline.decision_function(X), "decision_function"
+    return pipeline.predict(X), "predict"
+
+
+def make_cm_plot(cm, title, model_name):
+    col_sums = cm.sum(axis=0, keepdims=True)
+    cm_pct = np.divide(
+        cm,
+        col_sums,
+        out=np.zeros_like(cm, dtype=float),
+        where=col_sums != 0,
+    ) * 100
+    pcts = [float(cm_pct[0, 0]), float(cm_pct[0, 1]), float(cm_pct[1, 0]), float(cm_pct[1, 1])]
+    cm_plot_df = pl.DataFrame({
+        "actual": [CLASS_LABELS[i] for i in [0, 0, 1, 1]],
+        "predicted": ["nontoxic", "toxic", "nontoxic", "toxic"],
+        "count": [int(cm[0, 0]), int(cm[0, 1]), int(cm[1, 0]), int(cm[1, 1])],
+        "percentage": pcts,
+        "text_color": ["white" if p > 50 else "black" for p in pcts],
+    }).with_columns([
+        pl.col("count").cast(pl.Utf8).alias("count_label"),
+        pl.concat_str([
+            pl.lit("("),
+            pl.col("percentage").round(1).cast(pl.Utf8),
+            pl.lit("%)"),
+        ]).alias("pct_label"),
+    ])
+
+    return (
+        pln.ggplot(cm_plot_df, pln.aes(x="predicted", y="actual", fill="percentage"))
+        + pln.geom_tile(color="white", size=1.5)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=20)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=12, nudge_y=-0.15)
+        + pln.scale_color_identity()
+        + pln.scale_fill_cmap(MODEL_COLORS[model_name], limits=(0, 100))
+        + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
+        + pln.scale_y_discrete(limits=["recovered", "not recovered"])
+        + pln.labs(title=title, x="Predicted", y="Actual", fill="% of predicted")
+        + pln.coord_fixed(ratio=1)
+        + pln.theme_minimal()
+        + pln.theme(figure_size=(5, 5))
+    )
+
+
+def plot_score_distribution(predictions_df, output_dir):
+    plot_df = predictions_df.copy()
+    plot_df["actual_label"] = np.where(plot_df["label"] == 1, "not recovered", "recovered")
+    threshold_df = plot_df[["model", "threshold"]].drop_duplicates().reset_index(drop=True)
+
+    (
+        pln.ggplot(plot_df, pln.aes(x="score", fill="actual_label"))
+        + pln.geom_density(alpha=0.42, size=0.8)
+        + pln.geom_vline(
+            threshold_df,
+            pln.aes(xintercept="threshold"),
+            linetype="dashed",
+            color="black",
+            size=0.7,
+            inherit_aes=False,
+        )
+        + pln.facet_wrap("~model", ncol=1)
+        + pln.scale_fill_manual(values={"recovered": NATURAL, "not recovered": GENERATED})
+        + pln.labs(
+            title="Leah 12k score distributions",
+            x="Toxic score",
+            y="Density",
+            fill="Actual Leah label",
+        )
+        + pln.theme_bw()
+        + pln.theme(figure_size=(6, 5))
+    ).save(os.path.join(output_dir, "score_distribution_leah.png"), dpi=300)
+    print("  Saved: score_distribution_leah.png")
+
+
+def plot_curves(curve_df, curve_type, output_dir):
+    if curve_type == "roc":
+        x_col, y_col = "fpr", "tpr"
+        title = "Leah 12k ROC curves"
+        fname = "roc_overlay_leah.png"
+        x_lab, y_lab = "False positive rate", "True positive rate"
+        rnd = pd.DataFrame({"fpr": [0.0, 1.0], "tpr": [0.0, 1.0],
+                            "model": ["Random classifier", "Random classifier"]})
+        plot_data = pd.concat([curve_df, rnd], ignore_index=True)
+        color_map = {**LINE_COLORS, "Random classifier": "#CCCCCC"}
+        linetype_map = {**{k: "solid" for k in LINE_COLORS}, "Random classifier": "dashed"}
+        p = (
+            pln.ggplot(plot_data, pln.aes(x=x_col, y=y_col, color="model", linetype="model"))
+            + pln.geom_line(size=1.1)
+            + pln.scale_color_manual(values=color_map)
+            + pln.scale_linetype_manual(values=linetype_map)
+            + pln.labs(title=title, x=x_lab, y=y_lab, color="Model", linetype="Model")
+            + pln.theme_bw()
+            + pln.theme(figure_size=(6, 4))
+        )
+    else:
+        x_col, y_col = "recall", "precision"
+        title = "Leah 12k PR curves"
+        fname = "pr_overlay_leah.png"
+        x_lab, y_lab = "Recall", "Precision"
+        p = (
+            pln.ggplot(curve_df, pln.aes(x=x_col, y=y_col, color="model"))
+            + pln.geom_line(size=1.1)
+            + pln.scale_color_manual(values=LINE_COLORS)
+            + pln.labs(title=title, x=x_lab, y=y_lab, color="Model")
+            + pln.theme_bw()
+            + pln.theme(figure_size=(6, 4))
+        )
+    p.save(os.path.join(output_dir, fname), dpi=300)
+    print(f"  Saved: {fname}")
+
+
+def main():
+    args = parse_args()
+    os.makedirs(args.output_dir, exist_ok=True)
+
+    feature_cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]
+    models = {
+        "BC": load_oof_bundle("BC", args.bc_bundle),
+        "META": load_oof_bundle("META", args.meta_bundle),
+    }
+
+    print(f"\nLoading embeddings from {args.embeddings} ...")
+    df = pl.read_csv(args.embeddings, ignore_errors=True)
+
+    missing_embed = [c for c in feature_cols if c not in df.columns]
+    if missing_embed:
+        sys.exit(f"Embedding columns missing from CSV. First missing: {missing_embed[0]}")
+    if args.id_col not in df.columns:
+        sys.exit(f"ID column '{args.id_col}' not found.")
+
+    print(f"  {len(df):,} sequences")
+
+    if not args.no_twist_filter:
+        if TWIST_COL not in df.columns:
+            results = pl.read_csv(args.results_csv, ignore_errors=True).select([args.id_col, TWIST_COL])
+            df = df.join(results, on=args.id_col, how="left")
+            print(f"  Joined '{TWIST_COL}' from {args.results_csv}")
+        if TWIST_COL in df.columns:
+            before = len(df)
+            df = df.filter(pl.col(TWIST_COL).cast(pl.Utf8).str.to_lowercase() == "true")
+            print(f"  Twist DNA detected filter: {len(df):,} / {before:,} rows kept")
+
+    has_labels = bool(args.label_col) and args.label_col in df.columns
+    if args.label_col and not has_labels:
+        print(f"  WARNING: label column '{args.label_col}' not found - skipping metrics.")
+
+    y_true = None
+    if has_labels:
+        mapped = [LABEL_MAP.get(v, v) for v in df[args.label_col].to_list()]
+        df = df.with_columns(pl.Series("_label", mapped, dtype=pl.Int8))
+        y_true = df["_label"].to_numpy()
+        print(f"  Labels: {int((y_true == 1).sum())} toxic / {int((y_true == 0).sum())} nontoxic")
+
+    X_raw = df.select(feature_cols).to_numpy()
+    ids = df[args.id_col].to_list()
+
+    pred_df = pd.DataFrame({args.id_col: ids})
+    if has_labels:
+        pred_df["label"] = y_true
+    metrics_rows = []
+    long_prediction_rows = []
+    roc_rows = []
+    pr_rows = []
+
+    for model_name, model_info in models.items():
+        print(f"\n{'=' * 50}\nModel: {model_name}  (n={len(df):,})\n{'=' * 50}")
+
+        scores, score_method = estimator_scores(model_info["pipeline"], X_raw)
+        preds = (scores >= model_info["threshold"]).astype(int)
+
+        pred_df[f"pred_{model_name}"] = preds
+        pred_df[f"score_toxic_{model_name}"] = scores
+        pred_df[f"threshold_{model_name}"] = model_info["threshold"]
+
+        long_prediction_rows.extend({
+            "model": model_name,
+            args.id_col: ids[i],
+            "score": float(scores[i]),
+            "prediction": int(preds[i]),
+            "threshold": model_info["threshold"],
+            "threshold_precision_target": model_info["threshold_target"],
+            **({"label": int(y_true[i])} if has_labels else {}),
+        } for i in range(len(ids)))
+
+        print(f"  Score method: {score_method}")
+        print(
+            f"  Threshold:    {model_info['threshold']:.3f} "
+            f"(CV P{int(model_info['threshold_target'] * 100)})"
+        )
+        print(f"  Predicted toxic: {int(preds.sum()):,} / {len(preds):,}")
+
+        if has_labels:
+            acc = accuracy_score(y_true, preds)
+            prec = precision_score(y_true, preds, zero_division=0)
+            rec = recall_score(y_true, preds, zero_division=0)
+            f05 = fbeta_score(y_true, preds, beta=0.5, zero_division=0)
+            f1 = f1_score(y_true, preds, zero_division=0)
+            mcc = matthews_corrcoef(y_true, preds)
+            ap = average_precision_score(y_true, scores, pos_label=1)
+            auc = roc_auc_score(y_true, scores)
+
+            print(
+                f"  acc={acc:.2%}  prec={prec:.3f}  rec={rec:.3f}  "
+                f"f05={f05:.3f}  f1={f1:.3f}  mcc={mcc:.3f}  AP={ap:.3f}  AUC={auc:.3f}"
+            )
+            metrics_rows.append({
+                "model": model_name,
+                "n": len(df),
+                "n_toxic": int((y_true == 1).sum()),
+                "n_predicted_toxic": int(preds.sum()),
+                "threshold": model_info["threshold"],
+                "threshold_precision_target": model_info["threshold_target"],
+                "score_method": score_method,
+                "accuracy": acc,
+                "precision": prec,
+                "recall": rec,
+                "f05": f05,
+                "f1": f1,
+                "mcc": mcc,
+                "avg_precision": ap,
+                "roc_auc": auc,
+            })
+
+            cm = confusion_matrix(y_true, preds)
+            fname = os.path.join(args.output_dir, f"confusion_matrix_{model_name}.png")
+            make_cm_plot(cm, f"{model_name} model -> Leah 12k", model_name).save(fname, dpi=300)
+            print(f"  Saved: {fname}")
+
+            fpr, tpr, roc_thresholds = roc_curve(y_true, scores, pos_label=1)
+            for x, y, t in zip(fpr, tpr, roc_thresholds):
+                roc_rows.append({
+                    "model": model_name,
+                    "fpr": float(x),
+                    "tpr": float(y),
+                    "threshold": float(t),
+                    "roc_auc": auc,
+                })
+
+            pr_precision, pr_recall, pr_thresholds = precision_recall_curve(y_true, scores, pos_label=1)
+            thresholds_padded = np.r_[pr_thresholds, np.nan]
+            for p, r, t in zip(pr_precision, pr_recall, thresholds_padded):
+                pr_rows.append({
+                    "model": model_name,
+                    "precision": float(p),
+                    "recall": float(r),
+                    "threshold": float(t) if np.isfinite(t) else np.nan,
+                    "avg_precision": ap,
+                })
+
+    predictions_path = os.path.join(args.output_dir, "predictions.csv")
+    long_predictions_path = os.path.join(args.output_dir, "predictions_long.csv")
+    bundle_summary_path = os.path.join(args.output_dir, "bundle_summary.csv")
+    pred_df.to_csv(predictions_path, index=False)
+    pd.DataFrame(long_prediction_rows).to_csv(long_predictions_path, index=False)
+    print(f"\nSaved predictions -> {predictions_path}")
+    print(f"Saved long predictions -> {long_predictions_path}")
+
+    pd.DataFrame([
+        {
+            "model": tag,
+            "bundle_path": info["path"],
+            "trained_on": info["bundle"].get("trained_on"),
+            "model_name": info["bundle"].get("model_name"),
+            "selected_stage": info["bundle"].get("selected_stage"),
+            "n_pca": info["n_pca"],
+            "threshold_precision_target": info["threshold_target"],
+            "threshold": info["threshold"],
+            "best_params": info["bundle"].get("best_params"),
+        }
+        for tag, info in models.items()
+    ]).to_csv(bundle_summary_path, index=False)
+
+    if metrics_rows:
+        metrics_path = os.path.join(args.output_dir, "performance_metrics.csv")
+        pd.DataFrame(metrics_rows).to_csv(metrics_path, index=False)
+        pd.DataFrame(roc_rows).to_csv(os.path.join(args.output_dir, "roc_curves_leah.csv"), index=False)
+        pd.DataFrame(pr_rows).to_csv(os.path.join(args.output_dir, "pr_curves_leah.csv"), index=False)
+        plot_curves(pd.DataFrame(roc_rows), "roc", args.output_dir)
+        plot_curves(pd.DataFrame(pr_rows), "pr", args.output_dir)
+        plot_score_distribution(pd.DataFrame(long_prediction_rows), args.output_dir)
+        print(f"Saved metrics -> {metrics_path}")
+
+    print(f"\nDone. Outputs in {args.output_dir}")
+
+
+if __name__ == "__main__":
+    main()

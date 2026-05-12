@@ -41,7 +41,7 @@ from sklearn.metrics import (
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import TOXIC, NATURAL
+from colors import GENERATED, NATURAL
 
 _parser = argparse.ArgumentParser()
 _parser.add_argument('--models-dir',  default=MODELS_DIR)
@@ -109,7 +109,7 @@ print(f"  Total: {len(test_df):,} sequences  "
 pr_baseline = y_true.mean()
 
 # ── color cycle for models ─────────────────────────────────────────────────────
-embed_colors = [TOXIC, NATURAL]
+embed_colors = [GENERATED, NATURAL]
 ke_colors    = ['#7B2D8B', '#333333']
 
 # KE-ratio feature matrix (single feature per sequence)
