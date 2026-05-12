@@ -41,9 +41,9 @@ from sklearn.metrics import (
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_mpnn.csv"
+EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_no_mpnn.csv"
 RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
-OUTPUT_DIR = str(SCRIPT_DIR / "outputs_leah_inference_oof_bc70_meta20_mpnn_recall")
+OUTPUT_DIR = str(SCRIPT_DIR / "outputs_leah_inference_oof_bc70_meta20_no_mpnn")
 
 BC_BUNDLE_PATH = (
     "/home/dhc837/ToxicityFilter_revamped/models/"
@@ -67,7 +67,7 @@ N_EMBED_DIMS = 960
 LABEL_MAP = {True: 0, False: 1, "true": 0, "false": 1, "True": 0, "False": 1}
 
 OPERATING_PRECISION_TARGET = {
-    "BC": 0.50,
+    "BC": 0.70,
     "META": 0.15,
 }
 
@@ -170,8 +170,9 @@ def make_cm_plot(cm, title, model_name):
         + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
         + pln.scale_y_discrete(limits=["recovered", "not recovered"])
         + pln.labs(title=title, x="Predicted", y="Actual", fill="% of predicted")
+        + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
-        + pln.theme(figure_size=(5, 3.5))
+        + pln.theme(figure_size=(5, 5))
     )
 
 

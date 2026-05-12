@@ -241,7 +241,7 @@ def save_venn_diagram(n_nontox, n_natural, n_both, title, fname):
 
 
 def _venn_companion_barplot(bc_results, out_dir, fname):
-    """Proportion bar plot for the three Venn regions (labeled BindCraft sequences only)."""
+    """Three pie charts, one per Venn region (labeled BindCraft sequences only)."""
     region_defs = [
         ("Nontoxic\nnot metagenomic-like", bc_results.filter(
             (pl.col("pred_tox_bcmodel") == 0) & ~pl.col("natfilter_pass_strict")
@@ -253,41 +253,28 @@ def _venn_companion_barplot(bc_results, out_dir, fname):
             (pl.col("pred_tox_bcmodel") != 0) & pl.col("natfilter_pass_strict")
         )),
     ]
-    rows = []
-    x_order = []
-    for label, df in region_defs:
-        labeled = df.filter(pl.col("label").is_not_null())
+
+    fig, axes = plt.subplots(1, 3, figsize=(13, 5))
+    for ax, (region_label, sub) in zip(axes, region_defs):
+        labeled = sub.filter(pl.col("label").is_not_null())
         n = len(labeled)
-        x_label = f"{label}\n(n={n})"
-        x_order.append(x_label)
-        if n == 0:
-            continue
         n_nontox = labeled.filter(pl.col("label") == 0).height
         n_tox = labeled.filter(pl.col("label") == 1).height
-        rows.append({"group": x_label, "actual_tox_label": "nontoxic (actual)", "proportion": n_nontox / n})
-        rows.append({"group": x_label, "actual_tox_label": "toxic (actual)", "proportion": n_tox / n})
+        ax.pie(
+            [n_nontox, n_tox],
+            labels=[f"nontoxic\n(n={n_nontox})", f"toxic\n(n={n_tox})"],
+            autopct="%1.1f%%",
+            colors=[NONTOXIC, TOXIC],
+            startangle=90,
+            wedgeprops=dict(edgecolor="white"),
+        )
+        ax.set_title(f"{region_label}\n(n={n:,})", fontsize=12)
 
-    if not rows:
-        return
-    plot_df = pd.DataFrame(rows)
-    (
-        pln.ggplot(plot_df, pln.aes(x="group", y="proportion", fill="actual_tox_label"))
-        + pln.geom_bar(stat="identity", position="stack", color="white", size=0.3)
-        + pln.scale_fill_manual(
-            values={"nontoxic (actual)": NONTOXIC, "toxic (actual)": TOXIC},
-            limits=["nontoxic (actual)", "toxic (actual)"],
-        )
-        + pln.scale_x_discrete(limits=x_order)
-        + pln.scale_y_continuous(labels=lambda l: [f"{v:.0%}" for v in l])
-        + pln.labs(
-            x="",
-            y="Proportion",
-            fill="Actual Toxicity",
-            title="Actual toxicity by Venn region\n(labeled BindCraft sequences)",
-        )
-        + pln.theme_minimal()
-        + pln.theme(figure_size=(7, 4))
-    ).save(os.path.join(out_dir, fname), dpi=300)
+    fig.suptitle("Actual toxicity by Venn region\n(labeled BindCraft sequences)", fontsize=14, y=1.05)
+    plt.tight_layout()
+    out_path = os.path.join(out_dir, fname)
+    plt.savefig(out_path, dpi=300, bbox_inches="tight")
+    plt.close()
     print(f"  Saved: {fname}")
 
 
