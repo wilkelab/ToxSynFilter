@@ -19,7 +19,7 @@ SEEDS       = [4152026, 4152027, 4152028, 4152029, 4152030]
 INPUT_CSV   = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original_20260501.csv"
 UNIREF_CSV  = "/stor/home/dhc837/ToxFilter_data/Naturalness_classification/embeddings/uniref50_sample_embeddings.csv"
 SPLITS_BASE = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_sens"
-MODELS_BASE = "/stor/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_sens"
+MODELS_BASE = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_sens"
 OUTPUT_DIR  = "outputs_seed_sensitivity"
 # =======================================================
 
