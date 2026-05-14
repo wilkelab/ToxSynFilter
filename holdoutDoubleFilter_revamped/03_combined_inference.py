@@ -23,7 +23,7 @@ Usage:
 """
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0507"
+SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 BC_TOX_MODEL = (
     "/stor/home/dhc837/ToxicityFilter/models/"
     "holdoutDoubleFilter_revamped_OOF_multimetric_focused/toxfilter_bc_pca300_oof.pkl"

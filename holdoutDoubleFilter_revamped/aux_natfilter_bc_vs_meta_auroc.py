@@ -30,7 +30,7 @@ Usage:
 NATFILTER_BUNDLE = (
     "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_revamped_OOF/natfilter_pca20.pkl"
 )
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0507"
+SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 OUTPUT_DIR = (
     "/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter_revamped/outputs_natfilter_GSAF_OOF"
 )

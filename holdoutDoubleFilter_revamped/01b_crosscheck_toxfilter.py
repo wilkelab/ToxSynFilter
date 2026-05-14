@@ -49,7 +49,7 @@ META_BUNDLE_PATH = (
     "holdoutDoubleFilter_revamped_OOF_multimetric_meta_lr_only_hybrid_p20/"
     "toxfilter_meta_pca500_oof.pkl"
 )
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0507"
+SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 OUTPUT_DIR = (
     "/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter_revamped/"
     "outputs_crosscheck_oof_bc70_meta20"

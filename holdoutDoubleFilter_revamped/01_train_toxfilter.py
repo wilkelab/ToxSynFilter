@@ -62,9 +62,9 @@ Usage:
 # ─────────────────────────────────────────────────────────────────────────────
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR   = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0507"
-OUTPUT_DIR   = "outputs_revamped_OOF_multimetric_focused"
-MODELS_DIR   = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_revamped_OOF_multimetric_focused"
+SPLITS_DIR   = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
+OUTPUT_DIR   = "0513_run/outputs_revamped_OOF_multimetric_focused"
+MODELS_DIR   = "/stor/home/dhc837/ToxicityFilter/models/0513_run/"
 SEED         = 4152026
 N_CV_FOLDS   = 5
 N_EMBED_DIMS = 960

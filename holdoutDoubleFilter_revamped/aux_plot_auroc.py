@@ -20,7 +20,7 @@ DEFAULT_OUTPUT_DIRS = [
     "/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter_revamped/outputs_revamped_OOF_multimetric_focused",
     "/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter_revamped/outputs_revamped_OOF_multimetric_meta_pilot_lr",
 ]
-DEFAULT_SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0507"
+DEFAULT_SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 DEFAULT_MODELS_ROOT = "/stor/home/dhc837/ToxicityFilter/models"
 N_EMBED_DIMS = 960
 N_CV_FOLDS = 5
