@@ -213,7 +213,6 @@ ToxicityFilterWorkspace.code-workspace
 
 # Generated outputs (plots, CSVs, predictions) — too large and noisy for version control
 **/outputs_*/
-ToxNatFilterPipeline/0513_run/
 KE_classifier_toxfilter/
 
 # Archived files — kept on disk for reference, not tracked in git
@@ -225,5 +224,4 @@ _archive/
 # Personal/draft READMEs (not for paper repo)
 /README_revamped_draft.md
 
-#not up to date anymore
-aux_seed_sensitivity.py
+#oprevious
