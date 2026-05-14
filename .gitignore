@@ -215,34 +215,11 @@ ToxicityFilterWorkspace.code-workspace
 **/outputs_*/
 KE_classifier_toxfilter/
 
-
-#Folders I want to ignore as they're previous versions
-NaturalnessClassification/*
-!NaturalnessClassification/PlotEmbeddingsPCA_UMAP.py
-!NaturalnessClassification/umap_neighbors_sweep.py
-!NaturalnessClassification/convertDNA.py
-!NaturalnessClassification/embedFASTA.py
-!NaturalnessClassification/filter_syntheticPDB.py
-!NaturalnessClassification/makePieChart.py
-
-Predicting_Round_2_activity/
-
-ToxicityClassifier_v1/*
-!ToxicityClassifier_v1/data/
-!ToxicityClassifier_v1/log2fold-toxic-nontoxic.R
-!ToxicityClassifier_v1/notes.txt
-!ToxicityClassifier_v1/Rplots.pdf
-
-#notes to myself
-ToxicityClassifier_v1/notes.txt
-
 # Archived files — kept on disk for reference, not tracked in git
 _archive/
 
 # Collaboration project scraps
 /Dowook_colab
-
-
 
 # Personal/draft READMEs (not for paper repo)
 /README_revamped_draft.md
