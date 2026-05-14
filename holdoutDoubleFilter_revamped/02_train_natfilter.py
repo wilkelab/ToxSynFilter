@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter/03_train_natfilter.py
+holdoutDoubleFilter_revamped/02_train_natfilter.py
 
 Trains a 3-class NatFilter (metagenomic vs bindcraft vs uniref) classifier:
   1. Loading Train_metagenomic.csv + Train_bindcraft.csv + Train_uniref.csv
@@ -13,8 +13,8 @@ Trains a 3-class NatFilter (metagenomic vs bindcraft vs uniref) classifier:
 Saved model: natfilter_pca{N_PCA}.pkl  (contains pca + clf)
 
 Usage:
-    python 03_train_natfilter.py
-    python 03_train_natfilter.py --splits-dir /path/to/splits --output-dir outputs/
+    python 02_train_natfilter.py
+    python 02_train_natfilter.py --splits-dir /path/to/splits --output-dir outputs/
 """
 
 # ==================== CONFIGURATION ====================

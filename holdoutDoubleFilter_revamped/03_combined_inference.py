@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter/04_combined_inference_focused_bc.py
+holdoutDoubleFilter_revamped/03_combined_inference.py
 
 Combined inference using:
   - one focused BindCraft-trained ToxFilter bundle
@@ -17,9 +17,9 @@ NatFilter decision modes:
                   override to metagenomic. UniRef predictions are not overridden.
 
 Usage:
-    python 04_combined_inference_focused_bc.py
-    python 04_combined_inference_focused_bc.py --tox-precision-target 0.60
-    python 04_combined_inference_focused_bc.py --bc-tox-threshold 0.6672902402219302
+    python 03_combined_inference.py
+    python 03_combined_inference.py --tox-precision-target 0.60
+    python 03_combined_inference.py --bc-tox-threshold 0.6672902402219302
 """
 
 # ==================== CONFIGURATION ====================

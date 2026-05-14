@@ -18,12 +18,12 @@ Usage:
 # ==================== CONFIGURATION ====================
 INPUT_CSV        = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original_20260501.csv"
 UNIREF_CSV       = "/stor/home/dhc837/ToxFilter_data/Naturalness_classification/embeddings/uniref50_sample_embeddings.csv"
-OUTPUT_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0507"
+OUTPUT_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 BINDCRAFT_PREFIX = "T0"
 MIN_SEQ_ID       = 0.30
 COVERAGE         = 0.80
 TRAIN_FRAC       = 0.80   # test = 0.20
-SEED             = 4152026
+SEED             = 5132026
 ID_COL           = "ID"
 LABEL_COL        = "label"
 # =======================================================

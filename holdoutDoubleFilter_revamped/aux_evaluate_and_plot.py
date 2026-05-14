@@ -1,9 +1,9 @@
 """
-holdoutDoubleFilter_revamped/03_evaluate_and_plot.py
+holdoutDoubleFilter_revamped/aux_evaluate_and_plot.py
 
 Reads OOF pipeline outputs and produces manuscript-ready figures.
 
-Run AFTER 01_train_toxfilter_oof.py.
+Run AFTER 01_train_toxfilter.py.
 
 Panels:
   B — CV model comparison bar chart (Stage 1 + Stage 2 AP, per head)
@@ -12,8 +12,8 @@ Panels:
   E — Sentinel score scatter with vertical threshold lines per target
 
 Usage:
-    python 03_evaluate_and_plot.py
-    python 03_evaluate_and_plot.py --oof-dir outputs_revamped_OOF --head bc
+    python aux_evaluate_and_plot.py
+    python aux_evaluate_and_plot.py --oof-dir outputs_revamped_OOF --head bc
 """
 
 # ==================== CONFIGURATION ====================

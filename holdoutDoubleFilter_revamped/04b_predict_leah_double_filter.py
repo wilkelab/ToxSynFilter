@@ -1,14 +1,14 @@
 """
-holdoutDoubleFilter_revamped/predict_leah_double_filter.py
+holdoutDoubleFilter_revamped/04b_predict_leah_double_filter.py
 
 Double-filter (focused BC ToxFilter + NatFilter, standard argmax) applied to the
 Leah-12k MPNN embedding set.  Produces Venn diagram and companion barplot showing
 actual sequence recovery per Venn region.
 
 Usage:
-    python predict_leah_double_filter.py
-    python predict_leah_double_filter.py --no-twist-filter
-    python predict_leah_double_filter.py --bc-precision-target 0.50
+    python 04b_predict_leah_double_filter.py
+    python 04b_predict_leah_double_filter.py --no-twist-filter
+    python 04b_predict_leah_double_filter.py --bc-precision-target 0.50
 """
 
 import argparse

@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter_revamped/01_train_toxfilter_oof.py
+holdoutDoubleFilter_revamped/01_train_toxfilter.py
 
 OOF-driven precision-sweep ToxFilter training with multi-metric model selection.
 
@@ -44,12 +44,12 @@ Output layout:
     Precision_20pct/ ...
 
 Usage:
-    python 01c_train_toxfilter_oof_multimetric.py
-    python 01c_train_toxfilter_oof_multimetric.py --refit-metric recall_at_p70
-    python 01c_train_toxfilter_oof_multimetric.py --selection-mode hybrid --hybrid-recall-metric recall_at_p70
-    python 01c_train_toxfilter_oof_multimetric.py --head both --refit-metric recall_at_p70
-    python 01c_train_toxfilter_oof_multimetric.py --families MLP SVM --pca-components 125 200 300 500
-    python 01c_train_toxfilter_oof_multimetric.py --families MLP SVM --selection-mode hybrid --hybrid-recall-metric recall_at_p70
+    python 01_train_toxfilter.py
+    python 01_train_toxfilter.py --refit-metric recall_at_p70
+    python 01_train_toxfilter.py --selection-mode hybrid --hybrid-recall-metric recall_at_p70
+    python 01_train_toxfilter.py --head both --refit-metric recall_at_p70
+    python 01_train_toxfilter.py --families MLP SVM --pca-components 125 200 300 500
+    python 01_train_toxfilter.py --families MLP SVM --selection-mode hybrid --hybrid-recall-metric recall_at_p70
 """
 
 # ─── PARALLELISM NOTE ────────────────────────────────────────────────────────
@@ -64,7 +64,7 @@ Usage:
 # ==================== CONFIGURATION ====================
 SPLITS_DIR   = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0507"
 OUTPUT_DIR   = "outputs_revamped_OOF_multimetric_focused"
-MODELS_DIR   = "/stor/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_revamped_OOF_multimetric_focused"
+MODELS_DIR   = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_revamped_OOF_multimetric_focused"
 SEED         = 4152026
 N_CV_FOLDS   = 5
 N_EMBED_DIMS = 960

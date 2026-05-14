@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter_revamped/02_seed_sensitivity.py
+holdoutDoubleFilter_revamped/aux_seed_sensitivity.py
 
 Runs the full 00 → 01 pipeline across multiple seeds to show conclusion stability.
 Results are logged per seed; the summary shows median ± IQR per precision target.
@@ -9,9 +9,9 @@ threshold suggests that target may be unreliable and a different target should b
 preferred, or that training data is too small for a robust threshold.
 
 Usage:
-    python 02_seed_sensitivity.py
-    python 02_seed_sensitivity.py --seeds 4152026 4152027 --head bc
-    python 02_seed_sensitivity.py --splits-base /tmp/sens_splits --output-dir outputs_seed_sensitivity
+    python aux_seed_sensitivity.py
+    python aux_seed_sensitivity.py --seeds 4152026 4152027 --head bc
+    python aux_seed_sensitivity.py --splits-base /tmp/sens_splits --output-dir outputs_seed_sensitivity
 """
 
 # ==================== CONFIGURATION ====================
@@ -88,17 +88,17 @@ def run_seed(seed):
 
     # Step 2: OOF training
     train_cmd = [
-        sys.executable, str(THIS_DIR / "01_train_toxfilter_oof.py"),
+        sys.executable, str(THIS_DIR / "01_train_toxfilter.py"),
         "--splits-dir", splits_dir,
         "--output-dir", out_dir,
         "--models-dir", models_dir,
         "--seed",       str(seed),
         "--head",       _head,
     ]
-    print(f"  Running 01_train_toxfilter_oof.py ...")
+    print(f"  Running 01_train_toxfilter.py ...")
     result = subprocess.run(train_cmd, capture_output=True, text=True)
     if result.returncode != 0:
-        print(f"  ERROR in 01_train_toxfilter_oof.py (seed={seed}):")
+        print(f"  ERROR in 01_train_toxfilter.py (seed={seed}):")
         print(result.stderr[-2000:])
         return None
     print(result.stdout[-500:])

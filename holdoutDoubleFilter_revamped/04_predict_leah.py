@@ -1,11 +1,11 @@
 """
-holdoutDoubleFilter_revamped/predict_leah.py
+holdoutDoubleFilter_revamped/04_predict_leah.py
 
 Applies the current OOF-trained BindCraft and metagenomic ToxFilter bundles to
 the Leah 12k embeddings. The bundles contain fitted sklearn Pipelines, including
 the selected PCA step, so this script scores raw embedding columns directly.
 
-Operating points match crosscheck_toxfilter.py:
+Operating points match 01b_crosscheck_toxfilter.py:
   - BC:   CV threshold for 70% precision
   - META: CV threshold for 20% precision
 """

@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter_revamped/crosscheck_toxfilter.py
+holdoutDoubleFilter_revamped/01b_crosscheck_toxfilter.py
 
 Cross-applies the current OOF-trained BindCraft and metagenomic ToxFilter
 bundles to both revamped test splits.

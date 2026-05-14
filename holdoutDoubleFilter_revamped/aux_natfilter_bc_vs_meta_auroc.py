@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter_revamped/05_natfilter_bc_vs_meta_auroc.py
+holdoutDoubleFilter_revamped/aux_natfilter_bc_vs_meta_auroc.py
 
 Binary AUROC for the NatFilter on the held-out test set, restricted to
 bindcraft vs metagenomic sequences (uniref excluded).
@@ -19,8 +19,8 @@ Outputs (OUTPUT_DIR):
   natfilter_bc_vs_meta_auroc.png   — AUROC curve + random classifier
 
 Usage:
-    python 05_natfilter_bc_vs_meta_auroc.py
-    python 05_natfilter_bc_vs_meta_auroc.py \
+    python aux_natfilter_bc_vs_meta_auroc.py
+    python aux_natfilter_bc_vs_meta_auroc.py \
         --bundle /path/to/natfilter.pkl \
         --splits-dir /path/to/splits \
         --output-dir outputs/

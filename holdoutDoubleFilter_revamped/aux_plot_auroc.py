@@ -9,8 +9,8 @@ loads the corresponding saved best model bundle, recomputes:
 It then writes auroc_curves_<head>.csv/.png next to the existing PR curves.
 
 Usage:
-    python 04_plot_auroc_for_oof_runs.py
-    python 04_plot_auroc_for_oof_runs.py --output-dirs outputs_revamped_OOF outputs_revamped_OOF_multimetric
+    python aux_plot_auroc.py
+    python aux_plot_auroc.py --output-dirs outputs_revamped_OOF outputs_revamped_OOF_multimetric
 """
 
 # ==================== CONFIGURATION ====================
