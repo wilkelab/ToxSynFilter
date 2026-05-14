@@ -218,6 +218,9 @@ KE_classifier_toxfilter/
 # Archived files — kept on disk for reference, not tracked in git
 _archive/
 
+#scraps where I run quick analysis via agents
+.claude
+
 # Collaboration project scraps
 /Dowook_colab
 
