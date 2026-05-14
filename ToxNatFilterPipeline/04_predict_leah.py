@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter_revamped/04_predict_leah.py
+ToxNatFilterPipeline/04_predict_leah.py
 
 Applies the current OOF-trained BindCraft and metagenomic ToxFilter bundles to
 the Leah 12k embeddings. The bundles contain fitted sklearn Pipelines, including
@@ -43,17 +43,13 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 
 EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_no_mpnn.csv"
 RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
-OUTPUT_DIR = str(SCRIPT_DIR / "outputs_leah_inference_oof_bc70_meta20_no_mpnn")
+OUTPUT_DIR = "/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_0513/LEAH_no_mpnn"
 
 BC_BUNDLE_PATH = (
-    "/stor/home/dhc837/ToxicityFilter/models/"
-    "holdoutDoubleFilter_revamped_OOF_multimetric_focused/"
-    "toxfilter_bc_pca300_oof.pkl"
+    "/home/dhc837/ToxicityFilter/models/outputs_0513/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
 )
 META_BUNDLE_PATH = (
-    "/stor/home/dhc837/ToxicityFilter/models/"
-    "holdoutDoubleFilter_revamped_OOF_multimetric_meta_lr_only_hybrid_p20/"
-    "toxfilter_meta_pca500_oof.pkl"
+    "/home/dhc837/ToxicityFilter/models/outputs_0513/0513_run/toxfilter_meta_pca300_oof.pkl"
 )
 
 ID_COL = "global_id"
@@ -68,7 +64,7 @@ LABEL_MAP = {True: 0, False: 1, "true": 0, "false": 1, "True": 0, "False": 1}
 
 OPERATING_PRECISION_TARGET = {
     "BC": 0.70,
-    "META": 0.15,
+    "META": 0.2,
 }
 
 MODEL_COLORS = {"BC": TOX_CM_CMAP, "META": META_CM_CMAP}

@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter_revamped/03_combined_inference.py
+ToxNatFilterPipeline/03_combined_inference.py
 
 Combined inference using:
   - one focused BindCraft-trained ToxFilter bundle
@@ -25,22 +25,28 @@ Usage:
 # ==================== CONFIGURATION ====================
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 BC_TOX_MODEL = (
-    "/stor/home/dhc837/ToxicityFilter/models/"
-    "holdoutDoubleFilter_revamped_OOF_multimetric_focused/toxfilter_bc_pca300_oof.pkl"
+    "/home/dhc837/ToxicityFilter/models/"
+    "outputs_0513/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
 )
-NAT_MODEL = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_revamped_OOF/natfilter_pca20.pkl"
+NAT_MODEL = (
+    "/home/dhc837/ToxicityFilter/models/"
+    "outputs_0513/0513_run/natfilter_pca20.pkl"
+)
+
 OUTPUT_DIR = (
-    "/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter_revamped/"
-    "outputs_combined_inference_focused_bc_standard"
+    "/stor/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/"
+    "outputs_0513/0513_run/combined_inference_BC_just_AP"
 )
 OUTPUT_DIR_THRESH = (
-    "/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter_revamped/"
-    "outputs_combined_inference_focused_bc_nat_thresh"
+    "/stor/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/"
+    "outputs_0513/0513_run/combined_inference_thresh_BC_just_AP"
 )
+
 T2_BINDCRAFT_CSV = "/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
 T2_META_CSV = "/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv"
+
 N_EMBED_DIMS = 960
-NAT_THRESHOLD = 0.15
+NAT_THRESHOLD = 0.2
 TOX_PRECISION_TARGET = 0.70
 # =======================================================
 
@@ -260,14 +266,20 @@ def _venn_companion_barplot(bc_results, out_dir, fname):
         n = len(labeled)
         n_nontox = labeled.filter(pl.col("label") == 0).height
         n_tox = labeled.filter(pl.col("label") == 1).height
-        ax.pie(
-            [n_nontox, n_tox],
-            labels=[f"nontoxic\n(n={n_nontox})", f"toxic\n(n={n_tox})"],
-            autopct="%1.1f%%",
-            colors=[NONTOXIC, TOXIC],
-            startangle=90,
-            wedgeprops=dict(edgecolor="white"),
-        )
+        if n_nontox + n_tox == 0:
+            ax.text(0.5, 0.5, "no labeled\nsequences",
+                    ha="center", va="center", transform=ax.transAxes,
+                    fontsize=11, color="#888888")
+            ax.set_axis_off()
+        else:
+            ax.pie(
+                [n_nontox, n_tox],
+                labels=[f"nontoxic\n(n={n_nontox})", f"toxic\n(n={n_tox})"],
+                autopct="%1.1f%%",
+                colors=[NONTOXIC, TOXIC],
+                startangle=90,
+                wedgeprops=dict(edgecolor="white"),
+            )
         ax.set_title(f"{region_label}\n(n={n:,})", fontsize=12)
 
     fig.suptitle("Actual toxicity by Venn region\n(labeled BindCraft sequences)", fontsize=14, y=1.05)

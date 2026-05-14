@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter_revamped/00_cluster_and_split.py
+ToxNatFilterPipeline/00_cluster_and_split.py
 
 Homology-aware 80/20 train/test split with sentinel cluster holdout.
 Sentinel clusters are held out before any splitting and used only as a qualitative

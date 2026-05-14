@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter_revamped/aux_natfilter_bc_vs_meta_auroc.py
+ToxNatFilterPipeline/aux_natfilter_bc_vs_meta_auroc.py
 
 Binary AUROC for the NatFilter on the held-out test set, restricted to
 bindcraft vs metagenomic sequences (uniref excluded).
@@ -28,11 +28,11 @@ Usage:
 
 # ==================== CONFIGURATION ====================
 NATFILTER_BUNDLE = (
-    "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_revamped_OOF/natfilter_pca20.pkl"
+    "/stor/home/dhc837/ToxicityFilter/models/ToxNatFilterPipeline_OOF/natfilter_pca20.pkl"
 )
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 OUTPUT_DIR = (
-    "/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter_revamped/outputs_natfilter_GSAF_OOF"
+    "/stor/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_natfilter_GSAF_OOF"
 )
 N_EMBED_DIMS = 960
 # =======================================================

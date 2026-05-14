@@ -5,7 +5,7 @@ in-vitro testing. Classifies designs as (1) non-toxic (ToxFilter) and
 (2) natural-binder–like (NatFilter), using ESMC embeddings → PCA → SVM/MLP.
 Paper in preparation.
 
-## Pipeline (`holdoutDoubleFilter_revamped/`)
+## Pipeline (`ToxNatFilterPipeline/`)
 
 ```
 00_cluster_and_split.py        MMseqs2 homology-aware train/test split + sentinel holdout
@@ -23,7 +23,7 @@ Each script has a docstring with full usage; below is the minimum to run end-to-
 ## Quickstart
 
 ```bash
-cd holdoutDoubleFilter_revamped
+cd ToxNatFilterPipeline
 
 python 00_cluster_and_split.py            # writes splits to ToxFilter_data/
 python 01_train_toxfilter.py --head both  # trains BC + meta ToxFilters
@@ -37,7 +37,7 @@ python 03_combined_inference.py           # combined-filter results on test set
 - **Toxicity label**: `0` = nontoxic, `1` = toxic
 - **ID prefixes**: `T0*` → bindcraft, `UniRef50_*` → uniref, else metagenomic
 - **Splits**: live outside the repo at `/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513/`
-- **Models**: `models/holdoutDoubleFilter_revamped_*/`
+- **Models**: `models/ToxNatFilterPipeline_*/`
 - **Outputs**: `outputs_*/` directories (gitignored)
 
 ## Reproducibility note
@@ -51,7 +51,7 @@ are deterministic given fixed splits.
 ## Repo layout
 
 ```
-holdoutDoubleFilter_revamped/  Active pipeline (see above)
+ToxNatFilterPipeline/  Active pipeline (see above)
 holdoutDoubleFilter/           Original paper-version pipeline (legacy)
 PropertyAnalysis/              Physicochemical metrics and figures
 NaturalnessClassification/     UMAP / embedding visualizations

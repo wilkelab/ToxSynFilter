@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter_revamped/01b_crosscheck_toxfilter.py
+ToxNatFilterPipeline/01b_crosscheck_toxfilter.py
 
 Cross-applies the current OOF-trained BindCraft and metagenomic ToxFilter
 bundles to both revamped test splits.
@@ -40,25 +40,23 @@ from sklearn.metrics import (
 # ==================== CONFIG ====================
 
 BC_BUNDLE_PATH = (
-    "/stor/home/dhc837/ToxicityFilter/models/"
-    "holdoutDoubleFilter_revamped_OOF_multimetric_focused/"
-    "toxfilter_bc_pca300_oof.pkl"
+    "/home/dhc837/ToxicityFilter/models/outputs_0513/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl" 
 )
 META_BUNDLE_PATH = (
-    "/stor/home/dhc837/ToxicityFilter/models/"
-    "holdoutDoubleFilter_revamped_OOF_multimetric_meta_lr_only_hybrid_p20/"
-    "toxfilter_meta_pca500_oof.pkl"
+    "/home/dhc837/ToxicityFilter/models/"
+    "outputs_0513/0513_run/"
+    "toxfilter_meta_pca300_oof.pkl" 
 )
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 OUTPUT_DIR = (
-    "/stor/home/dhc837/ToxicityFilter/holdoutDoubleFilter_revamped/"
-    "outputs_crosscheck_oof_bc70_meta20"
+    "/stor/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/"
+    "outputs_0513/0513_run/outputs_crosscheck_toxfilters_justAP_BC"
 )
 N_EMBED_DIMS = 960
 
 OPERATING_PRECISION_TARGET = {
     "BC": 0.70,
-    "META": 0.15,
+    "META": 0.2,
 }
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)

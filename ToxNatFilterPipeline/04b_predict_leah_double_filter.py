@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter_revamped/04b_predict_leah_double_filter.py
+ToxNatFilterPipeline/04b_predict_leah_double_filter.py
 
 Double-filter (focused BC ToxFilter + NatFilter, standard argmax) applied to the
 Leah-12k MPNN embedding set.  Produces Venn diagram and companion barplot showing
@@ -36,18 +36,14 @@ EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_mpnn.csv"
 RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
 
 BC_BUNDLE_PATH = (
-    "/stor/home/dhc837/ToxicityFilter/models/"
-    "holdoutDoubleFilter_revamped_OOF_multimetric_focused/"
-    "toxfilter_bc_pca300_oof.pkl"
+    "/home/dhc837/ToxicityFilter/models/outputs_0513/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
 )
+
 NAT_BUNDLE_PATH = (
-    "/stor/home/dhc837/ToxicityFilter/models/"
-    "holdoutDoubleFilter_revamped_OOF/"
-    "natfilter_pca20.pkl"
+    "/home/dhc837/ToxicityFilter/models/outputs_0513/0513_run/natfilter_pca20.pkl"
 )
 
-OUTPUT_DIR = str(SCRIPT_DIR / "outputs_leah_double_filter_focused_bc")
-
+OUTPUT_DIR = "/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_0513/LEAH_mpnn_DoubleFilter"
 ID_COL = "global_id"
 LABEL_COL = "leah_12k_detected"
 TWIST_COL = "leah_12k_twist_dna_detected"

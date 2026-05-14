@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter_revamped/01_train_toxfilter.py
+ToxNatFilterPipeline/01_train_toxfilter.py
 
 OOF-driven precision-sweep ToxFilter training with multi-metric model selection.
 
@@ -63,8 +63,8 @@ Usage:
 
 # ==================== CONFIGURATION ====================
 SPLITS_DIR   = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
-OUTPUT_DIR   = "0513_run/outputs_revamped_OOF_multimetric_focused"
-MODELS_DIR   = "/stor/home/dhc837/ToxicityFilter/models/0513_run/"
+OUTPUT_DIR   = "outputs_0513/0513_run/just_AP_BC/outputs_revamped_OOF_multimetric_focused"
+MODELS_DIR   = "/stor/home/dhc837/ToxicityFilter/models/outputs_0513/0513_run/just_AP"
 SEED         = 4152026
 N_CV_FOLDS   = 5
 N_EMBED_DIMS = 960
@@ -867,8 +867,10 @@ def train_head(head_name, splits_dir):
                   f"{p_target:.0%} precision with n_pred >= {MIN_SUPPORT}")
             sweep_row = {
                 "target_p": p_target, "t_p": float("nan"), "unreachable": True,
-                "oof_prec": float("nan"), "oof_rec": float("nan"), "oof_n_pred": 0,
-                "test_prec": float("nan"), "test_rec": float("nan"), "test_n_pred": 0,
+                "oof_prec": float("nan"), "oof_rec": float("nan"),
+                "oof_mcc":  float("nan"), "oof_f05": float("nan"), "oof_n_pred": 0,
+                "test_prec": float("nan"), "test_rec": float("nan"),
+                "test_mcc":  float("nan"), "test_f05": float("nan"), "test_n_pred": 0,
             }
             pd.DataFrame([{"split": "OOF", "target_p": p_target, "threshold": float("nan"),
                            "precision": float("nan"), "recall": float("nan"),
@@ -891,8 +893,10 @@ def train_head(head_name, splits_dir):
         sweep_row = {
             "target_p":   p_target, "t_p": t_p, "unreachable": False,
             "oof_prec":   m_oof["precision"],  "oof_rec":   m_oof["recall"],
+            "oof_mcc":    m_oof["mcc"],        "oof_f05":   m_oof["f05"],
             "oof_n_pred": m_oof["n_predicted_toxic"],
             "test_prec":  m_test["precision"], "test_rec":  m_test["recall"],
+            "test_mcc":   m_test["mcc"],       "test_f05":  m_test["f05"],
             "test_n_pred": m_test["n_predicted_toxic"],
         }
         sweep_results.append(sweep_row)

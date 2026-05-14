@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter_revamped/aux_evaluate_and_plot.py
+ToxNatFilterPipeline/aux_evaluate_and_plot.py
 
 Reads OOF pipeline outputs and produces manuscript-ready figures.
 
@@ -19,7 +19,7 @@ Usage:
 # ==================== CONFIGURATION ====================
 OOF_DIR    = "outputs_revamped_OOF"
 OUTPUT_DIR = "outputs_revamped_figures"
-MODELS_DIR = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter_revamped_OOF"
+MODELS_DIR = "/stor/home/dhc837/ToxicityFilter/models/ToxNatFilterPipeline_OOF"
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 # =======================================================
 

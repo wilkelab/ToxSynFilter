@@ -1,5 +1,5 @@
 """
-holdoutDoubleFilter_revamped/02_train_natfilter.py
+ToxNatFilterPipeline/02_train_natfilter.py
 
 Trains a 3-class NatFilter (metagenomic vs bindcraft vs uniref) classifier:
   1. Loading Train_metagenomic.csv + Train_bindcraft.csv + Train_uniref.csv
@@ -19,9 +19,9 @@ Usage:
 
 # ==================== CONFIGURATION ====================
 SPLITS_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
-OUTPUT_DIR       = "0513_run/outputs_natfilter_GSAF_OOF"
-OUTPUT_DIR_THRESH = "0513_run/outputs_natfilter_GSAFthresh0.15_OOF"
-MODELS_DIR       = "/stor/home/dhc837/ToxicityFilter/models/0513_run/"
+OUTPUT_DIR       = "outputs_0513/0513_run/outputs_natfilter_GSAF_OOF"
+OUTPUT_DIR_THRESH = "outputs_0513/0513_run/outputs_natfilter_GSAFthresh0.15_OOF"
+MODELS_DIR       = "/stor/home/dhc837/ToxicityFilter/models/outputs_0513/0513_run/"
 SEED         = 5112026
 N_PCA        = 20
 N_EMBED_DIMS = 960
