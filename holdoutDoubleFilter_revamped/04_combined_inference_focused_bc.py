@@ -280,7 +280,7 @@ def _venn_companion_barplot(bc_results, out_dir, fname):
 
 def nat_cm_plot(y_true, y_pred, out_dir):
     nat_cm = confusion_matrix(y_true, y_pred, labels=list(range(len(NAT_CLASSES))))
-    nat_cm_pct = nat_cm / np.maximum(nat_cm.sum(axis=1, keepdims=True), 1) * 100
+    nat_cm_pct = nat_cm / np.maximum(nat_cm.sum(axis=0, keepdims=True), 1) * 100
     rows = []
     for i, actual in enumerate(NAT_DISPLAY_LABELS):
         for j, predicted in enumerate(NAT_DISPLAY_LABELS):
@@ -303,7 +303,7 @@ def nat_cm_plot(y_true, y_pred, out_dir):
         + pln.scale_fill_gradient(low=NATURALNESS_CM_LOW, high=NATURALNESS_CM_HIGH)
         + pln.scale_x_discrete(limits=NAT_DISPLAY_LABELS)
         + pln.scale_y_discrete(limits=list(reversed(NAT_DISPLAY_LABELS)))
-        + pln.labs(x="Predicted", y="Actual", fill="%")
+        + pln.labs(x="Predicted", y="Actual", fill="Precision\n(%)")
         + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
         + pln.theme(figure_size=(6, 5), axis_text_x=pln.element_text(angle=35, hjust=1))

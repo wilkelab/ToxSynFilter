@@ -202,9 +202,18 @@ def main():
     parser.add_argument("--train-frac",  type=float, default=TRAIN_FRAC)
     parser.add_argument("--seed",        type=int,   default=SEED)
     parser.add_argument("--keep-tmp",    action="store_true")
+    parser.add_argument("--force", action="store_true",
+                        help="Allow overwriting an existing non-empty output directory.")
     args = parser.parse_args()
 
     out = Path(args.output_dir)
+    if out.exists() and any(out.iterdir()) and not args.force:
+        raise SystemExit(
+            f"Refusing to regenerate splits: {out} already exists and is non-empty.\n"
+            f"Splits are non-deterministic across MMseqs2 runs (multi-threaded clustering),\n"
+            f"so regenerating will silently invalidate every downstream model.\n"
+            f"Pass --force to overwrite, or delete the directory explicitly first."
+        )
     out.mkdir(parents=True, exist_ok=True)
     print(f"Output directory: {out}")
 

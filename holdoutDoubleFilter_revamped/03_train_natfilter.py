@@ -239,7 +239,7 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train, out_
     print(classification_report(y_true_test, y_pred_test, target_names=DISPLAY_LABELS))
 
     cm     = confusion_matrix(y_true_test, y_pred_test, labels=list(range(len(CLASSES))))
-    cm_pct = cm / cm.sum(axis=1, keepdims=True) * 100
+    cm_pct = cm / cm.sum(axis=0, keepdims=True) * 100
 
     header = "".join(f"{lbl:>22s}" for lbl in DISPLAY_LABELS)
     print(f"{'':>22s}{header}")
@@ -288,7 +288,7 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train, out_
         + pln.scale_fill_gradient(low=NATURALNESS_CM_LOW, high=NATURALNESS_CM_HIGH)
         + pln.scale_x_discrete(limits=DISPLAY_LABELS)
         + pln.scale_y_discrete(limits=list(reversed(DISPLAY_LABELS)))
-        + pln.labs(x='Predicted', y='Actual', fill='%')
+        + pln.labs(x='Predicted', y='Actual', fill='Precision\n(%)')
         + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
         + pln.theme(figure_size=(6, 5),
