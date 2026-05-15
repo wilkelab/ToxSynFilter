@@ -21,7 +21,7 @@ Usage:
 SPLITS_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 OUTPUT_DIR       = "outputs_0513/0513_run/outputs_natfilter_GSAF_OOF"
 OUTPUT_DIR_THRESH = "outputs_0513/0513_run/outputs_natfilter_GSAFthresh0.15_OOF"
-MODELS_DIR       = "/stor/home/dhc837/ToxicityFilter/models/outputs_0513/0513_run/"
+MODELS_DIR       = "/stor/home/dhc837/ToxicityFilter/models/0513_run/"
 SEED         = 5112026
 N_PCA        = 20
 N_EMBED_DIMS = 960

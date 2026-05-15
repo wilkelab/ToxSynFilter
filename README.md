@@ -1,31 +1,30 @@
 # ToxicityFilter
 
 Double-filter pipeline for screening BindCraft protein binder designs before
-in-vitro testing. Classifies designs as (1) non-toxic (ToxFilter) and
-(2) natural-binder–like (NatFilter), using ESMC embeddings → PCA → SVM/MLP.
-Paper in preparation.
+in-vitro testing. Classifies designs as (1) toxic/non-toxic (ToxFilter) and
+(2) natural-binder–like vs synthetic (NatFilter), using ESMC embeddings → PCA → sklearn model.
 
 ## Pipeline (`ToxNatFilterPipeline/`)
 
 ```
 00_cluster_and_split.py        MMseqs2 homology-aware train/test split + sentinel holdout
 01_train_toxfilter.py          OOF GridSearchCV for BC and meta ToxFilter heads
-01b_crosscheck_toxfilter.py    Cross-apply trained heads to both test splits (sanity check)
+01b_crosscheck_toxfilter.py    Cross-apply trained heads to both test splits
 02_train_natfilter.py          3-class NatFilter (bindcraft / metagenomic / uniref)
-03_combined_inference.py       BC-ToxFilter + NatFilter on the test set
-04_predict_leah.py             Apply trained ToxFilter to the Leah-12k embeddings
-04b_predict_leah_double_filter.py  Same, but with NatFilter pass requirement
-aux_*.py                       Plots, seed-sensitivity, supplementary analyses
+03_combined_inference.py       BC-ToxFilter + NatFilter on the test set (Stringent)
+04_predict_leah.py             Inference of ToxFilter on Bits-to-Binders sequences
+04b_predict_leah_double_filter.py  Inference same as above but with double-filtering
+aux_*.py                       Auxiliary plots, seed-sensitivity, supplementary analyses
 ```
 
-Each script has a docstring with full usage; below is the minimum to run end-to-end.
+Bird's eye view for end-to-end run. Please see docstring of scripts for more info.
 
 ## Quickstart
 
 ```bash
 cd ToxNatFilterPipeline
 
-python 00_cluster_and_split.py            # writes splits to ToxFilter_data/
+python 00_cluster_and_split.py            # writes NGS data splits to ToxFilter_data/
 python 01_train_toxfilter.py --head both  # trains BC + meta ToxFilters
 python 02_train_natfilter.py              # trains NatFilter
 python 03_combined_inference.py           # combined-filter results on test set
@@ -52,7 +51,6 @@ are deterministic given fixed splits.
 
 ```
 ToxNatFilterPipeline/  Active pipeline (see above)
-holdoutDoubleFilter/           Original paper-version pipeline (legacy)
 PropertyAnalysis/              Physicochemical metrics and figures
 NaturalnessClassification/     UMAP / embedding visualizations
 Leah_classifier/               Leah-specific ToxFilter training

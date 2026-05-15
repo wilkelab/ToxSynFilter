@@ -40,11 +40,11 @@ from sklearn.metrics import (
 # ==================== CONFIG ====================
 
 BC_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter/models/outputs_0513/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl" 
+    "/home/dhc837/ToxicityFilter/models/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl" 
 )
 META_BUNDLE_PATH = (
     "/home/dhc837/ToxicityFilter/models/"
-    "outputs_0513/0513_run/"
+    "0513_run/"
     "toxfilter_meta_pca300_oof.pkl" 
 )
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"

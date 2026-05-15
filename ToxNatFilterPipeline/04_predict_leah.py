@@ -46,10 +46,10 @@ RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
 OUTPUT_DIR = "/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_0513/LEAH_no_mpnn"
 
 BC_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter/models/outputs_0513/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
+    "/home/dhc837/ToxicityFilter/models/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
 )
 META_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter/models/outputs_0513/0513_run/toxfilter_meta_pca300_oof.pkl"
+    "/home/dhc837/ToxicityFilter/models/0513_run/toxfilter_meta_pca300_oof.pkl"
 )
 
 ID_COL = "global_id"

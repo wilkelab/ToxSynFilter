@@ -36,11 +36,11 @@ EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_mpnn.csv"
 RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
 
 BC_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter/models/outputs_0513/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
+    "/home/dhc837/ToxicityFilter/models/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
 )
 
 NAT_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter/models/outputs_0513/0513_run/natfilter_pca20.pkl"
+    "/home/dhc837/ToxicityFilter/models/0513_run/natfilter_pca20.pkl"
 )
 
 OUTPUT_DIR = "/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_0513/LEAH_mpnn_DoubleFilter"

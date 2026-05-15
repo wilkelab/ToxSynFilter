@@ -26,11 +26,11 @@ Usage:
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 BC_TOX_MODEL = (
     "/home/dhc837/ToxicityFilter/models/"
-    "outputs_0513/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
+    "0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
 )
 NAT_MODEL = (
     "/home/dhc837/ToxicityFilter/models/"
-    "outputs_0513/0513_run/natfilter_pca20.pkl"
+    "0513_run/natfilter_pca20.pkl"
 )
 
 OUTPUT_DIR = (
