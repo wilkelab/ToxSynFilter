@@ -9,7 +9,7 @@ import polars as pl
 import matplotlib.pyplot as plt
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
+SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 OUTPUT_DIR = "outputs"
 # =======================================================
 

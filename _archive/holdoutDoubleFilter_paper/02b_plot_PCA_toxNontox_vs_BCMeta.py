@@ -16,7 +16,7 @@ Usage:
 """
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
+SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 OUTPUT_DIR = "outputs_pca_umap_tox_vs_lib"
 SEED       = 5022026
 N_PCA      = 20
@@ -73,37 +73,38 @@ HIT_COLOR = "#FFD700"   # gold
 HIT_SIZE  = 3
 
 # ── color palettes ─────────────────────────────────────────────────────────────
-TOX_COLORS = {'nontoxic': NONTOXIC, 'toxic': TOXIC, 'unlabeled': '#888888'}
+TOX_COLORS = {'nontoxic': NONTOXIC, 'toxic': TOXIC}
 LIB_COLORS = {'bindcraft': GENERATED, 'metagenomic': NATURAL}
 
 # ── load + concatenate ─────────────────────────────────────────────────────────
-print("Loading training splits...")
+print("Loading splits...")
 dfs = []
-for fname in ("Train_metagenomic.csv", "Train_bindcraft.csv"):
+for fname in ("Train_combined.csv", "Test_combined.csv"):
     df = pl.read_csv(os.path.join(SPLITS_DIR, fname))
     dfs.append(df)
 df_all = pl.concat(dfs, how="diagonal")
 
+# Drop uniref and unlabeled rows
+df_all = df_all.filter(pl.col('source_class') != 'uniref')
+df_all = df_all.filter(pl.col('label').is_not_null())
+
 X_raw    = df_all.select(feature_cols).to_numpy()
 ids_all  = df_all['ID'].to_list()
 
-# Toxicity label: 0/1 int or null → string category
 tox_labels = (
     df_all['label']
     .cast(pl.Int32, strict=False)
-    .map_elements(lambda v: 'nontoxic' if v == 0 else ('toxic' if v == 1 else 'unlabeled'),
-                  return_dtype=pl.Utf8)
+    .map_elements(lambda v: 'nontoxic' if v == 0 else 'toxic', return_dtype=pl.Utf8)
     .to_list()
 )
 lib_labels = df_all['source_class'].to_list()
 
-n_nontox   = tox_labels.count('nontoxic')
-n_toxic    = tox_labels.count('toxic')
-n_unlabeled = tox_labels.count('unlabeled')
-n_bc   = lib_labels.count('bindcraft')
-n_meta = lib_labels.count('metagenomic')
+n_nontox = tox_labels.count('nontoxic')
+n_toxic  = tox_labels.count('toxic')
+n_bc     = lib_labels.count('bindcraft')
+n_meta   = lib_labels.count('metagenomic')
 print(f"  Total: {len(X_raw):,} sequences")
-print(f"  Toxicity — nontoxic: {n_nontox:,}  toxic: {n_toxic:,}  unlabeled: {n_unlabeled:,}")
+print(f"  Toxicity — nontoxic: {n_nontox:,}  toxic: {n_toxic:,}")
 print(f"  Library  — bindcraft: {n_bc:,}  metagenomic: {n_meta:,}")
 
 
@@ -113,7 +114,7 @@ def make_scatter_df(x, y, color_col, labels):
 
 
 def pln_scatter(df, color_col, color_map, x_label, y_label, title, fname, alpha=0.5,
-                draw_order=None, hit_xy=None):
+                draw_order=None, hit_xy=None, legend_order=None):
     present = [k for k in color_map if k in df[color_col].to_list()]
     colors  = [color_map[k] for k in present]
     if draw_order:
@@ -124,10 +125,12 @@ def pln_scatter(df, color_col, color_map, x_label, y_label, title, fname, alpha=
         ).sort('_draw_order').drop('_draw_order')
     else:
         df = df.sort(color_col)
+    legend_breaks = [k for k in legend_order if k in present] if legend_order else present
     p = (
         pln.ggplot(df, pln.aes(x='x', y='y', color=color_col))
         + pln.geom_point(size=0.8, alpha=alpha)
-        + pln.scale_color_manual(values=dict(zip(present, colors)))
+        + pln.scale_color_manual(values=dict(zip(present, colors)), breaks=legend_breaks)
+        + pln.guides(color=pln.guide_legend(override_aes={'size': 4, 'alpha': 1.0}))
         + pln.labs(title=title, x=x_label, y=y_label, color=color_col)
         + pln.theme_bw()
         + pln.theme(figure_size=(5, 5), aspect_ratio=1)
@@ -161,13 +164,15 @@ print("Saving PCA plots...")
 pln_scatter(pca_tox_df, 'toxicity', TOX_COLORS, pc1_lab, pc2_lab,
             f'PCA — toxicity (n={N_PCA})',
             os.path.join(OUTPUT_DIR, 'pca_toxicity.png'),
-            draw_order=['unlabeled', 'nontoxic', 'toxic'],
-            hit_xy=hit_xy_pca)
+            draw_order=['nontoxic', 'toxic'],
+            hit_xy=hit_xy_pca,
+            legend_order=['toxic', 'nontoxic'])
 pln_scatter(pca_lib_df, 'library', LIB_COLORS, pc1_lab, pc2_lab,
             f'PCA — library origin (n={N_PCA})',
             os.path.join(OUTPUT_DIR, 'pca_library.png'),
             draw_order=['metagenomic', 'bindcraft'],
-            hit_xy=hit_xy_pca)
+            hit_xy=hit_xy_pca,
+            legend_order=['bindcraft', 'metagenomic'])
 
 
 # ── UMAP (standard) ────────────────────────────────────────────────────────────
@@ -189,13 +194,15 @@ print("Saving UMAP plots...")
 pln_scatter(umap_tox_df, 'toxicity', TOX_COLORS, 'UMAP 1', 'UMAP 2',
             f'UMAP — toxicity (nn={UMAP_N_NEIGHBORS}, md={UMAP_MIN_DIST})',
             os.path.join(OUTPUT_DIR, 'umap_toxicity.png'),
-            draw_order=['unlabeled', 'nontoxic', 'toxic'],
-            hit_xy=hit_xy_umap)
+            draw_order=['nontoxic', 'toxic'],
+            hit_xy=hit_xy_umap,
+            legend_order=['toxic', 'nontoxic'])
 pln_scatter(umap_lib_df, 'library', LIB_COLORS, 'UMAP 1', 'UMAP 2',
             f'UMAP — library origin (nn={UMAP_N_NEIGHBORS}, md={UMAP_MIN_DIST})',
             os.path.join(OUTPUT_DIR, 'umap_library.png'),
             draw_order=['metagenomic', 'bindcraft'],
-            hit_xy=hit_xy_umap)
+            hit_xy=hit_xy_umap,
+            legend_order=['bindcraft', 'metagenomic'])
 
 
 # ── UMAP sweep ─────────────────────────────────────────────────────────────────

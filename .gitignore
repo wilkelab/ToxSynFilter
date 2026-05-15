@@ -221,13 +221,11 @@ models/0513_run/seed_*/
 # Archived files — kept on disk for reference, not tracked in git
 _archive/
 
-#scraps where I run quick analysis via agents
+#scraps 
 .claude
-
-# Collaboration project scraps
 /Dowook_colab
+/Leah_classifier
+**/NOTES.md
 
 # Personal/draft READMEs (not for paper repo)
 /README_revamped_draft.md
-
-#oprevious
