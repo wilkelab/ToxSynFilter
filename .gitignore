@@ -215,6 +215,9 @@ ToxicityFilterWorkspace.code-workspace
 **/outputs_*/
 KE_classifier_toxfilter/
 
+# Per-seed model bundles from seed-sensitivity sweep (regenerable from script + seed)
+models/0513_run/seed_*/
+
 # Archived files — kept on disk for reference, not tracked in git
 _archive/
 

@@ -67,12 +67,14 @@ _parser.add_argument('--output-dir',        default=OUTPUT_DIR)
 _parser.add_argument('--output-dir-thresh', default=OUTPUT_DIR_THRESH)
 _parser.add_argument('--models-dir',        default=MODELS_DIR)
 _parser.add_argument('--threshold',         type=float, default=THRESHOLD)
+_parser.add_argument('--seed',              type=int, default=SEED)
 _args, _ = _parser.parse_known_args()
 SPLITS_DIR        = _args.splits_dir
 OUTPUT_DIR        = _args.output_dir
 OUTPUT_DIR_THRESH = _args.output_dir_thresh
 MODELS_DIR        = _args.models_dir
 THRESHOLD         = _args.threshold
+SEED              = _args.seed
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 os.makedirs(OUTPUT_DIR_THRESH, exist_ok=True)
@@ -127,7 +129,7 @@ print(embed_df_train['source_class'].value_counts())
 features_train_all = embed_df_train.select(feature_cols).to_numpy()
 features_test      = test_df.select(feature_cols).to_numpy()
 
-pca = PCA(n_components=N_PCA)
+pca = PCA(n_components=N_PCA, random_state=SEED)
 X_pca_train_all = pca.fit_transform(features_train_all)
 X_pca_test      = pca.transform(features_test)
 

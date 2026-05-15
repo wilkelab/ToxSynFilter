@@ -11,6 +11,7 @@ pipeline. Current operating points:
   - META: CV threshold for 20% precision, matching the meta hybrid-p20 run
 """
 
+import argparse
 import os
 import pickle
 import sys
@@ -37,18 +38,16 @@ from sklearn.metrics import (
     roc_curve,
 )
 
-# ==================== CONFIG ====================
+# ==================== DEFAULTS (overridable via CLI) ====================
 
-BC_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter/models/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl" 
+BC_BUNDLE_PATH_DEFAULT = (
+    "/home/dhc837/ToxicityFilter/models/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
 )
-META_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter/models/"
-    "0513_run/"
-    "toxfilter_meta_pca300_oof.pkl" 
+META_BUNDLE_PATH_DEFAULT = (
+    "/home/dhc837/ToxicityFilter/models/0513_run/toxfilter_meta_pca300_oof.pkl"
 )
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
-OUTPUT_DIR = (
+SPLITS_DIR_DEFAULT = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
+OUTPUT_DIR_DEFAULT = (
     "/stor/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/"
     "outputs_0513/0513_run/outputs_crosscheck_toxfilters_justAP_BC"
 )
@@ -58,6 +57,23 @@ OPERATING_PRECISION_TARGET = {
     "BC": 0.70,
     "META": 0.2,
 }
+
+_parser = argparse.ArgumentParser(description="Cross-apply BC and META ToxFilter bundles to both test splits.")
+_parser.add_argument("--bc-bundle",   default=BC_BUNDLE_PATH_DEFAULT)
+_parser.add_argument("--meta-bundle", default=META_BUNDLE_PATH_DEFAULT)
+_parser.add_argument("--splits-dir",  default=SPLITS_DIR_DEFAULT)
+_parser.add_argument("--output-dir",  default=OUTPUT_DIR_DEFAULT)
+_parser.add_argument("--meta-threshold-csv", default=None,
+                     help="Path to thresholds_summary_meta.csv. When given, META threshold "
+                          "is the t_p from the row with the highest oof_mcc (unreachable "
+                          "rows excluded), instead of the fixed precision target.")
+_args = _parser.parse_args()
+
+BC_BUNDLE_PATH      = _args.bc_bundle
+META_BUNDLE_PATH    = _args.meta_bundle
+SPLITS_DIR          = _args.splits_dir
+OUTPUT_DIR          = _args.output_dir
+META_THRESHOLD_CSV  = _args.meta_threshold_csv
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 for stale_path in Path(OUTPUT_DIR).glob("threshold_sweep_*"):
@@ -81,14 +97,28 @@ def load_oof_bundle(tag, path):
     if "pipeline" not in bundle:
         raise KeyError(f"{path} does not contain a fitted 'pipeline' key.")
 
-    target_p = OPERATING_PRECISION_TARGET[tag]
-    thresholds = bundle.get("thresholds", {})
-    threshold = thresholds.get(target_p, np.nan)
-    if threshold is None or not np.isfinite(threshold):
-        raise ValueError(
-            f"{tag} bundle has no reachable threshold for precision target "
-            f"{target_p:.3f}. Available thresholds: {thresholds}"
+    if tag == "META" and META_THRESHOLD_CSV:
+        import pandas as pd
+        df = pd.read_csv(META_THRESHOLD_CSV)
+        reachable = df[~df["unreachable"].astype(bool)]
+        if reachable.empty:
+            raise ValueError(f"No reachable rows in {META_THRESHOLD_CSV}")
+        best = reachable.loc[reachable["oof_mcc"].idxmax()]
+        threshold = float(best["t_p"])
+        target_p  = float(best["target_p"])
+        print(
+            f"  META threshold selected by max OOF MCC: "
+            f"target_p={target_p:.2f}  oof_mcc={best['oof_mcc']:.3f}  threshold={threshold:.6g}"
         )
+    else:
+        target_p   = OPERATING_PRECISION_TARGET[tag]
+        thresholds = bundle.get("thresholds", {})
+        threshold  = thresholds.get(target_p, np.nan)
+        if threshold is None or not np.isfinite(threshold):
+            raise ValueError(
+                f"{tag} bundle has no reachable threshold for precision target "
+                f"{target_p:.3f}. Available thresholds: {thresholds}"
+            )
 
     pipeline = bundle["pipeline"]
     n_pca = bundle.get("n_pca")

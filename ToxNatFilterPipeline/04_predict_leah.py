@@ -41,9 +41,9 @@ from sklearn.metrics import (
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_no_mpnn.csv"
+EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_mpnn.csv"
 RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
-OUTPUT_DIR = "/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_0513/LEAH_no_mpnn"
+OUTPUT_DIR = "/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_0513/LEAH_mpnn"
 
 BC_BUNDLE_PATH = (
     "/home/dhc837/ToxicityFilter/models/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
@@ -82,10 +82,14 @@ def parse_args():
     parser.add_argument("--id-col", default=ID_COL)
     parser.add_argument("--label", default=LABEL_COL, dest="label_col")
     parser.add_argument("--no-twist-filter", action="store_true")
+    parser.add_argument("--meta-threshold-csv", default=None,
+                        help="Path to thresholds_summary_meta.csv. When given, META threshold "
+                             "is the t_p from the row with the highest oof_mcc (unreachable "
+                             "rows excluded), instead of the fixed 0.20 precision target.")
     return parser.parse_args()
 
 
-def load_oof_bundle(tag, path):
+def load_oof_bundle(tag, path, meta_threshold_csv=None):
     print(f"Loading {tag} bundle from {path} ...")
     with open(path, "rb") as f:
         bundle = pickle.load(f)
@@ -93,13 +97,26 @@ def load_oof_bundle(tag, path):
     if "pipeline" not in bundle:
         raise KeyError(f"{path} does not contain a fitted 'pipeline' key.")
 
-    target_p = OPERATING_PRECISION_TARGET[tag]
-    threshold = bundle.get("thresholds", {}).get(target_p, np.nan)
-    if threshold is None or not np.isfinite(threshold):
-        raise ValueError(
-            f"{tag} bundle has no reachable threshold for precision target "
-            f"{target_p:.3f}."
+    if tag == "META" and meta_threshold_csv:
+        df = pd.read_csv(meta_threshold_csv)
+        reachable = df[~df["unreachable"].astype(bool)]
+        if reachable.empty:
+            raise ValueError(f"No reachable rows in {meta_threshold_csv}")
+        best = reachable.loc[reachable["oof_mcc"].idxmax()]
+        threshold = float(best["t_p"])
+        target_p  = float(best["target_p"])
+        print(
+            f"  META threshold selected by max OOF MCC: "
+            f"target_p={target_p:.2f}  oof_mcc={best['oof_mcc']:.3f}  threshold={threshold:.6g}"
         )
+    else:
+        target_p = OPERATING_PRECISION_TARGET[tag]
+        threshold = bundle.get("thresholds", {}).get(target_p, np.nan)
+        if threshold is None or not np.isfinite(threshold):
+            raise ValueError(
+                f"{tag} bundle has no reachable threshold for precision target "
+                f"{target_p:.3f}."
+            )
 
     pipeline = bundle["pipeline"]
     n_pca = bundle.get("n_pca")
@@ -246,7 +263,7 @@ def main():
     feature_cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]
     models = {
         "BC": load_oof_bundle("BC", args.bc_bundle),
-        "META": load_oof_bundle("META", args.meta_bundle),
+        "META": load_oof_bundle("META", args.meta_bundle, meta_threshold_csv=args.meta_threshold_csv),
     }
 
     print(f"\nLoading embeddings from {args.embeddings} ...")

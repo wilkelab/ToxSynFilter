@@ -10,6 +10,7 @@ performance differences to training data, not hyperparameter selection.
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
@@ -35,17 +36,27 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_REPO_ROOT))
 from colors import GENERATED, NATURAL  # noqa: E402
 
-# ── Fixed configuration ──────────────────────────────────────────────────────
+# ── Default configuration (overridable via CLI) ──────────────────────────────
 N_PCA         = 20
 SVM_KERNEL    = "rbf"
 SVM_C         = 1.0
 SVM_GAMMA     = "scale"
 SVM_CLASS_WT  = "balanced"
-SEED          = 5132026
+SEED_DEFAULT  = 5132026
 N_EMBED_DIMS  = 960
 
-SPLITS_DIR = Path("/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513")
-OUT_DIR    = Path(__file__).resolve().parent / "outputs_0513/outputs_matched_hyperparam_pca20"
+SPLITS_DIR_DEFAULT = Path("/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513")
+OUT_DIR_DEFAULT    = Path(__file__).resolve().parent / "outputs_0513/outputs_matched_hyperparam_pca20"
+
+_parser = argparse.ArgumentParser(description=__doc__)
+_parser.add_argument("--seed",        type=int, default=SEED_DEFAULT)
+_parser.add_argument("--splits-dir",  type=Path, default=SPLITS_DIR_DEFAULT)
+_parser.add_argument("--output-dir",  type=Path, default=OUT_DIR_DEFAULT)
+_args = _parser.parse_args()
+
+SEED       = _args.seed
+SPLITS_DIR = _args.splits_dir
+OUT_DIR    = _args.output_dir
 
 FEATURE_COLS = [f"column_{i}" for i in range(N_EMBED_DIMS)]
 

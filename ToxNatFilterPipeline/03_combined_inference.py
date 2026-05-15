@@ -203,7 +203,15 @@ def threshold_from_bundle(bundle, precision_target, explicit_threshold=None):
     ]
     for key in keys_to_try:
         if key in thresholds:
-            return float(thresholds[key]), f"bundle thresholds[{key!r}]"
+            val = thresholds[key]
+            if pd.isna(val) or not np.isfinite(val):
+                raise ValueError(
+                    f"Bundle threshold for precision target {precision_target} "
+                    f"(key {key!r}) is non-finite ({val}). This usually means the "
+                    "precision target was unreachable during training. Choose a "
+                    "lower --tox-precision-target or pass --bc-tox-threshold explicitly."
+                )
+            return float(val), f"bundle thresholds[{key!r}]"
 
     if isinstance(bundle, dict) and "threshold" in bundle and not pd.isna(bundle["threshold"]):
         return float(bundle["threshold"]), "bundle scalar threshold"
