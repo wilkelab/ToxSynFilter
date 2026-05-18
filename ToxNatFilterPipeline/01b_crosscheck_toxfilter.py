@@ -66,7 +66,11 @@ _parser.add_argument("--output-dir",  default=OUTPUT_DIR_DEFAULT)
 _parser.add_argument("--meta-threshold-csv", default=None,
                      help="Path to thresholds_summary_meta.csv. When given, META threshold "
                           "is the t_p from the row with the highest oof_mcc (unreachable "
-                          "rows excluded), instead of the fixed precision target.")
+                          "rows excluded), instead of the fixed precision target. "
+                          "Defaults to True (use MCC-based selection).")
+_parser.add_argument("--meta-threshold", type=float, default=None,
+                     help="Direct threshold value for META (overrides precision-target lookup). "
+                          "Example: --meta-threshold 0.103435 for MCC-optimal threshold.")
 _args = _parser.parse_args()
 
 BC_BUNDLE_PATH      = _args.bc_bundle
@@ -74,6 +78,7 @@ META_BUNDLE_PATH    = _args.meta_bundle
 SPLITS_DIR          = _args.splits_dir
 OUTPUT_DIR          = _args.output_dir
 META_THRESHOLD_CSV  = _args.meta_threshold_csv
+META_THRESHOLD      = _args.meta_threshold
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 for stale_path in Path(OUTPUT_DIR).glob("threshold_sweep_*"):
@@ -97,7 +102,13 @@ def load_oof_bundle(tag, path):
     if "pipeline" not in bundle:
         raise KeyError(f"{path} does not contain a fitted 'pipeline' key.")
 
-    if tag == "META" and META_THRESHOLD_CSV:
+    if tag == "META" and META_THRESHOLD is not None:
+        threshold = float(META_THRESHOLD)
+        target_p = None
+        print(
+            f"  META threshold (direct override): {threshold:.6g}"
+        )
+    elif tag == "META" and META_THRESHOLD_CSV:
         import pandas as pd
         df = pd.read_csv(META_THRESHOLD_CSV)
         reachable = df[~df["unreachable"].astype(bool)]
@@ -125,10 +136,11 @@ def load_oof_bundle(tag, path):
     if n_pca is None and "pca" in pipeline.named_steps:
         n_pca = pipeline.named_steps["pca"].n_components
 
+    threshold_label = f"threshold@P{int(target_p * 100)}" if target_p is not None else "threshold"
     print(
         f"  trained_on={bundle.get('trained_on')}  model={bundle.get('model_name')}  "
         f"stage={bundle.get('selected_stage')}  n_pca={n_pca}  "
-        f"threshold@P{int(target_p * 100)}={threshold:.3f}"
+        f"{threshold_label}={threshold:.3f}"
     )
     print(f"  params={bundle.get('best_params')}")
 
@@ -357,7 +369,8 @@ for model_name, model_info in models.items():
         auc = roc_auc_score(y_true, scores)
 
         print(f"  Score method: {score_method}")
-        print(f"  Threshold:    {threshold:.3f}  (CV P{int(threshold_target * 100)})")
+        threshold_label = f"(CV P{int(threshold_target * 100)})" if threshold_target is not None else "(direct override)"
+        print(f"  Threshold:    {threshold:.3f}  {threshold_label}")
         print(f"  Accuracy:     {acc:.2%}")
         print(f"  Precision:    {prec:.3f}")
         print(f"  Recall:       {rec:.3f}")

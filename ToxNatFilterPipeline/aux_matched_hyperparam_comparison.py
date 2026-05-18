@@ -24,6 +24,7 @@ import plotnine as pln
 from sklearn.decomposition import PCA
 from sklearn.metrics import (
     average_precision_score,
+    confusion_matrix,
     precision_recall_curve,
     roc_auc_score,
     roc_curve,
@@ -34,7 +35,7 @@ from sklearn.svm import SVC
 # Allow `from colors import ...` when running from this directory or repo root.
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_REPO_ROOT))
-from colors import GENERATED, NATURAL  # noqa: E402
+from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP  # noqa: E402
 
 # ── Default configuration (overridable via CLI) ──────────────────────────────
 N_PCA         = 20
@@ -63,6 +64,12 @@ FEATURE_COLS = [f"column_{i}" for i in range(N_EMBED_DIMS)]
 MODEL_COLORS = {
     "BC-trained":   GENERATED,
     "Meta-trained": NATURAL,
+}
+
+CLASS_LABELS = ["nontoxic", "toxic"]
+CM_CMAPS = {
+    "BC-trained":   TOX_CM_CMAP,
+    "Meta-trained": META_CM_CMAP,
 }
 
 
@@ -118,6 +125,46 @@ def roc_df(y: np.ndarray, s: np.ndarray, model_name: str) -> pd.DataFrame:
 def pr_df(y: np.ndarray, s: np.ndarray, model_name: str) -> pd.DataFrame:
     prec, rec, _ = precision_recall_curve(y, s, pos_label=1)
     return pd.DataFrame({"precision": prec, "recall": rec, "model": model_name})
+
+
+# ── Confusion matrices (column-normalized %, style from 01b_crosscheck) ─────
+def make_cm_plot(cm: np.ndarray, title: str, model_name: str):
+    col_sums = cm.sum(axis=0, keepdims=True)
+    cm_pct = np.divide(
+        cm, col_sums,
+        out=np.zeros_like(cm, dtype=float),
+        where=col_sums != 0,
+    ) * 100
+    pcts = [float(cm_pct[0, 0]), float(cm_pct[0, 1]),
+            float(cm_pct[1, 0]), float(cm_pct[1, 1])]
+    cm_df = pl.DataFrame({
+        "actual":     [CLASS_LABELS[i] for i in [0, 0, 1, 1]],
+        "predicted":  [CLASS_LABELS[j] for j in [0, 1, 0, 1]],
+        "count":      [int(cm[0, 0]), int(cm[0, 1]), int(cm[1, 0]), int(cm[1, 1])],
+        "percentage": pcts,
+        "text_color": ["white" if p > 50 else "black" for p in pcts],
+    }).with_columns([
+        pl.col("count").cast(pl.Utf8).alias("count_label"),
+        pl.concat_str([
+            pl.lit("("),
+            pl.col("percentage").round(1).cast(pl.Utf8),
+            pl.lit("%)"),
+        ]).alias("pct_label"),
+    ])
+
+    return (
+        pln.ggplot(cm_df, pln.aes(x="predicted", y="actual", fill="percentage"))
+        + pln.geom_tile(color="white", size=1.5)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=20)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=12, nudge_y=-0.15)
+        + pln.scale_color_identity()
+        + pln.scale_fill_cmap(CM_CMAPS[model_name], limits=(0, 100))
+        + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
+        + pln.scale_y_discrete(limits=["nontoxic", "toxic"])
+        + pln.labs(title=title, x="Predicted", y="Actual", fill="% of predicted")
+        + pln.theme_minimal()
+        + pln.theme(figure_size=(5, 3.5))
+    )
 
 
 # ── Plotting ─────────────────────────────────────────────────────────────────
@@ -226,6 +273,9 @@ def main() -> None:
         ("metagenomic", "test_meta", "auroc_test_metagenomic.png", "pr_test_metagenomic.png"),
     ]
     metrics_rows = []
+    # Stores PNG paths in a 2x2 layout: rows = models, cols = test subsets
+    cm_png_grid = {("BC-trained", "test_bc"): None, ("BC-trained", "test_meta"): None,
+                   ("Meta-trained", "test_bc"): None, ("Meta-trained", "test_meta"): None}
     for source_value, subset_name, roc_png, pr_png in subset_specs:
         mask = (test_df["source_class"].values == source_value)
         y_sub = test_df.loc[mask, "label"].astype(int).values
@@ -246,6 +296,20 @@ def main() -> None:
             aps[model_name]    = float(average_precision_score(y_sub, s_sub, pos_label=1))
             roc_frames.append(roc_df(y_sub, s_sub, model_name))
             pr_frames.append(pr_df(y_sub, s_sub, model_name))
+
+            # Confusion matrix at decision_function >= 0 (SVM hyperplane)
+            y_pred = (s_sub >= 0).astype(int)
+            cm = confusion_matrix(y_sub, y_pred, labels=[0, 1])
+            tp = int(cm[1, 1]); fp = int(cm[0, 1]); fn = int(cm[1, 0]); tn = int(cm[0, 0])
+            precision_at0 = tp / (tp + fp) if (tp + fp) else float("nan")
+            recall_at0    = tp / (tp + fn) if (tp + fn) else float("nan")
+            cm_title = (f"{model_name} → {subset_name}\n"
+                        f"P={precision_at0:.2f}  R={recall_at0:.2f}  "
+                        f"(threshold: decision_function ≥ 0)")
+            cm_png = OUT_DIR / f"confusion_matrix_{model_name.replace('-', '_')}_{subset_name}.png"
+            make_cm_plot(cm, cm_title, model_name).save(cm_png, dpi=300, verbose=False)
+            cm_png_grid[(model_name, subset_name)] = cm_png
+
             metrics_rows.append({
                 "model": model_name,
                 "test_subset": subset_name,
@@ -254,6 +318,9 @@ def main() -> None:
                 "prevalence": prevalence,
                 "auroc": aurocs[model_name],
                 "ap":    aps[model_name],
+                "tp_at_df0": tp, "fp_at_df0": fp, "fn_at_df0": fn, "tn_at_df0": tn,
+                "precision_at_df0": precision_at0,
+                "recall_at_df0":    recall_at0,
             })
 
         if roc_frames:
@@ -266,6 +333,24 @@ def main() -> None:
                                for m in aurocs))
 
     pd.DataFrame(metrics_rows).to_csv(OUT_DIR / "metrics_summary.csv", index=False)
+
+    # Combined 2x2 CM panel (rows=models, cols=test subsets)
+    cm_paths_grid = [
+        [cm_png_grid[("BC-trained",   "test_bc")],   cm_png_grid[("BC-trained",   "test_meta")]],
+        [cm_png_grid[("Meta-trained", "test_bc")],   cm_png_grid[("Meta-trained", "test_meta")]],
+    ]
+    if all(p is not None for row in cm_paths_grid for p in row):
+        from PIL import Image
+        cells = [[Image.open(p) for p in row] for row in cm_paths_grid]
+        cell_w = max(img.width  for row in cells for img in row)
+        cell_h = max(img.height for row in cells for img in row)
+        canvas = Image.new("RGBA", (cell_w * 2, cell_h * 2), (255, 255, 255, 255))
+        for i, row in enumerate(cells):
+            for j, img in enumerate(row):
+                canvas.paste(img, (j * cell_w, i * cell_h))
+        panel_path = OUT_DIR / "confusion_matrix_2x2_panel.png"
+        canvas.save(panel_path)
+        print(f"[plot] combined CM panel: {panel_path}")
 
     manifest = {
         "started_at": started_at,
