@@ -17,12 +17,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP
+from colors import GENERATED, NATURAL, TOXIC, NONTOXIC, TOX_CM_CMAP, META_CM_CMAP
 
 import numpy as np
 import pandas as pd
 import polars as pl
 import plotnine as pln
+from scipy.stats import mannwhitneyu
+from statsmodels.stats.multitest import multipletests
 from sklearn.metrics import (
     accuracy_score,
     average_precision_score,
@@ -53,6 +55,7 @@ META_BUNDLE_PATH = (
 )
 
 ID_COL = "global_id"
+SEQ_COL = "sequence"
 LABEL_COL = "leah_12k_detected"
 TWIST_COL = "leah_12k_twist_dna_detected"
 N_EMBED_DIMS = 960
@@ -189,6 +192,153 @@ def make_cm_plot(cm, title, model_name):
     )
 
 
+def compute_ke_ratio(seq: str) -> float:
+    s = (seq or "").upper()
+    return (s.count("K") + s.count("E")) / len(s) if s else 0.0
+
+
+def plot_ke_by_cm_cell(pred_df: pd.DataFrame, output_dir: str):
+    """Violin+boxplot of K+E ratio for each of the 4 BC confusion matrix cells."""
+    df = pred_df.dropna(subset=["label", "pred_BC", "sequence"]).copy()
+    df["ratio_KE"] = df["sequence"].apply(compute_ke_ratio)
+
+    # CM cell labels matching the confusion matrix: (actual_label, predicted)
+    def _cell(row):
+        lbl = "not recovered" if row["label"] == 1 else "recovered"
+        pred = "toxic" if row["pred_BC"] == 1 else "nontoxic"
+        return f"{pred}\n{lbl}"
+
+    df["cm_cell"] = df.apply(_cell, axis=1)
+    df["predicted"] = df["pred_BC"].map({1: "toxic", 0: "nontoxic"})
+
+    cell_order = [
+        "toxic\nnot recovered",
+        "nontoxic\nnot recovered",
+        "toxic\nrecovered",
+        "nontoxic\nrecovered",
+    ]
+    df["cm_cell"] = pd.Categorical(df["cm_cell"], categories=cell_order, ordered=True)
+
+    # Pairwise Mann-Whitney with BH-FDR across all 6 pairs
+    cells = [c for c in cell_order if c in df["cm_cell"].cat.categories]
+    pairs, pvals = [], []
+    for i, ca in enumerate(cells):
+        for cb in cells[i+1:]:
+            a = df[df["cm_cell"] == ca]["ratio_KE"].values
+            b = df[df["cm_cell"] == cb]["ratio_KE"].values
+            if len(a) >= 2 and len(b) >= 2:
+                _, p = mannwhitneyu(a, b, alternative="two-sided")
+                pairs.append((ca, cb))
+                pvals.append(p)
+
+    stats_rows = []
+    if pvals:
+        _, p_fdr, _, _ = multipletests(pvals, method="fdr_bh")
+        for (ca, cb), p_raw, p_adj in zip(pairs, pvals, p_fdr):
+            a = df[df["cm_cell"] == ca]["ratio_KE"].values
+            b = df[df["cm_cell"] == cb]["ratio_KE"].values
+            stats_rows.append({
+                "group_a": ca.replace("\n", "/"),
+                "group_b": cb.replace("\n", "/"),
+                "n_a": len(a),
+                "n_b": len(b),
+                "mean_a": float(a.mean()),
+                "mean_b": float(b.mean()),
+                "p_value": p_raw,
+                "p_fdr": p_adj,
+                "significant": p_adj < 0.05,
+            })
+
+    stats_df = pd.DataFrame(stats_rows)
+    stats_path = os.path.join(output_dir, "ke_by_cm_cell_BC_stats.csv")
+    stats_df.to_csv(stats_path, index=False)
+    print(f"  Saved: {stats_path}")
+
+    # Count per cell for x-axis labels
+    counts = df.groupby("cm_cell", observed=True).size().to_dict()
+    df["x_label"] = df["cm_cell"].apply(
+        lambda c: f"{c}\n(n={counts.get(c, 0):,})"
+    )
+    label_order = [f"{c}\n(n={counts.get(c, 0):,})" for c in cell_order if c in counts]
+
+    plot_df = df.copy()
+    plot_df["x_label"] = pd.Categorical(plot_df["x_label"], categories=label_order, ordered=True)
+
+    p = (
+        pln.ggplot(plot_df, pln.aes(x="x_label", y="ratio_KE", fill="predicted"))
+        + pln.geom_violin(alpha=0.6, trim=True)
+        + pln.geom_boxplot(width=0.08, fill="white", outlier_alpha=0)
+        + pln.scale_fill_manual(values={"toxic": TOXIC, "nontoxic": NONTOXIC})
+        + pln.labs(
+            title="K+E ratio by BC model confusion matrix cell",
+            x="Predicted | Actual",
+            y="K+E fraction",
+            fill="Predicted",
+        )
+        + pln.theme_bw()
+        + pln.theme(figure_size=(8, 5), axis_text_x=pln.element_text(size=8))
+    )
+    fname = os.path.join(output_dir, "ke_by_cm_cell_BC.png")
+    p.save(fname, dpi=300)
+    print(f"  Saved: {fname}")
+
+
+def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
+    """Violin+boxplot of K+E ratio for predicted toxic vs predicted nontoxic (BC model)."""
+    df = pred_df.dropna(subset=["pred_BC", "sequence"]).copy()
+    df["ratio_KE"] = df["sequence"].apply(compute_ke_ratio)
+    df["predicted"] = df["pred_BC"].map({1: "toxic", 0: "nontoxic"})
+    df["predicted"] = pd.Categorical(df["predicted"], categories=["toxic", "nontoxic"], ordered=True)
+
+    a = df[df["pred_BC"] == 1]["ratio_KE"].values
+    b = df[df["pred_BC"] == 0]["ratio_KE"].values
+    p_val = np.nan
+    if len(a) >= 2 and len(b) >= 2:
+        _, p_val = mannwhitneyu(a, b, alternative="two-sided")
+
+    n_toxic = len(a)
+    n_nontoxic = len(b)
+
+    stats_df = pd.DataFrame([{
+        "group_a": "toxic",
+        "group_b": "nontoxic",
+        "n_a": n_toxic,
+        "n_b": n_nontoxic,
+        "mean_a": float(a.mean()) if len(a) else np.nan,
+        "mean_b": float(b.mean()) if len(b) else np.nan,
+        "p_value": p_val,
+    }])
+    stats_path = os.path.join(output_dir, "ke_predicted_BC_stats.csv")
+    stats_df.to_csv(stats_path, index=False)
+    print(f"  Saved: {stats_path}")
+
+    subtitle = f"Mann-Whitney p={p_val:.2e}" if np.isfinite(p_val) else ""
+
+    counts = {"toxic": n_toxic, "nontoxic": n_nontoxic}
+    df["x_label"] = df["predicted"].apply(lambda c: f"{c}\n(n={counts[c]:,})")
+    label_order = [f"toxic\n(n={n_toxic:,})", f"nontoxic\n(n={n_nontoxic:,})"]
+    df["x_label"] = pd.Categorical(df["x_label"], categories=label_order, ordered=True)
+
+    p = (
+        pln.ggplot(df, pln.aes(x="x_label", y="ratio_KE", fill="predicted"))
+        + pln.geom_violin(alpha=0.6, trim=True)
+        + pln.geom_boxplot(width=0.08, fill="white", outlier_alpha=0)
+        + pln.scale_fill_manual(values={"toxic": TOXIC, "nontoxic": NONTOXIC})
+        + pln.labs(
+            title="K+E ratio: BC model predicted toxic vs nontoxic",
+            subtitle=subtitle,
+            x="Predicted",
+            y="K+E fraction",
+            fill="Predicted",
+        )
+        + pln.theme_bw()
+        + pln.theme(figure_size=(5, 5))
+    )
+    fname = os.path.join(output_dir, "ke_predicted_toxic_vs_nontoxic_BC.png")
+    p.save(fname, dpi=300)
+    print(f"  Saved: {fname}")
+
+
 def plot_score_distribution(predictions_df, output_dir):
     plot_df = predictions_df.copy()
     plot_df["actual_label"] = np.where(plot_df["label"] == 1, "not recovered", "recovered")
@@ -300,8 +450,9 @@ def main():
 
     X_raw = df.select(feature_cols).to_numpy()
     ids = df[args.id_col].to_list()
+    seqs = df[SEQ_COL].to_list() if SEQ_COL in df.columns else [None] * len(ids)
 
-    pred_df = pd.DataFrame({args.id_col: ids})
+    pred_df = pd.DataFrame({args.id_col: ids, "sequence": seqs})
     if has_labels:
         pred_df["label"] = y_true
     metrics_rows = []
@@ -373,6 +524,13 @@ def main():
             make_cm_plot(cm, f"{model_name} model -> Leah 12k", model_name).save(fname, dpi=300)
             print(f"  Saved: {fname}")
 
+            if model_name == "BC":
+                plot_ke_by_cm_cell(pred_df, args.output_dir)
+
+        if model_name == "BC":
+            plot_ke_pred_vs_nontox(pred_df, args.output_dir)
+
+        if has_labels:
             fpr, tpr, roc_thresholds = roc_curve(y_true, scores, pos_label=1)
             for x, y, t in zip(fpr, tpr, roc_thresholds):
                 roc_rows.append({

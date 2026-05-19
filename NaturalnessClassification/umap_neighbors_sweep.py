@@ -43,24 +43,24 @@ N_NEIGHBORS_LIST = [4, 5, 6, 8, 10, 12, 16, 20]
 MIN_DIST_LIST    = [0.01, 0.1, 0.5]
 
 SKIP_FILES    = {"embeddingsNaturalness.csv", "synthetic_pdb_embeddings.csv",
-                 "combined_bindcraft.csv", "BC_R1_embeddings.csv"}
+                 "combined_bindcraft.csv",     "merged_BindCraft.csv", "BC_R1_embeddings.csv", "30kembeddings.csv"}
 SKIP_PREFIXES = ("cdhit90",)
 FEATURE_COLS  = [f"column_{i}" for i in range(960)]
 
 DATASET_LABELS = {
-    "30kembeddings":              "Metagenomically mined",
-    "merged_BindCraft":           "BindCraft",
+    "GSAF_metagenomic":           "Metagenomically mined",
+    "GSAF_bindcraft":             "BindCraft",
     "combined_RFDiffusion3":      "RFDiffusion3",
     "combined_boltzgen":          "Boltzgen",
     "uniref50_sample_embeddings": "Uniref50 (control)",
 }
 
-# ID column name per file stem (fallback: f"{label}_{i}")
+# ID column name per file stem (fallback: f"{label}_{i}")     "merged_BindCraft":           "ID",
 ID_COLS = {
-    "merged_BindCraft":           "ID",
+    "GSAF_bindcraft":             "ID",
     "combined_boltzgen":          "id",
     "combined_RFDiffusion3":      "description",
-    "30kembeddings":              "ID",
+    "GSAF_metagenomic":           "ID",
     "uniref50_sample_embeddings": "ID",
 }
 

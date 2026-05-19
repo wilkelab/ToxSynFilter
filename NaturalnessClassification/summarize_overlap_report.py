@@ -1,0 +1,181 @@
+"""
+NaturalnessClassification/summarize_overlap_report.py
+
+Reads umap_overlap_report.csv (produced by umap_neighbors_sweep.py) and:
+  1. Prints aggregate summary tables describing how each dataset sits relative
+     to natural vs synthetic clusters in UMAP space.
+  2. Writes filtered subsets of "boundary-crossing" sequences to CSV.
+
+Usage (from repo root or script directory):
+    python NaturalnessClassification/summarize_overlap_report.py
+
+Inputs:
+    NaturalnessClassification/outputs/neighbors_sweep/umap_overlap_report.csv
+
+Outputs (written next to the input):
+    synthetic_natural_lookalikes.csv  — BindCraft + Boltzgen seqs with
+                                         natural_nn_count >= STRONG_THRESHOLD
+    natural_synthetic_lookalikes.csv  — Metagenomic + Uniref50 seqs with
+                                         synthetic_nn_count >= STRONG_THRESHOLD
+"""
+
+from pathlib import Path
+
+import polars as pl
+
+REPORT_CSV = Path(__file__).resolve().parent / "outputs" / "neighbors_sweep" / "umap_overlap_report.csv"
+OUT_DIR    = REPORT_CSV.parent
+
+NATURAL   = ["Metagenomically mined", "Uniref50 (control)"]
+SYNTHETIC = ["BindCraft", "Boltzgen", "RFDiffusion3"]
+
+STRONG_THRESHOLD = 8  # "almost all neighbors are cross-class"
+
+
+def main() -> None:
+    df = pl.read_csv(REPORT_CSV)
+    print(f"Loaded {len(df):,} rows from {REPORT_CSV}\n")
+
+    # ── 1. row counts per source dataset ──────────────────────────────────────
+    print("=" * 70)
+    print("1) ROW COUNTS PER SOURCE DATASET")
+    print("=" * 70)
+    print(df.group_by("source_dataset").len().sort("source_dataset"))
+
+    # ── 2. how often each dataset crosses the natural/synthetic boundary ──────
+    print("\n" + "=" * 70)
+    print("2) % OF EACH DATASET WITH >=1 CROSS-CLASS NEIGHBOR (of 10)")
+    print("=" * 70)
+    print(
+        df.group_by("source_dataset")
+          .agg([
+              pl.len().alias("n_total"),
+              pl.col("crosses_natural_synthetic_boundary").sum().alias("n_cross"),
+          ])
+          .with_columns(
+              (pl.col("n_cross") / pl.col("n_total") * 100).round(1).alias("pct_cross")
+          )
+          .sort("source_dataset")
+    )
+
+    # ── 3. how "natural-looking" each synthetic generator is ──────────────────
+    print("\n" + "=" * 70)
+    print("3) NATURAL-NEIGHBOR DISTRIBUTION FOR SYNTHETIC SOURCES")
+    print("   higher mean / more high-count rows = generator looks more natural")
+    print("=" * 70)
+    syn = df.filter(pl.col("source_dataset").is_in(SYNTHETIC))
+    print(
+        syn.group_by("source_dataset")
+           .agg([
+               pl.col("natural_nn_count").mean().round(2).alias("mean_nat_nn"),
+               pl.col("natural_nn_count").median().alias("median_nat_nn"),
+               (pl.col("natural_nn_count") >= 5).sum().alias("n_majority_natural"),
+               (pl.col("natural_nn_count") >= STRONG_THRESHOLD).sum().alias("n_almost_all_natural"),
+           ])
+           .sort("source_dataset")
+    )
+
+    # ── 4. how "synthetic-looking" each natural source is ─────────────────────
+    print("\n" + "=" * 70)
+    print("4) SYNTHETIC-NEIGHBOR DISTRIBUTION FOR NATURAL SOURCES")
+    print("=" * 70)
+    nat = df.filter(pl.col("source_dataset").is_in(NATURAL))
+    print(
+        nat.group_by("source_dataset")
+           .agg([
+               pl.col("synthetic_nn_count").mean().round(3).alias("mean_syn_nn"),
+               pl.col("synthetic_nn_count").median().alias("median_syn_nn"),
+               (pl.col("synthetic_nn_count") >= 1).sum().alias("n_any_synthetic"),
+               (pl.col("synthetic_nn_count") >= STRONG_THRESHOLD).sum().alias("n_majority_synthetic"),
+           ])
+           .sort("source_dataset")
+    )
+
+    # ── 5. which natural class each synthetic drifts toward ───────────────────
+    print("\n" + "=" * 70)
+    print("5) WHEN A SYNTHETIC SEQ HAS NATURAL NEIGHBORS — WHICH NATURAL?")
+    print("=" * 70)
+    syn_cross = df.filter(
+        pl.col("source_dataset").is_in(SYNTHETIC) &
+        (pl.col("natural_nn_count") > 0)
+    )
+    print(
+        syn_cross.group_by("source_dataset")
+                 .agg([
+                     pl.len().alias("n_with_nat_neighbor"),
+                     pl.col("nn_Metagenomically_mined").sum().alias("total_meta_neighbors"),
+                     pl.col("nn_Uniref50_control").sum().alias("total_uniref_neighbors"),
+                 ])
+                 .with_columns(
+                     (pl.col("total_meta_neighbors") /
+                      (pl.col("total_meta_neighbors") + pl.col("total_uniref_neighbors")) * 100
+                     ).round(1).alias("pct_meta_of_nat")
+                 )
+                 .sort("source_dataset")
+    )
+
+    # ── 6. which synthetic class each natural drifts toward ───────────────────
+    print("\n" + "=" * 70)
+    print("6) WHEN A NATURAL SEQ HAS SYNTHETIC NEIGHBORS — WHICH SYNTHETIC?")
+    print("=" * 70)
+    nat_cross = df.filter(
+        pl.col("source_dataset").is_in(NATURAL) &
+        (pl.col("synthetic_nn_count") > 0)
+    )
+    print(
+        nat_cross.group_by("source_dataset")
+                 .agg([
+                     pl.len().alias("n_with_syn_neighbor"),
+                     pl.col("nn_BindCraft").sum().alias("BC_neighbors"),
+                     pl.col("nn_Boltzgen").sum().alias("Boltz_neighbors"),
+                     pl.col("nn_RFDiffusion3").sum().alias("RFD3_neighbors"),
+                 ])
+                 .sort("source_dataset")
+    )
+
+    # ── 7. save filtered subsets ──────────────────────────────────────────────
+    syn_lookalikes = (
+        df.filter(
+            pl.col("source_dataset").is_in(["BindCraft", "Boltzgen"]) &
+            (pl.col("natural_nn_count") >= STRONG_THRESHOLD)
+        )
+        .select([
+            "seq_id", "source_dataset", "natural_nn_count",
+            "nn_Metagenomically_mined", "nn_Uniref50_control",
+            "nn_BindCraft", "nn_Boltzgen", "nn_RFDiffusion3",
+            "umap1", "umap2",
+        ])
+        .sort(["natural_nn_count", "source_dataset"], descending=[True, False])
+    )
+    syn_path = OUT_DIR / "synthetic_natural_lookalikes.csv"
+    syn_lookalikes.write_csv(syn_path)
+
+    nat_lookalikes = (
+        df.filter(
+            pl.col("source_dataset").is_in(NATURAL) &
+            (pl.col("synthetic_nn_count") >= STRONG_THRESHOLD)
+        )
+        .select([
+            "seq_id", "source_dataset", "synthetic_nn_count",
+            "nn_BindCraft", "nn_Boltzgen", "nn_RFDiffusion3",
+            "nn_Metagenomically_mined", "nn_Uniref50_control",
+            "umap1", "umap2",
+        ])
+        .sort(["synthetic_nn_count", "source_dataset"], descending=[True, False])
+    )
+    nat_path = OUT_DIR / "natural_synthetic_lookalikes.csv"
+    nat_lookalikes.write_csv(nat_path)
+
+    print("\n" + "=" * 70)
+    print(f"7) SAVED FILTERED SUBSETS (threshold: nn_count >= {STRONG_THRESHOLD})")
+    print("=" * 70)
+    print(f"  {syn_path}")
+    print(f"    {len(syn_lookalikes):,} rows — synthetic seqs sitting in natural space")
+    print(syn_lookalikes.group_by("source_dataset").len().sort("source_dataset"))
+    print(f"\n  {nat_path}")
+    print(f"    {len(nat_lookalikes):,} rows — natural seqs sitting in synthetic space")
+    print(nat_lookalikes.group_by("source_dataset").len().sort("source_dataset"))
+
+
+if __name__ == "__main__":
+    main()
