@@ -139,6 +139,42 @@ def glob_one(pattern: str) -> Path:
     return Path(matches[0])
 
 
+def resolve_platt_or_original(platt_dir: Path, platt_glob: str,
+                              skipped_marker: str, original_path: Path,
+                              label: str) -> Path:
+    """For a 01p head output: pick the Platt-recalibrated .pkl if produced,
+    else fall back to the original bundle if 01p wrote a SKIPPED marker,
+    else raise (real failure)."""
+    platt_matches = sorted(glob.glob(str(platt_dir / platt_glob)))
+    if len(platt_matches) == 1:
+        print(f"  [{label}] using Platt bundle: {platt_matches[0]}", flush=True)
+        return Path(platt_matches[0])
+    if len(platt_matches) > 1:
+        raise RuntimeError(f"[{label}] expected 1 Platt .pkl in {platt_dir}, got {platt_matches}")
+    marker = platt_dir / skipped_marker
+    if marker.exists():
+        print(f"  [{label}] non-SVM head — using ORIGINAL bundle: {original_path}", flush=True)
+        return Path(original_path)
+    raise FileNotFoundError(
+        f"[{label}] 01p produced neither a Platt .pkl ({platt_dir}/{platt_glob}) "
+        f"nor a skip marker ({marker}). 01p did not run successfully for this head."
+    )
+
+
+def resolve_meta_threshold_csv(platt_thr_dir: Path, original_thr_path: Path,
+                               platt_dir: Path) -> Path:
+    """For the META threshold CSV: pick the Platt sweep CSV if produced,
+    else fall back to the original sweep CSV when 01p skipped the META head."""
+    platt_csv = platt_thr_dir / "thresholds_summary_meta.csv"
+    if platt_csv.exists():
+        return platt_csv
+    if (platt_dir / "SKIPPED_non_svm_meta.txt").exists():
+        return original_thr_path
+    raise FileNotFoundError(
+        f"[meta-threshold] neither Platt CSV ({platt_csv}) nor skip marker present."
+    )
+
+
 def clear_dir(path: Path, label: str) -> None:
     """Remove a directory tree if it exists. Used only under --force."""
     if path.exists():
@@ -272,15 +308,60 @@ def run_seed(seed: int) -> None:
         meta_tox_pkl = glob_one(str(meta_models / "toxfilter_meta_pca*_oof.pkl"))
     natfilter_pkl = models_dir / "natfilter_pca20.pkl"
 
-    # Step 01b — crosscheck
+    # Step 01p — Platt recalibration (BC then META, sequential)
+    # Non-SVM heads are skipped by 01p, which writes a SKIPPED_non_svm_<short>.txt
+    # marker. Downstream falls back to the ORIGINAL bundle for those heads.
+    bc_models_platt   = models_dir / "AP-based_BC_platt"
+    meta_models_platt = models_dir / "AP-based_META_platt"
+    meta_thr_platt    = meta_models_platt / "OOF_CV"
+    if ARGS.force and "01p_platt_recalibrate" not in ARGS.skip_step:
+        clear_dir(bc_models_platt,   "BC Platt models dir")
+        clear_dir(meta_models_platt, "META Platt models dir")
+    # Sentinel per head: matches either the calibrated .pkl OR the skip marker.
+    # The glob `toxfilter_*_oof.pkl|SKIPPED_*` is expressed as a wildcard match
+    # over the dir's leaf entries — the all_exist() helper only requires >=1
+    # match for a glob pattern, so we use a permissive pattern and rely on
+    # 01p itself failing if it can't produce either output.
+    run("01p_platt_recalibrate", "01p_platt_recalibrate.py",
+        [
+            "--bundle",      bc_tox_pkl, meta_tox_pkl,
+            "--splits-dir",  splits_dir,
+            "--seed",        seed,
+            "--n-jobs",      ARGS.n_jobs,
+        ],
+        log_dir / "01p_platt_recalibrate.log",
+        sentinels=[
+            # Per-head: either calibrated bundle or skip marker exists.
+            str(bc_models_platt   / "*bc*"),
+            str(meta_models_platt / "*meta*"),
+        ])
+
+    # Resolve effective downstream bundles (Platt if calibrated, else original).
+    if ARGS.dry_run:
+        bc_tox_pkl_effective   = bc_models_platt   / "toxfilter_bc_pca<N>_oof.pkl"
+        meta_tox_pkl_effective = meta_models_platt / "toxfilter_meta_pca<N>_oof.pkl"
+        meta_thr_csv_effective = meta_thr_platt / "thresholds_summary_meta.csv"
+    else:
+        bc_tox_pkl_effective = resolve_platt_or_original(
+            bc_models_platt, "toxfilter_bc_pca*_oof.pkl",
+            "SKIPPED_non_svm_bc.txt", bc_tox_pkl, "BC")
+        meta_tox_pkl_effective = resolve_platt_or_original(
+            meta_models_platt, "toxfilter_meta_pca*_oof.pkl",
+            "SKIPPED_non_svm_meta.txt", meta_tox_pkl, "META")
+        meta_thr_csv_effective = resolve_meta_threshold_csv(
+            meta_thr_platt,
+            meta_out / "OOF_CV" / "thresholds_summary_meta.csv",
+            meta_models_platt)
+
+    # Step 01b — crosscheck (uses effective bundles: Platt where available)
     cc_out = out_root / "outputs_01b_crosscheck_toxfilters"
     run("01b_crosscheck", "01b_crosscheck_toxfilter.py",
         [
-            "--bc-bundle",          bc_tox_pkl,
-            "--meta-bundle",        meta_tox_pkl,
+            "--bc-bundle",          bc_tox_pkl_effective,
+            "--meta-bundle",        meta_tox_pkl_effective,
             "--splits-dir",         splits_dir,
             "--output-dir",         cc_out,
-            "--meta-threshold-csv", meta_out / "OOF_CV" / "thresholds_summary_meta.csv",
+            "--meta-threshold-csv", meta_thr_csv_effective,
         ],
         log_dir / "01b_crosscheck.log",
         sentinels=[
@@ -303,13 +384,13 @@ def run_seed(seed: int) -> None:
             natfilter_pkl,
         ])
 
-    # Step 03 — combined inference (standard only)
+    # Step 03 — combined inference (uses effective BC bundle: Platt if available)
     inf_out        = out_root / "outputs_03_DoubleFilter_inference"
     inf_out_thresh = out_root / "outputs_03_thresh_unused"
     run("03_combined_inference", "03_combined_inference.py",
         [
             "--splits-dir",        splits_dir,
-            "--bc-tox-model",      bc_tox_pkl,
+            "--bc-tox-model",      bc_tox_pkl_effective,
             "--nat-model",         natfilter_pkl,
             "--output-dir",        inf_out,
             "--output-dir-thresh", inf_out_thresh,
@@ -320,14 +401,14 @@ def run_seed(seed: int) -> None:
             inf_out / "toxfilter_performance.csv",
         ])
 
-    # Step 04 — Leah MPNN tox-comparison
+    # Step 04 — Leah MPNN tox-comparison (uses effective bundles)
     leah_out = out_root / "outputs_04_LEAH_mpnn"
     run("04_predict_leah", "04_predict_leah.py",
         [
-            "--bc-bundle",          bc_tox_pkl,
-            "--meta-bundle",        meta_tox_pkl,
+            "--bc-bundle",          bc_tox_pkl_effective,
+            "--meta-bundle",        meta_tox_pkl_effective,
             "--output-dir",         leah_out,
-            "--meta-threshold-csv", meta_out / "OOF_CV" / "thresholds_summary_meta.csv",
+            "--meta-threshold-csv", meta_thr_csv_effective,
         ],
         log_dir / "04_predict_leah.log",
         sentinels=[
@@ -335,11 +416,11 @@ def run_seed(seed: int) -> None:
             leah_out / "roc_curves_leah.csv",
         ])
 
-    # Step 04b — Leah double filter
+    # Step 04b — Leah double filter (uses effective BC bundle)
     leah_df_out = out_root / "outputs_04b_LEAH_mpnn_DoubleFilter"
     run("04b_predict_leah_double_filter", "04b_predict_leah_double_filter.py",
         [
-            "--bc-bundle",  bc_tox_pkl,
+            "--bc-bundle",  bc_tox_pkl_effective,
             "--nat-bundle", natfilter_pkl,
             "--output-dir", leah_df_out,
         ],
