@@ -36,30 +36,29 @@ _repo_root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_repo_root))
 
 # ── config (mirrors PlotEmbeddingsPCA_UMAP.py) ────────────────────────────────
-EMBED_DIR = "/stor/home/dhc837/EEB384K-workshops-main/weeks8-10/NaturalnessClassification/embeddings"
+EMBED_DIR = "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP"
 OUT_DIR   = str(Path(__file__).resolve().parent / "outputs" / "neighbors_sweep")
 
 N_NEIGHBORS_LIST = [4, 5, 6, 8, 10, 12, 16, 20]
 MIN_DIST_LIST    = [0.01, 0.1, 0.5]
 
-SKIP_FILES    = {"embeddingsNaturalness.csv", "synthetic_pdb_embeddings.csv",
-                 "combined_bindcraft.csv",     "merged_BindCraft.csv", "BC_R1_embeddings.csv", "30kembeddings.csv"}
-SKIP_PREFIXES = ("cdhit90",)
+SKIP_FILES    = {"bindcraft_joint_embeddings.csv"}
+SKIP_PREFIXES = ()
 FEATURE_COLS  = [f"column_{i}" for i in range(960)]
 
 DATASET_LABELS = {
     "GSAF_metagenomic":           "Metagenomically mined",
     "GSAF_bindcraft":             "BindCraft",
-    "combined_RFDiffusion3":      "RFDiffusion3",
-    "combined_boltzgen":          "Boltzgen",
+    "rfdiffusion3_joint_embeddings":      "RFDiffusion3",
+    "boltzgen_joint_embeddings":          "Boltzgen",
     "uniref50_sample_embeddings": "Uniref50 (control)",
 }
 
 # ID column name per file stem (fallback: f"{label}_{i}")     "merged_BindCraft":           "ID",
 ID_COLS = {
     "GSAF_bindcraft":             "ID",
-    "combined_boltzgen":          "id",
-    "combined_RFDiffusion3":      "description",
+    "boltzgen_joint_embeddings":          "design_id",
+    "rfdiffusion3_joint_embeddings":      "design_id",
     "GSAF_metagenomic":           "ID",
     "uniref50_sample_embeddings": "ID",
 }

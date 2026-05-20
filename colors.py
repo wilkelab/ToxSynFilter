@@ -12,6 +12,5 @@ NATURAL   = '#00BFC4'   # teal    (metagenomic / natural)
 TOX_CM_CMAP = 'YlOrRd'
 META_CM_CMAP = 'YlGnBu'
 
-#Confusuion matrix colors for naturalness filter
-NATURALNESS_CM_LOW  = "#ffffff"  # white
-NATURALNESS_CM_HIGH = "#000000"  # black
+# Colormap for naturalness filter confusion matrix
+NATURALNESS_CM_PALETTE = "BuPu"

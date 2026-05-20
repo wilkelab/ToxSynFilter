@@ -27,8 +27,9 @@ seed = 1282026
 DATASET_LABELS = {
     "GSAF_metagenomic":           "Metagenomically mined",
     "GSAF_bindcraft":             "BindCraft",
-    "combined_RFDiffusion3":      "RFDiffusion3",
-    "combined_boltzgen":          "Boltzgen",
+    "bindcraft_joint_embeddings":  "BindCraft (untested)",
+    "rfdiffusion3_joint_embeddings":      "RFDiffusion3",
+    "boltzgen_joint_embeddings":          "Boltzgen",
     "uniref50_sample_embeddings": "Uniref50 (control)",
 }
 
@@ -36,11 +37,11 @@ np.random.seed(seed)
 random.seed(seed)
 
 # ==================== LOAD EMBEDDINGS ====================
-embed_dir = "/stor/home/dhc837/EEB384K-workshops-main/weeks8-10/NaturalnessClassification/embeddings"
+embed_dir = "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP"
 feature_cols = [f'column_{i}' for i in range(960)]
 
-skip_files = {"embeddingsNaturalness.csv", "synthetic_pdb_embeddings.csv", "combined_bindcraft.csv",  "merged_BindCraft.csv", "BC_R1_embeddings.csv", "30kembeddings.csv"}
-skip_prefixes = ("cdhit90",)
+skip_files = {}
+skip_prefixes = ()
 
 umap_raw = []
 umap_ids = []

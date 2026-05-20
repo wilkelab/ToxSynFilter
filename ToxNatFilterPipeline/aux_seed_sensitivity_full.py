@@ -6,6 +6,8 @@ Full-pipeline seed-sensitivity orchestrator. For each seed S, runs:
     aux_matched_hyperparam_comparison.py
     01_train_toxfilter.py --head bc
     01_train_toxfilter.py --head meta
+    01p_platt_recalibrate.py
+    aux_scan_mcc_threshold_meta.py       (sets META operating threshold)
     01b_crosscheck_toxfilter.py
     02_train_natfilter.py
     03_combined_inference.py
@@ -84,6 +86,11 @@ _parser.add_argument("--dry-run", action="store_true",
 _parser.add_argument("--force", action="store_true",
                      help="Re-run every step. Forwards --force to 00 (re-cluster) "
                           "and clears stale model dirs before re-training.")
+_parser.add_argument("--force-downstream", action="store_true",
+                     help="Re-run only the post-training steps that consume the META threshold: "
+                          "aux_scan_mcc_threshold_meta, 01b_crosscheck, 04_predict_leah, "
+                          "04b_predict_leah_double_filter, aux_natfilter_bc_vs_meta_auroc. "
+                          "Leaves expensive training steps (00, 01, 01p, 02, 03) untouched.")
 _parser.add_argument("--skip-step", nargs="+", default=[],
                      help="Step names to skip (e.g. 04 04b). Useful for partial reruns.")
 _parser.add_argument("--skip-env-check", action="store_true",
@@ -124,8 +131,22 @@ def all_exist(sentinels: list) -> bool:
     return True
 
 
-def already_done(sentinels: list) -> bool:
+# Steps that --force-downstream forces to re-run (everything after 01p).
+_DOWNSTREAM_STEPS = {
+    "aux_scan_mcc_threshold_meta",
+    "01b_crosscheck",
+    "02_train_natfilter",
+    "03_combined_inference",
+    "04_predict_leah",
+    "04b_predict_leah_double_filter",
+    "aux_natfilter_bc_vs_meta_auroc",
+}
+
+
+def already_done(sentinels: list, step_name: str = "") -> bool:
     if ARGS.force:
+        return False
+    if ARGS.force_downstream and step_name in _DOWNSTREAM_STEPS:
         return False
     return all_exist(sentinels)
 
@@ -161,18 +182,18 @@ def resolve_platt_or_original(platt_dir: Path, platt_glob: str,
     )
 
 
-def resolve_meta_threshold_csv(platt_thr_dir: Path, original_thr_path: Path,
-                               platt_dir: Path) -> Path:
-    """For the META threshold CSV: pick the Platt sweep CSV if produced,
-    else fall back to the original sweep CSV when 01p skipped the META head."""
-    platt_csv = platt_thr_dir / "thresholds_summary_meta.csv"
-    if platt_csv.exists():
-        return platt_csv
-    if (platt_dir / "SKIPPED_non_svm_meta.txt").exists():
-        return original_thr_path
-    raise FileNotFoundError(
-        f"[meta-threshold] neither Platt CSV ({platt_csv}) nor skip marker present."
-    )
+def read_meta_threshold_from_scan(scan_dir: Path) -> float:
+    """Read best_oof_threshold from aux_scan_mcc_threshold_meta's summary JSON."""
+    import json
+    summary_path = scan_dir / "mcc_summary_meta.json"
+    if not summary_path.exists():
+        raise FileNotFoundError(f"MCC scan summary not found: {summary_path}")
+    with open(summary_path) as f:
+        summary = json.load(f)
+    thr = summary.get("best_oof_threshold")
+    if thr is None:
+        raise KeyError(f"'best_oof_threshold' missing from {summary_path}")
+    return float(thr)
 
 
 def clear_dir(path: Path, label: str) -> None:
@@ -188,8 +209,8 @@ def run(step_name: str, script: str, args: list, log_path: Path, sentinels: list
     if step_name in ARGS.skip_step:
         print(f"  [skip] {step_name} (requested via --skip-step)", flush=True)
         return
-    if already_done(sentinels):
-        print(f"  [skip] {step_name} — sentinels present (use --force to override)", flush=True)
+    if already_done(sentinels, step_name):
+        print(f"  [skip] {step_name} — sentinels present (use --force or --force-downstream to override)", flush=True)
         return
 
     cmd = [sys.executable, str(SCRIPT_DIR / script), *[str(a) for a in args]]
@@ -340,7 +361,6 @@ def run_seed(seed: int) -> None:
     if ARGS.dry_run:
         bc_tox_pkl_effective   = bc_models_platt   / "toxfilter_bc_pca<N>_oof.pkl"
         meta_tox_pkl_effective = meta_models_platt / "toxfilter_meta_pca<N>_oof.pkl"
-        meta_thr_csv_effective = meta_thr_platt / "thresholds_summary_meta.csv"
     else:
         bc_tox_pkl_effective = resolve_platt_or_original(
             bc_models_platt, "toxfilter_bc_pca*_oof.pkl",
@@ -348,20 +368,41 @@ def run_seed(seed: int) -> None:
         meta_tox_pkl_effective = resolve_platt_or_original(
             meta_models_platt, "toxfilter_meta_pca*_oof.pkl",
             "SKIPPED_non_svm_meta.txt", meta_tox_pkl, "META")
-        meta_thr_csv_effective = resolve_meta_threshold_csv(
-            meta_thr_platt,
-            meta_out / "OOF_CV" / "thresholds_summary_meta.csv",
-            meta_models_platt)
+
+    # aux_scan_mcc_threshold_meta — scan all unique OOF scores for the MCC-optimal
+    # META threshold. Operates on the effective META bundle (Platt where available).
+    # Output JSON is read below and passed downstream as --meta-threshold <float>.
+    mcc_scan_out = out_root / "outputs_aux_scan_mcc_threshold_meta"
+    run("aux_scan_mcc_threshold_meta", "aux_scan_mcc_threshold_meta.py",
+        [
+            "--bundle",     meta_tox_pkl_effective,
+            "--splits-dir", splits_dir,
+            "--output-dir", mcc_scan_out,
+        ],
+        log_dir / "aux_scan_mcc_threshold_meta.log",
+        sentinels=[
+            mcc_scan_out / "mcc_summary_meta.json",
+            mcc_scan_out / "oof_scores_meta.csv",
+            mcc_scan_out / "mcc_threshold_scan_meta.csv",
+        ])
+
+    # Resolve META threshold (single float) from MCC scan summary.
+    if ARGS.dry_run:
+        meta_threshold_effective = "<from mcc_summary_meta.json>"
+    else:
+        meta_threshold_effective = read_meta_threshold_from_scan(mcc_scan_out)
+        print(f"  [meta-threshold] {meta_threshold_effective:.6g}  (from {mcc_scan_out}/mcc_summary_meta.json)",
+              flush=True)
 
     # Step 01b — crosscheck (uses effective bundles: Platt where available)
     cc_out = out_root / "outputs_01b_crosscheck_toxfilters"
     run("01b_crosscheck", "01b_crosscheck_toxfilter.py",
         [
-            "--bc-bundle",          bc_tox_pkl_effective,
-            "--meta-bundle",        meta_tox_pkl_effective,
-            "--splits-dir",         splits_dir,
-            "--output-dir",         cc_out,
-            "--meta-threshold-csv", meta_thr_csv_effective,
+            "--bc-bundle",      bc_tox_pkl_effective,
+            "--meta-bundle",    meta_tox_pkl_effective,
+            "--splits-dir",     splits_dir,
+            "--output-dir",     cc_out,
+            "--meta-threshold", meta_threshold_effective,
         ],
         log_dir / "01b_crosscheck.log",
         sentinels=[
@@ -405,10 +446,10 @@ def run_seed(seed: int) -> None:
     leah_out = out_root / "outputs_04_LEAH_mpnn"
     run("04_predict_leah", "04_predict_leah.py",
         [
-            "--bc-bundle",          bc_tox_pkl_effective,
-            "--meta-bundle",        meta_tox_pkl_effective,
-            "--output-dir",         leah_out,
-            "--meta-threshold-csv", meta_thr_csv_effective,
+            "--bc-bundle",      bc_tox_pkl_effective,
+            "--meta-bundle",    meta_tox_pkl_effective,
+            "--output-dir",     leah_out,
+            "--meta-threshold", meta_threshold_effective,
         ],
         log_dir / "04_predict_leah.log",
         sentinels=[
@@ -451,8 +492,9 @@ def main() -> None:
     print(f"Python:       {sys.executable}")
     print(f"Seeds:        {ARGS.seeds}")
     print(f"n_jobs (01):  {ARGS.n_jobs}")
-    print(f"Skip steps:   {ARGS.skip_step or '(none)'}")
-    print(f"Force:        {ARGS.force}")
+    print(f"Skip steps:       {ARGS.skip_step or '(none)'}")
+    print(f"Force:            {ARGS.force}")
+    print(f"Force-downstream: {ARGS.force_downstream}")
     print(f"Splits root:  {SPLITS_ROOT}")
     print(f"Models root:  {MODELS_ROOT}")
     print(f"Outputs root: {OUTPUTS_ROOT}")

@@ -89,10 +89,14 @@ def parse_args():
                         help="Path to thresholds_summary_meta.csv. When given, META threshold "
                              "is the t_p from the row with the highest oof_mcc (unreachable "
                              "rows excluded), instead of the fixed 0.20 precision target.")
+    parser.add_argument("--meta-threshold", type=float, default=None,
+                        help="Direct threshold value for META (overrides --meta-threshold-csv "
+                             "and the precision-target lookup). Example: --meta-threshold 0.103435 "
+                             "for the MCC-optimal threshold from aux_scan_mcc_threshold_meta.")
     return parser.parse_args()
 
 
-def load_oof_bundle(tag, path, meta_threshold_csv=None):
+def load_oof_bundle(tag, path, meta_threshold_csv=None, meta_threshold=None):
     print(f"Loading {tag} bundle from {path} ...")
     with open(path, "rb") as f:
         bundle = pickle.load(f)
@@ -100,7 +104,11 @@ def load_oof_bundle(tag, path, meta_threshold_csv=None):
     if "pipeline" not in bundle:
         raise KeyError(f"{path} does not contain a fitted 'pipeline' key.")
 
-    if tag == "META" and meta_threshold_csv:
+    if tag == "META" and meta_threshold is not None:
+        threshold = float(meta_threshold)
+        target_p = None
+        print(f"  META threshold (direct override): {threshold:.6g}")
+    elif tag == "META" and meta_threshold_csv:
         df = pd.read_csv(meta_threshold_csv)
         reachable = df[~df["unreachable"].astype(bool)]
         if reachable.empty:
@@ -126,10 +134,11 @@ def load_oof_bundle(tag, path, meta_threshold_csv=None):
     if n_pca is None and "pca" in pipeline.named_steps:
         n_pca = pipeline.named_steps["pca"].n_components
 
+    threshold_label = f"threshold@P{int(target_p * 100)}" if target_p is not None else "threshold"
     print(
         f"  trained_on={bundle.get('trained_on')}  model={bundle.get('model_name')}  "
         f"stage={bundle.get('selected_stage')}  n_pca={n_pca}  "
-        f"threshold@P{int(target_p * 100)}={threshold:.3f}"
+        f"{threshold_label}={threshold:.3f}"
     )
     print(f"  params={bundle.get('best_params')}")
 
@@ -413,7 +422,9 @@ def main():
     feature_cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]
     models = {
         "BC": load_oof_bundle("BC", args.bc_bundle),
-        "META": load_oof_bundle("META", args.meta_bundle, meta_threshold_csv=args.meta_threshold_csv),
+        "META": load_oof_bundle("META", args.meta_bundle,
+                                meta_threshold_csv=args.meta_threshold_csv,
+                                meta_threshold=args.meta_threshold),
     }
 
     print(f"\nLoading embeddings from {args.embeddings} ...")
@@ -481,10 +492,9 @@ def main():
         } for i in range(len(ids)))
 
         print(f"  Score method: {score_method}")
-        print(
-            f"  Threshold:    {model_info['threshold']:.3f} "
-            f"(CV P{int(model_info['threshold_target'] * 100)})"
-        )
+        tgt = model_info["threshold_target"]
+        tgt_label = f"CV P{int(tgt * 100)}" if tgt is not None else "MCC-optimal"
+        print(f"  Threshold:    {model_info['threshold']:.3f} ({tgt_label})")
         print(f"  Predicted toxic: {int(preds.sum()):,} / {len(preds):,}")
 
         if has_labels:
