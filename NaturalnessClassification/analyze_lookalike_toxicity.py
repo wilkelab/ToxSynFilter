@@ -1,30 +1,31 @@
 """
 NaturalnessClassification/analyze_lookalike_toxicity.py
 
-Takes the BindCraft "natural-looking" sequences identified in
-synthetic_natural_lookalikes.csv (T0... IDs only — these are the GSAF NGS
-screen BindCraft designs), joins them against the labeled split CSVs to
-recover their toxicity label, and compares their toxic/nontoxic split to the
-full BindCraft labeled pool.
+Two analyses:
 
-Caveats surfaced by audit:
-  * Of 113 T0 lookalikes, only ~55 actually have labels in these splits
-    (the rest failed DESeq2/embedding inclusion). The pie chart breaks out a
-    third 'no_label' slice so the missing rows are visible, not hidden.
-  * Lookalikes are stratified by split source (Train/Test/sentinel/missing)
-    so train-set contamination is transparent. Note: ESMC embeddings are
-    pretrained, so 'contamination' here is conceptual fairness, not data
-    leakage in the ML sense.
+1. BindCraft "natural-looking" lookalikes (synthetic_natural_lookalikes.csv):
+   T0... BC designs whose UMAP neighbors are mostly natural sequences.
+   Joined against labeled BC split CSVs to compare toxicity vs the full pool.
+
+2. Metagenomic "synthetic-looking" lookalikes (natural_synthetic_lookalikes.csv):
+   Metagenomic sequences whose UMAP neighbors are mostly BindCraft/synthetic.
+   Joined against labeled metagenomic split CSVs to compare toxicity vs the
+   full labeled metagenomic pool.
+
+Caveats:
+  * Not all lookalikes have toxicity labels (failed DESeq2/embedding inclusion).
+    Pie charts show a 'no_label' slice so missing rows are visible.
+  * Split source breakdown (Train/Test/missing) is printed for transparency.
 
 Sources joined:
   /stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513_seed5132027/
-    sentinel.csv          (8 BC sentinels, held out)
-    Test_bindcraft.csv    (1,364 held-out BC)
-    Train_bindcraft.csv   (5,387 training BC)
+    sentinel.csv, Test_bindcraft.csv, Train_bindcraft.csv  (BC analysis)
+    Test_metagenomic.csv, Train_metagenomic.csv            (meta analysis)
 
 Outputs (in NaturalnessClassification/outputs/neighbors_sweep/):
-  lookalike_toxicity_labels.csv     — per-ID join result with split_source
-  lookalike_toxicity_pies.png       — two side-by-side pie charts
+  lookalike_toxicity_labels.csv          — BC lookalike join result
+  meta_lookalike_toxicity_labels.csv     — metagenomic lookalike join result
+  lookalike_toxicity_pies.png            — pie charts for both analyses
 """
 
 import sys
@@ -39,33 +40,67 @@ _repo_root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_repo_root))
 from colors import NONTOXIC, TOXIC  # noqa: E402
 
-OUT_DIR    = Path(__file__).resolve().parent / "outputs" / "neighbors_sweep"
-LOOKALIKES = OUT_DIR / "synthetic_natural_lookalikes.csv"
+OUT_DIR              = Path(__file__).resolve().parent / "outputs" / "neighbors_sweep"
+LOOKALIKES_BC        = OUT_DIR / "synthetic_natural_lookalikes.csv"
+LOOKALIKES_META      = OUT_DIR / "natural_synthetic_lookalikes.csv"
 
 SPLITS_DIR = Path(
     "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513_seed5132027"
 )
-SPLIT_FILES = {
+BC_SPLIT_FILES = {
     "sentinel":        SPLITS_DIR / "sentinel.csv",
     "Test_bindcraft":  SPLITS_DIR / "Test_bindcraft.csv",
     "Train_bindcraft": SPLITS_DIR / "Train_bindcraft.csv",
+}
+META_SPLIT_FILES = {
+    "Test_metagenomic":  SPLITS_DIR / "Test_metagenomic.csv",
+    "Train_metagenomic": SPLITS_DIR / "Train_metagenomic.csv",
 }
 
 # CLAUDE.md: 1 = toxic (depleted in M2), 0 = nontoxic
 LABEL_NAMES = {0: "nontoxic", 1: "toxic"}
 
 
-def load_labels() -> pl.DataFrame:
+def load_labels(split_files: dict, label: str = "sequences") -> pl.DataFrame:
     frames = []
-    for split_name, path in SPLIT_FILES.items():
+    for split_name, path in split_files.items():
         df = pl.read_csv(path, columns=["ID", "label"]).with_columns(
             pl.lit(split_name).alias("split_source")
         )
         frames.append(df)
-        print(f"  {split_name:18s}: {len(df):>5,} labeled BC sequences")
+        print(f"  {split_name:22s}: {len(df):>5,} labeled {label}")
     out = pl.concat(frames).unique(subset=["ID"], keep="first")
     print(f"  combined (deduped on ID): {len(out):,}\n")
     return out
+
+
+def toxicity_counts(joined: pl.DataFrame) -> dict:
+    return {k: int((joined["toxicity"] == k).sum()) for k in ["toxic", "nontoxic", "no_label"]}
+
+
+def print_summary(title: str, look_counts: dict, all_counts: dict) -> None:
+    print("\n" + "=" * 70)
+    print(f"TOXICITY SUMMARY — {title}")
+    print("=" * 70)
+    total_look = sum(look_counts.values())
+    print(f"Lookalikes (n={total_look}):")
+    for k, v in look_counts.items():
+        pct = v / total_look * 100 if total_look else 0
+        print(f"  {k:10s}: {v:5d}  ({pct:5.1f}%)")
+    total_all = sum(all_counts.values())
+    print(f"\nAll labeled (n={total_all}):")
+    for k, v in all_counts.items():
+        pct = v / total_all * 100
+        print(f"  {k:10s}: {v:5d}  ({pct:5.1f}%)")
+    labeled_look = look_counts["toxic"] + look_counts["nontoxic"]
+    if labeled_look > 0 and total_all > 0:
+        look_pct = look_counts["toxic"] / labeled_look * 100
+        all_pct  = all_counts["toxic"]  / total_all * 100
+        print(f"\nAmong LABELED rows only:")
+        print(f"  lookalikes: {look_pct:5.1f}% toxic ({look_counts['toxic']}/{labeled_look})")
+        print(f"  all:        {all_pct:5.1f}% toxic ({all_counts['toxic']}/{total_all})")
+        if all_pct > 0:
+            print(f"  ratio (look / all): {look_pct / all_pct:.2f}x")
 
 
 def make_pie(ax, n_toxic: int, n_nontoxic: int, title: str) -> None:
@@ -82,105 +117,136 @@ def make_pie(ax, n_toxic: int, n_nontoxic: int, title: str) -> None:
     ax.set_title(f"{title}\n(n={sum(counts):,})", fontsize=13)
 
 
+def join_labels(lookalike_df: pl.DataFrame, id_col: str, nn_col: str,
+                labels: pl.DataFrame) -> pl.DataFrame:
+    return (
+        lookalike_df.select(pl.col(id_col).alias("ID"), nn_col)
+                    .join(labels, on="ID", how="left")
+                    .with_columns(
+                        pl.when(pl.col("label").is_null())
+                          .then(pl.lit("no_label"))
+                          .when(pl.col("label") == 1)
+                          .then(pl.lit("toxic"))
+                          .otherwise(pl.lit("nontoxic"))
+                          .alias("toxicity"),
+                        pl.col("split_source").fill_null("not_in_any_split"),
+                    )
+    )
+
+
 def main() -> None:
-    print(f"Loading lookalikes from {LOOKALIKES}")
-    lookalikes = pl.read_csv(LOOKALIKES)
-    bc_all = lookalikes.filter(pl.col("source_dataset") == "BindCraft")
+    # ------------------------------------------------------------------ #
+    # 1. BC natural-looking lookalikes (synthetic_natural_lookalikes.csv) #
+    # ------------------------------------------------------------------ #
+    print(f"Loading BC lookalikes from {LOOKALIKES_BC}")
+    bc_lookalikes_raw = pl.read_csv(LOOKALIKES_BC)
+    bc_all = bc_lookalikes_raw.filter(pl.col("source_dataset") == "BindCraft")
     bc_T0  = bc_all.filter(pl.col("seq_id").str.starts_with("T0"))
     print(f"  BindCraft lookalike rows: {len(bc_all):,}")
     print(f"  T0... (GSAF-screenable): {len(bc_T0):,}")
-    print(f"  Other-prefix BC dropped (not in GSAF screen): {len(bc_all) - len(bc_T0):,}\n")
+    print(f"  Other-prefix BC dropped: {len(bc_all) - len(bc_T0):,}\n")
 
-    print("Loading labels from split CSVs...")
-    labels = load_labels()
+    print("Loading BC labels from split CSVs...")
+    bc_labels = load_labels(BC_SPLIT_FILES, label="BC sequences")
 
-    # Left-join so we see 'no_label' rows explicitly. Note column name mapping.
-    joined = (
-        bc_T0.select(pl.col("seq_id").alias("ID"), "natural_nn_count")
-             .join(labels, on="ID", how="left")
-             .with_columns(
-                 pl.when(pl.col("label").is_null())
-                   .then(pl.lit("no_label"))
-                   .when(pl.col("label") == 1)
-                   .then(pl.lit("toxic"))
-                   .otherwise(pl.lit("nontoxic"))
-                   .alias("toxicity"),
-                 pl.col("split_source").fill_null("not_in_any_split"),
-             )
-    )
+    bc_joined = join_labels(bc_T0, "seq_id", "natural_nn_count", bc_labels)
 
     out_csv = OUT_DIR / "lookalike_toxicity_labels.csv"
-    joined.write_csv(out_csv)
+    bc_joined.write_csv(out_csv)
     print(f"Wrote per-ID join: {out_csv}\n")
 
-    # Per-split breakdown for lookalikes
     print("=" * 70)
-    print("LOOKALIKE T0 IDS BY SPLIT SOURCE × TOXICITY")
+    print("BC LOOKALIKE T0 IDS BY SPLIT SOURCE × TOXICITY")
     print("=" * 70)
-    print(
-        joined.group_by(["split_source", "toxicity"]).len()
-              .sort(["split_source", "toxicity"])
+    print(bc_joined.group_by(["split_source", "toxicity"]).len()
+                   .sort(["split_source", "toxicity"]))
+
+    bc_look_counts = toxicity_counts(bc_joined)
+    all_bc_counts  = {"toxic": int((bc_labels["label"] == 1).sum()),
+                      "nontoxic": int((bc_labels["label"] == 0).sum())}
+    print_summary("Natural-looking BindCraft vs all BC", bc_look_counts, all_bc_counts)
+
+    # ------------------------------------------------------------------ #
+    # 2. Meta synthetic-looking lookalikes (natural_synthetic_lookalikes) #
+    # ------------------------------------------------------------------ #
+    print(f"\nLoading meta lookalikes from {LOOKALIKES_META}")
+    meta_lookalikes_raw = pl.read_csv(LOOKALIKES_META)
+    meta_all = meta_lookalikes_raw.filter(
+        pl.col("source_dataset") == "Metagenomically mined"
     )
+    print(f"  Metagenomic lookalike rows: {len(meta_all):,}\n")
 
-    # Overall counts (lookalikes)
-    lookalike_counts = {
-        k: int((joined["toxicity"] == k).sum())
-        for k in ["toxic", "nontoxic", "no_label"]
-    }
-    # Baseline: all labeled BC across splits
-    all_bc_counts = {
-        "toxic":    int((labels["label"] == 1).sum()),
-        "nontoxic": int((labels["label"] == 0).sum()),
-    }
+    print("Loading metagenomic labels from split CSVs...")
+    meta_labels = load_labels(META_SPLIT_FILES, label="metagenomic sequences")
 
-    print("\n" + "=" * 70)
-    print("TOXICITY SUMMARY")
+    meta_joined = join_labels(meta_all, "seq_id", "synthetic_nn_count", meta_labels)
+
+    meta_out_csv = OUT_DIR / "meta_lookalike_toxicity_labels.csv"
+    meta_joined.write_csv(meta_out_csv)
+    print(f"Wrote per-ID join: {meta_out_csv}\n")
+
     print("=" * 70)
-    total_look = sum(lookalike_counts.values())
-    print(f"Natural-looking BC T0 lookalikes (n={total_look}):")
-    for k, v in lookalike_counts.items():
-        pct = v / total_look * 100 if total_look else 0
-        print(f"  {k:10s}: {v:5d}  ({pct:5.1f}%)")
+    print("META LOOKALIKE IDS BY SPLIT SOURCE × TOXICITY")
+    print("=" * 70)
+    print(meta_joined.group_by(["split_source", "toxicity"]).len()
+                     .sort(["split_source", "toxicity"]))
 
-    total_all = sum(all_bc_counts.values())
-    print(f"\nAll labeled BC in splits (n={total_all}):")
-    for k, v in all_bc_counts.items():
-        pct = v / total_all * 100
-        print(f"  {k:10s}: {v:5d}  ({pct:5.1f}%)")
+    meta_look_counts = toxicity_counts(meta_joined)
+    all_meta_counts  = {"toxic": int((meta_labels["label"] == 1).sum()),
+                        "nontoxic": int((meta_labels["label"] == 0).sum())}
+    print_summary("Synthetic-looking Metagenomic vs all Meta", meta_look_counts, all_meta_counts)
 
-    # Restrict comparison to labeled-only for the rate comparison
-    labeled_look = lookalike_counts["toxic"] + lookalike_counts["nontoxic"]
-    if labeled_look > 0:
-        look_toxic_pct = lookalike_counts["toxic"] / labeled_look * 100
-        all_toxic_pct  = all_bc_counts["toxic"]   / total_all * 100
-        print(f"\nAmong LABELED rows only:")
-        print(f"  natural-looking BC: {look_toxic_pct:5.1f}% toxic "
-              f"({lookalike_counts['toxic']}/{labeled_look})")
-        print(f"  all BC in splits:   {all_toxic_pct:5.1f}% toxic "
-              f"({all_bc_counts['toxic']}/{total_all})")
-        if all_toxic_pct > 0:
-            print(f"  ratio (look / all): {look_toxic_pct / all_toxic_pct:.2f}x")
-
-    # Pie charts (labeled rows only — unlabeled lookalikes are excluded)
-    fig, axes = plt.subplots(1, 2, figsize=(10, 5))
-    make_pie(
-        axes[0],
-        n_toxic=lookalike_counts["toxic"],
-        n_nontoxic=lookalike_counts["nontoxic"],
-        title="Natural-looking BindCraft\n(T0 lookalikes)",
-    )
-    make_pie(
-        axes[1],
-        n_toxic=all_bc_counts["toxic"],
-        n_nontoxic=all_bc_counts["nontoxic"],
-        title="All labeled BindCraft\n(splits baseline)",
-    )
-    fig.suptitle("Toxicity: UMAP natural-looking BC vs full BC pool", fontsize=15)
+    # ------------------------------------------------------------------ #
+    # Pie charts                                                           #
+    # ------------------------------------------------------------------ #
+    fig, axes = plt.subplots(1, 4, figsize=(20, 5))
+    make_pie(axes[0], bc_look_counts["toxic"],   bc_look_counts["nontoxic"],
+             "Natural-looking BindCraft\n(T0 lookalikes)")
+    make_pie(axes[1], all_bc_counts["toxic"],    all_bc_counts["nontoxic"],
+             "All labeled BindCraft\n(splits baseline)")
+    make_pie(axes[2], meta_look_counts["toxic"], meta_look_counts["nontoxic"],
+             "Synthetic-looking Metagenomic\n(lookalikes)")
+    make_pie(axes[3], all_meta_counts["toxic"],  all_meta_counts["nontoxic"],
+             "All labeled Metagenomic\n(splits baseline)")
+    fig.suptitle("Toxicity: UMAP lookalikes vs full pools", fontsize=15)
     plt.tight_layout()
     pie_path = OUT_DIR / "lookalike_toxicity_pies.png"
     plt.savefig(pie_path, dpi=300, bbox_inches="tight")
     plt.close()
     print(f"\nSaved pie chart: {pie_path}")
+
+    # ------------------------------------------------------------------ #
+    # Bar chart                                                            #
+    # ------------------------------------------------------------------ #
+    groups = [
+        ("Natural-looking\nBindCraft",       bc_look_counts),
+        ("All labeled\nBindCraft",           all_bc_counts),
+        ("Synthetic-looking\nMetagenomic",   meta_look_counts),
+        ("All labeled\nMetagenomic",         all_meta_counts),
+    ]
+
+    x      = range(len(groups))
+    labels = [g[0] for g in groups]
+    totals = [c["toxic"] + c["nontoxic"] for _, c in groups]
+    tox_pct = [c["toxic"] / t * 100 if t else 0 for (_, c), t in zip(groups, totals)]
+
+    fig2, ax = plt.subplots(figsize=(7, 5))
+    bars = ax.bar(x, tox_pct, color=TOXIC)
+
+    for i, (bar, tot) in enumerate(zip(bars, totals)):
+        ax.text(i, bar.get_height() + 0.5, f"n={tot}", ha="center", va="bottom",
+                fontsize=9, color="black")
+
+    ax.set_xticks(list(x))
+    ax.set_xticklabels(labels, fontsize=10)
+    ax.set_ylabel("% toxic (of labeled)")
+    ax.set_title("Toxicity rate: UMAP lookalikes vs full pools", fontsize=12)
+    ax.spines[["top", "right"]].set_visible(False)
+    plt.tight_layout()
+    bar_path = OUT_DIR / "lookalike_toxicity_bars.png"
+    plt.savefig(bar_path, dpi=300, bbox_inches="tight")
+    plt.close()
+    print(f"Saved bar chart: {bar_path}")
 
 
 if __name__ == "__main__":
