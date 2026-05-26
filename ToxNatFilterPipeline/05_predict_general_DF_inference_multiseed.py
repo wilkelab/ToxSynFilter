@@ -16,7 +16,6 @@ Usage:
 
 import argparse
 import json
-import math
 import os
 import pickle
 import sys
@@ -262,6 +261,13 @@ def main():
         bc_bundle = load_bundle(bc_path)
         nat_bundle = load_bundle(nat_path)
 
+        nat_classes = list(nat_bundle["clf"].classes_)
+        if nat_classes != [0, 1, 2]:
+            sys.exit(
+                f"ERROR: NatFilter bundle for seed {seed} has clf.classes_={nat_classes}, "
+                f"expected [0, 1, 2] (bindcraft, metagenomic, uniref). Routing/labels would be wrong."
+            )
+
         bc_threshold = threshold_from_bundle(bc_bundle, args.bc_precision_target)
         n_pca_bc = bc_bundle.get("n_pca", "?")
         model_name = bc_bundle.get("model_name", "?")
@@ -322,9 +328,9 @@ def main():
             "threshold": nat_bundle.get("threshold"),
         })
 
-    # Final verdict columns
+    # Final verdict columns — strict majority (> n/2), not ceil(n/2)
     n_seeds = len(args.seeds)
-    threshold_pass = math.ceil(n_seeds / 2)
+    threshold_pass = n_seeds // 2 + 1
     dp_cols = [f"double_pass__{s}" for s in args.seeds]
     df_meta["n_seeds_pass"] = df_meta[dp_cols].sum(axis=1).astype(int)
     df_meta["final_verdict"] = (df_meta["n_seeds_pass"] >= threshold_pass).map(
@@ -334,6 +340,10 @@ def main():
     n_verdict_pass = int((df_meta["final_verdict"] == "pass").sum())
     print(f"\nFinal verdict (majority >= {threshold_pass}/{n_seeds} seeds): "
           f"{n_verdict_pass:,} pass / {n_total - n_verdict_pass:,} fail")
+
+    # Average BC toxicity score across seeds (per sequence)
+    score_cols = [f"bc_score__{s}" for s in args.seeds]
+    df_meta["avg_bc_score"] = df_meta[score_cols].mean(axis=1)
 
     # Write predictions CSV
     pred_path = os.path.join(args.output_dir, "predictions_per_seed.csv")
@@ -368,12 +378,12 @@ def main():
         outpath=os.path.join(args.output_dir, "upset_nontoxic.png"),
     )
 
-    # Unanimous subsets
+    # Unanimous subsets — explicit comparisons so encoding changes can't silently break this
     dp_cols = [f"double_pass__{s}" for s in args.seeds]
     tox_cols = [f"pred_tox__{s}" for s in args.seeds]
 
-    unanimous_pass = df_meta[df_meta[dp_cols].all(axis=1)]
-    unanimous_toxic = df_meta[df_meta[tox_cols].all(axis=1)]
+    unanimous_pass = df_meta[(df_meta[dp_cols] == True).all(axis=1)]
+    unanimous_toxic = df_meta[(df_meta[tox_cols] == 1).all(axis=1)]
 
     upass_path = os.path.join(args.output_dir, "unanimous_pass.csv")
     unanimous_pass.to_csv(upass_path, index=False)
