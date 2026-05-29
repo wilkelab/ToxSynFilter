@@ -5,12 +5,14 @@ Applies the current OOF-trained BindCraft and metagenomic ToxFilter bundles to
 the Leah 12k embeddings. The bundles contain fitted sklearn Pipelines, including
 the selected PCA step, so this script scores raw embedding columns directly.
 
-Operating points match 01b_crosscheck_toxfilter.py:
+Operating points:
   - BC:   CV threshold for 70% precision
-  - META: CV threshold for 20% precision
+  - META: OOF threshold giving highest MCC (best_oof_threshold from the
+          mcc_summary_meta.json produced by the MCC threshold scan)
 """
 
 import argparse
+import json
 import os
 import pickle
 import sys
@@ -43,15 +45,18 @@ from sklearn.metrics import (
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_mpnn.csv"
+EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_no_mpnn.csv"
 RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
-OUTPUT_DIR = "/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_0513/LEAH_mpnn"
+OUTPUT_DIR = "/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_0513/seed_5132027/outputs_04_LEAH_no_mpnn"
 
 BC_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter/models/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
+    "/home/dhc837/ToxicityFilter/models/0513_run/seed_5132027/AP-based_BC/toxfilter_bc_pca300_oof.pkl"
 )
 META_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter/models/0513_run/toxfilter_meta_pca300_oof.pkl"
+    "/home/dhc837/ToxicityFilter/models/0513_run/seed_5132027/AP-based_META/toxfilter_meta_pca300_oof.pkl"
+)
+META_MCC_JSON = (
+    "/home/dhc837/ToxicityFilter/models/0513_run/seed_5132027/AP-based_META/OOF_CV_mcc_scan/mcc_summary_meta.json"
 )
 
 ID_COL = "global_id"
@@ -67,7 +72,6 @@ LABEL_MAP = {True: 0, False: 1, "true": 0, "false": 1, "True": 0, "False": 1}
 
 OPERATING_PRECISION_TARGET = {
     "BC": 0.70,
-    "META": 0.2,
 }
 
 MODEL_COLORS = {"BC": TOX_CM_CMAP, "META": META_CM_CMAP}
@@ -85,18 +89,16 @@ def parse_args():
     parser.add_argument("--id-col", default=ID_COL)
     parser.add_argument("--label", default=LABEL_COL, dest="label_col")
     parser.add_argument("--no-twist-filter", action="store_true")
-    parser.add_argument("--meta-threshold-csv", default=None,
-                        help="Path to thresholds_summary_meta.csv. When given, META threshold "
-                             "is the t_p from the row with the highest oof_mcc (unreachable "
-                             "rows excluded), instead of the fixed 0.20 precision target.")
+    parser.add_argument("--meta-mcc-json", default=META_MCC_JSON,
+                        help="Path to mcc_summary_meta.json. META threshold is the "
+                             "'best_oof_threshold' (highest-MCC OOF threshold) from this file.")
     parser.add_argument("--meta-threshold", type=float, default=None,
-                        help="Direct threshold value for META (overrides --meta-threshold-csv "
-                             "and the precision-target lookup). Example: --meta-threshold 0.103435 "
-                             "for the MCC-optimal threshold from aux_scan_mcc_threshold_meta.")
+                        help="Direct threshold value for META (overrides --meta-mcc-json). "
+                             "Example: --meta-threshold 0.103435")
     return parser.parse_args()
 
 
-def load_oof_bundle(tag, path, meta_threshold_csv=None, meta_threshold=None):
+def load_oof_bundle(tag, path, meta_mcc_json=None, meta_threshold=None):
     print(f"Loading {tag} bundle from {path} ...")
     with open(path, "rb") as f:
         bundle = pickle.load(f)
@@ -108,17 +110,19 @@ def load_oof_bundle(tag, path, meta_threshold_csv=None, meta_threshold=None):
         threshold = float(meta_threshold)
         target_p = None
         print(f"  META threshold (direct override): {threshold:.6g}")
-    elif tag == "META" and meta_threshold_csv:
-        df = pd.read_csv(meta_threshold_csv)
-        reachable = df[~df["unreachable"].astype(bool)]
-        if reachable.empty:
-            raise ValueError(f"No reachable rows in {meta_threshold_csv}")
-        best = reachable.loc[reachable["oof_mcc"].idxmax()]
-        threshold = float(best["t_p"])
-        target_p  = float(best["target_p"])
+    elif tag == "META":
+        if not meta_mcc_json:
+            raise ValueError(
+                "META requires --meta-mcc-json (or --meta-threshold). "
+                "No threshold source provided."
+            )
+        with open(meta_mcc_json) as f:
+            scan = json.load(f)
+        threshold = float(scan["best_oof_threshold"])
+        target_p = None
         print(
-            f"  META threshold selected by max OOF MCC: "
-            f"target_p={target_p:.2f}  oof_mcc={best['oof_mcc']:.3f}  threshold={threshold:.6g}"
+            f"  META threshold selected by max OOF MCC from {meta_mcc_json}: "
+            f"oof_mcc={scan.get('best_oof_mcc'):.3f}  threshold={threshold:.6g}"
         )
     else:
         target_p = OPERATING_PRECISION_TARGET[tag]
@@ -423,7 +427,7 @@ def main():
     models = {
         "BC": load_oof_bundle("BC", args.bc_bundle),
         "META": load_oof_bundle("META", args.meta_bundle,
-                                meta_threshold_csv=args.meta_threshold_csv,
+                                meta_mcc_json=args.meta_mcc_json,
                                 meta_threshold=args.meta_threshold),
     }
 

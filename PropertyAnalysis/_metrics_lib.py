@@ -34,24 +34,31 @@ _EISENBERG = {
 }
 
 METRIC_COLS = [
-    "seq_length", "gravy_score", "aa_sequence_entropy", "num_cysteines",
-    "seq_charge", "isoelectric_point", "molecular_weight", "aromaticity",
-    "instability_index", "helix_fraction", "turn_fraction", "sheet_fraction",
+    # Bulk / size
+    "seq_length", "gravy_score", "aa_sequence_entropy",
+    "aromaticity", "instability_index",
+    "helix_fraction", "turn_fraction", "sheet_fraction",
     "aliphatic_index", "hydrophobic_moment",
+    # Charge windows / density (seq_charge, isoelectric_point, molecular_weight dropped: collinear)
     "max_charge_len_20", "min_charge_len_20",
     "max_gravy_len_20", "min_gravy_len_20", "max_gravy_window_9",
     "net_charge_per_res",
+    # Individual AA ratios — 20 standard AAs
+    # (num_cysteines dropped: collinear with ratio_C)
     "ratio_A", "ratio_C", "ratio_D", "ratio_E", "ratio_F",
     "ratio_G", "ratio_H", "ratio_I", "ratio_K", "ratio_L",
     "ratio_M", "ratio_N", "ratio_P", "ratio_Q", "ratio_R",
     "ratio_S", "ratio_T", "ratio_V", "ratio_W", "ratio_Y",
-    "ratio_KE", "ratio_positive", "ratio_negative", "ratio_charged",
-    "ratio_aromatic", "ratio_aliphatic_aa", "ratio_polar",
-    "ratio_pro", "ratio_gly", "ratio_hydrophobic",
+    # Grouped ratios — kept for literature comparability
+    # (ratio_negative, ratio_charged, ratio_aromatic, ratio_aliphatic_aa,
+    #  ratio_pro, ratio_gly dropped: collinear with kept members)
+    "ratio_KE", "ratio_positive", "ratio_polar", "ratio_hydrophobic",
+    # Repeat / stretch patterns
+    # (total_duplicated_residues dropped: collinear with longest_dup_substr_len)
     "longest_stretch_of_K", "longest_stretch_of_E",
     "longest_stretch_of_A", "longest_stretch_of_R",
     "num_E_repeats_aa",
-    "longest_dup_substr_len", "longest_dup_occurrences", "total_duplicated_residues",
+    "longest_dup_substr_len", "longest_dup_occurrences",
 ]
 
 _GROUP_COLORS = {"toxic": TOXIC, "nontoxic": NONTOXIC}

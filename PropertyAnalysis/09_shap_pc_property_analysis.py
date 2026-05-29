@@ -1,0 +1,339 @@
+"""
+PropertyAnalysis/09_shap_pc_property_analysis.py
+
+Single-seed prototype: SHAP + PC×property correlation analysis for the three
+filters (BC ToxFilter, META ToxFilter, NatFilter) on seed 5132027.
+
+For each filter:
+  1. Load the trained pkl bundle. Separate PCA + classifier.
+  2. Load test sequences (filtered per-filter; see below). Use the precomputed
+     ESMC embeddings (column_0..959) in test_combined_all_predictions.csv.
+  3. Apply the bundle's PCA to obtain PC scores (the classifier's input space).
+  4. Run KernelSHAP on classifier.predict_proba (binary for BC/META; P(bindcraft)
+     for NatFilter via the bc_idx stored in the bundle).
+  5. Rank PCs by mean |SHAP|, take top-10.
+  6. Compute physicochemical metrics on the same test sequences.
+  7. Compute Spearman |rho| between top-10 PCs and the 47 deduplicated metrics.
+  8. Save: SHAP beeswarm, |rho| heatmap, top-PC importance CSV, PC-prop corr CSV.
+
+Test populations per filter (single-seed, seed 5132027):
+  - BC ToxFilter:     1364 bindcraft test sequences
+  - META ToxFilter:   5608 metagenomic test sequences
+  - NatFilter:        1364 bindcraft + 5608 metagenomic = 6972 (uniref excluded)
+
+Usage:
+    python PropertyAnalysis/09_shap_pc_property_analysis.py
+    python PropertyAnalysis/09_shap_pc_property_analysis.py --filters BC
+    python PropertyAnalysis/09_shap_pc_property_analysis.py --seed 5132028 --shap-nsamples 200
+
+Notes:
+  - KernelSHAP scales poorly. For ~6000 sequences × 300 PCs, expect ~30-60 min CPU.
+  - For prototyping, use --max-test N to subsample test sequences.
+  - Background dataset for KernelSHAP: k-means cluster centers of the test PCs
+    (shap.kmeans), default k=50.
+"""
+
+import argparse
+import pickle
+import sys
+import time
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+import shap
+from scipy.stats import spearmanr
+
+_REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(_REPO))
+from PropertyAnalysis._metrics_lib import METRIC_COLS, compute_metrics
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+
+DEFAULT_SEED      = 5132027
+SEED_OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline" / "outputs_0513"
+MODELS_ROOT       = _REPO / "models" / "0513_run"
+OUTPUT_DIR        = Path(__file__).resolve().parent / "outputs_shap_pc_property"
+
+FILTER_CONFIG = {
+    "BC":   {
+        "bundle":  "AP-based_BC/toxfilter_bc_pca300_oof.pkl",
+        "src_class_subset": ["bindcraft"],
+        "decision": "binary",                # binary toxicity
+        "decision_label": "P(toxic)",
+    },
+    "META": {
+        "bundle":  "AP-based_META/toxfilter_meta_pca300_oof.pkl",
+        "src_class_subset": ["metagenomic"],
+        "decision": "binary",
+        "decision_label": "P(toxic)",
+    },
+    "NAT":  {
+        "bundle":  "natfilter_pca20.pkl",
+        "src_class_subset": ["bindcraft", "metagenomic"],   # uniref excluded
+        "decision": "multiclass_bindcraft",  # P(bindcraft) via bc_idx
+        "decision_label": "P(bindcraft)",
+    },
+}
+
+TOP_N_PCS         = 10
+BACKGROUND_K      = 50      # kmeans clusters for KernelSHAP background
+SHAP_NSAMPLES     = 700     # KernelSHAP perturbation samples per explanation.
+                            # Rule of thumb: >= 2*n_features for stability.
+                            # ToxFilter has 300 PCs; nsamples=50 produced unstable
+                            # huge-magnitude SHAP values, 700 stabilizes.
+RNG_SEED          = 0
+
+
+# ---------------------------------------------------------------------------
+# Loading helpers
+# ---------------------------------------------------------------------------
+
+def load_bundle(filter_name: str, seed: int):
+    cfg = FILTER_CONFIG[filter_name]
+    path = MODELS_ROOT / f"seed_{seed}" / cfg["bundle"]
+    bundle = pickle.load(open(path, "rb"))
+
+    # Extract PCA + classifier into a uniform interface
+    if filter_name == "NAT":
+        pca, clf = bundle["pca"], bundle["clf"]
+        bc_idx = int(bundle["bc_idx"])
+        return pca, clf, {"bc_idx": bc_idx, "classes": bundle["classes"]}
+    else:
+        pipe = bundle["pipeline"]
+        pca = pipe.named_steps["pca"]
+        clf = pipe.named_steps["clf"]
+        return pca, clf, {}
+
+
+def load_test(seed: int, src_class_subset: list[str]) -> pd.DataFrame:
+    """Load test sequences (with embeddings, labels, source_class)."""
+    path = (SEED_OUTPUTS_ROOT / f"seed_{seed}" / "outputs_03_DoubleFilter_inference"
+            / "test_combined_all_predictions.csv")
+    df = pd.read_csv(path)
+    df = df[df["source_class"].isin(src_class_subset)].reset_index(drop=True)
+    return df
+
+
+# ---------------------------------------------------------------------------
+# Decision function adapters
+# ---------------------------------------------------------------------------
+
+def make_decision_fn(clf, decision: str, extras: dict):
+    """Return a function pc_scores -> 1D array of decision values (for SHAP)."""
+    if decision == "binary":
+        return lambda X: clf.predict_proba(X)[:, 1]
+    elif decision == "multiclass_bindcraft":
+        idx = extras["bc_idx"]
+        return lambda X: clf.predict_proba(X)[:, idx]
+    raise ValueError(decision)
+
+
+# ---------------------------------------------------------------------------
+# Plotting
+# ---------------------------------------------------------------------------
+
+def plot_shap_beeswarm(shap_values: np.ndarray, pc_scores: np.ndarray,
+                       pc_indices: list[int], decision_label: str,
+                       title: str, out_path: Path):
+    """SHAP beeswarm for top-N PCs.
+
+    shap_values: (n_samples, n_features) — only columns in pc_indices are plotted
+    pc_scores:   (n_samples, n_features) — same shape
+    pc_indices:  PC indices to plot (e.g. [3, 7, 12, ...])
+    """
+    feature_names = [f"PC{i}" for i in pc_indices]
+    sv = shap_values[:, pc_indices]
+    fv = pc_scores[:, pc_indices]
+
+    # Order rows by mean |SHAP| (already passed in that order via pc_indices)
+    expl = shap.Explanation(
+        values=sv, data=fv, feature_names=feature_names,
+    )
+    shap.plots.beeswarm(expl, max_display=len(feature_names), show=False)
+    plt.title(title)
+    plt.xlabel(f"SHAP value (impact on {decision_label})")
+    plt.tight_layout()
+    plt.savefig(out_path, dpi=200, bbox_inches="tight")
+    plt.close()
+    print(f"    Saved: {out_path}")
+
+
+def plot_corr_heatmap(corr_df: pd.DataFrame, title: str, out_path: Path):
+    """Heatmap of |Spearman rho| (rows = PCs, cols = properties)."""
+    n_rows, n_cols = corr_df.shape
+    fig, ax = plt.subplots(figsize=(max(10, n_cols * 0.30), max(3, n_rows * 0.45)))
+    sns.heatmap(
+        corr_df.values, ax=ax,
+        cmap="viridis", vmin=0, vmax=1,
+        xticklabels=corr_df.columns, yticklabels=corr_df.index,
+        cbar_kws={"label": "|Spearman ρ|", "shrink": 0.7},
+        linewidths=0.2, linecolor="#eeeeee",
+    )
+    # Annotate cells with |rho| >= 0.5
+    for i in range(n_rows):
+        for j in range(n_cols):
+            v = corr_df.iloc[i, j]
+            if abs(v) >= 0.5:
+                ax.text(j + 0.5, i + 0.5, f"{v:.2f}",
+                        ha="center", va="center", color="white", fontsize=7)
+    ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha="right", fontsize=7)
+    ax.set_yticklabels(ax.get_yticklabels(), rotation=0, fontsize=8)
+    ax.set_title(title, fontsize=10, pad=10)
+    plt.tight_layout()
+    plt.savefig(out_path, dpi=200, bbox_inches="tight")
+    plt.close()
+    print(f"    Saved: {out_path}")
+
+
+# ---------------------------------------------------------------------------
+# Per-filter analysis
+# ---------------------------------------------------------------------------
+
+def analyze_filter(filter_name: str, seed: int, out_root: Path,
+                   top_n: int, bg_k: int, shap_nsamples: int,
+                   max_test: int | None = None):
+    cfg = FILTER_CONFIG[filter_name]
+    print(f"\n{'='*60}\nFilter: {filter_name}   ({cfg['decision_label']})\n{'='*60}")
+
+    out_dir = out_root / f"seed_{seed}" / filter_name
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Load model
+    pca, clf, extras = load_bundle(filter_name, seed)
+    print(f"  Bundle: PCA n_components={pca.n_components_}, clf={type(clf).__name__}")
+
+    # 2. Load test data
+    df_test = load_test(seed, cfg["src_class_subset"])
+    print(f"  Test sequences (source ∈ {cfg['src_class_subset']}): {len(df_test)}")
+    if max_test is not None and len(df_test) > max_test:
+        df_test = df_test.sample(n=max_test, random_state=RNG_SEED).reset_index(drop=True)
+        print(f"  Subsampled to {len(df_test)} for prototyping")
+
+    # 3. Apply PCA
+    emb_cols = [f"column_{i}" for i in range(960)]
+    X_emb = df_test[emb_cols].values
+    X_pc  = pca.transform(X_emb)
+    print(f"  PC scores shape: {X_pc.shape}")
+
+    # 4. Run KernelSHAP
+    decision_fn = make_decision_fn(clf, cfg["decision"], extras)
+    print(f"  Building KernelSHAP background (kmeans, k={bg_k}) ...")
+    bg = shap.kmeans(X_pc, bg_k)
+    print(f"  Running KernelSHAP (nsamples={shap_nsamples}) ...")
+    t0 = time.perf_counter()
+    explainer = shap.KernelExplainer(decision_fn, bg)
+    shap_values = explainer.shap_values(X_pc, nsamples=shap_nsamples, silent=True)
+    t_elapsed = time.perf_counter() - t0
+    print(f"  KernelSHAP done in {t_elapsed:.1f}s "
+          f"({t_elapsed/len(X_pc)*1000:.1f}ms / sequence)")
+
+    # 5. Rank PCs by mean |SHAP|
+    mean_abs_shap = np.abs(shap_values).mean(axis=0)
+    top_idx = np.argsort(mean_abs_shap)[::-1][:top_n]
+    print(f"  Top {top_n} PCs by mean |SHAP|: {list(top_idx)}")
+
+    importance_df = pd.DataFrame({
+        "pc": [f"PC{i}" for i in range(pca.n_components_)],
+        "pc_index": np.arange(pca.n_components_),
+        "mean_abs_shap": mean_abs_shap,
+        "mean_shap": shap_values.mean(axis=0),
+        "pca_explained_variance_ratio": pca.explained_variance_ratio_,
+    }).sort_values("mean_abs_shap", ascending=False).reset_index(drop=True)
+    importance_df.to_csv(out_dir / "pc_importance.csv", index=False)
+    print(f"  Saved: {out_dir / 'pc_importance.csv'}")
+
+    # 6. SHAP beeswarm for top-N PCs
+    plot_shap_beeswarm(
+        shap_values, X_pc, list(top_idx), cfg["decision_label"],
+        title=f"{filter_name} ToxFilter — top {top_n} PCs by mean |SHAP|"
+              if filter_name != "NAT" else
+              f"NatFilter — P(bindcraft) — top {top_n} PCs by mean |SHAP|",
+        out_path=out_dir / "shap_beeswarm_top10_PCs.png",
+    )
+
+    # 7. Compute physicochemical metrics
+    print(f"  Computing physicochemical metrics ...")
+    df_metrics = compute_metrics(df_test[["ID", "sequence"]].copy(), seq_col="sequence")
+
+    # 8. Spearman rho per (top-PC × property)
+    rows = []
+    for pc_i in top_idx:
+        pc_vals = X_pc[:, pc_i]
+        for metric in METRIC_COLS:
+            if metric not in df_metrics.columns:
+                continue
+            mvals = df_metrics[metric].values
+            mask = np.isfinite(pc_vals) & np.isfinite(mvals)
+            if mask.sum() < 10:
+                rho, p = np.nan, np.nan
+            else:
+                rho, p = spearmanr(pc_vals[mask], mvals[mask])
+            rows.append({
+                "pc": f"PC{pc_i}", "pc_index": int(pc_i),
+                "metric": metric, "spearman_rho": rho, "abs_rho": abs(rho), "p_value": p,
+            })
+    corr_long = pd.DataFrame(rows)
+    corr_long.to_csv(out_dir / "pc_property_correlations.csv", index=False)
+    print(f"  Saved: {out_dir / 'pc_property_correlations.csv'}")
+
+    # 9. Heatmap of |rho| (top-PC rows × all metrics cols, sorted by max |rho|)
+    pc_order = [f"PC{i}" for i in top_idx]
+    pivot = corr_long.pivot(index="pc", columns="metric", values="abs_rho")
+    pivot = pivot.reindex(index=pc_order)
+
+    # Order metric columns by max |rho| across the top PCs (most informative left)
+    metric_order = pivot.max(axis=0).sort_values(ascending=False).index.tolist()
+    pivot = pivot[metric_order]
+
+    plot_corr_heatmap(
+        pivot,
+        title=f"{filter_name} — |Spearman ρ| between top {top_n} PCs and {len(METRIC_COLS)} properties",
+        out_path=out_dir / "pc_property_heatmap.png",
+    )
+
+    print(f"  Done: {filter_name}")
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    ap.add_argument("--filters", nargs="+", default=["BC", "META", "NAT"],
+                    choices=["BC", "META", "NAT"])
+    ap.add_argument("--top-n", type=int, default=TOP_N_PCS)
+    ap.add_argument("--bg-k", type=int, default=BACKGROUND_K)
+    ap.add_argument("--shap-nsamples", type=int, default=SHAP_NSAMPLES)
+    ap.add_argument("--max-test", type=int, default=None,
+                    help="Subsample test set for prototyping (default: full).")
+    ap.add_argument("--out-dir", type=Path, default=OUTPUT_DIR)
+    args = ap.parse_args()
+
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"Seed: {args.seed}")
+    print(f"Filters: {args.filters}")
+    print(f"Output dir: {args.out_dir}")
+    print(f"KernelSHAP: bg_k={args.bg_k}, nsamples={args.shap_nsamples}, max_test={args.max_test}")
+
+    for filt in args.filters:
+        analyze_filter(
+            filt, args.seed, args.out_dir,
+            top_n=args.top_n, bg_k=args.bg_k,
+            shap_nsamples=args.shap_nsamples,
+            max_test=args.max_test,
+        )
+
+    print("\nAll done.")
+
+
+if __name__ == "__main__":
+    main()
