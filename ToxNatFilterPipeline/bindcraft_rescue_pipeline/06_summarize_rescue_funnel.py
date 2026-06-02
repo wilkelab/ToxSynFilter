@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""
+06_summarize_rescue_funnel.py
+
+Stage 6 of the rescue pipeline — merge all upstream outputs and report funnel statistics.
+CPU only.
+
+Builds the everything-merged table (rescue_final_design_stats.csv) from:
+  - Per-parent Tier-1 AF2 final_design_stats.csv files
+  - doublefilter_predictions.csv (upstream tox/naturalness columns)
+  - Tier-2 tier2_interface_stats.csv (interface metrics + pass_all_filters)
+
+Then reports, per parent design and per temperature, how many sequences survive each stage:
+  generated -> unique -> ToxFilter-pass -> naturalness-pass -> double-filter-pass
+  -> AF2-submitted -> AF2-pass -> Tier-2-scored -> Tier-2-all-filters-pass
+
+NOTE: pass_all_filters is computed by 05b using BindCraft's check_filters (including
+InterfaceAAs K/M rules). It is NOT recomputed here — consume the column as-is.
+
+Inputs (all optional; missing ones are reported as such):
+  --mpnn-meta     mpnn_variants_metadata.csv        (Stage 03)
+  --pred-csv      doublefilter_predictions.csv       (Stage 04)
+  --af2-dir       af2_validation/                   (Stage 05 per-parent dirs)
+  --tier2-csv     af2_validation/tier2_interface_stats.csv  (Stage 05b)
+
+Outputs (to --out-dir):
+  rescue_final_design_stats.csv  — everything merged (written to --af2-dir)
+  tier1_design_passers.csv       — rows where pass_af2_filters == True
+  funnel_summary_global.csv, funnel_per_parent.csv, funnel_per_temperature.csv,
+  final_merged_designs.csv, run_manifest.json
+
+Usage:
+  python 06_summarize_rescue_funnel.py
+"""
+
+import argparse
+import json
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+
+BASE = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue")
+
+
+def parse_args():
+    p = argparse.ArgumentParser(description="Merge all stage outputs + summarize rescue funnel.")
+    p.add_argument("--mpnn-meta", type=Path, default=BASE / "mpnn_variants/mpnn_variants_metadata.csv")
+    p.add_argument("--pred-csv", type=Path, default=BASE / "doublefilter_predictions.csv")
+    p.add_argument("--af2-dir", type=Path, default=BASE / "af2_validation",
+                   help="Directory containing per-parent subdirs with final_design_stats.csv.")
+    p.add_argument("--tier2-csv", type=Path, default=BASE / "af2_validation/tier2_interface_stats.csv",
+                   help="Merged Tier-2 interface stats from 05b.")
+    p.add_argument("--out-dir", type=Path, default=BASE / "summary")
+    p.add_argument("--parent-col", default="parent_identifier")
+    p.add_argument("--id-col", default="seq_id")
+    return p.parse_args()
+
+
+def load(path, label):
+    if path and path.exists():
+        df = pd.read_csv(path, low_memory=False)
+        print(f"  [{label}] {len(df):,} rows  ({path})")
+        return df
+    print(f"  [{label}] MISSING ({path}) — counted as 0")
+    return None
+
+
+def build_merged(af2_dir, pred_csv, tier2_csv, id_col):
+    """Merge per-parent Tier-1 stats + upstream predictions + Tier-2 interface stats.
+
+    Returns the merged DataFrame (written to af2_dir/rescue_final_design_stats.csv).
+    Mirrors what `05 --collate` used to do, now forward-only in stage 6.
+    """
+    # 1. gather per-parent Tier-1 final_design_stats.csv
+    frames = []
+    for stats_path in sorted(af2_dir.glob("*/final_design_stats.csv")):
+        df = pd.read_csv(stats_path, low_memory=False)
+        df["af2_output_dir"] = str(stats_path.parent)
+        frames.append(df)
+    if not frames:
+        print(f"  [merge] no per-parent final_design_stats.csv found under {af2_dir}")
+        return None
+    af2 = pd.concat(frames, ignore_index=True)
+    print(f"  [merge] Tier-1: {len(af2):,} rows from {len(frames)} parent(s)")
+
+    # 2. merge upstream tox/naturalness columns on seq_id
+    if pred_csv.exists():
+        pred = pd.read_csv(pred_csv, low_memory=False)
+        driver_cols = {"parent_identifier", "temperature", "sample_index", "sequence"}
+        keep = [c for c in ["seq_id", "bc_tox_prob_mean", "bc_tox_prob_std",
+                             "n_nontoxic_seeds", "n_natural_seeds",
+                             "toxfilter_pass", "naturalness_pass", "doublefilter_pass"]
+                if c in pred.columns and c not in driver_cols]
+        if id_col in af2.columns and id_col in pred.columns:
+            af2 = af2.merge(pred[keep], on=id_col, how="left")
+            print(f"  [merge] joined upstream predictions ({len(keep)-1} cols)")
+        else:
+            print(f"  [merge] WARNING: {id_col} missing; upstream pred merge skipped")
+
+    # 3. merge Tier-2 interface stats (carries BindCraft head cols + pass_all_filters)
+    if tier2_csv.exists():
+        t2 = pd.read_csv(tier2_csv, low_memory=False)
+        join_col = "safe_name" if ("safe_name" in af2.columns and "safe_name" in t2.columns) \
+            else (id_col if id_col in t2.columns else None)
+        if join_col:
+            drop_cols = [c for c in t2.columns if c in af2.columns and c != join_col]
+            af2 = af2.merge(t2.drop(columns=drop_cols), on=join_col, how="left")
+            print(f"  [merge] joined Tier-2 stats ({len(t2):,} rows via '{join_col}')")
+        else:
+            print("  [merge] WARNING: Tier-2 CSV has no join key matching af2; not merged")
+
+    out_path = af2_dir / "rescue_final_design_stats.csv"
+    af2.to_csv(out_path, index=False)
+    print(f"  [merge] rescue_final_design_stats.csv → {out_path}  ({len(af2):,} rows, {len(af2.columns)} cols)")
+    return af2
+
+
+def _grouped_counts(df, group_cols, col, predicate=None):
+    """Count rows (optionally where predicate True) grouped by group_cols."""
+    if df is None or not set(group_cols) <= set(df.columns):
+        return {}
+    sub = df if predicate is None else df[predicate(df)]
+    return sub.groupby(group_cols).size().to_dict()
+
+
+def funnel_table(mpnn, pred, af2, tier2, group_cols, args):
+    """Build a funnel DataFrame keyed by group_cols (per-parent or per-parent+temp)."""
+    keys = set()
+    for df in (mpnn, pred, af2, tier2):
+        if df is not None and set(group_cols) <= set(df.columns):
+            by = group_cols[0] if len(group_cols) == 1 else group_cols
+            keys |= set(df.groupby(by).groups.keys())
+    if not keys:
+        return pd.DataFrame()
+
+    gen = _grouped_counts(mpnn, group_cols, args.id_col)
+    uniq = _grouped_counts(mpnn, group_cols, args.id_col,
+                           lambda d: ~d["duplicate"] if "duplicate" in d.columns else None) or gen
+    tox = _grouped_counts(pred, group_cols, args.id_col,
+                          lambda d: d["toxfilter_pass"] == True)   # noqa: E712
+    nat = _grouped_counts(pred, group_cols, args.id_col,
+                          lambda d: d["naturalness_pass"] == True)  # noqa: E712
+    dbl = _grouped_counts(pred, group_cols, args.id_col,
+                          lambda d: d["doublefilter_pass"] == True)  # noqa: E712
+    af2_sub = _grouped_counts(af2, group_cols, args.id_col)
+    af2_pass = _grouped_counts(af2, group_cols, args.id_col,
+                               lambda d: d["pass_af2_filters"] == True) if af2 is not None and \
+        "pass_af2_filters" in af2.columns else {}
+
+    # Tier-2: use pass_all_filters (written by 05b via check_filters — single source of truth)
+    t2_scored = {}
+    t2_allpass = {}
+    if tier2 is not None:
+        t2_gcols = group_cols if set(group_cols) <= set(tier2.columns) else None
+        if t2_gcols:
+            by = t2_gcols[0] if len(t2_gcols) == 1 else t2_gcols
+            t2_scored = tier2.groupby(by).size().to_dict()
+            pass_col = "pass_all_filters" if "pass_all_filters" in tier2.columns else None
+            if pass_col:
+                t2_allpass = _grouped_counts(tier2, t2_gcols, "safe_name",
+                                             lambda d: d[pass_col] == True)  # noqa: E712
+
+    rows = []
+    for k in sorted(keys, key=lambda x: (str(x))):
+        kk = k if isinstance(k, tuple) else (k,)
+        rec = dict(zip(group_cols, kk))
+        g = gen.get(k, 0)
+        rec.update({
+            "n_generated": g,
+            "n_unique": uniq.get(k, 0),
+            "n_toxfilter_pass": tox.get(k, 0),
+            "n_naturalness_pass": nat.get(k, 0),
+            "n_doublefilter_pass": dbl.get(k, 0),
+            "n_af2_submitted": af2_sub.get(k, 0),
+            "n_af2_pass": af2_pass.get(k, 0),
+            "n_tier2_scored": t2_scored.get(k, 0),
+            "n_tier2_allfilters_pass": t2_allpass.get(k, 0) if t2_allpass else None,
+        })
+        denom = g or 1
+        rec["pct_doublefilter_pass"] = round(100 * rec["n_doublefilter_pass"] / denom, 2)
+        rec["pct_af2_pass_of_submitted"] = round(
+            100 * rec["n_af2_pass"] / (rec["n_af2_submitted"] or 1), 2)
+        if rec["n_af2_pass"]:
+            rec["pct_tier2_scored_of_af2pass"] = round(
+                100 * rec["n_tier2_scored"] / rec["n_af2_pass"], 2)
+        else:
+            rec["pct_tier2_scored_of_af2pass"] = None
+        rows.append(rec)
+    return pd.DataFrame(rows)
+
+
+def main():
+    args = parse_args()
+    os.makedirs(args.out_dir, exist_ok=True)
+
+    print("Building merged table (rescue_final_design_stats.csv):")
+    af2 = build_merged(args.af2_dir, args.pred_csv, args.tier2_csv, args.id_col)
+
+    print("\nLoading stage outputs for funnel stats:")
+    mpnn = load(args.mpnn_meta, "mpnn-meta")
+    pred = load(args.pred_csv, "pred")
+    tier2 = load(args.tier2_csv, "tier2")
+    if mpnn is None and pred is None and af2 is None:
+        sys.exit("ERROR: no stage outputs found. Run Stages 03-05b first.")
+
+    if tier2 is not None and "pass_all_filters" in tier2.columns:
+        n_pass = int((tier2["pass_all_filters"] == True).sum())  # noqa: E712
+        print(f"  [tier2 filters] {n_pass} / {len(tier2)} pass (check_filters verdict from 05b)")
+    elif tier2 is not None:
+        print("  [tier2 filters] pass_all_filters column absent — re-run 05b to populate")
+
+    per_parent = funnel_table(mpnn, pred, af2, tier2, [args.parent_col], args)
+    tcols = [args.parent_col, "temperature"]
+    per_temp = funnel_table(mpnn, pred, af2, tier2, tcols, args)
+
+    # global totals
+    t2_allpass_global = (
+        int((tier2["pass_all_filters"] == True).sum())  # noqa: E712
+        if tier2 is not None and "pass_all_filters" in tier2.columns
+        else None
+    )
+    glob = {
+        "n_generated": int(per_parent["n_generated"].sum()) if len(per_parent) else 0,
+        "n_unique": int(per_parent["n_unique"].sum()) if len(per_parent) else 0,
+        "n_toxfilter_pass": int(per_parent["n_toxfilter_pass"].sum()) if len(per_parent) else 0,
+        "n_naturalness_pass": int(per_parent["n_naturalness_pass"].sum()) if len(per_parent) else 0,
+        "n_doublefilter_pass": int(per_parent["n_doublefilter_pass"].sum()) if len(per_parent) else 0,
+        "n_af2_submitted": int(per_parent["n_af2_submitted"].sum()) if len(per_parent) else 0,
+        "n_af2_pass": int(per_parent["n_af2_pass"].sum()) if len(per_parent) else 0,
+        "n_tier2_scored": int(per_parent["n_tier2_scored"].sum()) if len(per_parent) else 0,
+        "n_tier2_allfilters_pass": t2_allpass_global,
+    }
+    glob_df = pd.DataFrame([glob])
+
+    per_parent.to_csv(args.out_dir / "funnel_per_parent.csv", index=False)
+    per_temp.to_csv(args.out_dir / "funnel_per_temperature.csv", index=False)
+    glob_df.to_csv(args.out_dir / "funnel_summary_global.csv", index=False)
+
+    # Tier-1 passers CSV
+    if af2 is not None and "pass_af2_filters" in af2.columns:
+        tier1_pass = af2[af2["pass_af2_filters"] == True].copy()  # noqa: E712
+        tier1_path = args.out_dir / "tier1_design_passers.csv"
+        tier1_pass.to_csv(tier1_path, index=False)
+        print(f"Saved tier1_design_passers.csv: {len(tier1_pass):,} rows → {tier1_path}")
+
+    # final merged designs (af2 is now the fully-merged rescue_final_design_stats)
+    if af2 is not None:
+        af2.to_csv(args.out_dir / "final_merged_designs.csv", index=False)
+    elif pred is not None:
+        pred[pred.get("doublefilter_pass", False) == True].to_csv(  # noqa: E712
+            args.out_dir / "final_merged_designs.csv", index=False)
+
+    manifest = {
+        "timestamp": datetime.now().isoformat(timespec="seconds"),
+        "inputs": {"mpnn_meta": str(args.mpnn_meta), "pred_csv": str(args.pred_csv),
+                   "af2_dir": str(args.af2_dir), "tier2_csv": str(args.tier2_csv)},
+        "inputs_present": {"mpnn_meta": mpnn is not None, "pred": pred is not None,
+                           "af2": af2 is not None, "tier2": tier2 is not None},
+        "global_totals": glob,
+    }
+    with open(args.out_dir / "run_manifest.json", "w") as f:
+        json.dump(manifest, f, indent=2)
+
+    print("\n=== GLOBAL FUNNEL ===")
+    for k, v in glob.items():
+        print(f"  {k}: {v:,}" if v is not None else f"  {k}: N/A")
+    print(f"\nSaved per-parent / per-temperature / global summaries + manifest to {args.out_dir}")
+
+
+if __name__ == "__main__":
+    main()

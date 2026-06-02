@@ -16,8 +16,12 @@ parser.add_argument("--input",     required=True,  help="Path to input CSV")
 parser.add_argument("--output",    default=None,   help="Path to output CSV (default: <input_stem>_embeddings.csv beside input)")
 parser.add_argument("--id-col",    default="ID",   help="Column name for sequence IDs (default: ID)")
 parser.add_argument("--seq-col",   default="Protein_Sequence", help="Column name for sequences (default: Protein_Sequence)")
-parser.add_argument("--cache-dir", default=None,   help="Directory of pre-existing embedding CSVs to pull from before running ESMC")
+parser.add_argument("--cache-dir",    default=None,   help="Directory of pre-existing embedding CSVs to pull from before running ESMC")
+parser.add_argument("--cuda-device",  default=None,   help="CUDA device index to use, e.g. 0 or 1 (sets CUDA_VISIBLE_DEVICES)")
 args = parser.parse_args()
+
+if args.cuda_device is not None:
+    os.environ["CUDA_VISIBLE_DEVICES"] = str(args.cuda_device)
 
 if args.output is None:
     stem = os.path.splitext(os.path.basename(args.input))[0]
@@ -103,6 +107,8 @@ else:
                 leave=False,
                 total=len(need_data),
             ):
+                if not sequence.startswith("M"):
+                    sequence = "M" + sequence
                 tokens = tokenizer([sequence], padding=False, truncation=False, return_tensors='pt')
                 tokens = tokens['input_ids'].to(device)
                 output = model(sequence_tokens=tokens)
