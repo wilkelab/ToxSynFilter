@@ -54,32 +54,43 @@ from Bio import SeqIO
 from Bio.Seq import Seq
 
 
-def find_and_translate(dna_sequence):
-    """Translate a DNA sequence to protein starting from the first ATG."""
+def find_and_translate(dna_sequence, force_prepend_m=False):
+    """Translate a DNA sequence to protein, reading strictly left-to-right from
+    position 0 (the construct's true 5' end). We do NOT search for an internal ATG
+    and we never consider the reverse complement — both could silently translate the
+    wrong frame/protein. The references are full ORFs that begin at their own ATG.
+
+    force_prepend_m=True (BindCraft): the wet-lab cloning prepended a start ATG to
+    EVERY construct unconditionally, so we mirror that by translating ATG + dna.
+    Designs whose DNA already starts with ATG therefore yield a leading 'MM' — the
+    true assayed construct (E. coli MAP retains the N-terminal M when residue 2 is
+    also Met).
+
+    force_prepend_m=False (metagenomic/default): the references already start at
+    their native ATG and the assay used a single native start M (NGS-confirmed), so
+    we translate the sequence as given, from position 0.
+    """
     dna = str(dna_sequence).upper()
-    if not dna.startswith("ATG"):
+    if force_prepend_m:
         dna = "ATG" + dna
-    atg_pos = dna.find("ATG")
-    if atg_pos == -1:
-        return None
     try:
-        return str(Seq(dna[atg_pos:]).translate(to_stop=True))
+        return str(Seq(dna).translate(to_stop=True))
     except Exception:
         return None
 
 
-def load_fasta_index(fasta_path):
+def load_fasta_index(fasta_path, force_prepend_m=False):
     """Return dict of {record_id: translated_protein_sequence} from a DNA FASTA file."""
     index = {}
     for record in SeqIO.parse(fasta_path, "fasta"):
-        protein = find_and_translate(str(record.seq))
+        protein = find_and_translate(str(record.seq), force_prepend_m=force_prepend_m)
         if protein:
             index[record.id] = protein
     print(f"  Loaded {len(index):,} sequences from {Path(fasta_path).name}")
     return index
 
 
-def process_batch(deseq_csv, fasta_path, source_class, drop_mpnn=False):
+def process_batch(deseq_csv, fasta_path, source_class, drop_mpnn=False, force_prepend_m=False):
     path = Path(deseq_csv)
     print(f"\n--- {source_class.upper()} ---")
     print(f"  Reading: {path.name}")
@@ -100,7 +111,7 @@ def process_batch(deseq_csv, fasta_path, source_class, drop_mpnn=False):
         df = df.filter(~pl.col("ID").str.contains("mpnn"))
         print(f"  mpnn filter:    {before:,} → {len(df):,} rows (dropped {before - len(df):,})")
 
-    fasta_index = load_fasta_index(fasta_path)
+    fasta_index = load_fasta_index(fasta_path, force_prepend_m=force_prepend_m)
     df = df.with_columns(
         pl.col("ID").map_elements(
             lambda seq_id: fasta_index.get(seq_id, None), return_dtype=pl.Utf8
@@ -185,8 +196,8 @@ def main():
     print(f"\n{'='*55}\nCONSOLIDATING DATA\n{'='*55}")
     print(f"Thresholds: baseMean >= {BASECOUNT_MIN}, padj < {PADJ_THRESHOLD}, log2FC < {L2FC_THRESHOLD}")
 
-    bc   = process_batch(args.bindcraft_deseq,   args.bindcraft_fasta,   "bindcraft",   drop_mpnn=False)
-    meta = process_batch(args.metagenomic_deseq, args.metagenomic_fasta, "metagenomic", drop_mpnn=True)
+    bc   = process_batch(args.bindcraft_deseq,   args.bindcraft_fasta,   "bindcraft",   drop_mpnn=False, force_prepend_m=True)
+    meta = process_batch(args.metagenomic_deseq, args.metagenomic_fasta, "metagenomic", drop_mpnn=True,  force_prepend_m=False)
 
     df = pl.concat([bc, meta], how="diagonal")
     print(f"\nCombined: {len(df):,} rows  ({(df['label']==1).sum():,} toxic / {(df['label']==0).sum():,} nontoxic)")

@@ -71,7 +71,8 @@ N_EMBED_DIMS = 960
 N_JOBS       = 4          # ← see PARALLELISM NOTE above
 SVM_PROBABILITY = False   # False uses decision_function scores and avoids SVC probability calibration.
 PCA_COMPONENTS   = [40, 60, 80, 100, 200, 300, 500]
-PREC_TARGETS_DEFAULT = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+PREC_TARGETS_DEFAULT = [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45,
+                        0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
 RECALL_PRECISION_TARGETS_DEFAULT = [0.60, 0.65, 0.70, 0.75, 0.80]
 REFIT_METRIC = "ap"
 SELECTION_MODE = "metric"
@@ -101,7 +102,8 @@ from functools import partial
 
 from sklearn.base import clone
 from sklearn.decomposition import PCA
-from sklearn.ensemble import ExtraTreesClassifier, RandomForestClassifier
+from sklearn.dummy import DummyClassifier
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score, confusion_matrix, f1_score, fbeta_score,
@@ -112,6 +114,7 @@ from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold, cross_va
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.svm import SVC
+from xgboost import XGBClassifier
 
 # ── CLI ───────────────────────────────────────────────────────────────────────
 _parser = argparse.ArgumentParser()
@@ -384,8 +387,9 @@ def selection_description():
 
 
 def rank_stage_grid(full_cv_df):
-    """Rank all parameter rows in a stage-level combined CV results table."""
-    ranked = full_cv_df.copy()
+    """Rank all parameter rows in a stage-level combined CV results table.
+    Dummy classifier is excluded from winner selection (reported as a floor only)."""
+    ranked = full_cv_df[full_cv_df["Model"] != "Dummy"].copy()
     ranked["Best AP In Stage"] = ranked["mean_test_ap"].max()
     ranked["AP Drop From Stage Best"] = ranked["Best AP In Stage"] - ranked["mean_test_ap"]
 
@@ -482,15 +486,27 @@ def make_pipelines_coarse():
              "clf__max_depth": [None, 10, 20],
              "clf__min_samples_split": [2, 5]},
         ),
-        "Extra Trees": (
+        "XGBoost": (
             Pipeline([
                 ("pca", PCA(random_state=SEED)),
-                ("clf", ExtraTreesClassifier(random_state=SEED, n_jobs=1, class_weight="balanced")),
+                ("clf", XGBClassifier(
+                    tree_method="hist", n_jobs=1, random_state=SEED,
+                    eval_metric="logloss", verbosity=0,
+                    scale_pos_weight=1,   # class imbalance handled via scale_pos_weight below
+                )),
             ]),
             {"pca__n_components": PCA_COMPONENTS,
              "clf__n_estimators": [50, 100, 200],
-             "clf__max_depth": [None, 10, 20],
-             "clf__min_samples_split": [2, 5]},
+             "clf__max_depth": [3, 5, 7],
+             "clf__learning_rate": [0.05, 0.1, 0.3],
+             "clf__subsample": [0.8, 1.0]},
+        ),
+        "Dummy": (
+            Pipeline([
+                ("pca", PCA(random_state=SEED)),
+                ("clf", DummyClassifier(strategy="stratified", random_state=SEED)),
+            ]),
+            {"pca__n_components": [PCA_COMPONENTS[0]]},   # single param — just needs one entry
         ),
         "MLP": (
             Pipeline([
@@ -553,15 +569,20 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft"):
              "clf__max_depth": [None, 5, 10, 15, 25],
              "clf__min_samples_split": [2, 3, 5, 8]},
         ),
-        "Extra Trees": (
+        "XGBoost": (
             Pipeline([
                 ("pca", PCA(random_state=SEED)),
-                ("clf", ExtraTreesClassifier(random_state=SEED, n_jobs=1, class_weight="balanced")),
+                ("clf", XGBClassifier(
+                    tree_method="hist", n_jobs=1, random_state=SEED,
+                    eval_metric="logloss", verbosity=0,
+                )),
             ]),
             {"pca__n_components": PCA_COMPONENTS,
              "clf__n_estimators": rf_n_est,
-             "clf__max_depth": [None, 5, 10, 15, 25],
-             "clf__min_samples_split": [2, 3, 5, 8]},
+             "clf__max_depth": [3, 5, 7],
+             "clf__learning_rate": [0.01, 0.05, 0.1, 0.2],
+             "clf__subsample": [0.7, 0.8, 1.0],
+             "clf__colsample_bytree": [0.8, 1.0]},
         ),
         "MLP": (
             Pipeline([
@@ -994,6 +1015,104 @@ def train_head(head_name, splits_dir):
     )
     roc_plot.save(os.path.join(OOF_CV_DIR, f"auroc_curves_{short}.png"), dpi=300)
 
+    # ── Platt recalibration (SVM winners only) ────────────────────────────────
+    platt_applied = False
+    if best_name == "SVM":
+        print(f"\n  [Platt] SVM winner detected — recalibrating with probability=True ...")
+        orig_clf = best_pipeline.named_steps["clf"]
+        pipeline_platt = Pipeline([
+            ("pca", PCA(n_components=best_n_pca, random_state=SEED)),
+            ("clf", SVC(
+                kernel=orig_clf.kernel, C=orig_clf.C, gamma=orig_clf.gamma,
+                probability=True, class_weight=orig_clf.class_weight,
+                random_state=SEED, cache_size=orig_clf.cache_size,
+            )),
+        ])
+        cv_platt = StratifiedGroupKFold(n_splits=N_CV_FOLDS, shuffle=True, random_state=SEED)
+        print(f"  [Platt] cross_val_predict ({N_CV_FOLDS}-fold, n_jobs={N_JOBS}) ...")
+        platt_oof_raw = cross_val_predict(
+            pipeline_platt, X_train, y_train,
+            cv=cv_platt, groups=groups_train,
+            method="predict_proba", n_jobs=N_JOBS,
+        )
+        oof_scores = platt_oof_raw[:, 1]
+        print(f"  [Platt] Refitting on full train ...")
+        pipeline_platt.fit(X_train, y_train)
+        scores_test = pipeline_platt.predict_proba(X_test)[:, 1]
+        pipeline_final = pipeline_platt
+        score_method = "predict_proba"
+        platt_applied = True
+        # Re-sweep thresholds on calibrated OOF probabilities
+        sweep_results = []
+        point_annots  = []
+        print(f"  [Platt] Re-sweeping precision targets on calibrated OOF ...")
+        for p_target in PREC_TARGETS:
+            pct_label = f"{int(p_target * 100):02d}pct"
+            prec_dir  = os.path.join(OOF_CV_DIR, f"Precision_{pct_label}")
+            os.makedirs(prec_dir, exist_ok=True)
+            t_p = threshold_for_precision(y_train, oof_scores, p_target, min_support=MIN_SUPPORT)
+            unreachable = np.isnan(t_p)
+            if unreachable:
+                sweep_results.append({
+                    "target_p": p_target, "t_p": float("nan"), "unreachable": True,
+                    "oof_prec": float("nan"), "oof_rec": float("nan"),
+                    "oof_mcc": float("nan"), "oof_f05": float("nan"), "oof_n_pred": 0,
+                    "test_prec": float("nan"), "test_rec": float("nan"),
+                    "test_mcc": float("nan"), "test_f05": float("nan"), "test_n_pred": 0,
+                })
+                continue
+            m_oof  = compute_metrics(y_train, oof_scores,  t_p, f"OOF  {p_target:.0%}")
+            m_test = compute_metrics(y_test,  scores_test, t_p, f"Test {p_target:.0%}")
+            sweep_results.append({
+                "target_p": p_target, "t_p": t_p, "unreachable": False,
+                "oof_prec": m_oof["precision"],  "oof_rec": m_oof["recall"],
+                "oof_mcc":  m_oof["mcc"],        "oof_f05": m_oof["f05"],
+                "oof_n_pred": m_oof["n_predicted_toxic"],
+                "test_prec": m_test["precision"], "test_rec": m_test["recall"],
+                "test_mcc":  m_test["mcc"],       "test_f05": m_test["f05"],
+                "test_n_pred": m_test["n_predicted_toxic"],
+            })
+            point_annots.append({"recall": m_oof["recall"],  "precision": m_oof["precision"],
+                                  "label": f"{p_target:.0%}", "curve": "OOF (train)"})
+            point_annots.append({"recall": m_test["recall"], "precision": m_test["precision"],
+                                  "label": f"{p_target:.0%}", "curve": "Test"})
+            save_cm_plot(m_oof["cm"],
+                         f"OOF confusion matrix (Platt) — {head_name} @ {p_target:.0%} (thr={t_p:.3f})",
+                         os.path.join(prec_dir, f"cm_oof_{short}.png"), cmap=cmap)
+            save_cm_plot(m_test["cm"],
+                         f"Test confusion matrix (Platt) — {head_name} @ {p_target:.0%} (thr={t_p:.3f})",
+                         os.path.join(prec_dir, f"cm_test_{short}.png"), cmap=cmap)
+            pd.DataFrame([
+                {**{k: v for k, v in m_oof.items()  if k != "cm"}, "split": "OOF",  "target_p": p_target, "unreachable": False},
+                {**{k: v for k, v in m_test.items() if k != "cm"}, "split": "Test", "target_p": p_target, "unreachable": False},
+            ]).to_csv(os.path.join(prec_dir, f"metrics_{short}.csv"), index=False)
+        print(f"  [Platt] Done.")
+
+    # ── META MCC-threshold scan (meta head only) ──────────────────────────────
+    meta_mcc_threshold = None
+    if head_name == "metagenomic":
+        print(f"\n  [MCC scan] Scanning OOF thresholds for max MCC ...")
+        unique_thresholds = np.sort(np.unique(oof_scores))
+        mcc_rows = []
+        for thr in unique_thresholds:
+            preds = (oof_scores >= thr).astype(int)
+            mcc_val = matthews_corrcoef(y_train, preds)
+            mcc_rows.append({"threshold": float(thr), "oof_mcc": float(mcc_val),
+                              "n_pred_toxic": int(preds.sum())})
+        mcc_scan_df = pd.DataFrame(mcc_rows)
+        mcc_scan_df.to_csv(os.path.join(OOF_CV_DIR, "mcc_threshold_scan_meta.csv"), index=False)
+        best_mcc_row = mcc_scan_df.loc[mcc_scan_df["oof_mcc"].idxmax()]
+        meta_mcc_threshold = float(best_mcc_row["threshold"])
+        mcc_summary = {
+            "best_oof_threshold": meta_mcc_threshold,
+            "best_oof_mcc": float(best_mcc_row["oof_mcc"]),
+            "n_pred_toxic_at_best": int(best_mcc_row["n_pred_toxic"]),
+        }
+        with open(os.path.join(OOF_CV_DIR, "mcc_summary_meta.json"), "w") as f:
+            json.dump(mcc_summary, f, indent=2)
+        print(f"  [MCC scan] Best OOF MCC threshold: {meta_mcc_threshold:.4f}  "
+              f"(MCC={best_mcc_row['oof_mcc']:.3f}  n_pred={int(best_mcc_row['n_pred_toxic'])})")
+
     # ── Save bundle ───────────────────────────────────────────────────────────
     thresholds_dict = {row["target_p"]: row["t_p"] for row in sweep_results}
     pkl_name = f"toxfilter_{short}_pca{best_n_pca}_oof.pkl"
@@ -1011,7 +1130,9 @@ def train_head(head_name, splits_dir):
             "trained_on":      head_name,
             "n_pca":           best_n_pca,
             "score_method":     score_method,
-            "svm_probability":  SVM_PROBABILITY,
+            "svm_probability":  platt_applied or SVM_PROBABILITY,
+            "platt_applied":   platt_applied,
+            "meta_mcc_threshold": meta_mcc_threshold,
             "seed":            SEED,
             "precision_targets": PREC_TARGETS,
             "recall_precision_targets": RECALL_PRECISION_TARGETS,

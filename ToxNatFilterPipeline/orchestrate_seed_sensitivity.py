@@ -1,19 +1,16 @@
 """
-ToxNatFilterPipeline/aux_seed_sensitivity_full.py
+ToxNatFilterPipeline/orchestrate_seed_sensitivity.py
 
 Full-pipeline seed-sensitivity orchestrator. For each seed S, runs:
     00_cluster_and_split.py
     aux_matched_hyperparam_comparison.py
-    01_train_toxfilter.py --head bc
-    01_train_toxfilter.py --head meta
-    01p_platt_recalibrate.py
-    aux_scan_mcc_threshold_meta.py       (sets META operating threshold)
+    01_train_toxfilter.py --head bc    (Platt recalibration baked in for SVM winners)
+    01_train_toxfilter.py --head meta  (MCC threshold scan baked in)
     01b_crosscheck_toxfilter.py
-    02_train_natfilter.py
+    02_train_natfilter.py              (bc-vs-meta AUROC baked in)
     03_combined_inference.py
     04_predict_leah.py
     04b_predict_leah_double_filter.py
-    aux_natfilter_bc_vs_meta_auroc.py
 
 with all outputs aggregated under ToxNatFilterPipeline/outputs_0513/seed_<S>/
 and per-seed model bundles under models/0513_run/seed_<S>/.
@@ -87,10 +84,10 @@ _parser.add_argument("--force", action="store_true",
                      help="Re-run every step. Forwards --force to 00 (re-cluster) "
                           "and clears stale model dirs before re-training.")
 _parser.add_argument("--force-downstream", action="store_true",
-                     help="Re-run only the post-training steps that consume the META threshold: "
-                          "aux_scan_mcc_threshold_meta, 01b_crosscheck, 04_predict_leah, "
-                          "04b_predict_leah_double_filter, aux_natfilter_bc_vs_meta_auroc. "
-                          "Leaves expensive training steps (00, 01, 01p, 02, 03) untouched.")
+                     help="Re-run only the post-training steps: "
+                          "01b_crosscheck, 02_train_natfilter, 03_combined_inference, "
+                          "04_predict_leah, 04b_predict_leah_double_filter. "
+                          "Leaves expensive training steps (00, 01) untouched.")
 _parser.add_argument("--skip-step", nargs="+", default=[],
                      help="Step names to skip (e.g. 04 04b). Useful for partial reruns.")
 _parser.add_argument("--skip-env-check", action="store_true",
@@ -131,15 +128,13 @@ def all_exist(sentinels: list) -> bool:
     return True
 
 
-# Steps that --force-downstream forces to re-run (everything after 01p).
+# Steps that --force-downstream forces to re-run (everything after 01 training).
 _DOWNSTREAM_STEPS = {
-    "aux_scan_mcc_threshold_meta",
     "01b_crosscheck",
     "02_train_natfilter",
     "03_combined_inference",
     "04_predict_leah",
     "04b_predict_leah_double_filter",
-    "aux_natfilter_bc_vs_meta_auroc",
 }
 
 
@@ -160,40 +155,30 @@ def glob_one(pattern: str) -> Path:
     return Path(matches[0])
 
 
-def resolve_platt_or_original(platt_dir: Path, platt_glob: str,
-                              skipped_marker: str, original_path: Path,
-                              label: str) -> Path:
-    """For a 01p head output: pick the Platt-recalibrated .pkl if produced,
-    else fall back to the original bundle if 01p wrote a SKIPPED marker,
-    else raise (real failure)."""
-    platt_matches = sorted(glob.glob(str(platt_dir / platt_glob)))
-    if len(platt_matches) == 1:
-        print(f"  [{label}] using Platt bundle: {platt_matches[0]}", flush=True)
-        return Path(platt_matches[0])
-    if len(platt_matches) > 1:
-        raise RuntimeError(f"[{label}] expected 1 Platt .pkl in {platt_dir}, got {platt_matches}")
-    marker = platt_dir / skipped_marker
-    if marker.exists():
-        print(f"  [{label}] non-SVM head — using ORIGINAL bundle: {original_path}", flush=True)
-        return Path(original_path)
-    raise FileNotFoundError(
-        f"[{label}] 01p produced neither a Platt .pkl ({platt_dir}/{platt_glob}) "
-        f"nor a skip marker ({marker}). 01p did not run successfully for this head."
-    )
 
-
-def read_meta_threshold_from_scan(scan_dir: Path) -> float:
-    """Read best_oof_threshold from aux_scan_mcc_threshold_meta's summary JSON."""
+def read_meta_threshold_from_bundle(bundle_path) -> float:
+    """Read meta_mcc_threshold baked into the META training bundle by 01_train_toxfilter."""
+    import pickle
+    with open(bundle_path, "rb") as f:
+        bundle = pickle.load(f)
+    # Prefer baked-in MCC threshold; fall back to mcc_summary_meta.json for back-compat.
+    thr = bundle.get("meta_mcc_threshold")
+    if thr is not None:
+        return float(thr)
+    # Back-compat: read from mcc_summary_meta.json in the OOF_CV dir next to the bundle
     import json
-    summary_path = scan_dir / "mcc_summary_meta.json"
-    if not summary_path.exists():
-        raise FileNotFoundError(f"MCC scan summary not found: {summary_path}")
-    with open(summary_path) as f:
-        summary = json.load(f)
-    thr = summary.get("best_oof_threshold")
-    if thr is None:
-        raise KeyError(f"'best_oof_threshold' missing from {summary_path}")
-    return float(thr)
+    bundle_dir = Path(bundle_path).parent
+    json_path = bundle_dir / "OOF_CV" / "mcc_summary_meta.json"
+    if json_path.exists():
+        with open(json_path) as f:
+            summary = json.load(f)
+        thr = summary.get("best_oof_threshold")
+        if thr is not None:
+            return float(thr)
+    raise KeyError(
+        f"meta_mcc_threshold not found in bundle {bundle_path} "
+        f"and no mcc_summary_meta.json at {json_path}"
+    )
 
 
 def clear_dir(path: Path, label: str) -> None:
@@ -329,69 +314,17 @@ def run_seed(seed: int) -> None:
         meta_tox_pkl = glob_one(str(meta_models / "toxfilter_meta_pca*_oof.pkl"))
     natfilter_pkl = models_dir / "natfilter_pca20.pkl"
 
-    # Step 01p — Platt recalibration (BC then META, sequential)
-    # Non-SVM heads are skipped by 01p, which writes a SKIPPED_non_svm_<short>.txt
-    # marker. Downstream falls back to the ORIGINAL bundle for those heads.
-    bc_models_platt   = models_dir / "AP-based_BC_platt"
-    meta_models_platt = models_dir / "AP-based_META_platt"
-    meta_thr_platt    = meta_models_platt / "OOF_CV"
-    if ARGS.force and "01p_platt_recalibrate" not in ARGS.skip_step:
-        clear_dir(bc_models_platt,   "BC Platt models dir")
-        clear_dir(meta_models_platt, "META Platt models dir")
-    # Sentinel per head: matches either the calibrated .pkl OR the skip marker.
-    # The glob `toxfilter_*_oof.pkl|SKIPPED_*` is expressed as a wildcard match
-    # over the dir's leaf entries — the all_exist() helper only requires >=1
-    # match for a glob pattern, so we use a permissive pattern and rely on
-    # 01p itself failing if it can't produce either output.
-    run("01p_platt_recalibrate", "01p_platt_recalibrate.py",
-        [
-            "--bundle",      bc_tox_pkl, meta_tox_pkl,
-            "--splits-dir",  splits_dir,
-            "--seed",        seed,
-            "--n-jobs",      ARGS.n_jobs,
-        ],
-        log_dir / "01p_platt_recalibrate.log",
-        sentinels=[
-            # Per-head: either calibrated bundle or skip marker exists.
-            str(bc_models_platt   / "*bc*"),
-            str(meta_models_platt / "*meta*"),
-        ])
+    # Platt recalibration and META MCC scan are now baked into 01_train_toxfilter.py.
+    # BC and META bundles are used directly as the effective downstream bundles.
+    bc_tox_pkl_effective   = bc_tox_pkl
+    meta_tox_pkl_effective = meta_tox_pkl
 
-    # Resolve effective downstream bundles (Platt if calibrated, else original).
+    # Resolve META MCC threshold from the baked-in bundle key.
     if ARGS.dry_run:
-        bc_tox_pkl_effective   = bc_models_platt   / "toxfilter_bc_pca<N>_oof.pkl"
-        meta_tox_pkl_effective = meta_models_platt / "toxfilter_meta_pca<N>_oof.pkl"
+        meta_threshold_effective = "<meta_mcc_threshold from bundle>"
     else:
-        bc_tox_pkl_effective = resolve_platt_or_original(
-            bc_models_platt, "toxfilter_bc_pca*_oof.pkl",
-            "SKIPPED_non_svm_bc.txt", bc_tox_pkl, "BC")
-        meta_tox_pkl_effective = resolve_platt_or_original(
-            meta_models_platt, "toxfilter_meta_pca*_oof.pkl",
-            "SKIPPED_non_svm_meta.txt", meta_tox_pkl, "META")
-
-    # aux_scan_mcc_threshold_meta — scan all unique OOF scores for the MCC-optimal
-    # META threshold. Operates on the effective META bundle (Platt where available).
-    # Output JSON is read below and passed downstream as --meta-threshold <float>.
-    mcc_scan_out = out_root / "outputs_aux_scan_mcc_threshold_meta"
-    run("aux_scan_mcc_threshold_meta", "aux_scan_mcc_threshold_meta.py",
-        [
-            "--bundle",     meta_tox_pkl_effective,
-            "--splits-dir", splits_dir,
-            "--output-dir", mcc_scan_out,
-        ],
-        log_dir / "aux_scan_mcc_threshold_meta.log",
-        sentinels=[
-            mcc_scan_out / "mcc_summary_meta.json",
-            mcc_scan_out / "oof_scores_meta.csv",
-            mcc_scan_out / "mcc_threshold_scan_meta.csv",
-        ])
-
-    # Resolve META threshold (single float) from MCC scan summary.
-    if ARGS.dry_run:
-        meta_threshold_effective = "<from mcc_summary_meta.json>"
-    else:
-        meta_threshold_effective = read_meta_threshold_from_scan(mcc_scan_out)
-        print(f"  [meta-threshold] {meta_threshold_effective:.6g}  (from {mcc_scan_out}/mcc_summary_meta.json)",
+        meta_threshold_effective = read_meta_threshold_from_bundle(meta_tox_pkl_effective)
+        print(f"  [meta-threshold] {meta_threshold_effective:.6g}  (from bundle meta_mcc_threshold)",
               flush=True)
 
     # Step 01b — crosscheck (uses effective bundles: Platt where available)
@@ -470,18 +403,7 @@ def run_seed(seed: int) -> None:
             str(leah_df_out / "*.csv"),  # at least one CSV output
         ])
 
-    # aux_natfilter_bc_vs_meta_auroc
-    bvm_out = out_root / "outputs_natfilter_bc_vs_meta_auroc"
-    run("aux_natfilter_bc_vs_meta_auroc", "aux_natfilter_bc_vs_meta_auroc.py",
-        [
-            "--bundle",      natfilter_pkl,
-            "--splits-dir",  splits_dir,
-            "--output-dir",  bvm_out,
-        ],
-        log_dir / "aux_natfilter_bc_vs_meta_auroc.log",
-        sentinels=[
-            str(bvm_out / "*.csv"),
-        ])
+    # bc-vs-meta AUROC is now baked into 02_train_natfilter.py — no separate step needed.
 
     banner(f"SEED {seed} COMPLETE — outputs in {out_root}")
 

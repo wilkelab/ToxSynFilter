@@ -322,3 +322,39 @@ print(f"\n{'='*50}\nALL NATFILTER OUTPUTS SAVED\n{'='*50}")
 print(f"Standard outputs:    {OUTPUT_DIR}")
 print(f"Thresholded outputs: {OUTPUT_DIR_THRESH}  (threshold={THRESHOLD})")
 print(f"Model:               {pkl_path}")
+
+# ── BC-vs-meta binary AUROC ───────────────────────────────────────────────────
+print(f"\n[BC-vs-meta AUROC] Computing binary AUROC on test set ...")
+_bc_test  = pl.read_csv(os.path.join(SPLITS_DIR, "Test_bindcraft.csv")).select(feature_cols).to_numpy()
+_meta_test = pl.read_csv(os.path.join(SPLITS_DIR, "Test_metagenomic.csv")).select(feature_cols).to_numpy()
+_X_bvm = np.vstack([_bc_test, _meta_test])
+_y_bvm = np.array([1] * len(_bc_test) + [0] * len(_meta_test))
+_X_bvm_pca = pca.transform(_X_bvm)
+_proba_bvm = clf.predict_proba(_X_bvm_pca)
+_scores_bvm = _proba_bvm[:, BC_IDX]
+from sklearn.metrics import roc_auc_score as _roc_auc, roc_curve as _roc_curve
+_auc_bvm = _roc_auc(_y_bvm, _scores_bvm)
+_fpr, _tpr, _thr = _roc_curve(_y_bvm, _scores_bvm, pos_label=1)
+print(f"  AUROC (bc vs meta): {_auc_bvm:.4f}")
+import pandas as _pd
+_roc_df = _pd.DataFrame({"fpr": _fpr.astype(float), "tpr": _tpr.astype(float),
+                          "threshold": _thr.astype(float), "roc_auc": float(_auc_bvm), "curve": "Test"})
+_roc_df.to_csv(os.path.join(OUTPUT_DIR, "natfilter_bc_vs_meta_auroc.csv"), index=False)
+_rnd = _pd.DataFrame({"fpr": [0.0,1.0], "tpr": [0.0,1.0],
+                       "threshold": [float("nan"), float("nan")],
+                       "roc_auc": [0.5,0.5], "curve": ["Random classifier","Random classifier"]})
+_plot_df = pl.from_pandas(_pd.concat([_roc_df, _rnd], ignore_index=True))
+(
+    pln.ggplot(_plot_df, pln.aes(x="fpr", y="tpr", color="curve", linetype="curve"))
+    + pln.geom_line(size=1)
+    + pln.scale_color_manual(values={"Test": GENERATED, "Random classifier": "#CCCCCC"})
+    + pln.scale_linetype_manual(values={"Test": "solid", "Random classifier": "dashed"})
+    + pln.xlim(0, 1) + pln.ylim(0, 1)
+    + pln.labs(title=f"NatFilter AUROC — bindcraft vs metagenomic\nTest AUC={_auc_bvm:.3f}",
+               x="False positive rate  (metagenomic predicted as bindcraft)",
+               y="True positive rate  (bindcraft correctly identified)",
+               color="", linetype="")
+    + pln.theme_bw()
+    + pln.theme(figure_size=(6, 4))
+).save(os.path.join(OUTPUT_DIR, "natfilter_bc_vs_meta_auroc.png"), dpi=300)
+print(f"  Saved: natfilter_bc_vs_meta_auroc.csv/.png → {OUTPUT_DIR}")
