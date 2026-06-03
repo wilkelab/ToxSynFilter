@@ -1,5 +1,0 @@
-actual,predicted,count,percentage,pct_label,text_color
-nontoxic,nontoxic,25,83.33333333333334,83.3%,white
-nontoxic,toxic,5,16.666666666666664,16.7%,black
-toxic,nontoxic,8,80.0,80.0%,white
-toxic,toxic,2,20.0,20.0%,black
