@@ -61,6 +61,9 @@ def parse_args():
     p.add_argument("--seed", type=int, default=1282026)
     p.add_argument("--n-neighbors", type=int, default=15)
     p.add_argument("--min-dist", type=float, default=0.1)
+    p.add_argument("--doublefilter-csv", type=Path,
+                   default=BASE / "doublefilter_predictions.csv",
+                   help="Stage 04 double-filter predictions (adds double-filter pass stage).")
     p.add_argument("--af2-merged-csv", type=Path,
                    default=BASE / "af2_validation/af2_validation_merged.csv",
                    help="AF2 Tier-1 results (for funnel-stage coloring in right panel).")
@@ -149,6 +152,13 @@ def main():
     # ---- load funnel-stage labels (Tier-1 / Tier-2 passers) ----
     import json, pandas as pd
 
+    double_pass_ids = set()
+    if args.doublefilter_csv.exists():
+        dpdf = pd.read_csv(args.doublefilter_csv, low_memory=False)
+        if "doublefilter_pass" in dpdf.columns and "seq_id" in dpdf.columns:
+            double_pass_ids = set(dpdf.loc[dpdf["doublefilter_pass"] == True, "seq_id"].astype(str))  # noqa: E712
+        print(f"  [funnel] double-filter passers: {len(double_pass_ids)}")
+
     tier1_pass_ids = set()
     if args.af2_merged_csv.exists():
         af2df = pd.read_csv(args.af2_merged_csv, low_memory=False)
@@ -177,7 +187,8 @@ def main():
         s = str(seq_id)
         if s in tier2_pass_ids:   return "Tier-2 pass (all filters)"
         if s in tier1_pass_ids:   return "Tier-1 pass (AF2)"
-        return "not passed"
+        if s in double_pass_ids:  return "double-filter pass"
+        return "not passed (failed tox/nat)"
 
     mstages = [funnel_stage(i) for i in mids]
 
@@ -191,8 +202,8 @@ def main():
 
     bg_labels = sorted(set(bg_groups))
     bg_palette = cm.get_cmap("tab10")
-    temp_order = ["T=0.3", "T=0.5", "T=0.7", "T=1.0"]
-    temp_cmap = cm.get_cmap("plasma")
+    temp_order = ["T=1.0", "T=0.7", "T=0.5", "T=0.3"]
+    temp_cmap = cm.get_cmap("plasma_r")
     present = [t for t in temp_order if t in set(mgroups)]
     present += sorted(g for g in set(mgroups) if g not in temp_order and g != "parent (control)")
 
@@ -219,10 +230,11 @@ def main():
 
     # RIGHT: by funnel stage
     stage_styles = {
-        "not passed":             dict(s=4,   alpha=0.25, color="#aaaaaa", zorder=2, marker="o",  linewidths=0),
-        "Tier-1 pass (AF2)":      dict(s=18,  alpha=0.85, color="#f97316", zorder=3, marker="o",  linewidths=0),
-        "Tier-2 pass (all filters)": dict(s=80, alpha=1.0, color="#dc2626", zorder=4, marker="*",
-                                          edgecolors="white", linewidths=0.5),
+        "not passed (failed tox/nat)": dict(s=4,   alpha=0.20, color="#cccccc", zorder=2, marker="o",  linewidths=0),
+        "double-filter pass":          dict(s=10,  alpha=0.55, color="#60a5fa", zorder=3, marker="o",  linewidths=0),
+        "Tier-1 pass (AF2)":           dict(s=22,  alpha=0.85, color="#f97316", zorder=4, marker="o",  linewidths=0),
+        "Tier-2 pass (all filters)":   dict(s=80,  alpha=1.0,  color="#dc2626", zorder=5, marker="*",
+                                            edgecolors="white", linewidths=0.5),
     }
     for stage, kw in stage_styles.items():
         mask = np.array(mstages) == stage
@@ -233,7 +245,7 @@ def main():
 
     fig.suptitle("MPNN rescue variants projected onto background UMAP", fontsize=12)
     plt.tight_layout()
-    out = args.out_dir / "umap_rescue_funnel.png"
+    out = args.out_dir / "umap_rescue_funnel_temp_reverse.png"
     plt.savefig(out, dpi=200, bbox_inches="tight"); plt.close()
     print(f"Saved: {out}")
 
@@ -270,9 +282,10 @@ def main():
 
         # right panel: funnel stages
         stage_plotly = {
-            "not passed":                dict(size=4,  color="#aaaaaa", opacity=0.3, symbol="circle"),
-            "Tier-1 pass (AF2)":         dict(size=8,  color="#f97316", opacity=0.9, symbol="circle"),
-            "Tier-2 pass (all filters)": dict(size=14, color="#dc2626", opacity=1.0, symbol="star"),
+            "not passed (failed tox/nat)": dict(size=4,  color="#cccccc", opacity=0.25, symbol="circle"),
+            "double-filter pass":          dict(size=6,  color="#60a5fa", opacity=0.6,  symbol="circle"),
+            "Tier-1 pass (AF2)":           dict(size=9,  color="#f97316", opacity=0.9,  symbol="circle"),
+            "Tier-2 pass (all filters)":   dict(size=14, color="#dc2626", opacity=1.0,  symbol="star"),
         }
         for stage, mk in stage_plotly.items():
             mask = np.array(mstages) == stage
@@ -288,7 +301,7 @@ def main():
         fig_html.update_layout(
             title="MPNN rescue variants projected onto background UMAP (hover for seq_id)",
             width=1400, height=700)
-        out_html = args.out_dir / "umap_rescue_funnel.html"
+        out_html = args.out_dir / "umap_rescue_funnel_temp_reverse.html"
         fig_html.write_html(str(out_html))
         print(f"Saved: {out_html}")
 
