@@ -553,8 +553,8 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft"):
                 ("clf", SVC(kernel="rbf", random_state=SEED, probability=SVM_PROBABILITY,
                             class_weight="balanced", cache_size=2000)),
             ]),
-            # gamma capped at 0.05 in Stage 2 — QC: gamma=0.1 overfits at PCA<50 dims
-            {"pca__n_components": PCA_COMPONENTS,
+            # PCA capped at 3 values in Stage 2 — full 6-value sweep is too slow on meta (~22k samples)
+            {"pca__n_components": [100, 200, 300],
              "clf__C": [0.03, 0.1, 0.3, 1, 3, 10, 30, 100],
              "clf__gamma": ["scale", "auto", 0.001, 0.003, 0.01, 0.03, 0.05]},
         ),
@@ -563,7 +563,6 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft"):
                 ("pca", PCA(random_state=SEED)),
                 ("clf", RandomForestClassifier(random_state=SEED, n_jobs=1, class_weight="balanced")),
             ]),
-            # n_estimators upper bound set per head; see make_pipelines_refined(head_name=...)
             {"pca__n_components": PCA_COMPONENTS,
              "clf__n_estimators": rf_n_est,
              "clf__max_depth": [None, 5, 10, 15, 25],
@@ -577,12 +576,13 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft"):
                     eval_metric="logloss", verbosity=0,
                 )),
             ]),
+            # colsample_bytree dropped — PCA features are already decorrelated
+            # learning_rate 0.01 dropped — too slow to converge in Stage 2
             {"pca__n_components": PCA_COMPONENTS,
              "clf__n_estimators": rf_n_est,
              "clf__max_depth": [3, 5, 7],
-             "clf__learning_rate": [0.01, 0.05, 0.1, 0.2],
-             "clf__subsample": [0.7, 0.8, 1.0],
-             "clf__colsample_bytree": [0.8, 1.0]},
+             "clf__learning_rate": [0.05, 0.1, 0.2],
+             "clf__subsample": [0.7, 0.8, 1.0]},
         ),
         "MLP": (
             Pipeline([

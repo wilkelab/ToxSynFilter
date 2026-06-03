@@ -64,10 +64,10 @@ import time
 from pathlib import Path
 
 # ── Defaults ─────────────────────────────────────────────────────────────────
-DEFAULT_SEEDS = [5132027, 5132028, 5132029, 5132030]
+DEFAULT_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 SPLITS_ROOT   = Path("/stor/home/dhc837/ToxFilter_data")
-MODELS_ROOT   = Path("/home/dhc837/ToxicityFilter/models/0513_run")
-OUTPUTS_ROOT  = Path("/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_0513")
+MODELS_ROOT   = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0603")
+OUTPUTS_ROOT  = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0603")
 SCRIPT_DIR    = Path(__file__).resolve().parent
 N_JOBS_01     = 64
 
@@ -227,7 +227,7 @@ def run(step_name: str, script: str, args: list, log_path: Path, sentinels: list
 
 def run_seed(seed: int) -> None:
     banner(f"SEED {seed}")
-    splits_dir  = SPLITS_ROOT / f"holdoutDoubleFilter_splits_revamped_OOF_0513_seed{seed}"
+    splits_dir  = SPLITS_ROOT / f"holdoutDoubleFilter_splits_mfix0603_seed{seed}"
     models_dir  = MODELS_ROOT / f"seed_{seed}"
     out_root    = OUTPUTS_ROOT / f"seed_{seed}"
     log_dir     = out_root / "logs"
@@ -269,8 +269,9 @@ def run_seed(seed: int) -> None:
             "--output-dir", bc_out,
             "--models-dir", bc_models,
             "--pca-components", 20, 50, 100, 125, 200, 300,
-            "--precision-targets", 0.10, 0.20, 0.30, 0.40, 0.50,
-                                   0.60, 0.70, 0.80, 0.90,
+            "--precision-targets",
+                0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45,
+                0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95,
             "--refit-metric", "ap",
             "--selection-mode", "metric",
             "--min-support", 20,
@@ -293,7 +294,9 @@ def run_seed(seed: int) -> None:
             "--output-dir", meta_out,
             "--models-dir", meta_models,
             "--pca-components", 20, 50, 100, 125, 200, 300,
-            "--precision-targets", 0.10, 0.20, 0.30, 0.40, 0.50,
+            "--precision-targets",
+                0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45,
+                0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95,
             "--refit-metric", "ap",
             "--selection-mode", "metric",
             "--min-support", 20,
