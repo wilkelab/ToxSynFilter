@@ -5,11 +5,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import TOXIC, NONTOXIC
 
+import numpy as np
 import polars as pl
 import matplotlib.pyplot as plt
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
+SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
 OUTPUT_DIR = "outputs"
 # =======================================================
 
@@ -35,17 +36,32 @@ for ax, (origin, subset) in zip(axes, groups.items()):
     n_nontoxic = subset.filter(pl.col('label') == 0).height
     counts = [n_toxic, n_nontoxic]
     labels = [f'toxic\n(n={n_toxic})', f'nontoxic\n(n={n_nontoxic})']
-    ax.pie(
+    wedges, texts, autotexts = ax.pie(
         counts,
         labels=labels,
         autopct='%1.1f%%',
         colors=[TOXIC, NONTOXIC],
         startangle=90,
         wedgeprops=dict(edgecolor='white'),
+        textprops=dict(fontsize=15),
+        pctdistance=0.8,
     )
-    ax.set_title(f'{origin}\n(n={subset.height:,})', fontsize=13)
+    # Set per-text pctdistance manually
+    total = sum(counts)
+    for i, (wedge, autotext) in enumerate(zip(wedges, autotexts)):
+        fraction = counts[i] / total
+        if fraction < 0.15:  # small slice — leave near edge
+            continue
+        angle = (wedge.theta1 + wedge.theta2) / 2
+        x = np.cos(np.deg2rad(angle))
+        y = np.sin(np.deg2rad(angle))
+        autotext.set_position((x * 0.4, y * 0.4))
+        
+    for t in autotexts:
+        t.set_fontsize(15)
+    ax.set_title(f'{origin}\n(n={subset.height:,})', fontsize=15)
 
-fig.suptitle('Toxicity by Sequence Origin', fontsize=15)
+fig.suptitle('Toxicity by Sequence Origin', fontsize=16)
 plt.tight_layout()
 out_path = os.path.join(OUTPUT_DIR, "toxicity_by_origin.png")
 plt.savefig(out_path, dpi=300, bbox_inches='tight')

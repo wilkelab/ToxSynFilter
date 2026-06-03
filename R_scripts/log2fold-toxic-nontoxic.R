@@ -28,7 +28,7 @@ p <- data |>
     name = NULL,
     values = c(toxic = "#D5414B", nontoxic = "gray35")
   ) +
-  theme_minimal_grid(12, rel_small = 1) +
+  theme_minimal_grid(22, rel_small = 1) +
   panel_border(color = "black") +
   theme(
     legend.position = "inside",
