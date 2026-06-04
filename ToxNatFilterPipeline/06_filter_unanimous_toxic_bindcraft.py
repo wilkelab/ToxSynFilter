@@ -42,14 +42,14 @@ import pandas as pd
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
-MODELS_ROOT_DEFAULT = REPO_ROOT / "models" / "0513_run"
+MODELS_ROOT_DEFAULT = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0603")
 
 N_EMBED_DIMS = 960
 NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]
 BC_IDX = 0  # NatFilter index for "looks like bindcraft"
 BC_PRECISION_TARGET_DEFAULT = 0.70
 
-SPLITS_DIR_DEFAULT = Path("/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501")
+SPLITS_DIR_DEFAULT = Path("/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_mfix0603_seed5132026")
 TRAIN_BC_DEFAULT = SPLITS_DIR_DEFAULT / "Train_bindcraft.csv"
 TEST_BC_DEFAULT = SPLITS_DIR_DEFAULT / "Test_bindcraft.csv"
 DESEQ_DEFAULT = REPO_ROOT / "data" / "T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
@@ -60,11 +60,11 @@ DESEQ_COLS = ["ID", "baseMean", "log2FoldChange", "lfcSE", "pvalue", "padj"]
 # BC dir is resolved at runtime: prefers AP-based_BC_platt/ when a Platt
 # bundle exists there, falls back to AP-based_BC/ otherwise.
 SEED_DIRS = {
-    "05132026": ("seed_5132026/AP-based_BC", "seed_5132026"),
-    "5132027":  ("seed_5132027/AP-based_BC", "seed_5132027"),
-    "5132028":  ("seed_5132028/AP-based_BC", "seed_5132028"),
-    "5132029":  ("seed_5132029/AP-based_BC", "seed_5132029"),
-    "5132030":  ("seed_5132030/AP-based_BC", "seed_5132030"),
+    "5132026": ("seed_5132026/AP-based_BC", "seed_5132026"),
+    "5132027": ("seed_5132027/AP-based_BC", "seed_5132027"),
+    "5132028": ("seed_5132028/AP-based_BC", "seed_5132028"),
+    "5132029": ("seed_5132029/AP-based_BC", "seed_5132029"),
+    "5132030": ("seed_5132030/AP-based_BC", "seed_5132030"),
 }
 ALL_SEEDS = list(SEED_DIRS.keys())
 # =======================================================

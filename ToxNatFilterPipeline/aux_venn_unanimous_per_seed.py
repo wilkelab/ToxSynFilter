@@ -30,7 +30,7 @@ from colors import TOXIC, NATURAL  # noqa: E402
 
 DEFAULT_DIR = REPO_ROOT / "ToxNatFilterPipeline" / "outputs_untested_BoltzGen"
 
-SEEDS = ["05132026", "5132027", "5132028", "5132029", "5132030"]
+SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
 
 
 def parse_args():

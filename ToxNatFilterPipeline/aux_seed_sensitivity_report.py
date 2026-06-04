@@ -34,8 +34,8 @@ import plotnine as pln
 
 SCRIPT_DIR   = Path(__file__).resolve().parent
 REPO_ROOT    = SCRIPT_DIR.parent
-OUTPUTS_ROOT = SCRIPT_DIR / "outputs_0513"
-MODELS_ROOT  = REPO_ROOT / "models" / "0513_run"
+OUTPUTS_ROOT = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0603")
+MODELS_ROOT  = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0603")
 
 sys.path.insert(0, str(REPO_ROOT))
 try:
@@ -63,30 +63,15 @@ def parse_args():
 def seed_file_map(seed):
     """Return dict of Path / glob-string for key files for a given seed."""
     pct = int(ANCHOR_P * 100)
-    if seed == 5132026:
-        # Legacy layout — seed 5132026 ran before the new seed_* naming
-        bc_oof = (OUTPUTS_ROOT
-                  / "0513_run/just_AP_BC/outputs_revamped_OOF_multimetric_focused/OOF_CV")
-        return dict(
-            bc_metrics_pct    = bc_oof / f"Precision_{pct}pct/metrics_bc.csv",
-            bc_sentinel_preds = bc_oof / f"Precision_{pct}pct/sentinel_predictions_bc.csv",
-            bc_pr_curves      = bc_oof / "pr_curves_bc.csv",
-            crosscheck        = OUTPUTS_ROOT / "0513_run/outputs_crosscheck_toxfilters_justAP_BC/performance_metrics.csv",
-            inference_counts  = OUTPUTS_ROOT / "0513_run/combined_inference_BC_just_AP/summary_counts.csv",
-            natfilter_auroc   = OUTPUTS_ROOT / "outputs_natfilter_GSAF_OOF/natfilter_bc_vs_meta_auroc.csv",
-            leah_metrics      = OUTPUTS_ROOT / "LEAH_mpnn/performance_metrics.csv",
-            bc_model_glob     = str(MODELS_ROOT / "just_AP/toxfilter_bc_pca*_oof.pkl"),
-        )
-    else:
-        base   = OUTPUTS_ROOT / f"seed_{seed}"
-        bc_oof = base / "outputs_01_AP_BC_Training_OOF/OOF_CV"
-        return dict(
+    base   = OUTPUTS_ROOT / f"seed_{seed}"
+    bc_oof = base / "outputs_01_AP_BC_Training_OOF/OOF_CV"
+    return dict(
             bc_metrics_pct    = bc_oof / f"Precision_{pct}pct/metrics_bc.csv",
             bc_sentinel_preds = bc_oof / f"Precision_{pct}pct/sentinel_predictions_bc.csv",
             bc_pr_curves      = bc_oof / "pr_curves_bc.csv",
             crosscheck        = base / "outputs_01b_crosscheck_toxfilters/performance_metrics.csv",
             inference_counts  = base / "outputs_03_DoubleFilter_inference/summary_counts.csv",
-            natfilter_auroc   = base / "outputs_natfilter_bc_vs_meta_auroc/natfilter_bc_vs_meta_auroc.csv",
+            natfilter_auroc   = base / "outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.csv",
             leah_metrics      = base / "outputs_04_LEAH_mpnn/performance_metrics.csv",
             bc_model_glob     = str(MODELS_ROOT / f"seed_{seed}/AP-based_BC/toxfilter_bc_pca*_oof.pkl"),
         )

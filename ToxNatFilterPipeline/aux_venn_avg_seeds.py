@@ -23,7 +23,7 @@ import pandas as pd
 from matplotlib_venn import venn2, venn2_circles
 
 REPO_ROOT    = Path(__file__).resolve().parent.parent
-OUTPUTS_ROOT = REPO_ROOT / "ToxNatFilterPipeline" / "outputs_0513"
+OUTPUTS_ROOT = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0603")
 OUT_DIR      = OUTPUTS_ROOT / "seed_sensitivity_report"
 
 sys.path.insert(0, str(REPO_ROOT))
@@ -33,8 +33,6 @@ DEFAULT_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 
 
 def predictions_path(seed: int) -> Path:
-    if seed == 5132026:
-        return OUTPUTS_ROOT / "0513_run/combined_inference_BC_just_AP/test_combined_all_predictions.csv"
     return OUTPUTS_ROOT / f"seed_{seed}/outputs_03_DoubleFilter_inference/test_combined_all_predictions.csv"
 
 
