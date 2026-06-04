@@ -33,7 +33,7 @@ from Bio.Seq import Seq
 
 # ── paths ──────────────────────────────────────────────────────────────────
 HERE          = Path(__file__).resolve().parent
-EMBED_SCRIPT  = HERE.parent / "NaturalnessClassification/embedCSV.py"
+EMBED_SCRIPT  = HERE / "embed_sequences.py"
 PRED_SCRIPT   = HERE / "05_predict_general_DF_inference_multiseed.py"
 FASTA_7K      = Path("/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun/References/reference7kLib.fa")
 DESEQ_7K      = HERE.parent / "data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
@@ -53,14 +53,16 @@ def parse_args():
 
 
 def embed(csv_path, out_path, cuda_device, seq_col="Sequence", id_col="ID"):
-    """Embed sequences in csv_path → out_path using embedCSV.py."""
+    """Embed sequences in csv_path → out_path using embed_sequences.py.
+    Uses --prepend-m never because this script controls M itself to measure the effect."""
     cmd = [sys.executable, str(EMBED_SCRIPT),
-           "--input",  str(csv_path),
-           "--output", str(out_path),
-           "--seq-col", seq_col,
-           "--id-col",  id_col]
+           "--input",     str(csv_path),
+           "--output",    str(out_path),
+           "--seq",       seq_col,
+           "--id",        id_col,
+           "--prepend-m", "never"]
     if cuda_device:
-        cmd += ["--cuda-device", cuda_device]
+        cmd += ["--device", f"cuda:{cuda_device}"]
     print(f"  [embed] {csv_path.name} → {out_path.name}")
     subprocess.run(cmd, check=True)
 

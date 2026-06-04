@@ -140,10 +140,10 @@ def process_batch(deseq_csv, fasta_path, source_class, drop_mpnn=False, force_pr
 
 
 def run_embeddings(labels_csv, output_csv, id_col, seq_col, model, device):
-    """Run extract_esmc_embeddings.py via subprocess (GPU work isolated)."""
-    extractor = Path(__file__).resolve().parent / "extract_esmc_embeddings.py"
-    # Always remove a stale output so extract_esmc_embeddings.py's skip-if-exists
-    # check never silently reuses an old file from a previous run.
+    """Run embed_sequences.py via subprocess (GPU work isolated).
+    Uses --prepend-m never because find_and_translate already applied the correct
+    M-prepend to all sequences before writing labels_csv."""
+    extractor = Path(__file__).resolve().parent / "embed_sequences.py"
     if Path(output_csv).exists():
         Path(output_csv).unlink()
         print(f"  Removed existing file at {output_csv} to force fresh extraction.")
@@ -151,13 +151,14 @@ def run_embeddings(labels_csv, output_csv, id_col, seq_col, model, device):
     print("  (this will use GPU and may take several minutes)")
     subprocess.run(
         [sys.executable, str(extractor),
-         "--input",  str(labels_csv),
-         "--id",     id_col,
-         "--seq",    seq_col,
-         "--label",  "label",
-         "--output", str(output_csv),
-         "--model",  model,
-         "--device", device],
+         "--input",      str(labels_csv),
+         "--id",         id_col,
+         "--seq",        seq_col,
+         "--label",      "label",
+         "--output",     str(output_csv),
+         "--model",      model,
+         "--device",     device,
+         "--prepend-m",  "never"],
         check=True,
     )
 
