@@ -3,7 +3,7 @@ ToxNatFilterPipeline/aux_seed_sensitivity_report.py
 
 Aggregates per-seed metrics across the 5-seed sweep and produces:
   seed_metrics_per_seed.csv   — one row per seed, all metrics
-  seed_metrics_aggregate.csv  — median / min / max across all 5 seeds
+  seed_metrics_aggregate.csv  — mean ± SD across all 5 seeds, publication-ready labels
   representative_seed.txt     — which seed is the median representative and why
   strip_bc_metrics.png        — strip plot of key metrics per seed with median bar
   pr_curves_bc_seeds.png      — Test PR curves for BC ToxFilter, all 5 seeds overlaid
@@ -144,12 +144,33 @@ def load_seed_row(seed, fm):
             row["strict_metagenomic"] = int(s["metagenomic"].iloc[0])
             row["strict_uniref"]      = int(s["uniref"].iloc[0])
 
-    # PCA winner (hyperparameter stability across seeds)
+    # BC model family winner + PCA components (hyperparameter stability across seeds)
     matches = sorted(glob.glob(fm["bc_model_glob"]))
     if matches:
         m = re.search(r"pca(\d+)", Path(matches[0]).name)
         if m:
             row["bc_pca_winner"] = int(m.group(1))
+        try:
+            import pickle
+            with open(matches[0], "rb") as f:
+                bundle = pickle.load(f)
+            row["bc_model_family"]   = bundle.get("model_name", "")
+            row["bc_platt_applied"]  = bool(bundle.get("platt_applied", False))
+        except Exception:
+            pass
+
+    # META model family winner
+    meta_glob = str(MODELS_ROOT / f"seed_{seed}/AP-based_META/toxfilter_meta_pca*_oof.pkl")
+    meta_matches = sorted(glob.glob(meta_glob))
+    if meta_matches:
+        try:
+            import pickle
+            with open(meta_matches[0], "rb") as f:
+                bundle = pickle.load(f)
+            row["meta_model_family"]     = bundle.get("model_name", "")
+            row["meta_mcc_threshold"]    = bundle.get("meta_mcc_threshold", float("nan"))
+        except Exception:
+            pass
 
     # Leah BC validation metrics (independent external test set)
     df = _read(fm["leah_metrics"])
@@ -164,28 +185,76 @@ def load_seed_row(seed, fm):
 
 # ── Aggregate table ───────────────────────────────────────────────────────────
 
-METRIC_COLS = [
-    "bc_test_ap", "bc_test_auroc", "bc_test_prec", "bc_test_rec", "bc_test_mcc",
-    "sentinel_n_false_toxic",
-    "meta_xcheck_ap", "meta_xcheck_auroc", "meta_xcheck_prec", "meta_xcheck_rec",
-    "meta_xcheck_mcc", "meta_threshold_target",
-    "natfilter_bc_vs_meta_auroc",
-    "strict_n", "strict_bindcraft", "strict_metagenomic", "strict_uniref",
-    "bc_pca_winner",
-    "leah_bc_ap", "leah_bc_auroc",
+# Numeric metrics: (internal_col, publication_label)
+NUMERIC_METRICS = [
+    ("bc_test_ap",                 "BC ToxFilter — Test Average Precision (P70 op. point)"),
+    ("bc_test_auroc",              "BC ToxFilter — Test AUROC"),
+    ("bc_test_prec",               "BC ToxFilter — Test Precision (P70)"),
+    ("bc_test_rec",                "BC ToxFilter — Test Recall (P70)"),
+    ("bc_test_mcc",                "BC ToxFilter — Test MCC (P70)"),
+    ("bc_pca_winner",              "BC ToxFilter — PCA Components"),
+    ("meta_xcheck_ap",             "META ToxFilter — Test Average Precision (MCC-opt. threshold)"),
+    ("meta_xcheck_auroc",          "META ToxFilter — Test AUROC"),
+    ("meta_xcheck_prec",           "META ToxFilter — Test Precision"),
+    ("meta_xcheck_rec",            "META ToxFilter — Test Recall"),
+    ("meta_xcheck_mcc",            "META ToxFilter — Test MCC"),
+    ("meta_mcc_threshold",         "META ToxFilter — MCC-optimal Operating Threshold"),
+    ("natfilter_bc_vs_meta_auroc", "NatFilter — BC vs. Metagenomic Test AUROC"),
+    ("sentinel_n_false_toxic",     "Sentinel Sequences — False Toxic Predictions (n)"),
+    ("strict_bindcraft",           "Double Filter — BindCraft Sequences Passing (n)"),
+    ("strict_metagenomic",         "Double Filter — Metagenomic Sequences Passing (n)"),
+    ("leah_bc_ap",                 "Independent Validation — BC ToxFilter Average Precision"),
+    ("leah_bc_auroc",              "Independent Validation — BC ToxFilter AUROC"),
 ]
+
+# Categorical metrics reported as mode + fraction string
+CATEGORICAL_METRICS = [
+    ("bc_model_family",  "BC ToxFilter — Winning Model Family"),
+    ("meta_model_family","META ToxFilter — Winning Model Family"),
+]
+
+# For backward compat with other parts of the script
+METRIC_COLS = [col for col, _ in NUMERIC_METRICS] + [col for col, _ in CATEGORICAL_METRICS]
 
 
 def make_aggregate(per_df):
+    """Build publication-ready aggregate table (mean ± SD for numeric, mode for categorical)."""
     rows = []
-    for col in METRIC_COLS:
+
+    for col, label in NUMERIC_METRICS:
         if col not in per_df.columns:
             continue
         vals = per_df[col].dropna()
         if vals.empty:
             continue
-        rows.append(dict(metric=col, n_seeds=len(vals),
-                         median=vals.median(), min=vals.min(), max=vals.max()))
+        rows.append({
+            "Metric":  label,
+            "N Seeds": len(vals),
+            "Mean":    round(float(vals.mean()), 4),
+            "SD":      round(float(vals.std(ddof=1)), 4),
+        })
+
+    for col, label in CATEGORICAL_METRICS:
+        if col not in per_df.columns:
+            continue
+        vals = per_df[col].dropna()
+        if vals.empty:
+            continue
+        from collections import Counter
+        counts = Counter(vals.tolist())
+        n = len(vals)
+        # e.g. "MLP (4/5), SVM (1/5)"
+        summary = ", ".join(
+            f"{fam} ({cnt}/{n})"
+            for fam, cnt in counts.most_common()
+        )
+        rows.append({
+            "Metric":  label,
+            "N Seeds": n,
+            "Mean":    summary,
+            "SD":      "",
+        })
+
     return pd.DataFrame(rows)
 
 
