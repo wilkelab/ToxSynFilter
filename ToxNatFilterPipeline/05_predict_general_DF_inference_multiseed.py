@@ -106,6 +106,22 @@ def predict_scores(bundle, X):
     raise TypeError("Unsupported bundle format for scoring")
 
 
+def predict_proba_class(bundle, X):
+    """Return the full per-class probability matrix (n_samples, n_classes).
+
+    Used for the NatFilter to read off P(bindcraft) = column for class 0.
+    """
+    if "pipeline" in bundle:
+        est = bundle["pipeline"]
+        if hasattr(est, "predict_proba"):
+            return est.predict_proba(X)
+    elif "clf" in bundle:
+        clf, transform = _legacy_estimator(bundle)
+        if hasattr(clf, "predict_proba"):
+            return clf.predict_proba(transform(X))
+    raise TypeError("Unsupported bundle format for class probabilities")
+
+
 def threshold_from_bundle(bundle, precision_target):
     thresholds = bundle.get("thresholds", {})
     for key in [precision_target, round(precision_target, 2), str(precision_target),
@@ -276,6 +292,8 @@ def main():
         bc_scores = predict_scores(bc_bundle, X)
         pred_tox = (bc_scores >= bc_threshold).astype(int)
         pred_nat_idx = predict_class(nat_bundle, X)
+        # P(bindcraft): class 0 column (classes_ asserted == [0,1,2] above)
+        bc_nat_prob = predict_proba_class(nat_bundle, X)[:, 0]
         nat_str_map = {i: c for i, c in enumerate(NAT_CLASSES)}
         pred_nat_str = np.array([nat_str_map.get(p, str(p)) for p in pred_nat_idx])
         natfilter_pass = (pred_nat_idx == META_IDX) | (pred_nat_idx == UNIREF_IDX)
@@ -291,6 +309,7 @@ def main():
         df_meta[f"bc_score__{s}"] = bc_scores
         df_meta[f"pred_tox__{s}"] = pred_tox
         df_meta[f"pred_nat__{s}"] = pred_nat_str
+        df_meta[f"bc_nat_prob__{s}"] = bc_nat_prob
         df_meta[f"double_pass__{s}"] = double_pass
 
         # Stash for upset
@@ -344,6 +363,10 @@ def main():
     # Average BC toxicity score across seeds (per sequence)
     score_cols = [f"bc_score__{s}" for s in args.seeds]
     df_meta["avg_bc_score"] = df_meta[score_cols].mean(axis=1)
+
+    # Average P(bindcraft) naturalness score across seeds (per sequence)
+    nat_prob_cols = [f"bc_nat_prob__{s}" for s in args.seeds]
+    df_meta["avg_bc_nat_prob"] = df_meta[nat_prob_cols].mean(axis=1)
 
     # Write predictions CSV
     pred_path = os.path.join(args.output_dir, "predictions_per_seed.csv")

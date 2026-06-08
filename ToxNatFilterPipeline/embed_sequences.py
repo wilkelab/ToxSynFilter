@@ -16,11 +16,13 @@ M-prepend policy (--prepend-m):
 For DNA FASTA input the same logic applies at the ATG/DNA level before translation.
 
 Output columns:
-  CSV input:  id_col, seq_col, [label_col], column_0 … column_959
-  FASTA input: ID, Name, Protein, column_0 … column_959
+  CSV/XLSX input: id_col, seq_col, [label_col], column_0 … column_959
+  FASTA input:    ID, Name, Protein, column_0 … column_959
 
 Usage:
     python embed_sequences.py --input seqs.csv --output out.csv
+    python embed_sequences.py --input seqs.xlsx --seq Protein_Sequence
+    python embed_sequences.py --input seqs.xlsx --sheet 2 --id ID --seq Protein
     python embed_sequences.py --input seqs.csv --prepend-m never --device cuda:1
     python embed_sequences.py --input refs.fasta --input-type fasta --prepend-m never
     python embed_sequences.py --input constructs.fa --input-type dna_fasta --prepend-m auto
@@ -77,11 +79,13 @@ def detect_input_type(path):
     ext = Path(path).suffix.lower()
     if ext == ".csv":
         return "csv"
+    if ext in (".xlsx", ".xls"):
+        return "xlsx"
     if ext in (".fa", ".fasta", ".fna"):
         return "fasta"
     raise ValueError(
         f"Cannot auto-detect input type from extension '{ext}'. "
-        "Use --input-type {{csv,fasta,dna_fasta}}."
+        "Use --input-type {{csv,xlsx,fasta,dna_fasta}}."
     )
 
 
@@ -198,7 +202,8 @@ def build_output_df(meta_df, id_col, cache):
 
 # ── Per-input-type handlers ────────────────────────────────────────────────────
 
-def run_csv(args, device):
+def run_table(args, device, input_type):
+    """Embed a tabular input (CSV or XLSX). Identical logic; only the read differs."""
     output_csv = args.output or str(
         Path(args.input).parent / (Path(args.input).stem + "_embeddings.csv"))
 
@@ -206,7 +211,12 @@ def run_csv(args, device):
         print(f"Embeddings already exist at {output_csv} — skipping extraction.")
         return
 
-    df = pl.read_csv(args.input, ignore_errors=True)
+    if input_type == "xlsx":
+        # sheet_name=None / default reads the first sheet
+        df = pl.read_excel(args.input, sheet_id=args.sheet) if args.sheet is not None \
+            else pl.read_excel(args.input)
+    else:
+        df = pl.read_csv(args.input, ignore_errors=True)
     missing = [c for c in [args.id_col, args.seq_col] if c not in df.columns]
     if missing:
         raise ValueError(f"Columns not found: {missing}")
@@ -220,6 +230,7 @@ def run_csv(args, device):
     if resolve_prepend(seqs, args.prepend_m):
         print(f"[prepend-m={args.prepend_m}] prepending M to all {len(seqs)} sequences")
         seqs = apply_prepend(seqs)
+        df = df.with_columns(pl.Series(args.seq_col, seqs))
     else:
         print(f"[prepend-m={args.prepend_m}] no prepend (all sequences already M-led)")
 
@@ -313,10 +324,12 @@ def run_dna_fasta(args, device):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--input",       required=True,  help="Input CSV or FASTA file")
+    parser.add_argument("--input",       required=True,  help="Input CSV, XLSX, or FASTA file")
     parser.add_argument("--output",      default=None,   help="Output CSV path (default: <input_stem>_embeddings.csv)")
-    parser.add_argument("--input-type",  default="auto", choices=["auto","csv","fasta","dna_fasta"],
+    parser.add_argument("--input-type",  default="auto", choices=["auto","csv","xlsx","fasta","dna_fasta"],
                         help="Input format (default: auto-detect from extension)")
+    parser.add_argument("--sheet",       default=None,   type=int,
+                        help="XLSX sheet number (1-based) to read (default: first sheet)")
     parser.add_argument("--prepend-m",   default="auto", choices=["auto","always","never"],
                         dest="prepend_m",
                         help="M-prepend policy (default: auto — prepend all if not all already M-led)")
@@ -337,8 +350,8 @@ def main():
         input_type = detect_input_type(args.input)
     print(f"Input type: {input_type}  |  prepend-m: {args.prepend_m}  |  device: {device}")
 
-    if input_type == "csv":
-        run_csv(args, device)
+    if input_type in ("csv", "xlsx"):
+        run_table(args, device, input_type)
     elif input_type == "fasta":
         run_fasta(args, device)
     elif input_type == "dna_fasta":
