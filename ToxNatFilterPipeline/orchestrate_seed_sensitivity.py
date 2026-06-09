@@ -70,6 +70,10 @@ MODELS_ROOT   = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0603")
 OUTPUTS_ROOT  = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0603")
 SCRIPT_DIR    = Path(__file__).resolve().parent
 N_JOBS_01     = 64
+# Leah 12k embeddings — passed EXPLICITLY to 04/04b so the step never depends on the
+# script's mutable default. Both use the mpnn subset (--prepend-m never; see
+# prepare_leah_embeddings.py for provenance).
+LEAH_MPNN_EMBEDDINGS = Path("/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_mpnn.csv")
 
 REQUIRED_MODULES = ["polars", "sklearn", "plotnine", "matplotlib_venn", "pandas", "numpy"]
 
@@ -384,6 +388,7 @@ def run_seed(seed: int) -> None:
         [
             "--bc-bundle",      bc_tox_pkl_effective,
             "--meta-bundle",    meta_tox_pkl_effective,
+            "--embeddings",     LEAH_MPNN_EMBEDDINGS,
             "--output-dir",     leah_out,
             "--meta-threshold", meta_threshold_effective,
         ],
@@ -399,6 +404,7 @@ def run_seed(seed: int) -> None:
         [
             "--bc-bundle",  bc_tox_pkl_effective,
             "--nat-bundle", natfilter_pkl,
+            "--embeddings", LEAH_MPNN_EMBEDDINGS,
             "--output-dir", leah_df_out,
         ],
         log_dir / "04b_predict_leah_double_filter.log",
