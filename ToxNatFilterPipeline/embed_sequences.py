@@ -221,9 +221,16 @@ def run_table(args, device, input_type):
     if missing:
         raise ValueError(f"Columns not found: {missing}")
     keep = [args.id_col, args.seq_col]
+    required = [args.id_col, args.seq_col]
     if args.label_col and args.label_col in df.columns:
         keep.append(args.label_col)
-    df = df.select(keep).drop_nulls()
+        required.append(args.label_col)
+    for c in (args.keep_cols or []):
+        if c in df.columns and c not in keep:
+            keep.append(c)          # carried through but NOT used to drop rows
+        elif c not in df.columns:
+            print(f"  WARNING: --keep-cols '{c}' not found in input, skipping")
+    df = df.select(keep).drop_nulls(subset=required)
     print(f"  {len(df):,} sequences")
 
     seqs = df[args.seq_col].to_list()
@@ -336,6 +343,8 @@ def main():
     parser.add_argument("--id",          default="ID",   dest="id_col",  help="ID column (CSV only)")
     parser.add_argument("--seq",         default="Protein_Sequence", dest="seq_col", help="Sequence column (CSV only)")
     parser.add_argument("--label",       default="",     dest="label_col", help="Label column to carry through (CSV only)")
+    parser.add_argument("--keep-cols",   nargs="+", default=None, dest="keep_cols",
+                        help="Extra columns to carry through into the output (CSV/XLSX only), e.g. mpnn_used")
     parser.add_argument("--model",       default=MODEL_NAME)
     parser.add_argument("--device",      default=DEVICE,
                         help="Physical CUDA device (e.g. cuda:1) or cpu")
