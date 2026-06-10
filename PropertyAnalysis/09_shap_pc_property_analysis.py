@@ -56,20 +56,22 @@ from PropertyAnalysis._metrics_lib import METRIC_COLS, compute_metrics
 # Configuration
 # ---------------------------------------------------------------------------
 
-DEFAULT_SEED      = 5132027
-SEED_OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline" / "outputs_0513"
-MODELS_ROOT       = _REPO / "models" / "0513_run"
+DEFAULT_SEED      = 5132027   # representative seed for paper figures
+SEED_OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline" / "outputs_mfix0603"
+MODELS_ROOT       = _REPO / "models" / "mfix0603"
 OUTPUT_DIR        = Path(__file__).resolve().parent / "outputs_shap_pc_property"
 
+# bundle values are GLOB patterns — the PCA winner varies per seed (e.g. BC pca200 on
+# seed 5132026, META pca200 on seed 5132029), so the actual filename is resolved at load.
 FILTER_CONFIG = {
     "BC":   {
-        "bundle":  "AP-based_BC/toxfilter_bc_pca300_oof.pkl",
+        "bundle":  "AP-based_BC/toxfilter_bc_pca*_oof.pkl",
         "src_class_subset": ["bindcraft"],
         "decision": "binary",                # binary toxicity
         "decision_label": "P(toxic)",
     },
     "META": {
-        "bundle":  "AP-based_META/toxfilter_meta_pca300_oof.pkl",
+        "bundle":  "AP-based_META/toxfilter_meta_pca*_oof.pkl",
         "src_class_subset": ["metagenomic"],
         "decision": "binary",
         "decision_label": "P(toxic)",
@@ -96,8 +98,15 @@ RNG_SEED          = 0
 # ---------------------------------------------------------------------------
 
 def load_bundle(filter_name: str, seed: int):
+    import glob as _glob
     cfg = FILTER_CONFIG[filter_name]
-    path = MODELS_ROOT / f"seed_{seed}" / cfg["bundle"]
+    pattern = str(MODELS_ROOT / f"seed_{seed}" / cfg["bundle"])
+    matches = sorted(_glob.glob(pattern))
+    if len(matches) != 1:
+        raise FileNotFoundError(
+            f"Expected exactly 1 bundle for {filter_name} seed {seed} at {pattern}, "
+            f"got {len(matches)}: {matches}")
+    path = matches[0]
     bundle = pickle.load(open(path, "rb"))
 
     # Extract PCA + classifier into a uniform interface
