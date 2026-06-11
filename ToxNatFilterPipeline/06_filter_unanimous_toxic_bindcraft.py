@@ -42,14 +42,14 @@ import pandas as pd
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
-MODELS_ROOT_DEFAULT = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0603")
+MODELS_ROOT_DEFAULT = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611")
 
 N_EMBED_DIMS = 960
 NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]
 BC_IDX = 0  # NatFilter index for "looks like bindcraft"
-BC_PRECISION_TARGET_DEFAULT = 0.70
+BC_PRECISION_TARGET_DEFAULT = 0.75
 
-SPLITS_DIR_DEFAULT = Path("/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_mfix0603_seed5132026")
+SPLITS_DIR_DEFAULT = Path("/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_mfix0611_seed5132026")
 TRAIN_BC_DEFAULT = SPLITS_DIR_DEFAULT / "Train_bindcraft.csv"
 TEST_BC_DEFAULT = SPLITS_DIR_DEFAULT / "Test_bindcraft.csv"
 DESEQ_DEFAULT = REPO_ROOT / "data" / "T2_M1_vs_M2_DESeq2_shrunken_7k.csv"

@@ -43,15 +43,15 @@ from PropertyAnalysis._metrics_lib import METRIC_COLS, compute_metrics
 # Configuration
 # ---------------------------------------------------------------------------
 
-DEFAULT_SEED      = 5132028   # representative (median) seed for the mfix0603 run
-SEED_OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline" / "outputs_mfix0603"
-MODELS_ROOT       = _REPO / "models" / "mfix0603"
+DEFAULT_SEED      = 5132028   # representative (median) seed for the mfix0611 run
+SEED_OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline" / "outputs_mfix0611"
+MODELS_ROOT       = _REPO / "models" / "mfix0611"
 DEFAULT_OUT_DIR   = Path(__file__).resolve().parent / "outputs_shap_pc_property" / "seed_5132028" / "NAT_dscore"
 
 SRC_SUBSET        = ["bindcraft", "metagenomic"]   # uniref excluded
 TOP_N_PCS         = 10
 BACKGROUND_K      = 50
-SHAP_NSAMPLES     = 700
+SHAP_NSAMPLES     = 100
 RNG_SEED          = 0
 
 

@@ -50,7 +50,8 @@ import matplotlib.pyplot as plt
 from scipy import stats
 
 REPO_ROOT    = Path(__file__).resolve().parent.parent
-OUTPUTS_ROOT = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0603")
+MODELS_ROOT  = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611")
+OUTPUTS_ROOT = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0611")
 sys.path.insert(0, str(REPO_ROOT))
 try:
     from colors import TOXIC, NONTOXIC

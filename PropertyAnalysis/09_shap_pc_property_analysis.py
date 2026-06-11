@@ -4,6 +4,8 @@ PropertyAnalysis/09_shap_pc_property_analysis.py
 Single-seed prototype: SHAP + PC×property correlation analysis for the three
 filters (BC ToxFilter, META ToxFilter, NatFilter) on seed 5132027.
 
+USE 700 nsamples FOR BC!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
 For each filter:
   1. Load the trained pkl bundle. Separate PCA + classifier.
   2. Load test sequences (filtered per-filter; see below). Use the precomputed
@@ -56,10 +58,10 @@ from PropertyAnalysis._metrics_lib import METRIC_COLS, compute_metrics
 # Configuration
 # ---------------------------------------------------------------------------
 
-DEFAULT_SEED      = 5132028   # representative (median) seed for the mfix0603 run
-SEED_OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline" / "outputs_mfix0603"
-MODELS_ROOT       = _REPO / "models" / "mfix0603"
-OUTPUT_DIR        = Path(__file__).resolve().parent / "outputs_shap_pc_property"
+DEFAULT_SEED      = 5132028   # representative (median) seed for the mfix0611 run
+SEED_OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline" / "outputs_mfix0611"
+MODELS_ROOT       = _REPO / "models" / "mfix0611"
+OUTPUT_DIR        = Path(__file__).resolve().parent / "outputs_shap_pc_property_0611"
 
 # bundle values are GLOB patterns — the PCA winner varies per seed (e.g. BC pca200 on
 # seed 5132026, META pca200 on seed 5132029), so the actual filename is resolved at load.
@@ -86,7 +88,7 @@ FILTER_CONFIG = {
 
 TOP_N_PCS         = 10
 BACKGROUND_K      = 50      # kmeans clusters for KernelSHAP background
-SHAP_NSAMPLES     = 700     # KernelSHAP perturbation samples per explanation.
+SHAP_NSAMPLES     = 100     # KernelSHAP perturbation samples per explanation.
                             # Rule of thumb: >= 2*n_features for stability.
                             # ToxFilter has 300 PCs; nsamples=50 produced unstable
                             # huge-magnitude SHAP values, 700 stabilizes.

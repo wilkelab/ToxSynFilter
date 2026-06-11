@@ -45,9 +45,9 @@ from sklearn.metrics import (
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_no_mpnn.csv"
+EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_mpnn.csv"
 RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
-OUTPUT_DIR = "/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_0513/seed_5132027/outputs_04_LEAH_no_mpnn"
+OUTPUT_DIR = "/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_0513/seed_5132027/outputs_04_LEAH_mpnn"
 
 BC_BUNDLE_PATH = (
     "/home/dhc837/ToxicityFilter/models/0513_run/seed_5132027/AP-based_BC/toxfilter_bc_pca300_oof.pkl"
@@ -71,7 +71,7 @@ N_EMBED_DIMS = 960
 LABEL_MAP = {True: 0, False: 1, "true": 0, "false": 1, "True": 0, "False": 1}
 
 OPERATING_PRECISION_TARGET = {
-    "BC": 0.70,
+    "BC": 0.75,
 }
 
 MODEL_COLORS = {"BC": TOX_CM_CMAP, "META": META_CM_CMAP}

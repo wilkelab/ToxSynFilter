@@ -48,7 +48,7 @@ ID_COL = "global_id"
 LABEL_COL = "leah_12k_detected"
 TWIST_COL = "leah_12k_twist_dna_detected"
 N_EMBED_DIMS = 960
-BC_PRECISION_TARGET = 0.70
+BC_PRECISION_TARGET = 0.75
 
 LABEL_MAP = {True: 0, False: 1, "true": 0, "false": 1, "True": 0, "False": 1}
 

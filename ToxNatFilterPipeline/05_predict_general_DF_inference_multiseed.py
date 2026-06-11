@@ -10,8 +10,11 @@ Applies BC ToxFilter + NatFilter for each seed and emits:
 
 Usage:
     python 05_predict_general_DF_inference_multiseed.py --embeddings path/to/embeddings.csv --output-dir path/to/out/
-    python 05_predict_general_DF_inference_multiseed.py --embeddings ... --output-dir ... --seeds 05132026 5132027
+    python 05_predict_general_DF_inference_multiseed.py --embeddings ... --output-dir ... --seeds 5132026 5132027
     python 05_predict_general_DF_inference_multiseed.py --embeddings ... --output-dir ... --bc-precision-target 0.5
+    # Drive the whole run from a JSON (e.g. a prior run_args.json); CLI flags still override:
+    python 05_predict_general_DF_inference_multiseed.py --config my_run_args.json
+    python 05_predict_general_DF_inference_multiseed.py --config my_run_args.json --bc-precision-target 0.5
 """
 
 import argparse
@@ -31,13 +34,13 @@ import pandas as pd
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
-MODELS_ROOT_DEFAULT = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0603")
+MODELS_ROOT_DEFAULT = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611")
 
 N_EMBED_DIMS = 960
 NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]
 META_IDX = 1
 UNIREF_IDX = 2
-BC_PRECISION_TARGET_DEFAULT = 0.70
+BC_PRECISION_TARGET_DEFAULT = 0.75
 
 # Seed registry: maps seed label -> (bc_dir_relative, nat_dir_relative)
 # Paths are relative to --models-root.
@@ -175,14 +178,47 @@ def resolve_seed_paths(seed, models_root):
 
 def parse_args():
     p = argparse.ArgumentParser(description="Label-free multi-seed double-filter inference")
-    p.add_argument("--embeddings", required=True, help="CSV with column_0..column_959 and an ID column")
-    p.add_argument("--output-dir", required=True)
+    p.add_argument("--config", type=Path, default=None,
+                   help="JSON file of arguments (e.g. a prior run_args.json). Keys must match "
+                        "dest names: embeddings, output_dir, id_col, bc_precision_target, seeds, "
+                        "models_root. Explicit CLI flags override JSON values.")
+    # Not argparse-required: --config may supply them. Validated after the merge below.
+    p.add_argument("--embeddings", help="CSV with column_0..column_959 and an ID column")
+    p.add_argument("--output-dir")
     p.add_argument("--id-col", default="ID")
     p.add_argument("--bc-precision-target", type=float, default=BC_PRECISION_TARGET_DEFAULT)
     p.add_argument("--seeds", nargs="+", default=ALL_SEEDS,
                    help="Seeds to run (default: all). Options: " + " ".join(ALL_SEEDS))
     p.add_argument("--models-root", type=Path, default=MODELS_ROOT_DEFAULT)
-    return p.parse_args()
+
+    args = p.parse_args()
+
+    # Layer a --config JSON underneath the CLI: load it as argparse defaults, then
+    # re-parse so any flag explicitly typed on the command line overrides the JSON.
+    if args.config is not None:
+        if not args.config.is_file():
+            p.error(f"--config file not found: {args.config}")
+        with open(args.config) as f:
+            cfg = json.load(f)
+        cfg.pop("config", None)  # ignore a self-reference if a written run_args.json is reused
+        valid_dests = {a.dest for a in p._actions}
+        unknown = [k for k in cfg if k not in valid_dests]
+        if unknown:
+            p.error(f"--config has unknown keys: {unknown}. Valid keys: "
+                    + ", ".join(sorted(valid_dests - {'help', 'config'})))
+        p.set_defaults(**cfg)
+        args = p.parse_args()
+
+    # embeddings/output_dir are required, but may come from --config rather than the CLI.
+    missing = [name for name in ("embeddings", "output_dir") if getattr(args, name) is None]
+    if missing:
+        p.error("missing required argument(s): "
+                + ", ".join("--" + m.replace("_", "-") for m in missing)
+                + " (provide on the CLI or via --config)")
+
+    # JSON supplies models_root as a plain string; restore Path semantics for the joins below.
+    args.models_root = Path(args.models_root)
+    return args
 
 
 def make_upset(membership_dict, title, outpath):

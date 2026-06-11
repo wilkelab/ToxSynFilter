@@ -12,48 +12,23 @@ Pipeline per head (bc / meta):
   6. Sweep precision targets [10..90]% on OOF scores; write per-target outputs.
   7. Save model bundle with all thresholds.
 
-Model selection can still refit on AP, or can refit on recall at a required
-precision target:
-  --refit-metric ap
+Model selection refits on AP by default, or on recall at a required precision
+target via --refit-metric:
+  --refit-metric ap        (default)
   --refit-metric recall_at_p60
   --refit-metric recall_at_p65
-  --refit-metric recall_at_p70
-  --refit-metric recall_at_p75
+    ...
   --refit-metric recall_at_p80
-
-Or use constrained/hybrid selection:
-  --selection-mode hybrid --hybrid-recall-metric recall_at_p70 --hybrid-ap-drop 0.01
-
-Hybrid selection chooses the highest recall-at-precision model among candidates
-whose mean CV AP is within --hybrid-ap-drop of the best mean CV AP in the
-combined stage grid.
-
-Output layout:
-  <output-dir>/OOF_CV/
-    cv_results_<head>_stage1.csv
-    cv_results_<head>_stage2.csv
-    cv_results_<head>.csv           (stage1+2 concatenated, with 'stage' column)
-    pr_curves_<head>.png/.csv       (OOF + Test overlaid; reachable t_p annotated)
-    thresholds_summary_<head>.csv
-    sentinel_scores_bindcraft.csv   (bc head only)
-    Precision_10pct/
-      cm_oof_<head>.png
-      cm_test_<head>.png
-      metrics_<head>.csv
-      sentinel_predictions_bindcraft.csv
-    Precision_20pct/ ...
 
 Usage:
     python 01_train_toxfilter.py
-    python 01_train_toxfilter.py --refit-metric recall_at_p70
-    python 01_train_toxfilter.py --selection-mode hybrid --hybrid-recall-metric recall_at_p70
     python 01_train_toxfilter.py --head both --refit-metric recall_at_p70
     python 01_train_toxfilter.py --families MLP SVM --pca-components 125 200 300 500
-    python 01_train_toxfilter.py --families MLP SVM --selection-mode hybrid --hybrid-recall-metric recall_at_p70
+    python 01_train_toxfilter.py --families MLP SVM --scaling after_pca
 """
 
 # ─── PARALLELISM NOTE ────────────────────────────────────────────────────────
-# n_jobs=4 inside GridSearchCV and cross_val_predict (CPU sklearn only).
+# n_jobs=48 inside GridSearchCV and cross_val_predict (CPU sklearn only).
 # No CUDA / GPU calls in this script. ESMC embeddings are read from CSV.
 # If a hang or nvidia-smi issue ever appears, this is the spot to revisit.
 # Multi-metric scoring is done inside the same GridSearchCV pass. GridSearchCV
@@ -65,18 +40,15 @@ Usage:
 SPLITS_DIR   = "/stor/home/dhc837/ToxFilter_data/splits_mfix_real"
 OUTPUT_DIR   = "outputs_0513/0513_run/just_AP_BC/outputs_revamped_OOF_multimetric_focused"
 MODELS_DIR   = "/stor/home/dhc837/ToxicityFilter/models/0513_run/just_AP"
-SEED         = 4152026
+SEED         = 5132026
 N_CV_FOLDS   = 5
 N_EMBED_DIMS = 960
-N_JOBS       = 4          # ← see PARALLELISM NOTE above
+N_JOBS       = 48          # ← see PARALLELISM NOTE above
 SVM_PROBABILITY = False   # False uses decision_function scores and avoids SVC probability calibration.
 PCA_COMPONENTS   = [40, 60, 80, 100, 200, 300, 500]
 PREC_TARGETS_DEFAULT = [ 0.10, 0.20, 0.30,  0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
 RECALL_PRECISION_TARGETS_DEFAULT = [0.60, 0.65, 0.70, 0.75, 0.80]
 REFIT_METRIC = "ap"
-SELECTION_MODE = "metric"
-HYBRID_RECALL_METRIC = "recall_at_p70"
-HYBRID_AP_DROP = 0.01
 MIN_SUPPORT  = 20
 # =======================================================
 
@@ -112,6 +84,7 @@ from sklearn.metrics import (
 from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold, cross_val_predict
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 from xgboost import XGBClassifier
 
@@ -133,17 +106,14 @@ _parser.add_argument("--recall-precision-targets", nargs="+", type=float,
                      default=RECALL_PRECISION_TARGETS_DEFAULT,
                      help="Precision floors used for recall-at-precision CV scoring.")
 _parser.add_argument("--refit-metric", default=REFIT_METRIC,
-                     help="Metric used by GridSearchCV to choose/refit the best estimator.")
-_parser.add_argument("--selection-mode", default=SELECTION_MODE, choices=["metric", "hybrid"],
-                     help="metric = refit directly on --refit-metric; hybrid = AP-constrained recall selection.")
-_parser.add_argument("--hybrid-recall-metric", default=HYBRID_RECALL_METRIC,
-                     help="Recall-at-precision metric optimized inside the AP guardrail.")
-_parser.add_argument("--hybrid-ap-drop", type=float, default=HYBRID_AP_DROP,
-                     help="Allowed absolute CV AP drop from best AP for hybrid candidates.")
+                     help="Metric used to select the best estimator (default: ap).")
 _parser.add_argument("--min-support",  type=int,   default=MIN_SUPPORT)
 _parser.add_argument("--n-jobs",       type=int,   default=N_JOBS)
 _parser.add_argument("--svm-probability", action="store_true",
                      help="Use calibrated SVC predict_proba. Slower; decision_function scores are the default.")
+_parser.add_argument("--scaling", default="none", choices=["none", "after_pca"],
+                     help="Feature scaling for scale-sensitive families (LR/SVM/MLP). "
+                          "none = PCA->clf (default); after_pca = PCA->StandardScaler->clf.")
 _args, _ = _parser.parse_known_args()
 
 SPLITS_DIR   = _args.splits_dir
@@ -155,12 +125,10 @@ MODEL_FAMILIES = _args.families
 PREC_TARGETS = sorted(_args.precision_targets)
 RECALL_PRECISION_TARGETS = sorted(_args.recall_precision_targets)
 REFIT_METRIC = _args.refit_metric
-SELECTION_MODE = _args.selection_mode
-HYBRID_RECALL_METRIC = _args.hybrid_recall_metric
-HYBRID_AP_DROP = _args.hybrid_ap_drop
 MIN_SUPPORT  = _args.min_support
 N_JOBS       = _args.n_jobs
 SVM_PROBABILITY = _args.svm_probability
+SCALING_MODE = _args.scaling
 
 _head = _args.head
 if _args.include_metagenomic:
@@ -199,15 +167,13 @@ def write_run_manifest():
             "n_embed_dims": N_EMBED_DIMS,
             "n_jobs": N_JOBS,
             "svm_probability": SVM_PROBABILITY,
+            "scaling_mode": SCALING_MODE,
             "pca_components": PCA_COMPONENTS,
             "families": MODEL_FAMILIES,
             "precision_targets": PREC_TARGETS,
             "recall_precision_targets": RECALL_PRECISION_TARGETS,
             "recall_metric_names": RECALL_METRIC_NAMES,
             "refit_metric": REFIT_METRIC,
-            "selection_mode": SELECTION_MODE,
-            "hybrid_recall_metric": HYBRID_RECALL_METRIC,
-            "hybrid_ap_drop": HYBRID_AP_DROP,
             "min_support": MIN_SUPPORT,
         },
     }
@@ -226,9 +192,10 @@ MODEL_FAMILY_ALIASES = {
     "svm": "SVM",
     "rf": "Random Forest",
     "random_forest": "Random Forest",
-    "et": "Extra Trees",
-    "extra_trees": "Extra Trees",
+    "xgb": "XGBoost",
+    "xgboost": "XGBoost",
     "mlp": "MLP",
+    "dummy": "Dummy",
 }
 
 np.random.seed(SEED)
@@ -362,26 +329,12 @@ def count_param_combos(param_grid):
 
 
 def validate_selection_config(scoring):
-    if SELECTION_MODE == "metric":
-        if REFIT_METRIC not in scoring:
-            valid = ", ".join(scoring.keys())
-            raise ValueError(f"--refit-metric must be one of: {valid}")
-    elif SELECTION_MODE == "hybrid":
-        if HYBRID_RECALL_METRIC not in scoring:
-            valid = ", ".join(scoring.keys())
-            raise ValueError(f"--hybrid-recall-metric must be one of: {valid}")
-        if HYBRID_AP_DROP < 0:
-            raise ValueError("--hybrid-ap-drop must be non-negative.")
-    else:
-        raise ValueError(f"Unknown selection mode: {SELECTION_MODE}")
+    if REFIT_METRIC not in scoring:
+        valid = ", ".join(scoring.keys())
+        raise ValueError(f"--refit-metric must be one of: {valid}")
 
 
 def selection_description():
-    if SELECTION_MODE == "hybrid":
-        return (
-            f"hybrid:{HYBRID_RECALL_METRIC}_within_"
-            f"{HYBRID_AP_DROP:g}_AP_of_best"
-        )
     return REFIT_METRIC
 
 
@@ -392,19 +345,6 @@ def rank_stage_grid(full_cv_df):
     ranked["Best AP In Stage"] = ranked["mean_test_ap"].max()
     ranked["AP Drop From Stage Best"] = ranked["Best AP In Stage"] - ranked["mean_test_ap"]
 
-    if SELECTION_MODE == "hybrid":
-        ranked["Hybrid Eligible"] = ranked["AP Drop From Stage Best"] <= HYBRID_AP_DROP
-        candidates = ranked[ranked["Hybrid Eligible"]].copy()
-        if candidates.empty:
-            candidates = ranked.copy()
-            candidates["Hybrid Eligible"] = False
-        candidates = candidates.sort_values(
-            [f"mean_test_{HYBRID_RECALL_METRIC}", "AP Drop From Stage Best", "mean_test_ap"],
-            ascending=[False, True, False],
-        )
-        return candidates
-
-    ranked["Hybrid Eligible"] = np.nan
     return ranked.sort_values(
         [f"mean_test_{REFIT_METRIC}", "mean_test_ap"],
         ascending=[False, False],
@@ -453,40 +393,66 @@ def filter_model_families(pipelines_dict):
 
 
 # ── Model families ────────────────────────────────────────────────────────────
+def make_scaled_pipeline(clf):
+    """PCA -> (optional StandardScaler) -> clf for scale-sensitive families.
+
+    Inserts StandardScaler on the PCA scores only when SCALING_MODE == 'after_pca'.
+    PCA centers but does not scale to unit variance, so high-variance PCs otherwise
+    dominate distance/gradient behavior for LR/SVM/MLP. Param grids reference only
+    pca__* / clf__* so they are unaffected by the scaler step.
+    """
+    steps = [("pca", PCA(random_state=SEED))]
+    if SCALING_MODE == "after_pca":
+        steps.append(("scaler", StandardScaler()))
+    steps.append(("clf", clf))
+    return Pipeline(steps)
+
+
+def _coarse_pca_components():
+    """Small PCA subset for Stage-1 family triage (Stage 2 uses full PCA_COMPONENTS)."""
+    preferred = [c for c in (60, 100, 300) if c in PCA_COMPONENTS]
+    return preferred if preferred else PCA_COMPONENTS[: min(3, len(PCA_COMPONENTS))]
+
+
 def make_pipelines_coarse(spw=1.0):
-    """Stage-1: coarse grids across all 5 families.
+    """Stage-1: small coarse grids for model-family triage (not deep tuning).
 
     spw: scale_pos_weight for XGBoost = n_nontoxic/n_toxic (mirrors class_weight='balanced').
     """
+    PCA_COARSE = _coarse_pca_components()
     all_coarse = {
         "Logistic Regression": (
-            Pipeline([
-                ("pca", PCA(random_state=SEED)),
-                ("clf", LogisticRegression(max_iter=2000, random_state=SEED, class_weight="balanced")),
-            ]),
-            {"pca__n_components": PCA_COMPONENTS,
-             "clf__C": [0.01, 0.1, 1, 10, 100],
-             "clf__solver": ["lbfgs", "liblinear"]},
+            make_scaled_pipeline(
+                LogisticRegression(max_iter=2000, random_state=SEED, class_weight="balanced")
+            ),
+            {"pca__n_components": PCA_COARSE,
+             "clf__C": [0.1, 1, 10]},
         ),
         "SVM": (
-            Pipeline([
-                ("pca", PCA(random_state=SEED)),
-                ("clf", SVC(kernel="rbf", random_state=SEED, probability=SVM_PROBABILITY,
-                            class_weight="balanced", cache_size=2000)),
-            ]),
-            {"pca__n_components": PCA_COMPONENTS,
-             "clf__C": [0.1, 1, 10, 100],
-             "clf__gamma": ["scale", 0.01, 0.1]},
+            make_scaled_pipeline(
+                SVC(random_state=SEED, probability=SVM_PROBABILITY,
+                    class_weight="balanced", cache_size=2000)
+            ),
+            [
+                {"pca__n_components": PCA_COARSE,
+                 "clf__kernel": ["linear"],
+                 "clf__C": [0.1, 1, 10]},
+                {"pca__n_components": PCA_COARSE,
+                 "clf__kernel": ["rbf"],
+                 "clf__C": [1, 10, 100],
+                 "clf__gamma": ["scale", 0.01]},
+            ],
         ),
         "Random Forest": (
             Pipeline([
                 ("pca", PCA(random_state=SEED)),
                 ("clf", RandomForestClassifier(random_state=SEED, n_jobs=1, class_weight="balanced")),
             ]),
-            {"pca__n_components": PCA_COMPONENTS,
-             "clf__n_estimators": [50, 100, 200],
-             "clf__max_depth": [None, 10, 20],
-             "clf__min_samples_split": [2, 5]},
+            {"pca__n_components": PCA_COARSE,
+             "clf__n_estimators": [100, 300],
+             "clf__max_depth": [None, 10],
+             "clf__min_samples_leaf": [1, 2],
+             "clf__max_features": ["sqrt"]},
         ),
         "XGBoost": (
             Pipeline([
@@ -495,31 +461,30 @@ def make_pipelines_coarse(spw=1.0):
                     tree_method="hist", n_jobs=1, random_state=SEED,
                     eval_metric="logloss", verbosity=0,
                     scale_pos_weight=spw,
+                    subsample=0.8, colsample_bytree=0.8, reg_lambda=1.0,
                 )),
             ]),
-            {"pca__n_components": PCA_COMPONENTS,
-             "clf__n_estimators": [50, 100, 200],
-             "clf__max_depth": [3, 5, 7],
-             "clf__learning_rate": [0.05, 0.1, 0.3],
-             "clf__subsample": [0.8, 1.0]},
+            {"pca__n_components": PCA_COARSE,
+             "clf__n_estimators": [100, 300],
+             "clf__max_depth": [3, 5],
+             "clf__learning_rate": [0.03, 0.1],
+             "clf__min_child_weight": [1, 5]},
         ),
         "Dummy": (
             Pipeline([
                 ("pca", PCA(random_state=SEED)),
                 ("clf", DummyClassifier(strategy="stratified", random_state=SEED)),
             ]),
-            {"pca__n_components": [PCA_COMPONENTS[0]]},   # single param — just needs one entry
+            {"pca__n_components": [PCA_COARSE[0]]},   # single param — just needs one entry
         ),
         "MLP": (
-            Pipeline([
-                ("pca", PCA(random_state=SEED)),
-                ("clf", MLPClassifier(max_iter=500, random_state=SEED,
-                                      early_stopping=False)),
-            ]),
-            {"pca__n_components": PCA_COMPONENTS,
-             "clf__hidden_layer_sizes": [(64,), (128,), (64, 32), (128, 64)],
+            make_scaled_pipeline(
+                MLPClassifier(max_iter=500, random_state=SEED, early_stopping=False)
+            ),
+            {"pca__n_components": PCA_COARSE,
+             "clf__hidden_layer_sizes": [(64,), (128,), (64, 32)],
              "clf__alpha": [1e-4, 1e-3, 1e-2],
-             "clf__learning_rate_init": [1e-3, 5e-3]},
+             "clf__learning_rate_init": [5e-4, 1e-3]},
         ),
     }
     return filter_model_families(all_coarse)
@@ -529,7 +494,7 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft", spw=1.0):
     """Stage-2: expanded grids for the top-2 families only.
 
     head_name controls two QC-driven constraints:
-      - bindcraft (~4.7k samples): cap RF/ET n_estimators at 400, drop large MLP nets.
+      - bindcraft (~4.7k samples): cap RF n_estimators at 400, drop large MLP nets.
       - metagenomic (~20k samples): allow up to 800 trees and larger MLP nets.
     """
     # QC: BC has ~4.7k samples; diminishing returns ~n_samples/10 ≈ 470 trees
@@ -541,24 +506,28 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft", spw=1.0):
 
     all_refined = {
         "Logistic Regression": (
-            Pipeline([
-                ("pca", PCA(random_state=SEED)),
-                ("clf", LogisticRegression(max_iter=2000, random_state=SEED, class_weight="balanced")),
-            ]),
+            make_scaled_pipeline(
+                LogisticRegression(max_iter=2000, random_state=SEED, class_weight="balanced")
+            ),
             {"pca__n_components": PCA_COMPONENTS,
              "clf__C": [0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100],
              "clf__solver": ["lbfgs", "liblinear"]},
         ),
         "SVM": (
-            Pipeline([
-                ("pca", PCA(random_state=SEED)),
-                ("clf", SVC(kernel="rbf", random_state=SEED, probability=SVM_PROBABILITY,
-                            class_weight="balanced", cache_size=2000)),
-            ]),
+            make_scaled_pipeline(
+                SVC(random_state=SEED, probability=SVM_PROBABILITY,
+                    class_weight="balanced", cache_size=2000)
+            ),
             # PCA capped at 3 values in Stage 2 — full 6-value sweep is too slow on meta (~22k samples)
-            {"pca__n_components": [100, 200, 300],
-             "clf__C": [0.03, 0.1, 0.3, 1, 3, 10, 30, 100],
-             "clf__gamma": ["scale", "auto", 0.001, 0.003, 0.01, 0.03, 0.05]},
+            [
+                {"pca__n_components": [100, 200, 300],
+                 "clf__kernel": ["linear"],
+                 "clf__C": [0.03, 0.1, 0.3, 1, 3, 10, 30, 100]},
+                {"pca__n_components": [100, 200, 300],
+                 "clf__kernel": ["rbf"],
+                 "clf__C": [0.03, 0.1, 0.3, 1, 3, 10, 30, 100],
+                 "clf__gamma": ["scale", "auto", 0.001, 0.003, 0.01, 0.03, 0.05]},
+            ],
         ),
         "Random Forest": (
             Pipeline([
@@ -588,11 +557,9 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft", spw=1.0):
              "clf__subsample": [0.7, 0.8, 1.0]},
         ),
         "MLP": (
-            Pipeline([
-                ("pca", PCA(random_state=SEED)),
-                ("clf", MLPClassifier(max_iter=500, random_state=SEED,
-                                      early_stopping=False)),
-            ]),
+            make_scaled_pipeline(
+                MLPClassifier(max_iter=500, random_state=SEED, early_stopping=False)
+            ),
             # large nets (256,128) and (128,64,32) dropped for bc head — QC: ~940 samples/fold
             {"pca__n_components": PCA_COMPONENTS,
              "clf__hidden_layer_sizes": mlp_hidden,
@@ -644,7 +611,7 @@ def run_gridsearch(pipelines_dict, X_train, y_train, groups_train, tag):
     selected_rows = select_unique_model_rows(full_stage_df)
     selected_models = {}
     cv_results = []
-    selection_metric = HYBRID_RECALL_METRIC if SELECTION_MODE == "hybrid" else REFIT_METRIC
+    selection_metric = REFIT_METRIC
 
     for _, selected in selected_rows.iterrows():
         selected_models[selected["Model"]] = build_pipeline_from_row(pipelines_dict, selected)
@@ -652,13 +619,10 @@ def run_gridsearch(pipelines_dict, X_train, y_train, groups_train, tag):
         row = {
             "Model":               selected["Model"],
             "Best Params":         str(selected["params"]),
-            "Selection Mode":       SELECTION_MODE,
             "Selection Metric":     selection_metric,
             "Selection Score":      selection_score,
             "Best AP In Stage":     selected["Best AP In Stage"],
             "AP Drop From Stage Best": selected["AP Drop From Stage Best"],
-            "Hybrid Eligible":      selected["Hybrid Eligible"],
-            "Hybrid AP Drop Limit": HYBRID_AP_DROP if SELECTION_MODE == "hybrid" else np.nan,
         }
         for metric_name in scoring.keys():
             label = metric_label(metric_name)
@@ -678,10 +642,11 @@ def run_gridsearch(pipelines_dict, X_train, y_train, groups_train, tag):
 
 
 # ── Metrics ───────────────────────────────────────────────────────────────────
-def compute_metrics(y_true, proba, threshold, tag):
-    y_pred = (proba >= threshold).astype(int)
-    ap   = average_precision_score(y_true, proba, pos_label=1)
-    auc  = roc_auc_score(y_true, proba)
+def compute_metrics(y_true, scores, threshold, tag):
+    # scores may be predict_proba probabilities or SVM decision_function margins.
+    y_pred = (scores >= threshold).astype(int)
+    ap   = average_precision_score(y_true, scores, pos_label=1)
+    auc  = roc_auc_score(y_true, scores)
     mcc  = matthews_corrcoef(y_true, y_pred)
     prec = precision_score(y_true, y_pred, zero_division=0)
     rec  = recall_score(y_true, y_pred, zero_division=0)
@@ -751,7 +716,14 @@ def train_head(head_name, splits_dir):
 
     splits_dir = Path(splits_dir)
     _, X_train, y_train, groups_train = load_split(splits_dir / f"Train_{head_name}.csv")
-    _, X_test,  y_test,  _            = load_split(splits_dir / f"Test_{head_name}.csv")
+    _, X_test,  y_test,  groups_test  = load_split(splits_dir / f"Test_{head_name}.csv")
+
+    overlap = set(groups_train) & set(groups_test)
+    if overlap:
+        raise ValueError(
+            f"[{head_name}] cluster_rep leakage: {len(overlap)} group(s) appear in both "
+            f"Train and Test splits (e.g. {sorted(overlap)[:5]}). Fix the split generation."
+        )
 
     n_tox  = int((y_train == 1).sum())
     n_non  = int((y_train == 0).sum())
@@ -916,14 +888,18 @@ def train_head(head_name, splits_dir):
     if best_name == "SVM":
         print(f"\n  [Platt] SVM winner detected — recalibrating with probability=True ...")
         orig_clf = best_pipeline.named_steps["clf"]
-        pipeline_platt = Pipeline([
-            ("pca", PCA(n_components=best_n_pca, random_state=SEED)),
-            ("clf", SVC(
-                kernel=orig_clf.kernel, C=orig_clf.C, gamma=orig_clf.gamma,
-                probability=True, class_weight=orig_clf.class_weight,
-                random_state=SEED, cache_size=orig_clf.cache_size,
-            )),
-        ])
+        # Preserve the scaler step (if SCALING_MODE == "after_pca") so the recalibrated
+        # SVM bundle matches how the winner was selected/trained. Dropping it here would
+        # silently feed unscaled PC scores to a clf trained on scaled ones.
+        platt_steps = [("pca", PCA(n_components=best_n_pca, random_state=SEED))]
+        if SCALING_MODE == "after_pca":
+            platt_steps.append(("scaler", StandardScaler()))
+        platt_steps.append(("clf", SVC(
+            kernel=orig_clf.kernel, C=orig_clf.C, gamma=orig_clf.gamma,
+            probability=True, class_weight=orig_clf.class_weight,
+            random_state=SEED, cache_size=orig_clf.cache_size,
+        )))
+        pipeline_platt = Pipeline(platt_steps)
         cv_platt = StratifiedGroupKFold(n_splits=N_CV_FOLDS, shuffle=True, random_state=SEED)
         print(f"  [Platt] cross_val_predict ({N_CV_FOLDS}-fold, n_jobs={N_JOBS}) ...")
         platt_oof_raw = cross_val_predict(
@@ -1165,6 +1141,7 @@ def train_head(head_name, splits_dir):
             "selected_stage":   final_row["stage_tag"],
             "trained_on":      head_name,
             "n_pca":           best_n_pca,
+            "scaling_mode":     SCALING_MODE,
             "score_method":     score_method,
             "svm_probability":  platt_applied or SVM_PROBABILITY,
             "platt_applied":   platt_applied,
@@ -1173,10 +1150,7 @@ def train_head(head_name, splits_dir):
             "precision_targets": PREC_TARGETS,
             "recall_precision_targets": RECALL_PRECISION_TARGETS,
             "refit_metric":    REFIT_METRIC,
-            "selection_mode":   SELECTION_MODE,
-            "selection_metric": HYBRID_RECALL_METRIC if SELECTION_MODE == "hybrid" else REFIT_METRIC,
-            "hybrid_recall_metric": HYBRID_RECALL_METRIC,
-            "hybrid_ap_drop":  HYBRID_AP_DROP,
+            "selection_metric": REFIT_METRIC,
             "option":          "OOF",
         }, f)
     print(f"\n  Saved bundle: {pkl_path}")

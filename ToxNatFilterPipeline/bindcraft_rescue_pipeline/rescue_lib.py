@@ -27,7 +27,7 @@ MODELS_ROOT_DEFAULT = REPO_ROOT / "models" / "0513_run"
 N_EMBED_DIMS = 960
 NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]
 BC_IDX, META_IDX, UNIREF_IDX = 0, 1, 2
-BC_PRECISION_TARGET_DEFAULT = 0.70
+BC_PRECISION_TARGET_DEFAULT = 0.75
 
 SEED_DIRS = {
     "05132026": ("seed_5132026/AP-based_BC", "seed_5132026"),

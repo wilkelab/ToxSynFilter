@@ -51,7 +51,7 @@ NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]
 BC_IDX = 0
 META_IDX = 1
 UNIREF_IDX = 2
-BC_PRECISION_TARGET_DEFAULT = 0.70
+BC_PRECISION_TARGET_DEFAULT = 0.75
 
 SEED_DIRS = {
     "05132026": ("seed_5132026/AP-based_BC", "seed_5132026/AP-based_META", "seed_5132026"),

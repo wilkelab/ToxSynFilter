@@ -2,20 +2,18 @@
 PropertyAnalysis/09c_regenerate_heatmaps.py
 
 Regenerate the PC-property heatmaps using a signed RdYlBu_r colorscale
-(rather than |rho| viridis) from the existing pc_property_correlations.csv
-files produced by 09_shap_pc_property_analysis.py and 09b_shap_nat_decisionfunction.py.
+from the existing pc_property_correlations.csv files.
 
-Reads (per filter):
+Reads, per filter:
   outputs_shap_pc_property/seed_<S>/<FILTER>/pc_property_correlations.csv
 
-Writes alongside the originals:
-  outputs_shap_pc_property/seed_<S>/<FILTER>/pc_property_heatmap_signed.png
-
-Original heatmaps (|rho| viridis) are not modified.
+Writes:
+  outputs_shap_pc_property/seed_<S>/<FILTER>/pc_property_heatmap_top10x10.png
 
 Usage:
     python PropertyAnalysis/09c_regenerate_heatmaps.py
     python PropertyAnalysis/09c_regenerate_heatmaps.py --filters BC NAT_dscore
+    python PropertyAnalysis/09c_regenerate_heatmaps.py --top-n-pcs 10 --top-n-props 10
 """
 
 import argparse
@@ -24,74 +22,164 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
+
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import seaborn as sns
 
 _REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO))
-from PropertyAnalysis._metrics_lib import METRIC_COLS
 
-DEFAULT_SEED    = 5132027
+from PropertyAnalysis._metrics_lib import METRIC_COLS  # noqa: F401
+
+
+DEFAULT_SEED = 5132028
 DEFAULT_FILTERS = ["BC", "META", "NAT_dscore"]
-DEFAULT_ROOT    = Path(__file__).resolve().parent / "outputs_shap_pc_property"
+DEFAULT_ROOT = Path(__file__).resolve().parent / "outputs_shap_pc_property"
 
 
-def regenerate(filter_dir: Path, top_n: int = 10):
+def regenerate(
+    filter_dir: Path,
+    top_n_pcs: int = 10,
+    top_n_props: int = 10,
+    annot_threshold: float = 0.5,
+):
     csv = filter_dir / "pc_property_correlations.csv"
+
     if not csv.exists():
         print(f"  Skip {filter_dir.name}: {csv} missing")
         return
 
     df = pd.read_csv(csv)
-    # Preserve top-N PC ordering — same logic as the original scripts:
-    # PCs are already in row-importance order in this CSV (importance from SHAP),
-    # but the CSV is long-form, so we recover order from first appearance.
-    pc_order = list(dict.fromkeys(df["pc"].tolist()))[:top_n]
+
+    required_cols = {"pc", "metric", "spearman_rho"}
+    missing_cols = required_cols - set(df.columns)
+    if missing_cols:
+        raise ValueError(f"{csv} is missing required columns: {missing_cols}")
+
+    # Top PCs by first appearance in the long-form CSV.
+    # This preserves the SHAP-importance ordering from the original script.
+    pc_order = list(dict.fromkeys(df["pc"].tolist()))[:top_n_pcs]
 
     pivot = df.pivot(index="pc", columns="metric", values="spearman_rho")
     pivot = pivot.reindex(index=pc_order)
 
-    # Order metric columns by max |rho| across the top PCs (most informative left)
-    metric_order = pivot.abs().max(axis=0).sort_values(ascending=False).index.tolist()
-    pivot = pivot[metric_order]
+    # Rank physicochemical properties by strongest absolute correlation
+    # across the selected top PCs, then keep only top_n_props.
+    metric_order = (
+        pivot.abs()
+        .max(axis=0)
+        .sort_values(ascending=False)
+        .head(top_n_props)
+        .index
+        .tolist()
+    )
+
+    pivot = pivot.loc[:, metric_order]
 
     n_rows, n_cols = pivot.shape
-    fig, ax = plt.subplots(figsize=(max(10, n_cols * 0.30), max(3, n_rows * 0.45)))
+
+    # Annotation labels:
+    # show absolute rho values only when |rho| > annot_threshold.
+    abs_vals = pivot.abs()
+    annot_labels = pd.DataFrame(
+        np.where(
+            abs_vals > annot_threshold,
+            abs_vals.round(2).astype(str),
+            "",
+        ),
+        index=pivot.index,
+        columns=pivot.columns,
+    )
+
+    fig, ax = plt.subplots(
+        figsize=(4.8, max(3, n_rows * 0.42))
+    )
+
     sns.heatmap(
-        pivot.values, ax=ax,
-        cmap="RdYlBu_r", vmin=-1, vmax=1, center=0,
-        xticklabels=pivot.columns, yticklabels=pivot.index,
-        cbar_kws={"label": "Spearman ρ", "shrink": 0.7},
+        pivot,
+        ax=ax,
+        cmap="RdYlBu_r",
+        vmin=-1,
+        vmax=1,
+        center=0,
+        xticklabels=True,
+        yticklabels=True,
+        annot=annot_labels,
+        fmt="",
+        annot_kws={"fontsize": 7},
+        cbar_kws={
+            "label": "Spearman ρ",
+            "shrink": 0.7,
+            "pad": 0.02,
+        },
         linewidths=0,
     )
-    ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha="right", fontsize=7)
-    ax.set_yticklabels(ax.get_yticklabels(), rotation=0, fontsize=8)
-    ax.set_title(
-        f"{filter_dir.name} — signed Spearman ρ, top {n_rows} PCs × {n_cols} properties",
-        fontsize=10, pad=10,
+
+    ax.set_xticklabels(
+        ax.get_xticklabels(),
+        rotation=90,
+        ha="center",
+        fontsize=7,
     )
+
+    ax.set_yticklabels(
+        ax.get_yticklabels(),
+        rotation=0,
+        fontsize=8,
+    )
+
+    ax.set_xlabel("")
+    ax.set_ylabel("")
+
+    ax.set_title(
+        f"{filter_dir.name} — top {n_rows} PCs × top {n_cols} properties",
+        fontsize=10,
+        pad=8,
+    )
+
     plt.tight_layout()
-    out_path = filter_dir / "pc_property_heatmap_signed.png"
+
+    out_path = filter_dir / f"pc_property_heatmap_top{n_rows}x{n_cols}.png"
     plt.savefig(out_path, dpi=200, bbox_inches="tight")
     plt.close()
+
     print(f"  Saved: {out_path}")
 
 
 def main():
     ap = argparse.ArgumentParser()
+
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
     ap.add_argument("--filters", nargs="+", default=DEFAULT_FILTERS)
     ap.add_argument("--root", type=Path, default=DEFAULT_ROOT)
-    ap.add_argument("--top-n", type=int, default=10)
+
+    ap.add_argument("--top-n-pcs", type=int, default=10)
+    ap.add_argument("--top-n-props", type=int, default=10)
+
+    ap.add_argument(
+        "--annot-threshold",
+        type=float,
+        default=0.5,
+        help="Only annotate cells with abs(Spearman rho) greater than this value.",
+    )
+
     args = ap.parse_args()
 
     seed_root = args.root / f"seed_{args.seed}"
     print(f"Seed root: {seed_root}")
+
     for filt in args.filters:
         d = seed_root / filt
         print(f"\n{filt}:")
-        regenerate(d, top_n=args.top_n)
+        regenerate(
+            d,
+            top_n_pcs=args.top_n_pcs,
+            top_n_props=args.top_n_props,
+            annot_threshold=args.annot_threshold,
+        )
+
     print("\nDone.")
 
 

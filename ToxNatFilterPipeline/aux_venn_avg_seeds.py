@@ -23,7 +23,7 @@ import pandas as pd
 from matplotlib_venn import venn2, venn2_circles
 
 REPO_ROOT    = Path(__file__).resolve().parent.parent
-OUTPUTS_ROOT = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0603")
+OUTPUTS_ROOT = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0611")
 OUT_DIR      = OUTPUTS_ROOT / "seed_sensitivity_report"
 
 sys.path.insert(0, str(REPO_ROOT))

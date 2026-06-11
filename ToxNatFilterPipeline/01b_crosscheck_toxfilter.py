@@ -54,7 +54,7 @@ OUTPUT_DIR_DEFAULT = (
 N_EMBED_DIMS = 960
 
 OPERATING_PRECISION_TARGET = {
-    "BC": 0.70,
+    "BC": 0.75,
     "META": 0.2,
 }
 

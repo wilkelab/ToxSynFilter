@@ -47,7 +47,7 @@ T2_META_CSV = "/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_30k.
 
 N_EMBED_DIMS = 960
 NAT_THRESHOLD = 0.2
-TOX_PRECISION_TARGET = 0.70
+TOX_PRECISION_TARGET = 0.75
 # =======================================================
 
 import argparse

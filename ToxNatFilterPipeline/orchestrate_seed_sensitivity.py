@@ -66,10 +66,10 @@ from pathlib import Path
 # ── Defaults ─────────────────────────────────────────────────────────────────
 DEFAULT_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 SPLITS_ROOT   = Path("/stor/home/dhc837/ToxFilter_data")
-MODELS_ROOT   = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0603")
-OUTPUTS_ROOT  = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0603")
+MODELS_ROOT   = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611")
+OUTPUTS_ROOT  = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0611")
 SCRIPT_DIR    = Path(__file__).resolve().parent
-N_JOBS_01     = 64
+N_JOBS_01     = 48
 # mfix-corrected embeddings — passed EXPLICITLY to 00_cluster_and_split so a run can never
 # silently fall back to the script's pre-mfix default (df_original_20260501.csv).
 DF_ORIGINAL   = Path("/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original_mfix0603.csv")
@@ -234,7 +234,7 @@ def run(step_name: str, script: str, args: list, log_path: Path, sentinels: list
 
 def run_seed(seed: int) -> None:
     banner(f"SEED {seed}")
-    splits_dir  = SPLITS_ROOT / f"holdoutDoubleFilter_splits_mfix0603_seed{seed}"
+    splits_dir  = SPLITS_ROOT / f"splits_mfix0611_seed{seed}"
     models_dir  = MODELS_ROOT / f"seed_{seed}"
     out_root    = OUTPUTS_ROOT / f"seed_{seed}"
     log_dir     = out_root / "logs"
@@ -283,7 +283,6 @@ def run_seed(seed: int) -> None:
                 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45,
                 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95,
             "--refit-metric", "ap",
-            "--selection-mode", "metric",
             "--min-support", 20,
             "--n-jobs", ARGS.n_jobs,
         ],
@@ -308,7 +307,6 @@ def run_seed(seed: int) -> None:
                 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45,
                 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95,
             "--refit-metric", "ap",
-            "--selection-mode", "metric",
             "--min-support", 20,
             "--n-jobs", ARGS.n_jobs,
         ],
@@ -318,22 +316,39 @@ def run_seed(seed: int) -> None:
             meta_out / "OOF_CV" / "thresholds_summary_meta.csv",
         ])
 
-    # Resolve actual produced model filenames (PCA winner varies per seed)
+    # Resolve actual produced model filenames (PCA winner varies per seed).
+    # META may be intentionally deferred (--skip-step 01_train_toxfilter_meta) and not yet
+    # trained; in that case leave its bundle/threshold unresolved instead of crashing in
+    # glob_one. Only 01b_crosscheck and 04_predict_leah consume META downstream.
+    meta_glob = str(meta_models / "toxfilter_meta_pca*_oof.pkl")
+    meta_deferred = "01_train_toxfilter_meta" in ARGS.skip_step and not glob.glob(meta_glob)
     if ARGS.dry_run:
-        bc_tox_pkl   = bc_models   / "toxfilter_bc_pca<N>_oof.pkl"
-        meta_tox_pkl = meta_models / "toxfilter_meta_pca<N>_oof.pkl"
+        bc_tox_pkl   = bc_models / "toxfilter_bc_pca<N>_oof.pkl"
+        meta_tox_pkl = None if meta_deferred else meta_models / "toxfilter_meta_pca<N>_oof.pkl"
     else:
-        bc_tox_pkl   = glob_one(str(bc_models   / "toxfilter_bc_pca*_oof.pkl"))
-        meta_tox_pkl = glob_one(str(meta_models / "toxfilter_meta_pca*_oof.pkl"))
+        bc_tox_pkl   = glob_one(str(bc_models / "toxfilter_bc_pca*_oof.pkl"))
+        meta_tox_pkl = None if meta_deferred else glob_one(meta_glob)
     natfilter_pkl = models_dir / "natfilter_pca20.pkl"
+
+    # Guard: if META is deferred but a META-consuming step is NOT skipped, fail clearly
+    # rather than passing a None bundle/threshold downstream.
+    if meta_deferred:
+        unskipped_consumers = {"01b_crosscheck", "04_predict_leah"} - set(ARGS.skip_step)
+        if unskipped_consumers:
+            sys.exit(f"  ✗ META deferred (no bundle + --skip-step 01_train_toxfilter_meta) but "
+                     f"META-consuming step(s) not skipped: {sorted(unskipped_consumers)}. "
+                     f"Add them to --skip-step.")
 
     # Platt recalibration and META MCC scan are now baked into 01_train_toxfilter.py.
     # BC and META bundles are used directly as the effective downstream bundles.
     bc_tox_pkl_effective   = bc_tox_pkl
     meta_tox_pkl_effective = meta_tox_pkl
 
-    # Resolve META MCC threshold from the baked-in bundle key.
-    if ARGS.dry_run:
+    # Resolve META MCC threshold from the baked-in bundle key (None when META deferred).
+    if meta_tox_pkl_effective is None:
+        meta_threshold_effective = None
+        print(f"  [meta-threshold] META deferred — 01b/04 skipped this run", flush=True)
+    elif ARGS.dry_run:
         meta_threshold_effective = "<meta_mcc_threshold from bundle>"
     else:
         meta_threshold_effective = read_meta_threshold_from_bundle(meta_tox_pkl_effective)

@@ -232,3 +232,5 @@ _archive/
 
 #scratch folder
 /scratch
+**/scratch_*/
+CODEBASE_QUESTIONNAIRE.md
