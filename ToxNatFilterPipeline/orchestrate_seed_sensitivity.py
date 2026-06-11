@@ -70,6 +70,9 @@ MODELS_ROOT   = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0603")
 OUTPUTS_ROOT  = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0603")
 SCRIPT_DIR    = Path(__file__).resolve().parent
 N_JOBS_01     = 64
+# mfix-corrected embeddings — passed EXPLICITLY to 00_cluster_and_split so a run can never
+# silently fall back to the script's pre-mfix default (df_original_20260501.csv).
+DF_ORIGINAL   = Path("/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original_mfix0603.csv")
 # Leah 12k embeddings — passed EXPLICITLY to 04/04b so the step never depends on the
 # script's mutable default. Both use the mpnn subset (--prepend-m never; see
 # prepare_leah_embeddings.py for provenance).
@@ -241,9 +244,12 @@ def run_seed(seed: int) -> None:
     meta_models = models_dir / "AP-based_META"
 
     # Step 00 — cluster + split (Test_combined.csv is the final write)
+    # --input is passed EXPLICITLY (mfix-corrected df_original) so 00 can't fall back
+    # to its pre-mfix default. The built-in --min-bc-mm guard then aborts if the BC
+    # start-codon fix is somehow absent.
     step_00_force_arg = ["--force"] if ARGS.force else []
     run("00_cluster_and_split", "00_cluster_and_split.py",
-        ["--seed", seed, "--output-dir", splits_dir, *step_00_force_arg],
+        ["--seed", seed, "--input", DF_ORIGINAL, "--output-dir", splits_dir, *step_00_force_arg],
         log_dir / "00_cluster_and_split.log",
         sentinels=[
             splits_dir / "Test_combined.csv",
