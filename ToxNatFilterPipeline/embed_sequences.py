@@ -92,7 +92,14 @@ def detect_input_type(path):
 # ── DNA translation ────────────────────────────────────────────────────────────
 
 def find_and_translate(dna, prepend_atg):
-    """Translate DNA to protein. prepend_atg controls whether ATG is prepended."""
+    """Translate DNA to protein for ad-hoc dna_fasta inference inputs.
+
+    WARNING: this searches for the first internal ATG start codon, which differs
+    from the training-data translation (00_consolidate_data.py:find_and_translate),
+    which translates strictly from position 0. Use this path only for raw DNA FASTA
+    inference — not to reproduce training-data embeddings.
+    prepend_atg controls whether ATG is prepended before the internal-ATG search.
+    """
     from Bio.Seq import Seq
     dna = str(dna).upper()
     if prepend_atg:

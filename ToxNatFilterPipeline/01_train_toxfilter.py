@@ -62,7 +62,7 @@ Usage:
 # ─────────────────────────────────────────────────────────────────────────────
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR   = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
+SPLITS_DIR   = "/stor/home/dhc837/ToxFilter_data/splits_mfix_real"
 OUTPUT_DIR   = "outputs_0513/0513_run/just_AP_BC/outputs_revamped_OOF_multimetric_focused"
 MODELS_DIR   = "/stor/home/dhc837/ToxicityFilter/models/0513_run/just_AP"
 SEED         = 4152026
@@ -71,8 +71,7 @@ N_EMBED_DIMS = 960
 N_JOBS       = 4          # ← see PARALLELISM NOTE above
 SVM_PROBABILITY = False   # False uses decision_function scores and avoids SVC probability calibration.
 PCA_COMPONENTS   = [40, 60, 80, 100, 200, 300, 500]
-PREC_TARGETS_DEFAULT = [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45,
-                        0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
+PREC_TARGETS_DEFAULT = [ 0.10, 0.20, 0.30,  0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
 RECALL_PRECISION_TARGETS_DEFAULT = [0.60, 0.65, 0.70, 0.75, 0.80]
 REFIT_METRIC = "ap"
 SELECTION_MODE = "metric"
@@ -454,8 +453,11 @@ def filter_model_families(pipelines_dict):
 
 
 # ── Model families ────────────────────────────────────────────────────────────
-def make_pipelines_coarse():
-    """Stage-1: coarse grids across all 5 families."""
+def make_pipelines_coarse(spw=1.0):
+    """Stage-1: coarse grids across all 5 families.
+
+    spw: scale_pos_weight for XGBoost = n_nontoxic/n_toxic (mirrors class_weight='balanced').
+    """
     all_coarse = {
         "Logistic Regression": (
             Pipeline([
@@ -492,7 +494,7 @@ def make_pipelines_coarse():
                 ("clf", XGBClassifier(
                     tree_method="hist", n_jobs=1, random_state=SEED,
                     eval_metric="logloss", verbosity=0,
-                    scale_pos_weight=1,   # class imbalance handled via scale_pos_weight below
+                    scale_pos_weight=spw,
                 )),
             ]),
             {"pca__n_components": PCA_COMPONENTS,
@@ -512,7 +514,7 @@ def make_pipelines_coarse():
             Pipeline([
                 ("pca", PCA(random_state=SEED)),
                 ("clf", MLPClassifier(max_iter=500, random_state=SEED,
-                                      early_stopping=True, validation_fraction=0.1)),
+                                      early_stopping=False)),
             ]),
             {"pca__n_components": PCA_COMPONENTS,
              "clf__hidden_layer_sizes": [(64,), (128,), (64, 32), (128, 64)],
@@ -523,7 +525,7 @@ def make_pipelines_coarse():
     return filter_model_families(all_coarse)
 
 
-def make_pipelines_refined(top_two_names, head_name="bindcraft"):
+def make_pipelines_refined(top_two_names, head_name="bindcraft", spw=1.0):
     """Stage-2: expanded grids for the top-2 families only.
 
     head_name controls two QC-driven constraints:
@@ -574,6 +576,7 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft"):
                 ("clf", XGBClassifier(
                     tree_method="hist", n_jobs=1, random_state=SEED,
                     eval_metric="logloss", verbosity=0,
+                    scale_pos_weight=spw,
                 )),
             ]),
             # colsample_bytree dropped — PCA features are already decorrelated
@@ -588,7 +591,7 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft"):
             Pipeline([
                 ("pca", PCA(random_state=SEED)),
                 ("clf", MLPClassifier(max_iter=500, random_state=SEED,
-                                      early_stopping=True, validation_fraction=0.1)),
+                                      early_stopping=False)),
             ]),
             # large nets (256,128) and (128,64,32) dropped for bc head — QC: ~940 samples/fold
             {"pca__n_components": PCA_COMPONENTS,
@@ -752,12 +755,13 @@ def train_head(head_name, splits_dir):
 
     n_tox  = int((y_train == 1).sum())
     n_non  = int((y_train == 0).sum())
-    print(f"  Train: {len(y_train):,}  ({n_non:,} nontoxic / {n_tox:,} toxic)")
+    spw    = n_non / n_tox if n_tox > 0 else 1.0   # XGBoost scale_pos_weight = n_neg/n_pos
+    print(f"  Train: {len(y_train):,}  ({n_non:,} nontoxic / {n_tox:,} toxic)  spw={spw:.2f}")
     print(f"  Test:  {len(y_test):,}  ({int((y_test==0).sum()):,} nontoxic / {int((y_test==1).sum()):,} toxic)")
 
     # ── Stage 1: coarse grid across all 5 families ────────────────────────────
     print(f"\n  === STAGE 1: coarse grid (all 5 families) ===")
-    pipelines_s1 = make_pipelines_coarse()
+    pipelines_s1 = make_pipelines_coarse(spw=spw)
     best_models_s1, cv_df_s1, full_df_s1 = run_gridsearch(
         pipelines_s1, X_train, y_train, groups_train, f"{head_name}_stage1"
     )
@@ -768,7 +772,7 @@ def train_head(head_name, splits_dir):
 
     # ── Stage 2: refined grid for top-2 ──────────────────────────────────────
     print(f"\n  === STAGE 2: refined grid ({top2_names}) ===")
-    pipelines_s2 = make_pipelines_refined(top2_names, head_name=head_name)
+    pipelines_s2 = make_pipelines_refined(top2_names, head_name=head_name, spw=spw)
     best_models_s2, cv_df_s2, full_df_s2 = run_gridsearch(
         pipelines_s2,
         X_train, y_train, groups_train, f"{head_name}_stage2"
@@ -811,63 +815,11 @@ def train_head(head_name, splits_dir):
     pipeline_final.fit(X_train, y_train)
     scores_test = estimator_scores(pipeline_final, X_test)
 
-    # ── Sentinel scoring (BC head only) ───────────────────────────────────────
+    # Sentinel scoring and PR/ROC plots are deferred to after the Platt block so
+    # that they always use pipeline_final (which may be replaced by pipeline_platt
+    # for SVM winners). See "── Sentinel + PR/ROC (post-Platt)" section below.
     sent_path = splits_dir / "sentinel.csv"
-    sentinel_scores = None
-    if head_name == "bindcraft" and sent_path.exists():
-        df_sent = pl.read_csv(sent_path)
-        if all(c in df_sent.columns for c in feature_cols):
-            X_sent        = df_sent.select(feature_cols).to_numpy()
-            scores_sent   = estimator_scores(pipeline_final, X_sent)
-            ids_sent      = df_sent["ID"].to_list() if "ID" in df_sent.columns else list(range(len(df_sent)))
-            src_sent      = df_sent["source_class"].to_list() if "source_class" in df_sent.columns else ["unknown"] * len(df_sent)
-            sentinel_scores = {"ID": ids_sent, "source_class": src_sent, "score": scores_sent.tolist()}
-            pl.DataFrame(sentinel_scores).write_csv(
-                os.path.join(OOF_CV_DIR, f"sentinel_scores_{short}.csv")
-            )
-            print(f"  Sentinel scores saved ({len(ids_sent)} sequences):")
-            for sid, score in zip(ids_sent, scores_sent):
-                print(f"    {sid}  score={score:.3f}")
-    elif head_name == "metagenomic":
-        # All sentinels are bindcraft-designed; scoring with the meta head is not meaningful.
-        with open(os.path.join(OOF_CV_DIR, f"sentinel_predictions_{short}_SKIPPED.txt"), "w") as f:
-            f.write("Sentinel scoring skipped for the metagenomic head.\n"
-                    "All 4 sentinel proteins are BindCraft-designed (T0* IDs); "
-                    "scoring them with a metagenomic-trained head is not biologically meaningful.\n")
-
-    # ── PR curves (OOF + Test) ────────────────────────────────────────────────
-    prec_oof, rec_oof, _ = precision_recall_curve(y_train, oof_scores, pos_label=1)
-    prec_tst, rec_tst, _ = precision_recall_curve(y_test,  scores_test, pos_label=1)
-    pr_rows = (
-        [{"precision": float(p), "recall": float(r), "curve": "OOF (train)"}
-         for p, r in zip(prec_oof, rec_oof)]
-        + [{"precision": float(p), "recall": float(r), "curve": "Test"}
-           for p, r in zip(prec_tst, rec_tst)]
-    )
-    pr_df = pd.DataFrame(pr_rows)
-    pr_df.to_csv(os.path.join(OOF_CV_DIR, f"pr_curves_{short}.csv"), index=False)
-
-    # ── ROC curves (OOF + Test) ───────────────────────────────────────────────
-    fpr_oof, tpr_oof, roc_thr_oof = roc_curve(y_train, oof_scores, pos_label=1)
-    fpr_tst, tpr_tst, roc_thr_tst = roc_curve(y_test, scores_test, pos_label=1)
-    auc_oof = roc_auc_score(y_train, oof_scores)
-    auc_tst = roc_auc_score(y_test, scores_test)
-    roc_rows = (
-        [{"fpr": float(f), "tpr": float(t), "threshold": float(thr),
-          "curve": "OOF (train)", "roc_auc": float(auc_oof)}
-         for f, t, thr in zip(fpr_oof, tpr_oof, roc_thr_oof)]
-        + [{"fpr": float(f), "tpr": float(t), "threshold": float(thr),
-            "curve": "Test", "roc_auc": float(auc_tst)}
-           for f, t, thr in zip(fpr_tst, tpr_tst, roc_thr_tst)]
-    )
-    roc_df = pd.DataFrame(roc_rows)
-    roc_df.to_csv(os.path.join(OOF_CV_DIR, f"auroc_curves_{short}.csv"), index=False)
-    pd.DataFrame([
-        {"split": "OOF", "roc_auc": auc_oof, "n": len(y_train),
-         "n_toxic": int((y_train == 1).sum())},
-        {"split": "Test", "roc_auc": auc_tst, "n": len(y_test),
-         "n_toxic": int((y_test == 1).sum())},
-    ]).to_csv(os.path.join(OOF_CV_DIR, f"auroc_summary_{short}.csv"), index=False)
+    sentinel_scores = None   # populated post-Platt
 
     # ── Precision sweep ───────────────────────────────────────────────────────
     sweep_results   = []          # rows for thresholds_summary
@@ -955,65 +907,9 @@ def train_head(head_name, splits_dir):
                 os.path.join(prec_dir, f"sentinel_predictions_{short}.csv")
             )
 
-    # ── Thresholds summary ────────────────────────────────────────────────────
-    pd.DataFrame(sweep_results).to_csv(
-        os.path.join(OOF_CV_DIR, f"thresholds_summary_{short}.csv"), index=False
-    )
-
-    # ── PR curve plot with annotated target points ─────────────────────────────
-    pr_pl     = pl.from_pandas(pr_df)
-    annot_pl  = pl.from_pandas(pd.DataFrame(point_annots)) if point_annots else None
-    _main_color = GENERATED if short == "bc" else NATURAL
-    _test_color = _main_color + "80"
-    pr_plot = (
-        pln.ggplot(pr_pl, pln.aes(x="recall", y="precision", color="curve", linetype="curve"))
-        + pln.geom_line(size=1)
-        + pln.scale_color_manual(values={"OOF (train)": _main_color, "Test": _test_color})
-        + pln.scale_linetype_manual(values={"OOF (train)": "solid", "Test": "solid"})
-        + pln.xlim(0, 1) + pln.ylim(0, 1)
-        + pln.labs(title=f"PR Curves — {head_name} ToxFilter",
-                   x="Recall", y="Precision", color="", linetype="")
-        + pln.theme_bw()
-        + pln.theme(figure_size=(6, 4))
-    )
-    if annot_pl is not None:
-        pr_plot = (
-            pr_plot
-            + pln.geom_point(pln.aes(x="recall", y="precision", color="curve"),
-                             data=annot_pl, size=3, shape="o")
-            + pln.geom_text(pln.aes(x="recall", y="precision", label="label"),
-                            data=annot_pl, size=7, nudge_y=0.03)
-        )
-    pr_plot.save(os.path.join(OOF_CV_DIR, f"pr_curves_{short}.png"), dpi=300)
-
-    _rnd = pd.DataFrame({
-        "fpr": [0.0, 1.0], "tpr": [0.0, 1.0],
-        "threshold": [float("nan"), float("nan")],
-        "curve": ["Random classifier", "Random classifier"],
-        "roc_auc": [0.5, 0.5],
-    })
-    roc_pl = pl.from_pandas(pd.concat([roc_df, _rnd], ignore_index=True))
-    roc_plot = (
-        pln.ggplot(roc_pl, pln.aes(x="fpr", y="tpr", color="curve", linetype="curve"))
-        + pln.geom_line(size=1)
-        + pln.scale_color_manual(values={
-            "OOF (train)": _main_color,
-            "Test": _test_color,
-            "Random classifier": "#CCCCCC",
-        })
-        + pln.scale_linetype_manual(values={
-            "OOF (train)": "solid",
-            "Test": "solid",
-            "Random classifier": "dashed",
-        })
-        + pln.xlim(0, 1) + pln.ylim(0, 1)
-        + pln.labs(title=f"AUROC Curves — {head_name} ToxFilter\n"
-                         f"OOF AUC={auc_oof:.3f} | Test AUC={auc_tst:.3f}",
-                   x="False positive rate", y="True positive rate", color="", linetype="")
-        + pln.theme_bw()
-        + pln.theme(figure_size=(6, 4))
-    )
-    roc_plot.save(os.path.join(OOF_CV_DIR, f"auroc_curves_{short}.png"), dpi=300)
+    # Thresholds summary and PR/ROC plots are written after the Platt block so
+    # they reflect the final score space (decision_function for non-SVM, calibrated
+    # probabilities for SVM). See "── Sentinel + PR/ROC (post-Platt)" below.
 
     # ── Platt recalibration (SVM winners only) ────────────────────────────────
     platt_applied = False
@@ -1087,6 +983,146 @@ def train_head(head_name, splits_dir):
                 {**{k: v for k, v in m_test.items() if k != "cm"}, "split": "Test", "target_p": p_target, "unreachable": False},
             ]).to_csv(os.path.join(prec_dir, f"metrics_{short}.csv"), index=False)
         print(f"  [Platt] Done.")
+
+    # ── Sentinel + PR/ROC (post-Platt) ───────────────────────────────────────
+    # pipeline_final is now fully decided (Platt-recalibrated for SVM, plain otherwise).
+    # Recompute PR/ROC curves and sentinel scores from the final score space.
+    oof_scores_final  = oof_scores    # already updated by Platt block if applicable
+    scores_test_final = scores_test   # already updated by Platt block if applicable
+
+    # Recompute PR/ROC data from final scores
+    prec_oof_f, rec_oof_f, _ = precision_recall_curve(y_train, oof_scores_final, pos_label=1)
+    prec_tst_f, rec_tst_f, _ = precision_recall_curve(y_test,  scores_test_final, pos_label=1)
+    pr_rows_f = (
+        [{"precision": float(p), "recall": float(r), "curve": "OOF (train)"}
+         for p, r in zip(prec_oof_f, rec_oof_f)]
+        + [{"precision": float(p), "recall": float(r), "curve": "Test"}
+           for p, r in zip(prec_tst_f, rec_tst_f)]
+    )
+    pr_df_f = pd.DataFrame(pr_rows_f)
+    pr_df_f.to_csv(os.path.join(OOF_CV_DIR, f"pr_curves_{short}.csv"), index=False)
+
+    fpr_oof_f, tpr_oof_f, roc_thr_oof_f = roc_curve(y_train, oof_scores_final, pos_label=1)
+    fpr_tst_f, tpr_tst_f, roc_thr_tst_f = roc_curve(y_test,  scores_test_final, pos_label=1)
+    auc_oof_f = roc_auc_score(y_train, oof_scores_final)
+    auc_tst_f = roc_auc_score(y_test,  scores_test_final)
+    roc_rows_f = (
+        [{"fpr": float(f), "tpr": float(t), "threshold": float(thr),
+          "curve": "OOF (train)", "roc_auc": float(auc_oof_f)}
+         for f, t, thr in zip(fpr_oof_f, tpr_oof_f, roc_thr_oof_f)]
+        + [{"fpr": float(f), "tpr": float(t), "threshold": float(thr),
+            "curve": "Test", "roc_auc": float(auc_tst_f)}
+           for f, t, thr in zip(fpr_tst_f, tpr_tst_f, roc_thr_tst_f)]
+    )
+    roc_df_f = pd.DataFrame(roc_rows_f)
+    roc_df_f.to_csv(os.path.join(OOF_CV_DIR, f"auroc_curves_{short}.csv"), index=False)
+    pd.DataFrame([
+        {"split": "OOF",  "roc_auc": auc_oof_f, "n": len(y_train),
+         "n_toxic": int((y_train == 1).sum())},
+        {"split": "Test", "roc_auc": auc_tst_f, "n": len(y_test),
+         "n_toxic": int((y_test == 1).sum())},
+    ]).to_csv(os.path.join(OOF_CV_DIR, f"auroc_summary_{short}.csv"), index=False)
+
+    # Thresholds summary (final sweep_results — updated by Platt re-sweep if applicable)
+    pd.DataFrame(sweep_results).to_csv(
+        os.path.join(OOF_CV_DIR, f"thresholds_summary_{short}.csv"), index=False
+    )
+
+    # PR curve plot
+    _main_color = GENERATED if short == "bc" else NATURAL
+    _test_color = _main_color + "80"
+    pr_pl_f   = pl.from_pandas(pr_df_f)
+    annot_pl  = pl.from_pandas(pd.DataFrame(point_annots)) if point_annots else None
+    pr_plot = (
+        pln.ggplot(pr_pl_f, pln.aes(x="recall", y="precision", color="curve", linetype="curve"))
+        + pln.geom_line(size=1)
+        + pln.scale_color_manual(values={"OOF (train)": _main_color, "Test": _test_color})
+        + pln.scale_linetype_manual(values={"OOF (train)": "solid", "Test": "solid"})
+        + pln.xlim(0, 1) + pln.ylim(0, 1)
+        + pln.labs(title=f"PR Curves — {head_name} ToxFilter",
+                   x="Recall", y="Precision", color="", linetype="")
+        + pln.theme_bw()
+        + pln.theme(figure_size=(6, 4))
+    )
+    if annot_pl is not None:
+        pr_plot = (
+            pr_plot
+            + pln.geom_point(pln.aes(x="recall", y="precision", color="curve"),
+                             data=annot_pl, size=3, shape="o")
+            + pln.geom_text(pln.aes(x="recall", y="precision", label="label"),
+                            data=annot_pl, size=7, nudge_y=0.03)
+        )
+    pr_plot.save(os.path.join(OOF_CV_DIR, f"pr_curves_{short}.png"), dpi=300)
+
+    _rnd_f = pd.DataFrame({
+        "fpr": [0.0, 1.0], "tpr": [0.0, 1.0],
+        "threshold": [float("nan"), float("nan")],
+        "curve": ["Random classifier", "Random classifier"],
+        "roc_auc": [0.5, 0.5],
+    })
+    roc_pl_f = pl.from_pandas(pd.concat([roc_df_f, _rnd_f], ignore_index=True))
+    roc_plot = (
+        pln.ggplot(roc_pl_f, pln.aes(x="fpr", y="tpr", color="curve", linetype="curve"))
+        + pln.geom_line(size=1)
+        + pln.scale_color_manual(values={
+            "OOF (train)": _main_color,
+            "Test": _test_color,
+            "Random classifier": "#CCCCCC",
+        })
+        + pln.scale_linetype_manual(values={
+            "OOF (train)": "solid",
+            "Test": "solid",
+            "Random classifier": "dashed",
+        })
+        + pln.xlim(0, 1) + pln.ylim(0, 1)
+        + pln.labs(title=f"AUROC Curves — {head_name} ToxFilter\n"
+                         f"OOF AUC={auc_oof_f:.3f} | Test AUC={auc_tst_f:.3f}",
+                   x="False positive rate", y="True positive rate", color="", linetype="")
+        + pln.theme_bw()
+        + pln.theme(figure_size=(6, 4))
+    )
+    roc_plot.save(os.path.join(OOF_CV_DIR, f"auroc_curves_{short}.png"), dpi=300)
+
+    # Sentinel scoring (BC head only) — uses finalized pipeline_final
+    if head_name == "bindcraft" and sent_path.exists():
+        df_sent = pl.read_csv(sent_path)
+        if all(c in df_sent.columns for c in feature_cols):
+            X_sent      = df_sent.select(feature_cols).to_numpy()
+            scores_sent = estimator_scores(pipeline_final, X_sent)
+            ids_sent    = df_sent["ID"].to_list() if "ID" in df_sent.columns else list(range(len(df_sent)))
+            src_sent    = df_sent["source_class"].to_list() if "source_class" in df_sent.columns else ["unknown"] * len(df_sent)
+            sentinel_scores = {"ID": ids_sent, "source_class": src_sent, "score": scores_sent.tolist()}
+            pl.DataFrame(sentinel_scores).write_csv(
+                os.path.join(OOF_CV_DIR, f"sentinel_scores_{short}.csv")
+            )
+            print(f"  Sentinel scores saved ({len(ids_sent)} sequences):")
+            for sid, score in zip(ids_sent, scores_sent):
+                print(f"    {sid}  score={score:.3f}")
+            # Write per-threshold sentinel predictions
+            for row in sweep_results:
+                p_target = row["target_p"]
+                t_p = row["t_p"]
+                if np.isnan(t_p):
+                    continue
+                pct_label = f"{int(p_target * 100):02d}pct"
+                prec_dir  = os.path.join(OOF_CV_DIR, f"Precision_{pct_label}")
+                os.makedirs(prec_dir, exist_ok=True)
+                sent_preds = {
+                    "ID":           ids_sent,
+                    "source_class": src_sent,
+                    "score":        sentinel_scores["score"],
+                    f"pred_at_t_{t_p:.3f}": [int(s >= t_p) for s in sentinel_scores["score"]],
+                    "target_p":     [p_target] * len(ids_sent),
+                    "unreachable":  [False] * len(ids_sent),
+                }
+                pl.DataFrame(sent_preds).write_csv(
+                    os.path.join(prec_dir, f"sentinel_predictions_{short}.csv")
+                )
+    elif head_name == "metagenomic":
+        with open(os.path.join(OOF_CV_DIR, f"sentinel_predictions_{short}_SKIPPED.txt"), "w") as f:
+            f.write("Sentinel scoring skipped for the metagenomic head.\n"
+                    "All 4 sentinel proteins are BindCraft-designed (T0* IDs); "
+                    "scoring them with a metagenomic-trained head is not biologically meaningful.\n")
 
     # ── META MCC-threshold scan (meta head only) ──────────────────────────────
     meta_mcc_threshold = None

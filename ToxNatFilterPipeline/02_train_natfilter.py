@@ -331,7 +331,7 @@ _X_bvm = np.vstack([_bc_test, _meta_test])
 _y_bvm = np.array([1] * len(_bc_test) + [0] * len(_meta_test))
 _X_bvm_pca = pca.transform(_X_bvm)
 _proba_bvm = clf.predict_proba(_X_bvm_pca)
-_scores_bvm = _proba_bvm[:, BC_IDX]
+_scores_bvm = _proba_bvm[:, BC_IDX] / (_proba_bvm[:, BC_IDX] + _proba_bvm[:, META_IDX])
 from sklearn.metrics import roc_auc_score as _roc_auc, roc_curve as _roc_curve
 _auc_bvm = _roc_auc(_y_bvm, _scores_bvm)
 _fpr, _tpr, _thr = _roc_curve(_y_bvm, _scores_bvm, pos_label=1)
