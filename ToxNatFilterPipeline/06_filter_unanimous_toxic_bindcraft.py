@@ -3,10 +3,10 @@ ToxNatFilterPipeline/06_filter_unanimous_toxic_bindcraft.py
 
 Filter the full GSAF BindCraft library (train + test) down to the set of designs
 that are confidently AND ground-truth toxic AND look synthetic, using the 5 seed
-BC ToxFilters @ P0.70 plus the per-seed NatFilters.
+BC ToxFilters @ P0.75 plus the per-seed NatFilters.
 
 A bindcraft sequence is REMOVED only if ALL THREE conditions hold:
-  1. unanimous_toxic         — all 5 seed BC ToxFilters predict toxic (score >= P0.70 threshold)
+  1. unanimous_toxic         — all 5 seed BC ToxFilters predict toxic (score >= P0.75 threshold)
   2. actually_toxic          — ground-truth label == 1 (true positive)
   3. unanimous_nat_bindcraft — all 5 seed NatFilters predict class "bindcraft"
 
@@ -49,7 +49,7 @@ NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]
 BC_IDX = 0  # NatFilter index for "looks like bindcraft"
 BC_PRECISION_TARGET_DEFAULT = 0.75
 
-SPLITS_DIR_DEFAULT = Path("/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_mfix0611_seed5132026")
+SPLITS_DIR_DEFAULT = Path("/stor/home/dhc837/ToxFilter_data/splits_mfix0611_seed5132026")
 TRAIN_BC_DEFAULT = SPLITS_DIR_DEFAULT / "Train_bindcraft.csv"
 TEST_BC_DEFAULT = SPLITS_DIR_DEFAULT / "Test_bindcraft.csv"
 DESEQ_DEFAULT = REPO_ROOT / "data" / "T2_M1_vs_M2_DESeq2_shrunken_7k.csv"

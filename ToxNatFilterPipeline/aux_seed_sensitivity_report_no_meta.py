@@ -45,7 +45,7 @@ except ImportError:
     GENERATED = "#E69F00"
     NATURAL   = "#56B4E9"
 
-ANCHOR_P      = 0.70   # BC deployment operating point (70% precision)
+ANCHOR_P      = 0.75   # BC deployment operating point (75% precision)
 DEFAULT_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 SEED_PALETTE  = ["#E69F00", "#56B4E9", "#009E73", "#D55E00", "#CC79A7"]
 
@@ -70,7 +70,7 @@ def seed_file_map(seed):
             bc_metrics_pct    = bc_oof / f"Precision_{pct}pct/metrics_bc.csv",
             bc_sentinel_preds = bc_oof / f"Precision_{pct}pct/sentinel_predictions_bc.csv",
             bc_pr_curves      = bc_oof / "pr_curves_bc.csv",
-            inference_counts  = base / "outputs_03_DoubleFilter_inference/summary_counts.csv",
+            inference_counts  = base / "outputs_03_thresh_p75/summary_counts.csv",
             natfilter_auroc   = base / "outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.csv",
             leah_metrics      = base / "outputs_04_LEAH_mpnn/performance_metrics.csv",
             bc_model_glob     = str(MODELS_ROOT / f"seed_{seed}/AP-based_BC/toxfilter_bc_pca*_oof.pkl"),

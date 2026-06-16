@@ -9,7 +9,7 @@ Aggregates per-seed metrics across the 5-seed sweep and produces:
   pr_curves_bc_seeds.png      — Test PR curves for BC ToxFilter, all 5 seeds overlaid
 
 Representative-seed rule (locked before looking at the data):
-  Seed whose bc_test_ap (at the 70% precision operating point) is closest to
+  Seed whose bc_test_ap (at the 75% precision operating point) is closest to
   the median. Tiebreak: lower sentinel_n_false_toxic.
 
 NOTE on META threshold: 01b_crosscheck already used max-OOF-MCC META threshold
@@ -44,7 +44,7 @@ except ImportError:
     GENERATED = "#E69F00"
     NATURAL   = "#56B4E9"
 
-ANCHOR_P      = 0.70   # BC deployment operating point (70% precision)
+ANCHOR_P      = 0.75   # BC deployment operating point (75% precision)
 DEFAULT_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 SEED_PALETTE  = ["#E69F00", "#56B4E9", "#009E73", "#D55E00", "#CC79A7"]
 
@@ -70,7 +70,7 @@ def seed_file_map(seed):
             bc_sentinel_preds = bc_oof / f"Precision_{pct}pct/sentinel_predictions_bc.csv",
             bc_pr_curves      = bc_oof / "pr_curves_bc.csv",
             crosscheck        = base / "outputs_01b_crosscheck_toxfilters/performance_metrics.csv",
-            inference_counts  = base / "outputs_03_DoubleFilter_inference/summary_counts.csv",
+            inference_counts  = base / "outputs_03_thresh_p75/summary_counts.csv",
             natfilter_auroc   = base / "outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.csv",
             leah_metrics      = base / "outputs_04_LEAH_mpnn/performance_metrics.csv",
             bc_model_glob     = str(MODELS_ROOT / f"seed_{seed}/AP-based_BC/toxfilter_bc_pca*_oof.pkl"),
@@ -94,7 +94,7 @@ def _matched_bool(series):
 def load_seed_row(seed, fm):
     row = {"seed": seed}
 
-    # BC Test AP / AUROC / precision / recall / MCC at 70% operating point
+    # BC Test AP / AUROC / precision / recall / MCC at 75% operating point
     df = _read(fm["bc_metrics_pct"])
     if df is not None:
         t = df[df["split"].str.strip() == "Test"]
@@ -106,7 +106,7 @@ def load_seed_row(seed, fm):
             row["bc_test_rec"]   = float(r["recall"])
             row["bc_test_mcc"]   = float(r["mcc"])
 
-    # Sentinel false-toxic count at 70% operating point
+    # Sentinel false-toxic count at 75% operating point
     df = _read(fm["bc_sentinel_preds"])
     if df is not None:
         pred_col = next((c for c in df.columns if c.startswith("pred_at_")), None)
@@ -187,11 +187,11 @@ def load_seed_row(seed, fm):
 
 # Numeric metrics: (internal_col, publication_label)
 NUMERIC_METRICS = [
-    ("bc_test_ap",                 "BC ToxFilter — Test Average Precision (P70 op. point)"),
+    ("bc_test_ap",                 "BC ToxFilter — Test Average Precision (P75 op. point)"),
     ("bc_test_auroc",              "BC ToxFilter — Test AUROC"),
-    ("bc_test_prec",               "BC ToxFilter — Test Precision (P70)"),
-    ("bc_test_rec",                "BC ToxFilter — Test Recall (P70)"),
-    ("bc_test_mcc",                "BC ToxFilter — Test MCC (P70)"),
+    ("bc_test_prec",               "BC ToxFilter — Test Precision (P75)"),
+    ("bc_test_rec",                "BC ToxFilter — Test Recall (P75)"),
+    ("bc_test_mcc",                "BC ToxFilter — Test MCC (P75)"),
     ("bc_pca_winner",              "BC ToxFilter — PCA Components"),
     ("meta_xcheck_ap",             "META ToxFilter — Test Average Precision (MCC-opt. threshold)"),
     ("meta_xcheck_auroc",          "META ToxFilter — Test AUROC"),
