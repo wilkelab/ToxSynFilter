@@ -24,7 +24,7 @@ difference + 95% bootstrap CI is the primary effect-size evidence; the
 Wilcoxon p-value is reported as supplementary.
 
 Inputs:
-    outputs_0513/seed_sensitivity_report/pooled_filter_2x2_per_seed.csv
+    outputs_0513/seed_sensitivity_report_thresh/pooled_filter_2x2_per_seed.csv
     (produced by aux_pooled_filter_2x2.py). If missing, the script
     recomputes per-seed counts directly from the per-seed prediction CSVs.
 
@@ -59,7 +59,7 @@ except ImportError:
     TOXIC, NONTOXIC = "#FC434F", "#ADADAD"
 
 DEFAULT_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
-DEFAULT_INPUT_CSV = OUTPUTS_ROOT / "seed_sensitivity_report" / "pooled_filter_2x2_per_seed.csv"
+DEFAULT_INPUT_CSV = OUTPUTS_ROOT / "seed_sensitivity_report_thresh" / "pooled_filter_2x2_per_seed.csv"
 
 REQUIRED_COLS = ["seed", "pass_tox", "pass_nontox", "reject_tox", "reject_nontox",
                  "pass_n", "reject_n", "pass_pct_tox", "reject_pct_tox"]
@@ -73,14 +73,14 @@ def parse_args():
                    help="Per-seed counts CSV (produced by aux_pooled_filter_2x2.py). "
                         "If missing, this script recomputes from per-seed prediction CSVs.")
     p.add_argument("--output-dir", type=Path,
-                   default=OUTPUTS_ROOT / "seed_sensitivity_report")
+                   default=OUTPUTS_ROOT / "seed_sensitivity_report_thresh")
     p.add_argument("--bootstrap-n", type=int, default=10000)
     p.add_argument("--bootstrap-seed", type=int, default=0)
     return p.parse_args()
 
 
 def predictions_path(seed: int) -> Path:
-    return OUTPUTS_ROOT / f"seed_{seed}/outputs_03_DoubleFilter_inference/test_combined_all_predictions.csv"
+    return OUTPUTS_ROOT / f"seed_{seed}/outputs_03_thresh_p75/test_combined_all_predictions.csv"
 
 
 def stars(p: float) -> str:

@@ -30,7 +30,7 @@ from pathlib import Path
 
 import pandas as pd
 
-BASE = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue")
+BASE = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix")
 DEFAULT_INPUT_CSV = BASE / "af2_validation/rescue_final_design_stats.csv"
 DEFAULT_OUT_DIR = BASE / "summary"
 AF2_ROOT = BASE / "af2_validation"

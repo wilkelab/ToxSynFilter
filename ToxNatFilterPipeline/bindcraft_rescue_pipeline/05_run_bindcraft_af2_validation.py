@@ -39,8 +39,8 @@ from pathlib import Path
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_PRED = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue/doublefilter_predictions.csv")
-DEFAULT_OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue/af2_validation")
+DEFAULT_PRED = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/doublefilter_predictions.csv")
+DEFAULT_OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/af2_validation")
 DEFAULT_DRIVER = HERE / "_bindcraft_af2_driver.py"
 # `conda run -n BindCraft` mis-resolves to the repo .venv when it's active, so invoke the
 # env python by absolute path with LD_LIBRARY_PATH set (as DougC/BindCraft/bindcraft.slurm does).
@@ -61,7 +61,7 @@ def parse_args():
     p = argparse.ArgumentParser(description="AF2/BindCraft revalidation of double-filter survivors (Stage 6, GPU).")
     p.add_argument("--pred-csv", type=Path, default=DEFAULT_PRED)
     p.add_argument("--parents-csv", type=Path,
-                   default=Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue/selected_parent_designs.csv"))
+                   default=Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/selected_parent_designs.csv"))
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
     p.add_argument("--af2-budget", type=int, default=30,
                    help="Default sequences per parent submitted to AF2.")

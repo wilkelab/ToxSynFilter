@@ -42,11 +42,11 @@ import pandas as pd
 
 # ==================== CONFIGURATION ====================
 DEFAULT_WORKBOOK = Path(
-    "/stor/work/Ellington/DougC/DARPA-RIDDL/03 Anti-CRISPRs/BindCraft/"
+    "/stor/work/Ellington/DougC/DARPA-RIDDL/03_Anti-CRISPRs/BindCraft/"
     "bindcraft_designs_as_of_2025-08-10.xlsx"
 )
 # Large working data lives outside the repo (see AGENTS.md).
-DEFAULT_OUT_DIR = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue")
+DEFAULT_OUT_DIR = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix")
 
 JOIN_KEY = "Design"          # unique in workbook AND in each final_design_stats.csv
 STATS_GLOB = "final_design_stats.csv"

@@ -23,14 +23,14 @@ import numpy as np
 
 # ---- model locations / constants (mirror 05) ----
 REPO_ROOT = Path(__file__).resolve().parents[2]          # .../ToxicityFilter
-MODELS_ROOT_DEFAULT = REPO_ROOT / "models" / "0513_run"
+MODELS_ROOT_DEFAULT = REPO_ROOT / "models" / "mfix0611"
 N_EMBED_DIMS = 960
 NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]
 BC_IDX, META_IDX, UNIREF_IDX = 0, 1, 2
 BC_PRECISION_TARGET_DEFAULT = 0.75
 
 SEED_DIRS = {
-    "05132026": ("seed_5132026/AP-based_BC", "seed_5132026"),
+    "5132026": ("seed_5132026/AP-based_BC", "seed_5132026"),
     "5132027":  ("seed_5132027/AP-based_BC", "seed_5132027"),
     "5132028":  ("seed_5132028/AP-based_BC", "seed_5132028"),
     "5132029":  ("seed_5132029/AP-based_BC", "seed_5132029"),

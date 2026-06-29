@@ -39,9 +39,9 @@ import pandas as pd
 
 import rescue_lib as RL
 
-DEFAULT_FASTA = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue/mpnn_variants/mpnn_variants.fasta")
-DEFAULT_META = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue/mpnn_variants/mpnn_variants_metadata.csv")
-DEFAULT_OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue/doublefilter_predictions.csv")
+DEFAULT_FASTA = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/mpnn_variants/mpnn_variants.fasta")
+DEFAULT_META = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/mpnn_variants/mpnn_variants_metadata.csv")
+DEFAULT_OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/doublefilter_predictions.csv")
 FEATURE_COLS = [f"column_{i}" for i in range(RL.N_EMBED_DIMS)]
 
 

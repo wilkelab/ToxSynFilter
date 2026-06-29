@@ -8,10 +8,12 @@ Unified ESMC mean-pool embedding script. Replaces:
   NaturalnessClassification/embedDNA_FASTA.py (DNA FASTA → translate → embed)
 
 M-prepend policy (--prepend-m):
-  auto   (default) — if ALL sequences already start with M, skip prepend;
-                     otherwise prepend M to EVERY sequence (whole-batch decision).
-  always — prepend M unconditionally to every sequence.
-  never  — leave all sequences untouched.
+  auto          — if ALL sequences already start with M, skip prepend;
+                  otherwise prepend M to EVERY sequence (whole-batch decision).
+  always        — prepend M unconditionally to every sequence.
+  never         — leave all sequences untouched.
+  m_conditional (default) — per-sequence: prepend M only to sequences that don't
+                  already start with M; leave M-led sequences untouched.
 
 For DNA FASTA input the same logic applies at the ATG/DNA level before translation.
 
@@ -59,18 +61,22 @@ from esm.tokenization import get_esmc_model_tokenizers
 
 # ── M-prepend helpers ──────────────────────────────────────────────────────────
 
-def resolve_prepend(seqs, mode, token="M"):
-    """Return True if the batch should be prepended with token, False otherwise."""
+def resolve_prepend_flags(seqs, mode, token="M"):
+    """Return a per-sequence list[bool]: whether to prepend token to each sequence."""
     if mode == "never":
-        return False
+        return [False] * len(seqs)
     if mode == "always":
-        return True
-    # auto: prepend all if ANY sequence lacks the token
-    return not all(s.startswith(token) for s in seqs)
+        return [True] * len(seqs)
+    if mode == "m_conditional":
+        # per-sequence: prepend only to sequences lacking the token
+        return [not s.startswith(token) for s in seqs]
+    # auto: whole-batch — prepend all if ANY sequence lacks the token
+    prepend_all = not all(s.startswith(token) for s in seqs)
+    return [prepend_all] * len(seqs)
 
 
-def apply_prepend(seqs, token="M"):
-    return [token + s for s in seqs]
+def apply_prepend(seqs, flags, token="M"):
+    return [token + s if f else s for s, f in zip(seqs, flags)]
 
 
 # ── Input-type detection ───────────────────────────────────────────────────────
@@ -241,9 +247,11 @@ def run_table(args, device, input_type):
     print(f"  {len(df):,} sequences")
 
     seqs = df[args.seq_col].to_list()
-    if resolve_prepend(seqs, args.prepend_m):
-        print(f"[prepend-m={args.prepend_m}] prepending M to all {len(seqs)} sequences")
-        seqs = apply_prepend(seqs)
+    flags = resolve_prepend_flags(seqs, args.prepend_m)
+    n_prepend = sum(flags)
+    if n_prepend:
+        print(f"[prepend-m={args.prepend_m}] prepending M to {n_prepend}/{len(seqs)} sequences")
+        seqs = apply_prepend(seqs, flags)
         df = df.with_columns(pl.Series(args.seq_col, seqs))
     else:
         print(f"[prepend-m={args.prepend_m}] no prepend (all sequences already M-led)")
@@ -279,9 +287,11 @@ def run_fasta(args, device):
     print(f"Loaded {len(records)} sequences from {args.input}")
 
     seqs = [r["Protein"] for r in records]
-    if resolve_prepend(seqs, args.prepend_m):
-        print(f"[prepend-m={args.prepend_m}] prepending M to all {len(seqs)} sequences")
-        seqs = apply_prepend(seqs)
+    flags = resolve_prepend_flags(seqs, args.prepend_m)
+    n_prepend = sum(flags)
+    if n_prepend:
+        print(f"[prepend-m={args.prepend_m}] prepending M to {n_prepend}/{len(seqs)} sequences")
+        seqs = apply_prepend(seqs, flags)
     else:
         print(f"[prepend-m={args.prepend_m}] no prepend")
 
@@ -308,14 +318,15 @@ def run_dna_fasta(args, device):
                 for rec in SeqIO.parse(args.input, "fasta")]
 
     dna_seqs = [d for _, _, d in raw_dnas]
-    prepend_atg = resolve_prepend(dna_seqs, args.prepend_m, token="ATG")
-    if prepend_atg:
-        print(f"[prepend-m={args.prepend_m}] prepending ATG to all {len(dna_seqs)} DNA sequences")
+    atg_flags = resolve_prepend_flags(dna_seqs, args.prepend_m, token="ATG")
+    n_prepend = sum(atg_flags)
+    if n_prepend:
+        print(f"[prepend-m={args.prepend_m}] prepending ATG to {n_prepend}/{len(dna_seqs)} DNA sequences")
     else:
         print(f"[prepend-m={args.prepend_m}] no ATG prepend")
 
     records = []
-    for seq_id, name, dna in raw_dnas:
+    for (seq_id, name, dna), prepend_atg in zip(raw_dnas, atg_flags):
         protein = find_and_translate(dna, prepend_atg=prepend_atg)
         if protein is None:
             print(f"  WARNING: skipping {seq_id} (no ORF / translation error)")
@@ -344,9 +355,10 @@ def main():
                         help="Input format (default: auto-detect from extension)")
     parser.add_argument("--sheet",       default=None,   type=int,
                         help="XLSX sheet number (1-based) to read (default: first sheet)")
-    parser.add_argument("--prepend-m",   default="auto", choices=["auto","always","never"],
+    parser.add_argument("--prepend-m",   default="m_conditional", choices=["auto","always","never","m_conditional"],
                         dest="prepend_m",
-                        help="M-prepend policy (default: auto — prepend all if not all already M-led)")
+                        help="M-prepend policy (default: m_conditional — per-sequence, prepend M only "
+                             "where missing; auto = whole-batch prepend-all if not all already M-led)")
     parser.add_argument("--id",          default="ID",   dest="id_col",  help="ID column (CSV only)")
     parser.add_argument("--seq",         default="Protein_Sequence", dest="seq_col", help="Sequence column (CSV only)")
     parser.add_argument("--label",       default="",     dest="label_col", help="Label column to carry through (CSV only)")

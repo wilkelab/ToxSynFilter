@@ -3,17 +3,17 @@ ToxNatFilterPipeline/05b_venn_unanimous_per_seed.py
 Follow up to: 05_predict_general_DF_inference_multiseed.py
 
 
-Builds 5-set Venn diagrams of per-seed agreement for untested RFdiffusion3
+Builds 5-set Venn diagrams of per-seed agreement for untested BindCraft
 double-filter predictions, and (re)writes the two unanimous CSVs.
 
 Inputs:
-  outputs_untested_RFdiffusion3/predictions_per_seed.csv
+  outputs_untested_BindCraft/predictions_per_seed.csv
 
 Outputs:
-  outputs_untested_RFdiffusion3/venn_unanimous_pass.png
-  outputs_untested_RFdiffusion3/venn_unanimous_toxic.png
-  outputs_untested_RFdiffusion3/unanimous_pass_RFdiffusion3.csv
-  outputs_untested_RFdiffusion3/unanimous_toxic_RFdiffusion3.csv
+  outputs_untested_BindCraft/venn_unanimous_pass.png
+  outputs_untested_BindCraft/venn_unanimous_toxic.png
+  outputs_untested_BindCraft/unanimous_pass_BindCraft.csv
+  outputs_untested_BindCraft/unanimous_toxic_BindCraft.csv
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 from colors import TOXIC, NATURAL  # noqa: E402
 
-DEFAULT_DIR = REPO_ROOT / "ToxNatFilterPipeline" / "outputs_untested_RFdiffusion3"
+DEFAULT_DIR = REPO_ROOT / "ToxNatFilterPipeline" / "outputs_untested_BindCraft"
 
 SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
 
@@ -86,8 +86,8 @@ def main():
         print(f"  {s}: {len(toxic_sets[s])}")
     print(f"Unanimous toxic (intersection): {len(unanimous_toxic)}")
 
-    pass_csv = args.out_dir / "unanimous_pass_RFdiffusion3.csv"
-    toxic_csv = args.out_dir / "unanimous_toxic_RFdiffusion3.csv"
+    pass_csv = args.out_dir / "unanimous_pass_BindCraft.csv"
+    toxic_csv = args.out_dir / "unanimous_toxic_BindCraft.csv"
     df[df["design_id"].isin(unanimous_pass)].to_csv(pass_csv, index=False)
     df[df["design_id"].isin(unanimous_toxic)].to_csv(toxic_csv, index=False)
     print(f"\nSaved: {pass_csv}")

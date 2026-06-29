@@ -42,7 +42,7 @@ from pathlib import Path
 
 import pandas as pd
 
-BASE = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue")
+BASE = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix")
 
 
 def parse_args():

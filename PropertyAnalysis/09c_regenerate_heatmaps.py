@@ -34,9 +34,9 @@ sys.path.insert(0, str(_REPO))
 from PropertyAnalysis._metrics_lib import METRIC_COLS  # noqa: F401
 
 
-DEFAULT_SEED = 5132028
+DEFAULT_SEED = 5132030
 DEFAULT_FILTERS = ["BC", "META", "NAT_dscore"]
-DEFAULT_ROOT = Path(__file__).resolve().parent / "outputs_shap_pc_property"
+DEFAULT_ROOT = Path(__file__).resolve().parent / "outputs_shap_pc_property_0611"
 
 
 def regenerate(

@@ -47,7 +47,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import rescue_lib as RL
 
-BASE = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue")
+BASE = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix")
 BINDCRAFT_FOLDER = "/stor/work/Ellington/DougC/BindCraft"
 DEFAULT_FILTERS = Path(BINDCRAFT_FOLDER) / "settings_filters/default_filters.json"
 CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"

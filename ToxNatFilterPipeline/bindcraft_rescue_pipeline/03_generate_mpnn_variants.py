@@ -41,13 +41,13 @@ from pathlib import Path
 
 import pandas as pd
 
-DEFAULT_PARENTS = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue/selected_parent_designs.csv")
-DEFAULT_OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue/mpnn_variants")
+DEFAULT_PARENTS = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/selected_parent_designs.csv")
+DEFAULT_OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/mpnn_variants")
 LIGANDMPNN_RUN = Path("/stor/work/Ellington/drg3433/LigandMPNN/run.py")
 # Invoke the env python by abs path (conda run mis-resolves to the repo .venv when it's active).
 CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"
 DEFAULT_LIGANDMPNN_PYTHON = f"{CONDA_BASE}/envs/ligandmpnn_env/bin/python"
-DEFAULT_TEMPS = [0.3, 0.5, 0.7, 1.0]
+DEFAULT_TEMPS = [0.3, 0.5, 0.7, 1.0, 100.0]  # 100.0 = "infinite" temp (randomize)
 
 
 def parse_args():

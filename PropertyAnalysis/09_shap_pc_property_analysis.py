@@ -58,7 +58,7 @@ from PropertyAnalysis._metrics_lib import METRIC_COLS, compute_metrics
 # Configuration
 # ---------------------------------------------------------------------------
 
-DEFAULT_SEED      = 5132028   # representative (median) seed for the mfix0611 run
+DEFAULT_SEED      = 5132030   # representative (median) seed for the mfix0611 run
 SEED_OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline" / "outputs_mfix0611"
 MODELS_ROOT       = _REPO / "models" / "mfix0611"
 OUTPUT_DIR        = Path(__file__).resolve().parent / "outputs_shap_pc_property_0611"
@@ -259,7 +259,7 @@ def analyze_filter(filter_name: str, seed: int, out_root: Path,
     print(f"  Running KernelSHAP (nsamples={shap_nsamples}) ...")
     t0 = time.perf_counter()
     explainer = shap.KernelExplainer(decision_fn, bg)
-    shap_values = explainer.shap_values(X_pc, nsamples=shap_nsamples, silent=True)
+    shap_values = explainer.shap_values(X_pc, nsamples=shap_nsamples, silent=False)
     t_elapsed = time.perf_counter() - t0
     print(f"  KernelSHAP done in {t_elapsed:.1f}s "
           f"({t_elapsed/len(X_pc)*1000:.1f}ms / sequence)")
@@ -337,7 +337,7 @@ def analyze_filter(filter_name: str, seed: int, out_root: Path,
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    ap.add_argument("--seed", type=int, nargs="+", default=[DEFAULT_SEED])
     ap.add_argument("--filters", nargs="+", default=["BC", "META", "NAT"],
                     choices=["BC", "META", "NAT"])
     ap.add_argument("--top-n", type=int, default=TOP_N_PCS)
@@ -353,19 +353,20 @@ def main():
     args = ap.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    print(f"Seed: {args.seed}")
+    print(f"Seeds: {args.seed}")
     print(f"Filters: {args.filters}")
     print(f"Output dir: {args.out_dir}")
     print(f"KernelSHAP: bg_k={args.bg_k}, nsamples={args.shap_nsamples}, max_test={args.max_test}")
 
-    for filt in args.filters:
-        analyze_filter(
-            filt, args.seed, args.out_dir,
-            top_n=args.top_n, bg_k=args.bg_k,
-            shap_nsamples=args.shap_nsamples,
-            max_test=args.max_test,
-            use_decision_function=args.svm_decision_function,
-        )
+    for seed in args.seed:
+        for filt in args.filters:
+            analyze_filter(
+                filt, seed, args.out_dir,
+                top_n=args.top_n, bg_k=args.bg_k,
+                shap_nsamples=args.shap_nsamples,
+                max_test=args.max_test,
+                use_decision_function=args.svm_decision_function,
+            )
 
     print("\nAll done.")
 

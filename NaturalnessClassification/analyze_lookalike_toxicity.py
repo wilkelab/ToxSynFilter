@@ -45,7 +45,7 @@ LOOKALIKES_BC        = OUT_DIR / "synthetic_natural_lookalikes.csv"
 LOOKALIKES_META      = OUT_DIR / "natural_synthetic_lookalikes.csv"
 
 SPLITS_DIR = Path(
-    "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513_seed5132027"
+    "/stor/home/dhc837/ToxFilter_data/splits_mfix0611_seed5132026"
 )
 BC_SPLIT_FILES = {
     "sentinel":        SPLITS_DIR / "sentinel.csv",

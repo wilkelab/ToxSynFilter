@@ -45,18 +45,18 @@ from sklearn.metrics import (
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_mpnn.csv"
+EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_mpnn_global_id_sequence_embeddings.csv"
 RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
-OUTPUT_DIR = "/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_0513/seed_5132027/outputs_04_LEAH_mpnn"
+OUTPUT_DIR = "/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_04_LEAH_mpnn_addM"
 
 BC_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter/models/0513_run/seed_5132027/AP-based_BC/toxfilter_bc_pca300_oof.pkl"
+    "/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl"
 )
 META_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter/models/0513_run/seed_5132027/AP-based_META/toxfilter_meta_pca300_oof.pkl"
+    "/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132030/AP-based_META/toxfilter_meta_pca300_oof.pkl"
 )
 META_MCC_JSON = (
-    "/home/dhc837/ToxicityFilter/models/0513_run/seed_5132027/AP-based_META/OOF_CV_mcc_scan/mcc_summary_meta.json"
+    "/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/mcc_summary_meta.json"
 )
 
 ID_COL = "global_id"

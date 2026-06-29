@@ -31,11 +31,10 @@ from pathlib import Path
 
 import pandas as pd
 
-DEFAULT_TOXIC = Path("/stor/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/"
-                     "outputs_unanimous_toxic_bindcraft/removed_unanimous_toxic_filtered.csv")
-DEFAULT_INDEX = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue/"
+DEFAULT_TOXIC = Path("/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv")
+DEFAULT_INDEX = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/"
                      "bindcraft_accepted_design_index.csv")
-DEFAULT_OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue/selected_parent_designs.csv")
+DEFAULT_OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/selected_parent_designs.csv")
 
 PREDICTED_CANDIDATES = ["removed_unanimous_toxic", "unanimous_toxic", "doublefilter_toxic"]
 ACTUAL_LABEL_CANDIDATES = ["label", "actually_toxic", "toxic"]

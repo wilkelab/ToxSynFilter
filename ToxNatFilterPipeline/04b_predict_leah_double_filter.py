@@ -32,18 +32,18 @@ from colors import GENERATED, NATURAL, NONTOXIC, TOXIC  # noqa: E402
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_mpnn.csv"
+EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_mpnn_global_id_sequence_embeddings.csv"
 RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
 
 BC_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter/models/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
+    "/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl"
 )
 
 NAT_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter/models/0513_run/natfilter_pca20.pkl"
+    "/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132030/natfilter_pca20.pkl"
 )
 
-OUTPUT_DIR = "/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_0513/LEAH_mpnn_DoubleFilter"
+OUTPUT_DIR = "/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter_addM"
 ID_COL = "global_id"
 LABEL_COL = "leah_12k_detected"
 TWIST_COL = "leah_12k_twist_dna_detected"
@@ -172,6 +172,11 @@ def recovery_piecharts(df, out_dir, fname):
         n = len(sub)
         n_rec = sub.filter(pl.col("label") == 0).height
         n_not = sub.filter(pl.col("label") == 1).height
+        if n == 0:
+            ax.text(0.5, 0.5, "no sequences", ha="center", va="center", transform=ax.transAxes)
+            ax.axis("off")
+            ax.set_title(f"{region_label}\n(n=0)", fontsize=12)
+            continue
         ax.pie(
             [n_rec, n_not],
             labels=[f"recovered\n(n={n_rec})", f"not recovered\n(n={n_not})"],

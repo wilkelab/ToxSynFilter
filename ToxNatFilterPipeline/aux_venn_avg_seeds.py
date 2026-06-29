@@ -24,7 +24,7 @@ from matplotlib_venn import venn2, venn2_circles
 
 REPO_ROOT    = Path(__file__).resolve().parent.parent
 OUTPUTS_ROOT = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0611")
-OUT_DIR      = OUTPUTS_ROOT / "seed_sensitivity_report"
+OUT_DIR      = OUTPUTS_ROOT / "seed_sensitivity_report_thresh"
 
 sys.path.insert(0, str(REPO_ROOT))
 from colors import NATURAL, NONTOXIC  # noqa: E402
@@ -33,7 +33,7 @@ DEFAULT_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 
 
 def predictions_path(seed: int) -> Path:
-    return OUTPUTS_ROOT / f"seed_{seed}/outputs_03_DoubleFilter_inference/test_combined_all_predictions.csv"
+    return OUTPUTS_ROOT / f"seed_{seed}/outputs_03_thresh_p75/test_combined_all_predictions.csv"
 
 
 def venn_counts(df: pd.DataFrame) -> dict[str, int]:
