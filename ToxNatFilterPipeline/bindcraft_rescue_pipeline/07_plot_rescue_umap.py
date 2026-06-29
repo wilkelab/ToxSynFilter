@@ -42,12 +42,12 @@ DEFAULT_MPNN_EMB = BASE / "mpnn_variants/mpnn_variants_embeddings.csv"
 DATASET_LABELS = {
     "GSAF_metagenomic": "Metagenomically mined",
     "GSAF_bindcraft": "BindCraft",
-    "bindcraft_joint_embeddings": "BindCraft (untested)",
     "rfdiffusion3_joint_embeddings": "RFDiffusion3",
     "boltzgen_joint_embeddings": "Boltzgen",
     "uniref50_sample_embeddings": "Uniref50 (control)",
 }
 TEMP_RE = re.compile(r"temp=([^|]+)")
+SKIP_BG_STEMS = {"bindcraft_joint_embeddings"}
 
 
 def parse_args():
@@ -75,6 +75,9 @@ def parse_args():
                    help="Filters JSON to determine Tier-2 pass/fail (default: BindCraft default_filters.json).")
     p.add_argument("--no-interactive", action="store_true",
                    help="Skip the plotly HTML (it is written by default; hover shows sequence ID).")
+    p.add_argument("--umap-cache", type=Path, default=None,
+                   help="Path to a .npz cache file. If it exists, skip UMAP fit/transform and load "
+                        "coordinates from it. If it does not exist, run UMAP and save the result there.")
     return p.parse_args()
 
 
@@ -106,48 +109,70 @@ def main():
     if not args.rescue_embeddings.exists():
         sys.exit(f"ERROR: rescue embeddings not found: {args.rescue_embeddings}")
 
-    # ---- background datasets (fit UMAP on these only) ----
-    bg_files = args.bg_files
-    if bg_files is None:
-        bg_files = sorted(f.name for f in args.embed_dir.glob("*.csv"))
-    bg_X, bg_groups, bg_ids = [], [], []
-    for name in bg_files:
-        path = args.embed_dir / name
-        if not path.exists():
-            print(f"  [bg] missing {path}"); continue
-        ids, X = load_feats(path, args.subsample_bg, args.seed)
-        if X is None:
-            continue
-        label = DATASET_LABELS.get(Path(name).stem, Path(name).stem)
-        bg_X.append(X); bg_groups += [label] * len(X); bg_ids += [str(i) for i in ids]
-        print(f"  [bg] {name} -> '{label}': {len(X):,}")
-    if not bg_X:
-        sys.exit("ERROR: no background datasets loaded.")
-    bg_X = np.vstack(bg_X)
+    # ---- background datasets (skip loading raw embeddings when cache will be used) ----
+    cache = args.umap_cache
+    bg_X = None
+    if cache is None or not cache.exists():
+        bg_files = args.bg_files
+        if bg_files is None:
+            bg_files = sorted(f.name for f in args.embed_dir.glob("*.csv"))
+        bg_X_list, bg_groups, bg_ids = [], [], []
+        for name in bg_files:
+            if Path(name).stem in SKIP_BG_STEMS:
+                print(f"  [bg] skipping {name}"); continue
+            path = args.embed_dir / name
+            if not path.exists():
+                print(f"  [bg] missing {path}"); continue
+            ids, X = load_feats(path, args.subsample_bg, args.seed)
+            if X is None:
+                continue
+            label = DATASET_LABELS.get(Path(name).stem, Path(name).stem)
+            bg_X_list.append(X); bg_groups += [label] * len(X); bg_ids += [str(i) for i in ids]
+            print(f"  [bg] {name} -> '{label}': {len(X):,}")
+        if not bg_X_list:
+            sys.exit("ERROR: no background datasets loaded.")
+        bg_X = np.vstack(bg_X_list)
 
-    # ---- fit UMAP on background only ----
-    from umap import UMAP
-    print(f"\nFitting UMAP on {bg_X.shape[0]:,} background points "
-          f"(n_neighbors={args.n_neighbors}, min_dist={args.min_dist})...")
-    reducer = UMAP(n_components=2, random_state=args.seed,
-                   n_neighbors=args.n_neighbors, min_dist=args.min_dist)
-    bg_emb = reducer.fit_transform(bg_X)
+    # ---- fit UMAP (or load from cache) ----
+    if cache is not None and cache.exists():
+        print(f"\nLoading UMAP coordinates from cache: {cache}")
+        npz = np.load(cache, allow_pickle=True)
+        bg_emb   = npz["bg_emb"]
+        m_emb    = npz["m_emb"]
+        bg_groups = npz["bg_groups"].tolist()
+        bg_ids    = npz["bg_ids"].tolist()
+        mids      = npz["mids"].tolist()
+        mgroups   = npz["mgroups"].tolist()
+        print(f"  bg points: {bg_emb.shape[0]:,}  MPNN variants: {m_emb.shape[0]:,}")
+    else:
+        from umap import UMAP
+        print(f"\nFitting UMAP on {bg_X.shape[0]:,} background points "
+              f"(n_neighbors={args.n_neighbors}, min_dist={args.min_dist})...")
+        reducer = UMAP(n_components=2, random_state=args.seed,
+                       n_neighbors=args.n_neighbors, min_dist=args.min_dist)
+        bg_emb = reducer.fit_transform(bg_X)
 
-    # ---- project MPNN variants (labeled by temperature) into that space ----
-    mids, mX = load_feats(args.rescue_embeddings)
-    if mX is None:
-        sys.exit("ERROR: rescue embeddings missing feature columns.")
-    # need the id column for temperature parsing (load_feats returns first col as id fallback)
-    mdf = pl.read_csv(args.rescue_embeddings, ignore_errors=True)
-    idcol = args.id_col if args.id_col in mdf.columns else mdf.columns[0]
-    mids = mdf.filter(pl.all_horizontal(pl.col(FEATURE_COLS).is_not_null()))[idcol].to_list()
-    mgroups = [mpnn_temp_group(i) for i in mids]
-    n_bad = sum(g is None for g in mgroups)
-    if n_bad:
-        print(f"  WARNING: {n_bad} MPNN rows had no parseable temp= in '{idcol}' (labeled 'MPNN ?')")
-        mgroups = [g or "MPNN ?" for g in mgroups]
-    print(f"Projecting {len(mids):,} MPNN variants into the background layout...")
-    m_emb = reducer.transform(mX)
+        # ---- project MPNN variants into that space ----
+        mids, mX = load_feats(args.rescue_embeddings)
+        if mX is None:
+            sys.exit("ERROR: rescue embeddings missing feature columns.")
+        mdf = pl.read_csv(args.rescue_embeddings, ignore_errors=True)
+        idcol = args.id_col if args.id_col in mdf.columns else mdf.columns[0]
+        mids = mdf.filter(pl.all_horizontal(pl.col(FEATURE_COLS).is_not_null()))[idcol].to_list()
+        mgroups = [mpnn_temp_group(i) for i in mids]
+        n_bad = sum(g is None for g in mgroups)
+        if n_bad:
+            print(f"  WARNING: {n_bad} MPNN rows had no parseable temp= in '{idcol}' (labeled 'MPNN ?')")
+            mgroups = [g or "MPNN ?" for g in mgroups]
+        print(f"Projecting {len(mids):,} MPNN variants into the background layout...")
+        m_emb = reducer.transform(mX)
+
+        if cache is not None:
+            np.savez(cache,
+                     bg_emb=bg_emb, m_emb=m_emb,
+                     bg_groups=np.array(bg_groups), bg_ids=np.array(bg_ids),
+                     mids=np.array(mids), mgroups=np.array(mgroups))
+            print(f"  UMAP cache saved: {cache}")
 
     # ---- load funnel-stage labels (Tier-1 / Tier-2 passers) ----
     import json, pandas as pd
@@ -198,21 +223,34 @@ def main():
     import matplotlib.pyplot as plt
     from matplotlib import cm
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(18, 7))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 7))
+    for ax in (ax1, ax2):
+        ax.set_box_aspect(1)
 
+    # Build the same tab10 hex palette as PlotEmbeddingsPCA_UMAP.py:
+    # sort by friendly label alphabetically, assign tab10 in that order.
     bg_labels = sorted(set(bg_groups))
-    bg_palette = cm.get_cmap("tab10")
+    tab10 = plt.cm.tab10.colors
+    shared_colors = {
+        g: "#{:02x}{:02x}{:02x}".format(
+            int(tab10[i % len(tab10)][0] * 255),
+            int(tab10[i % len(tab10)][1] * 255),
+            int(tab10[i % len(tab10)][2] * 255),
+        )
+        for i, g in enumerate(sorted(set(bg_groups)))
+    }
+
     temp_order = ["T=1.0", "T=0.7", "T=0.5", "T=0.3"]
     temp_cmap = cm.get_cmap("plasma_r")
     present = [t for t in temp_order if t in set(mgroups)]
     present += sorted(g for g in set(mgroups) if g not in temp_order and g != "parent (control)")
 
     for ax in (ax1, ax2):
-        for i, g in enumerate(bg_labels):
+        for g in bg_labels:
             mask = np.array(bg_groups) == g
             kw = dict(label=g) if ax is ax1 else dict()
             ax.scatter(bg_emb[mask, 0], bg_emb[mask, 1], s=3, alpha=0.15,
-                       color=bg_palette(i % 10), zorder=1, linewidths=0, **kw)
+                       color=shared_colors[g], zorder=1, linewidths=0, **kw)
 
     # LEFT: by temperature
     for j, g in enumerate(present):
@@ -223,25 +261,36 @@ def main():
     if "parent (control)" in set(mgroups):
         mask = np.array(mgroups) == "parent (control)"
         ax1.scatter(m_emb[mask, 0], m_emb[mask, 1], s=120, alpha=1.0, marker="*",
-                    color="black", edgecolors="white", linewidths=0.6,
+                    color="white", edgecolors="black", linewidths=0.6,
                     label="parent (control)", zorder=4)
     ax1.set_title("By temperature"); ax1.set_xlabel("UMAP-1"); ax1.set_ylabel("UMAP-2")
-    ax1.legend(markerscale=2, fontsize=7, loc="best", framealpha=0.9)
 
     # RIGHT: by funnel stage
     stage_styles = {
-        "not passed (failed tox/nat)": dict(s=4,   alpha=0.20, color="#cccccc", zorder=2, marker="o",  linewidths=0),
-        "double-filter pass":          dict(s=10,  alpha=0.55, color="#60a5fa", zorder=3, marker="o",  linewidths=0),
-        "Tier-1 pass (AF2)":           dict(s=22,  alpha=0.85, color="#f97316", zorder=4, marker="o",  linewidths=0),
-        "Tier-2 pass (all filters)":   dict(s=80,  alpha=1.0,  color="#dc2626", zorder=5, marker="*",
-                                            edgecolors="white", linewidths=0.5),
+        "not passed (failed tox/nat)": dict(s=4,   alpha=0.20, color="#000000", zorder=2, marker="o",  linewidths=0),
+        "double-filter pass":          dict(s=10,  alpha=0.55, color="#3dc0a4", zorder=3, marker="o",  linewidths=0),
+        "Tier-1 pass (AF2)":           dict(s=22,  alpha=0.85, color="#73da20", zorder=4, marker="o",  linewidths=0),
+        "Tier-2 pass (all filters)":   dict(s=80,  alpha=1.0,  color="#fffc4f", zorder=5, marker="*",
+                                            edgecolors="black", linewidths=0.5),
     }
     for stage, kw in stage_styles.items():
         mask = np.array(mstages) == stage
         if mask.any():
             ax2.scatter(m_emb[mask, 0], m_emb[mask, 1], label=stage, **kw)
     ax2.set_title("By funnel stage"); ax2.set_xlabel("UMAP-1"); ax2.set_ylabel("UMAP-2")
-    ax2.legend(markerscale=1.5, fontsize=8, loc="best", framealpha=0.9)
+
+    from matplotlib.collections import PathCollection
+    from matplotlib.legend_handler import HandlerPathCollection
+
+    class _FixedHandler(HandlerPathCollection):
+        def update_prop(self, legend_handle, orig_handle, legend):
+            super().update_prop(legend_handle, orig_handle, legend)
+            legend_handle.set_sizes([64])  # uniform 8pt marker in legend
+            legend_handle.set_alpha(1.0)   # fully opaque in legend
+
+    _h = {PathCollection: _FixedHandler()}
+    ax1.legend(handler_map=_h, fontsize=7, loc="best", framealpha=0.9)
+    ax2.legend(handler_map=_h, fontsize=8, loc="best", framealpha=0.9)
 
     fig.suptitle("MPNN rescue variants projected onto background UMAP", fontsize=12)
     plt.tight_layout()
@@ -257,12 +306,18 @@ def main():
                                  subplot_titles=("By temperature", "By funnel stage"),
                                  shared_xaxes=False)
 
+        def _rgba(hex_color, alpha):
+            h = hex_color.lstrip("#")
+            r, g_, b_ = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+            return f"rgba({r},{g_},{b_},{alpha})"
+
         # left panel: background + temperature groups
-        for i, g in enumerate(bg_labels):
+        # opacity baked into color so legend icons stay fully opaque
+        for g in bg_labels:
             mask = np.array(bg_groups) == g
             fig_html.add_trace(go.Scattergl(
                 x=bg_emb[mask, 0], y=bg_emb[mask, 1], mode="markers",
-                marker=dict(size=3, opacity=0.15, color=f"hsl({i*36},50%,60%)"),
+                marker=dict(size=3, color=_rgba(shared_colors[g], 0.15)),
                 name=g, legendgroup=f"bg_{g}", showlegend=True,
                 hovertemplate="%{customdata}<extra></extra>",
                 customdata=[str(bg_ids[j]) for j in np.where(mask)[0]],
@@ -271,21 +326,23 @@ def main():
             mask = np.array(mgroups) == g
             frac = j / max(1, len(present) - 1)
             r, gb, b = temp_cmap(frac)[:3]
-            col = f"rgb({int(r*255)},{int(gb*255)},{int(b*255)})"
+            faded = f"rgba({int(r*255)},{int(gb*255)},{int(b*255)},0.8)"
             fig_html.add_trace(go.Scattergl(
                 x=m_emb[mask, 0], y=m_emb[mask, 1], mode="markers",
-                marker=dict(size=6, opacity=0.8, color=col),
+                marker=dict(size=6, color=faded,
+                            line=dict(width=0)),
                 name=f"MPNN {g}", legendgroup=f"temp_{g}", showlegend=True,
+                legendgrouptitle=None,
                 hovertemplate="%{customdata}<extra></extra>",
                 customdata=[str(mids[k]) for k in np.where(mask)[0]],
             ), row=1, col=1)
 
-        # right panel: funnel stages
+        # right panel: funnel stages — opacity baked into RGBA so legend is opaque
         stage_plotly = {
-            "not passed (failed tox/nat)": dict(size=4,  color="#cccccc", opacity=0.25, symbol="circle"),
-            "double-filter pass":          dict(size=6,  color="#60a5fa", opacity=0.6,  symbol="circle"),
-            "Tier-1 pass (AF2)":           dict(size=9,  color="#f97316", opacity=0.9,  symbol="circle"),
-            "Tier-2 pass (all filters)":   dict(size=14, color="#dc2626", opacity=1.0,  symbol="star"),
+            "not passed (failed tox/nat)": dict(size=4,  color=_rgba("#000000", 0.25), symbol="circle"),
+            "double-filter pass":          dict(size=6,  color=_rgba("#3dc0a4", 0.6),  symbol="circle"),
+            "Tier-1 pass (AF2)":           dict(size=9,  color=_rgba("#73da20", 0.9),  symbol="circle"),
+            "Tier-2 pass (all filters)":   dict(size=14, color="#fffc4f", symbol="star", line=dict(color="black", width=1)),
         }
         for stage, mk in stage_plotly.items():
             mask = np.array(mstages) == stage
@@ -300,7 +357,8 @@ def main():
 
         fig_html.update_layout(
             title="MPNN rescue variants projected onto background UMAP (hover for seq_id)",
-            width=1400, height=700)
+            width=1400, height=700,
+            legend=dict(itemsizing="constant", itemwidth=40, font=dict(size=12)))
         out_html = args.out_dir / "umap_rescue_funnel_temp_reverse.html"
         fig_html.write_html(str(out_html))
         print(f"Saved: {out_html}")

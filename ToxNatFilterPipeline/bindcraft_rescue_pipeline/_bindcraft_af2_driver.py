@@ -125,8 +125,37 @@ def main():
             binder_len=binder_len, rm_target_seq=advanced_settings["rm_template_seq_predict"],
             rm_target_sc=advanced_settings["rm_template_sc_predict"])
 
+    out_csv = os.path.join(args.out_dir, "final_design_stats.csv")
+    idx_csv = os.path.join(args.out_dir, "af2_design_index.csv")
+
+    def _append_row(csv_path, rec):
+        write_header = not os.path.exists(csv_path) or os.path.getsize(csv_path) == 0
+        pd.DataFrame([rec]).to_csv(csv_path, mode="a", header=write_header, index=False)
+
+    # Build set of already-completed design names for resume-after-interrupt.
+    # Primary source: safe_name column in af2_design_index.csv (written incrementally,
+    # covers both passing and failing sequences). Fallback: relaxed PDBs (only passing
+    # sequences get a PDB, so this alone misses the majority that fail early).
+    import re
+    done_names = set()
+    if os.path.exists(idx_csv) and os.path.getsize(idx_csv) > 0:
+        try:
+            done_df = pd.read_csv(idx_csv, usecols=["safe_name"])
+            done_names = set(done_df["safe_name"].dropna().astype(str))
+        except Exception:
+            pass
+    if not done_names:
+        relaxed_dir = os.path.join(args.out_dir, "MPNN", "Relaxed")
+        if os.path.isdir(relaxed_dir):
+            for fname in os.listdir(relaxed_dir):
+                m = re.match(r"^(.+)_model\d+\.pdb$", fname)
+                if m:
+                    done_names.add(m.group(1))
+    if done_names:
+        print(f"[driver] resume: skipping {len(done_names)} already-completed sequences")
+
     # ---- loop sequences ----
-    rows, index_rows = [], []
+    n_done = 0
     for _, job in jobs.iterrows():
         seq = str(job[args.seq_col])
         seq_id = str(job[args.id_col])
@@ -134,6 +163,11 @@ def main():
         # filesystem-safe (seq_id contains '|', '=', '.pdb'). Tier-2 maps back via seq_id.
         design_name = RL.safe_design_name(seq_id)
         parent, temp, sample = RL.parse_seq_id(seq_id)
+
+        if design_name in done_names:
+            print(f"[driver] skip (already done): {design_name}")
+            continue
+
         stats, pass_af2 = F.predict_binder_complex(
             complex_prediction_model, seq, design_name,
             args.accepted_pdb, args.target_chain, len(seq), args.accepted_pdb,
@@ -151,18 +185,15 @@ def main():
                         rec[f"model{k}_{mk}"] = mv
                 else:
                     rec[k] = v
-        rows.append(rec)
-        index_rows.append({"safe_name": design_name, "seq_id": seq_id, "parent": parent,
-                           "temperature": temp, "sample_index": sample, "sequence": seq,
-                           "accepted_pdb": args.accepted_pdb, "pass_af2_filters": bool(pass_af2)})
+        idx_rec = {"safe_name": design_name, "seq_id": seq_id, "parent": parent,
+                   "temperature": temp, "sample_index": sample, "sequence": seq,
+                   "accepted_pdb": args.accepted_pdb, "pass_af2_filters": bool(pass_af2)}
+        _append_row(out_csv, rec)
+        _append_row(idx_csv, idx_rec)
+        n_done += 1
         print(f"[driver] {design_name}: pass_af2_filters={pass_af2}")
 
-    out_csv = os.path.join(args.out_dir, "final_design_stats.csv")
-    pd.DataFrame(rows).to_csv(out_csv, index=False)
-    # design_name <-> seq_id map so Tier-2 / collate can join PDBs back to provenance
-    idx_csv = os.path.join(args.out_dir, "af2_design_index.csv")
-    pd.DataFrame(index_rows).to_csv(idx_csv, index=False)
-    print(f"[driver] wrote {out_csv} ({len(rows)} rows) + {idx_csv}")
+    print(f"[driver] done. processed {n_done} sequences this run → {out_csv} + {idx_csv}")
 
 
 if __name__ == "__main__":
