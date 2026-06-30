@@ -129,8 +129,17 @@ def main():
     idx_csv = os.path.join(args.out_dir, "af2_design_index.csv")
 
     def _append_row(csv_path, rec):
-        write_header = not os.path.exists(csv_path) or os.path.getsize(csv_path) == 0
-        pd.DataFrame([rec]).to_csv(csv_path, mode="a", header=write_header, index=False)
+        # Align columns BY NAME so the file can never become ragged. rec's schema
+        # varies per design (base-only / base+model1 / base+model1+model2 / averaged
+        # stats), and a raw mode="a" append writes values positionally with no header
+        # reconciliation -> rows of differing width that pandas later refuses to parse.
+        # Read-concat-rewrite unions columns (NaN-filling) and leaves a valid CSV after
+        # every design, preserving resume-after-interrupt. O(n^2) over a run but trivial
+        # next to AF2 inference (~1.3k rows rewrite in well under a second).
+        df_new = pd.DataFrame([rec])
+        if os.path.exists(csv_path) and os.path.getsize(csv_path) > 0:
+            df_new = pd.concat([pd.read_csv(csv_path), df_new], ignore_index=True)
+        df_new.to_csv(csv_path, index=False)
 
     # Build set of already-completed design names for resume-after-interrupt.
     # Primary source: safe_name column in af2_design_index.csv (written incrementally,
