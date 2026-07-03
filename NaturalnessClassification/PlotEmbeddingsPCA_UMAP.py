@@ -40,7 +40,7 @@ random.seed(seed)
 embed_dir = "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP"
 feature_cols = [f'column_{i}' for i in range(960)]
 
-skip_files = {}
+skip_files = {"bindcraft_joint_embeddings.csv"}
 skip_prefixes = ()
 
 umap_raw = []
