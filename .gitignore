@@ -234,3 +234,5 @@ _archive/
 /scratch
 **/scratch_*/
 CODEBASE_QUESTIONNAIRE.md
+CODEBASE_VALIDITY_AUDIT.md
+MFIX_RETRAIN_README.md
