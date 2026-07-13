@@ -1,7 +1,13 @@
 library(tidyverse)
 library(cowplot)
 
-data <- read_csv("/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv") |>
+# Repo-relative paths (this script lives in R_scripts/, one level under repo root).
+.args <- commandArgs(trailingOnly = FALSE)
+.file <- sub("^--file=", "", .args[grep("^--file=", .args)])
+.here <- if (length(.file)) dirname(.file) else getwd()
+REPO  <- normalizePath(file.path(.here, ".."))
+
+data <- read_csv(file.path(REPO, "data", "T2_M1_vs_M2_DESeq2_shrunken_7k.csv")) |>
   mutate(
     toxicity = if_else(
       padj < 0.05 & log2FoldChange < -1, "toxic",

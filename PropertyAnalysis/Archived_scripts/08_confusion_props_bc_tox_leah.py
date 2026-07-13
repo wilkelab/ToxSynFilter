@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 import plotnine as pln
 
-_REPO = Path(__file__).resolve().parents[1]
+_REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO))
 from PropertyAnalysis._metrics_lib import (
     METRIC_COLS, compute_metrics, compare_groups,

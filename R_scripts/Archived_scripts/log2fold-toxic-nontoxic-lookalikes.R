@@ -1,7 +1,12 @@
 library(tidyverse)
 library(cowplot)
 
-LOOKALIKES_DIR <- "/home/dhc837/ToxicityFilter/NaturalnessClassification/outputs/neighbors_sweep"
+# Repo-relative paths (this script lives in R_scripts/Archived_scripts/, two levels under repo root).
+.args <- commandArgs(trailingOnly = FALSE)
+.file <- sub("^--file=", "", .args[grep("^--file=", .args)])
+.here <- if (length(.file)) dirname(.file) else getwd()
+REPO  <- normalizePath(file.path(.here, "..", ".."))
+LOOKALIKES_DIR <- file.path(REPO, "NaturalnessClassification", "outputs", "neighbors_sweep")
 
 tox_colors <- c(toxic = "#D5414B", nontoxic = "gray35")
 
@@ -37,7 +42,7 @@ bc_ids <- read_csv(file.path(LOOKALIKES_DIR, "synthetic_natural_lookalikes.csv")
 
 cat("T0 BC lookalike IDs:", length(bc_ids), "\n")
 
-bc_data <- read_csv("/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv") |>
+bc_data <- read_csv(file.path(REPO, "data", "T2_M1_vs_M2_DESeq2_shrunken_7k.csv")) |>
   filter(ID %in% bc_ids) |>
   label_toxicity()
 
@@ -57,7 +62,7 @@ meta_ids <- read_csv(file.path(LOOKALIKES_DIR, "natural_synthetic_lookalikes.csv
 
 cat("\nMeta lookalike IDs:", length(meta_ids), "\n")
 
-meta_data <- read_csv("/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv") |>
+meta_data <- read_csv(file.path(REPO, "data", "T2_M1_vs_M2_DESeq2_shrunken_30k.csv")) |>
   filter(ID %in% meta_ids) |>
   label_toxicity()
 

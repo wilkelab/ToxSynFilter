@@ -22,4 +22,5 @@ seaborn==0.13.2
 umap-learn==0.5.12
 xgboost==3.2.0
 plotly==6.7.0
+matplotlib
 matplotlib-venn

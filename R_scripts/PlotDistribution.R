@@ -1,7 +1,12 @@
 library(tidyverse)
 
-data_dir <- "/home/dhc837/ToxicityFilter/data"
-out_dir  <- "/home/dhc837/ToxicityFilter/R_scripts"
+# Repo-relative paths (this script lives in R_scripts/, one level under repo root).
+.args    <- commandArgs(trailingOnly = FALSE)
+.file    <- sub("^--file=", "", .args[grep("^--file=", .args)])
+.here    <- if (length(.file)) dirname(.file) else getwd()
+REPO     <- normalizePath(file.path(.here, ".."))
+data_dir <- file.path(REPO, "data")
+out_dir  <- file.path(REPO, "R_scripts")
 id_col   <- "ID"
 
 # Colors from colors.py: GENERATED = BindCraft, NATURAL = metagenomic

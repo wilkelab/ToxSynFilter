@@ -6,7 +6,7 @@ paths:
   workbook:        "/stor/work/Ellington/DougC/DARPA-RIDDL/03 Anti-CRISPRs/BindCraft/bindcraft_designs_as_of_2025-08-10.xlsx"
   bindcraft_roots: ["/stor/work/Ellington/DougC/DARPA-RIDDL/03 Anti-CRISPRs/BindCraft"]
   out_dir:         "/stor/home/dhc837/ToxFilter_data/bindcraft_rescue"   # large data lives outside the repo
-  toxic_csv:       "/stor/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_unanimous_toxic_bindcraft/removed_unanimous_toxic_filtered.csv"
+  toxic_csv:       "ToxNatFilterPipeline/outputs_unanimous_toxic_bindcraft/removed_unanimous_toxic_filtered.csv"   # repo-relative
 
 envs:                                  # conda envs under /stor/work/Ellington/drg3433/Global_Conda
   ligandmpnn: "ligandmpnn_env"
@@ -16,7 +16,7 @@ envs:                                  # conda envs under /stor/work/Ellington/d
   bindcraft_folder: "/stor/work/Ellington/DougC/BindCraft"
 
 models:
-  models_root: "/stor/home/dhc837/ToxicityFilter/models/0513_run"
+  models_root: "models/0513_run"   # repo-relative
   seeds: ["05132026", "5132027", "5132028", "5132029", "5132030"]
   bc_precision_target: 0.70
 
