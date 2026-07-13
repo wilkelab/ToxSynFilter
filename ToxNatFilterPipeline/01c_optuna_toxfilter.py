@@ -66,6 +66,8 @@ Usage
     # full run (held-out test scored ONCE)
     python 01c_optuna_toxfilter.py --cv-jobs 5
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 # ── BLAS thread pinning MUST happen before numpy import ────────────────────────
 import os
@@ -79,7 +81,6 @@ import json
 import pickle
 import warnings
 from datetime import datetime
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -149,7 +150,7 @@ args = p.parse_args()
 SEED       = args.seed
 SPLITS_DIR = Path(args.splits_dir or f"/stor/home/dhc837/ToxFilter_data/splits_mfix0611_seed{SEED}")
 OUTPUT_DIR = Path(args.output_dir or (Path(__file__).resolve().parent / f"outputs_optuna_{SEED}"))
-MODELS_DIR = Path(args.models_dir or f"/home/dhc837/ToxicityFilter_mfix/models/optuna_{SEED}")
+MODELS_DIR = Path(args.models_dir or fstr(_REPO / "models/optuna_{SEED}"))
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 MODELS_DIR.mkdir(parents=True, exist_ok=True)
 N_JOBS       = args.n_jobs
@@ -166,7 +167,7 @@ if N_JOBS * CV_JOBS > _phys:
 def resolve_grid_bundle():
     if args.grid_bundle:
         return args.grid_bundle
-    d = f"/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_{SEED}/AP-based_BC"
+    d = fstr(_REPO / "models/mfix0611/seed_{SEED}/AP-based_BC")
     hits = sorted(glob.glob(os.path.join(d, "*.pkl")))
     if len(hits) != 1:
         raise FileNotFoundError(f"Expected exactly 1 grid bundle in {d}, found {len(hits)}: {hits}")

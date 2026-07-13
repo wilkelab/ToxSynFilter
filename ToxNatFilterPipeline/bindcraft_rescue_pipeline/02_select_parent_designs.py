@@ -24,14 +24,15 @@ Usage:
   python 02_select_parent_designs.py --top-n 8 --diversity
   python 02_select_parent_designs.py --toxic-csv PATH --predicted-tox-col unanimous_toxic --use-deseq
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[2]
 
 import argparse
 import sys
-from pathlib import Path
 
 import pandas as pd
 
-DEFAULT_TOXIC = Path("/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv")
+DEFAULT_TOXIC = Path(str(_REPO / "ToxNatFilterPipeline/outputs_unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv"))
 DEFAULT_INDEX = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/"
                      "bindcraft_accepted_design_index.csv")
 DEFAULT_OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/selected_parent_designs.csv")

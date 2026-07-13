@@ -21,29 +21,19 @@ Usage:
     python 03_combined_inference.py --tox-precision-target 0.60
     python 03_combined_inference.py --bc-tox-threshold 0.6672902402219302
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 # ==================== CONFIGURATION ====================
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
-BC_TOX_MODEL = (
-    "/home/dhc837/ToxicityFilter/models/"
-    "0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
-)
-NAT_MODEL = (
-    "/home/dhc837/ToxicityFilter/models/"
-    "0513_run/natfilter_pca20.pkl"
-)
+BC_TOX_MODEL = str(_REPO / "models/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl")
+NAT_MODEL = str(_REPO / "models/0513_run/natfilter_pca20.pkl")
 
-OUTPUT_DIR = (
-    "/stor/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/"
-    "outputs_0513/0513_run/combined_inference_BC_just_AP"
-)
-OUTPUT_DIR_THRESH = (
-    "/stor/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/"
-    "outputs_0513/0513_run/combined_inference_thresh_BC_just_AP"
-)
+OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_0513/0513_run/combined_inference_BC_just_AP")
+OUTPUT_DIR_THRESH = str(_REPO / "ToxNatFilterPipeline/outputs_0513/0513_run/combined_inference_thresh_BC_just_AP")
 
-T2_BINDCRAFT_CSV = "/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
-T2_META_CSV = "/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv"
+T2_BINDCRAFT_CSV = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv")
+T2_META_CSV = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv")
 
 N_EMBED_DIMS = 960
 NAT_THRESHOLD = 0.2
@@ -54,7 +44,6 @@ import argparse
 import os
 import pickle
 import sys
-from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")

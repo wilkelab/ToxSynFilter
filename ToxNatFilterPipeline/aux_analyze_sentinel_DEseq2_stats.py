@@ -14,16 +14,17 @@ Usage:
     python aux_analyze_sentinel_DEseq2_stats.py
     python aux_analyze_sentinel_DEseq2_stats.py --deseq-csv /path/to/deseq.csv
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 import argparse
-from pathlib import Path
 
 import polars as pl
 
 # ==================== CONFIGURATION ====================
-DESEQ_CSV      = "/stor/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
-CLUSTERS_CSV   = "/stor/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_univariate_auc_homology/per_library_clusters/cluster_assignments_bindcraft.csv"
-SENTINEL_CSV   = "/stor/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/sentinel_ids.csv"
+DESEQ_CSV      = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv")
+CLUSTERS_CSV   = str(_REPO / "ToxNatFilterPipeline/outputs_univariate_auc_homology/per_library_clusters/cluster_assignments_bindcraft.csv")
+SENTINEL_CSV   = str(_REPO / "ToxNatFilterPipeline/sentinel_ids.csv")
 FASTA_PATH     = "/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun/References/reference7kLib.fa"
 TOX_PADJ_THRESH  = 0.05
 TOX_LOG2FC_THRESH = -1.0

@@ -1,3 +1,5 @@
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 import pandas as pd
 from Bio import SeqIO
 from Bio.Seq import Seq
@@ -28,7 +30,7 @@ def find_and_translate(dna_sequence):
         return "Translation error"
 
 # Read FASTA file
-input_file = "/home/dhc837/ToxicityFilter/Dowook_colab/Ref_EvoCas.fa"  # Change to your filename
+input_file = str(_REPO / "Dowook_colab/Ref_EvoCas.fa")  # Change to your filename
 records = [
     {"ID": record.id, "Sequence": str(record.seq)}
     for record in SeqIO.parse(input_file, "fasta")
@@ -39,7 +41,7 @@ df = pd.DataFrame(records)
 df['Protein'] = df['Sequence'].apply(find_and_translate)
 
 # Save to CSV
-output_file = "/home/dhc837/ToxicityFilter/Dowook_colab/Ref_EvoCas.csv"
+output_file = str(_REPO / "Dowook_colab/Ref_EvoCas.csv")
 df.to_csv(output_file, index=False)
 
 print(f"Done! Results saved to {output_file}")

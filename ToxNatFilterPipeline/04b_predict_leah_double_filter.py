@@ -10,12 +10,13 @@ Usage:
     python 04b_predict_leah_double_filter.py --no-twist-filter
     python 04b_predict_leah_double_filter.py --bc-precision-target 0.50
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 import argparse
 import os
 import pickle
 import sys
-from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
@@ -35,15 +36,11 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_mpnn_global_id_sequence_embeddings.csv"
 RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
 
-BC_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl"
-)
+BC_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
 
-NAT_BUNDLE_PATH = (
-    "/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132030/natfilter_pca20.pkl"
-)
+NAT_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/natfilter_pca20.pkl")
 
-OUTPUT_DIR = "/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter_addM"
+OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter_addM")
 ID_COL = "global_id"
 LABEL_COL = "leah_12k_detected"
 TWIST_COL = "leah_12k_twist_dna_detected"

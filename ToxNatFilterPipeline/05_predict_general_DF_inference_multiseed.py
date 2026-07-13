@@ -16,13 +16,14 @@ Usage:
     python 05_predict_general_DF_inference_multiseed.py --config my_run_args.json
     python 05_predict_general_DF_inference_multiseed.py --config my_run_args.json --bc-precision-target 0.5
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 import argparse
 import json
 import os
 import pickle
 import sys
-from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
@@ -34,7 +35,7 @@ import pandas as pd
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
-MODELS_ROOT_DEFAULT = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611")
+MODELS_ROOT_DEFAULT = Path(str(_REPO / "models/mfix0611"))
 
 N_EMBED_DIMS = 960
 NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]

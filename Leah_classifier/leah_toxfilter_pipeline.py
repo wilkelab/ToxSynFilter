@@ -20,12 +20,14 @@ Models saved:
   toxfilter_leah_mpnn_pca20.pkl
   toxfilter_leah_nompnn_pca20.pkl
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 # ==================== CONFIGURATION ====================
 EMBEDDINGS_CSV        = "/stor/home/dhc837/ToxFilter_data/12k_all_results_esmc_embeddings.csv"
 RESULTS_CSV           = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
-EVAL_EMBED_CSV        = "/home/dhc837/ToxicityFilter/data/embeddings.csv"
-MODELS_DIR            = "/stor/home/dhc837/ToxicityFilter/models/holdoutDoubleFilter"
+EVAL_EMBED_CSV        = str(_REPO / "data/embeddings.csv")
+MODELS_DIR            = str(_REPO / "models/holdoutDoubleFilter")
 OUTPUT_DIR            = "outputs_leah_toxfilter"
 LEAH_ID_COL           = "global_id"
 LABEL_COL             = "leah_12k_detected"    # True=nontoxic(0), False=toxic(1)
@@ -49,7 +51,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import TOXIC, NONTOXIC, TOX_CM_CMAP, META_CM_CMAP

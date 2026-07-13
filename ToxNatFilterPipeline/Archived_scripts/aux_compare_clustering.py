@@ -11,6 +11,8 @@ Usage:
     python aux_compare_clustering.py
     python aux_compare_clustering.py --min-seq-id-1 0.30 --min-seq-id-2 0.80
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[2]
 
 import argparse
 import os
@@ -18,7 +20,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
 
 import polars as pl
 
@@ -203,7 +204,7 @@ def main():
 
     # Load real sentinel IDs from CSV
     print(f"Loading sentinel IDs ...")
-    sentinel_csv = "/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/sentinel_ids.csv"
+    sentinel_csv = str(_REPO / "ToxNatFilterPipeline/sentinel_ids.csv")
     if os.path.exists(sentinel_csv):
         sentinels_df = pl.read_csv(sentinel_csv)
         sentinel_ids = sentinels_df["ID"].to_list()

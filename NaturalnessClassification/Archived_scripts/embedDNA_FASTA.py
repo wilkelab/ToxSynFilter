@@ -9,10 +9,12 @@ Output CSV columns: ID, Name, Protein, column_0 … column_959
 Usage:
     python embedDNA_FASTA.py
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[2]
 
 # ==================== CONFIGURATION ====================
-DNA_FASTA  = "/home/dhc837/ToxicityFilter/Dowook_colab/Ref_EvoCas.fa"
-OUTPUT_DIR = "/home/dhc837/ToxicityFilter/Dowook_colab/embeddings"
+DNA_FASTA  = str(_REPO / "Dowook_colab/Ref_EvoCas.fa")
+OUTPUT_DIR = str(_REPO / "Dowook_colab/embeddings")
 # =======================================================
 
 import os

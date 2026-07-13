@@ -26,6 +26,8 @@ Usage:
     python 01_train_toxfilter.py --families MLP SVM --pca-components 125 200 300 500
     python 01_train_toxfilter.py --families MLP SVM --scaling after_pca
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 # ─── PARALLELISM NOTE ────────────────────────────────────────────────────────
 # n_jobs=48 inside GridSearchCV and cross_val_predict (CPU sklearn only).
@@ -39,7 +41,7 @@ Usage:
 # ==================== CONFIGURATION ====================
 SPLITS_DIR   = "/stor/home/dhc837/ToxFilter_data/splits_mfix_real"
 OUTPUT_DIR   = "outputs_0513/0513_run/just_AP_BC/outputs_revamped_OOF_multimetric_focused"
-MODELS_DIR   = "/stor/home/dhc837/ToxicityFilter/models/0513_run/just_AP"
+MODELS_DIR   = str(_REPO / "models/0513_run/just_AP")
 SEED         = 5132026
 N_CV_FOLDS   = 5
 N_EMBED_DIMS = 960
@@ -59,7 +61,6 @@ import random
 import shlex
 import sys
 from datetime import datetime
-from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP

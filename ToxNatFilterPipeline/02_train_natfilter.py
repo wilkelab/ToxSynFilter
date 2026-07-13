@@ -16,12 +16,14 @@ Usage:
     python 02_train_natfilter.py
     python 02_train_natfilter.py --splits-dir /path/to/splits --output-dir outputs/
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 # ==================== CONFIGURATION ====================
 SPLITS_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 OUTPUT_DIR       = "outputs_0513/0513_run/outputs_natfilter_GSAF_OOF"
 OUTPUT_DIR_THRESH = "outputs_0513/0513_run/outputs_natfilter_GSAFthresh0.15_OOF"
-MODELS_DIR       = "/stor/home/dhc837/ToxicityFilter/models/0513_run/"
+MODELS_DIR       = str(_REPO / "models/0513_run/")
 SEED         = 5112026
 N_PCA        = 20
 N_EMBED_DIMS = 960
@@ -43,7 +45,6 @@ import pickle
 import random
 import shutil
 import sys
-from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import NATURAL, GENERATED, NATURALNESS_CM_PALETTE

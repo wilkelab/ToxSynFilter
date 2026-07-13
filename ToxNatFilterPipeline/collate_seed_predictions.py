@@ -20,6 +20,8 @@ Usage:
     python collate_seed_predictions.py
     python collate_seed_predictions.py --consensus-frac 1.0 --min-seeds 3
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 import argparse
 import os
@@ -27,10 +29,8 @@ import os
 import polars as pl
 
 SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
-BASE = ("/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0611/"
-        "seed_{seed}/outputs_03_thresh_p75/test_combined_all_predictions.csv")
-OUT_DIR = ("/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0611/"
-           "collated")
+BASE = (str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611/seed_{seed}/outputs_03_thresh_p75/test_combined_all_predictions.csv"))
+OUT_DIR = (str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611/collated"))
 
 ID_COLS = ["ID", "sequence", "label", "source_class", "Name", "cluster_rep",
            "compound_label"]

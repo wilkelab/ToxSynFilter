@@ -28,13 +28,14 @@ Usage:
     python 06_filter_unanimous_toxic_bindcraft.py --output-dir ... --bc-precision-target 0.7
     python 06_filter_unanimous_toxic_bindcraft.py --output-dir ... --seeds 05132026 5132027
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 import argparse
 import json
 import os
 import pickle
 import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -42,7 +43,7 @@ import pandas as pd
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
-MODELS_ROOT_DEFAULT = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611")
+MODELS_ROOT_DEFAULT = Path(str(_REPO / "models/mfix0611"))
 
 N_EMBED_DIMS = 960
 NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]

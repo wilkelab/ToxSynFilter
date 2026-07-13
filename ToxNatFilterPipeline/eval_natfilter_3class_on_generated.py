@@ -30,9 +30,11 @@ Usage
     python eval_natfilter_3class_on_generated.py
     python eval_natfilter_3class_on_generated.py --models-root /path --embeddings-dir /path --output-dir out/
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 # ==================== CONFIGURATION ====================
-MODELS_ROOT    = "/home/dhc837/ToxicityFilter_mfix/models/mfix0611"
+MODELS_ROOT    = str(_REPO / "models/mfix0611")
 NATFILTER_PKL  = "natfilter_pca20.pkl"
 EMBEDDINGS_DIR = "/stor/home/dhc837/ToxFilter_data/joint_untested_csvs_BC_BG_RF3"
 OUTPUT_DIR     = "outputs_eval_natfilter_3class_on_generated"
@@ -57,7 +59,6 @@ import argparse
 import os
 import pickle
 import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd

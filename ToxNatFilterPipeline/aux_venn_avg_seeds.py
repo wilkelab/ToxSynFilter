@@ -14,16 +14,17 @@ Usage:
     python aux_venn_avg_seeds.py
 """
 from __future__ import annotations
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 import sys
-from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib_venn import venn2, venn2_circles
 
 REPO_ROOT    = Path(__file__).resolve().parent.parent
-OUTPUTS_ROOT = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0611")
+OUTPUTS_ROOT = Path(str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611"))
 OUT_DIR      = OUTPUTS_ROOT / "seed_sensitivity_report_thresh"
 
 sys.path.insert(0, str(REPO_ROOT))

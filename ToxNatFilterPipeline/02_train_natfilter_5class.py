@@ -15,12 +15,14 @@ Usage:
     python 02_train_natfilter_5class.py
     python 02_train_natfilter_5class.py --embeddings-dir /path --output-dir outputs/
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 # ==================== CONFIGURATION ====================
 EMBEDDINGS_DIR = "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP"
 SKIP_FILE      = "bindcraft_joint_embeddings.csv"
 OUTPUT_DIR     = "outputs_5class/outputs_natfilter_5class"
-MODELS_DIR     = "/stor/home/dhc837/ToxicityFilter/models/5class_run/"
+MODELS_DIR     = str(_REPO / "models/5class_run/")
 SEED           = 5112026
 N_PCA          = 20
 N_EMBED_DIMS   = 960
@@ -40,7 +42,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import NATURAL, GENERATED, NATURALNESS_CM_PALETTE

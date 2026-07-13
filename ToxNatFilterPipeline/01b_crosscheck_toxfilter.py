@@ -10,12 +10,13 @@ pipeline. Current operating points:
   - BC:   CV threshold for 70% precision
   - META: CV threshold for 20% precision, matching the meta hybrid-p20 run
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 import argparse
 import os
 import pickle
 import sys
-from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP, NONTOXIC, TOXIC
@@ -40,17 +41,10 @@ from sklearn.metrics import (
 
 # ==================== DEFAULTS (overridable via CLI) ====================
 
-BC_BUNDLE_PATH_DEFAULT = (
-    "/home/dhc837/ToxicityFilter/models/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl"
-)
-META_BUNDLE_PATH_DEFAULT = (
-    "/home/dhc837/ToxicityFilter/models/0513_run/toxfilter_meta_pca300_oof.pkl"
-)
+BC_BUNDLE_PATH_DEFAULT = str(_REPO / "models/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl")
+META_BUNDLE_PATH_DEFAULT = str(_REPO / "models/0513_run/toxfilter_meta_pca300_oof.pkl")
 SPLITS_DIR_DEFAULT = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
-OUTPUT_DIR_DEFAULT = (
-    "/stor/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/"
-    "outputs_0513/0513_run/outputs_crosscheck_toxfilters_justAP_BC"
-)
+OUTPUT_DIR_DEFAULT = str(_REPO / "ToxNatFilterPipeline/outputs_0513/0513_run/outputs_crosscheck_toxfilters_justAP_BC")
 N_EMBED_DIMS = 960
 
 OPERATING_PRECISION_TARGET = {

@@ -52,6 +52,8 @@ Usage:
 """
 
 from __future__ import annotations
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 import argparse
 import glob
@@ -61,13 +63,12 @@ import shutil
 import subprocess
 import sys
 import time
-from pathlib import Path
 
 # ── Defaults ─────────────────────────────────────────────────────────────────
 DEFAULT_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 SPLITS_ROOT   = Path("/stor/home/dhc837/ToxFilter_data")
-MODELS_ROOT   = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611")
-OUTPUTS_ROOT  = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0611")
+MODELS_ROOT   = Path(str(_REPO / "models/mfix0611"))
+OUTPUTS_ROOT  = Path(str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611"))
 SCRIPT_DIR    = Path(__file__).resolve().parent
 N_JOBS_01     = 48
 # mfix-corrected embeddings — passed EXPLICITLY to 00_cluster_and_split so a run can never

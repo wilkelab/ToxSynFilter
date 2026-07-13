@@ -39,10 +39,11 @@ Usage:
     python aux_perseed_filter_2x2.py --input-csv /path/to/per_seed.csv
 """
 from __future__ import annotations
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 import argparse
 import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -50,8 +51,8 @@ import matplotlib.pyplot as plt
 from scipy import stats
 
 REPO_ROOT    = Path(__file__).resolve().parent.parent
-MODELS_ROOT  = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611")
-OUTPUTS_ROOT = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0611")
+MODELS_ROOT  = Path(str(_REPO / "models/mfix0611"))
+OUTPUTS_ROOT = Path(str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611"))
 sys.path.insert(0, str(REPO_ROOT))
 try:
     from colors import TOXIC, NONTOXIC

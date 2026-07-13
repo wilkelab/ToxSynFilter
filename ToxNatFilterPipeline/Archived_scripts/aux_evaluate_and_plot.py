@@ -15,11 +15,13 @@ Usage:
     python aux_evaluate_and_plot.py
     python aux_evaluate_and_plot.py --oof-dir outputs_revamped_OOF --head bc
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[2]
 
 # ==================== CONFIGURATION ====================
 OOF_DIR    = "outputs_revamped_OOF"
 OUTPUT_DIR = "outputs_revamped_figures"
-MODELS_DIR = "/stor/home/dhc837/ToxicityFilter/models/ToxNatFilterPipeline_OOF"
+MODELS_DIR = str(_REPO / "models/ToxNatFilterPipeline_OOF")
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 # =======================================================
 
@@ -29,7 +31,6 @@ import os
 import pickle
 import shutil
 import sys
-from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import TOXIC, NONTOXIC, TOX_CM_CMAP, META_CM_CMAP

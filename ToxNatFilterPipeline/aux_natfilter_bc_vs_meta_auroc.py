@@ -25,16 +25,14 @@ Usage:
         --splits-dir /path/to/splits \
         --output-dir outputs/
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 # ==================== CONFIGURATION ====================
-NATFILTER_BUNDLE = (
-    "/home/dhc837/ToxicityFilter/models/0513_run/natfilter_pca20.pkl"
-)
+NATFILTER_BUNDLE = str(_REPO / "models/0513_run/natfilter_pca20.pkl")
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
 
-OUTPUT_DIR = (
-    "/home/dhc837/ToxicityFilter/ToxNatFilterPipeline/outputs_0513/outputs_natfilter_GSAF_OOF"
-)
+OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_0513/outputs_natfilter_GSAF_OOF")
 N_EMBED_DIMS = 960
 # =======================================================
 
@@ -42,7 +40,6 @@ import argparse
 import os
 import pickle
 import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd

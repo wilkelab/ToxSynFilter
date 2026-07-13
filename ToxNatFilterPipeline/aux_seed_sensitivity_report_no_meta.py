@@ -22,12 +22,13 @@ Usage:
     python aux_seed_sensitivity_report_no_meta.py --output-dir /path/to/out
     python aux_seed_sensitivity_report_no_meta.py --seeds 5132026 5132027 5132028 5132029 5132030
 """
+from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
 
 import argparse
 import glob
 import re
 import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -35,8 +36,8 @@ import plotnine as pln
 
 SCRIPT_DIR   = Path(__file__).resolve().parent
 REPO_ROOT    = SCRIPT_DIR.parent
-OUTPUTS_ROOT = Path("/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_mfix0611")
-MODELS_ROOT  = Path("/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611")
+OUTPUTS_ROOT = Path(str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611"))
+MODELS_ROOT  = Path(str(_REPO / "models/mfix0611"))
 
 sys.path.insert(0, str(REPO_ROOT))
 try:

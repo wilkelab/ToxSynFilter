@@ -9,12 +9,13 @@ Collate BindCraft per-design metrics for DESeq2 7k IDs.
 
 Overlap rule: per-design CSV wins over xlsx for shared columns.
 """
-
 from pathlib import Path
+_REPO = Path(__file__).resolve().parents[1]
+
 
 import pandas as pd
 
-DESEQ_CSV = Path("/stor/home/dhc837/ToxicityFilter/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv")
+DESEQ_CSV = Path(str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"))
 XLSX = Path("/stor/home/dhc837/ToxFilter_data/BindCraft/bindcraft_designs_as_of_2025-08-10.xlsx")
 BINDCRAFT_BASE = Path("/stor/home/dhc837/ToxFilter_data/BindCraft")
 OUT_CSV = Path(__file__).resolve().parent / "aux_collate_BindCraft_metrics.csv"
