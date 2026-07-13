@@ -4,6 +4,24 @@ Double-filter pipeline for screening BindCraft protein binder designs before
 in-vitro testing. Classifies designs as (1) toxic/non-toxic (ToxFilter) and
 (2) natural-binder–like vs synthetic (NatFilter), using ESMC embeddings → PCA → sklearn model.
 
+## Install
+
+```bash
+python -m venv .venv && source .venv/bin/activate   # Python 3.11+
+pip install -r requirements.txt
+# system dependency for step 00: MMseqs2  (https://github.com/soedinglab/MMseqs2)
+```
+
+All paths in the pipeline are repo-relative, so the repo is self-contained. The one
+external input is the NGS splits/embeddings directory (see **Conventions → Splits**);
+point the scripts at your copy via their `--splits-dir` argument.
+
+## Canonical run
+
+The five-seed analysis in the paper is driven by **`ToxNatFilterPipeline/orchestrate_seed_sensitivity.py`**
+(runs 00→04 per seed, then aggregation). The Quickstart below is a simplified single-run of
+steps 1–3 using each script's defaults.
+
 ## Pipeline (`ToxNatFilterPipeline/`)
 
 ```
@@ -36,7 +54,7 @@ python 03_combined_inference.py           # combined-filter results on test set
 - **Toxicity label**: `0` = nontoxic, `1` = toxic
 - **ID prefixes**: `T0*` → bindcraft, `UniRef50_*` → uniref, else metagenomic
 - **Splits**: live outside the repo at `/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513/`
-- **Models**: `models/ToxNatFilterPipeline_*/`
+- **Models**: canonical five-seed bundles in `models/mfix0611/seed_*/`
 - **Outputs**: `outputs_*/` directories (gitignored)
 
 ## Reproducibility note
