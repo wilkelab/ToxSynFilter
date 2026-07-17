@@ -45,6 +45,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import NATURAL, GENERATED, NATURALNESS_CM_PALETTE
+from figures.plotnine_style import paper_theme, save_plotnine
 
 import numpy as np
 import pandas as pd
@@ -439,12 +440,11 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train,
                 'pct_label':   f'({pct:.1f}%)',
             })
 
-    fig_size = max(6, n * 1.4)
-    (
+    _cm5 = (
         pln.ggplot(pl.DataFrame(cm_rows), pln.aes(x='predicted', y='actual', fill='percentage'))
         + pln.geom_tile(color='#888888', size=1.0)
-        + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=10)
-        + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=7, nudge_y=-0.18)
+        + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=12)
+        + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=10, nudge_y=-0.18)
         + pln.scale_color_identity()
         + pln.scale_fill_distiller(type="seq", palette=NATURALNESS_CM_PALETTE, direction=1)
         + pln.scale_x_discrete(limits=display_labels)
@@ -452,10 +452,16 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train,
         + pln.labs(x='Predicted', y='Actual', fill='Precision\n(%)')
         + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
-        + pln.theme(figure_size=(fig_size, fig_size * 0.85),
-                    axis_text_x=pln.element_text(angle=35, hjust=1),
+        + paper_theme()
+        + pln.theme(axis_title=pln.element_text(size=12),
+                    axis_text=pln.element_text(size=10),
+                    axis_text_x=pln.element_text(angle=35, hjust=1, size=10),
+                    legend_title=pln.element_text(size=11),
+                    legend_text=pln.element_text(size=10),
                     legend_background=pln.element_blank())
-    ).save(os.path.join(out_dir, "confusion_matrix.png"), dpi=300)
+    )
+    save_plotnine(_cm5, os.path.join(out_dir, "confusion_matrix"),
+                  width_in=7.5, aspect=0.88)
     print(f"  Outputs saved to: {out_dir}")
 
 

@@ -21,6 +21,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import GENERATED, NATURAL, TOXIC, NONTOXIC, TOX_CM_CMAP, META_CM_CMAP
+from figures.plotnine_style import paper_theme, save_plotnine
+from figures.cm_plotnine import cm_style
 
 import numpy as np
 import pandas as pd
@@ -160,7 +162,7 @@ def estimator_scores(pipeline, X):
     return pipeline.predict(X), "predict"
 
 
-def make_cm_plot(cm, title, model_name):
+def make_cm_plot(cm, model_name):
     col_sums = cm.sum(axis=0, keepdims=True)
     cm_pct = np.divide(
         cm,
@@ -187,16 +189,23 @@ def make_cm_plot(cm, title, model_name):
     return (
         pln.ggplot(cm_plot_df, pln.aes(x="predicted", y="actual", fill="percentage"))
         + pln.geom_tile(color="white", size=1.5)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=20)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=12, nudge_y=-0.15)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.15)
         + pln.scale_color_identity()
         + pln.scale_fill_cmap(MODEL_COLORS[model_name], limits=(0, 100))
         + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
         + pln.scale_y_discrete(limits=["recovered", "not recovered"])
-        + pln.labs(title=title, x="Predicted", y="Actual", fill="% of predicted")
+        + pln.labs(x="Predicted", y="Actual", fill="% of predicted")
         + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
-        + pln.theme(figure_size=(5, 5))
+        + cm_style("one_col")
+        # Cell text sized to match the axis text; axis/tick/legend enlarged to balance.
+        + pln.theme(
+            axis_title=pln.element_text(size=15),
+            axis_text=pln.element_text(size=13),
+            legend_title=pln.element_text(size=12),
+            legend_text=pln.element_text(size=11),
+        )
     )
 
 
@@ -529,9 +538,10 @@ def main():
             })
 
             cm = confusion_matrix(y_true, preds)
-            fname = os.path.join(args.output_dir, f"confusion_matrix_{model_name}.png")
-            make_cm_plot(cm, f"{model_name} model -> Leah 12k", model_name).save(fname, dpi=300)
-            print(f"  Saved: {fname}")
+            stem = os.path.join(args.output_dir, f"confusion_matrix_{model_name}")
+            save_plotnine(make_cm_plot(cm, model_name),
+                          stem, width_in=6.0, aspect=0.82)
+            print(f"  Saved: {os.path.basename(stem)}.pdf / .png")
 
             if model_name == "BC":
                 plot_ke_by_cm_cell(pred_df, args.output_dir)

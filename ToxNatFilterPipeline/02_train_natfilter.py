@@ -285,8 +285,8 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train, out_
     (
         pln.ggplot(pl.DataFrame(cm_rows), pln.aes(x='predicted', y='actual', fill='percentage'))
         + pln.geom_tile(color='#888888', size=1.0)
-        + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=14)
-        + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=9, nudge_y=-0.18)
+        + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=15)
+        + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=13, nudge_y=-0.18)
         + pln.scale_color_identity()
         + pln.scale_fill_distiller(type="seq", palette=NATURALNESS_CM_PALETTE, direction=1)
         + pln.scale_x_discrete(limits=DISPLAY_LABELS)
@@ -295,7 +295,11 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train, out_
         + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
         + pln.theme(figure_size=(6, 5),
-                    axis_text_x=pln.element_text(angle=35, hjust=1),
+                    axis_title=pln.element_text(size=15),
+                    axis_text=pln.element_text(size=13),
+                    axis_text_x=pln.element_text(angle=35, hjust=1, size=13),
+                    legend_title=pln.element_text(size=12),
+                    legend_text=pln.element_text(size=11),
                     legend_background=pln.element_rect(color='#888888', size=0.8))
     ).save(os.path.join(out_dir, "confusion_matrix.png"), dpi=300)
     print(f"  Outputs saved to: {out_dir}")

@@ -66,6 +66,7 @@ import plotnine as pln
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import NATURALNESS_CM_PALETTE
+from figures.plotnine_style import paper_theme, save_plotnine
 
 parser = argparse.ArgumentParser(description="Run 3-class NatFilter on generated designs across 5 seeds")
 parser.add_argument("--models-root",    default=MODELS_ROOT)
@@ -223,31 +224,31 @@ for ai, actual in enumerate(ACTUAL_ORDER):
         })
 cm_df = pd.DataFrame(cm_rows)
 
-(
+_cm_plot = (
     pln.ggplot(cm_df, pln.aes(x="predicted", y="actual", fill="recall"))
     + pln.geom_tile(color="#888888", size=1.0)
     + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15, nudge_y=0.15)
-    + pln.geom_text(pln.aes(label="pct_label",   color="text_color"), size=9,  nudge_y=-0.18)
+    + pln.geom_text(pln.aes(label="pct_label",   color="text_color"), size=12,  nudge_y=-0.18)
     + pln.scale_color_identity()
     + pln.scale_fill_distiller(type="seq", palette=NATURALNESS_CM_PALETTE, direction=1)
     + pln.scale_x_discrete(limits=PRED_ORDER)
     + pln.scale_y_discrete(limits=list(reversed(ACTUAL_ORDER)))
     + pln.labs(x="Predicted naturalness class", y="Actual (generation method)",
-               fill="Recall\n(%)",
-               title=f"3-class NatFilter on generated designs (argmax, mean of {len(seeds)} seeds)")
+               fill="Recall\n(%)")
     + pln.coord_fixed(ratio=1)
     + pln.theme_minimal()
+    + paper_theme()
     + pln.theme(
-        figure_size=(7, 6),
-        axis_text_x=pln.element_text(angle=35, hjust=1, size=10),
-        axis_text_y=pln.element_text(size=10),
-        axis_title=pln.element_text(size=11),
-        plot_title=pln.element_text(size=11),
-        legend_title=pln.element_text(size=10),
-        legend_text=pln.element_text(size=10),
+        axis_title=pln.element_text(size=15),
+        axis_text=pln.element_text(size=13),
+        axis_text_x=pln.element_text(angle=35, hjust=1, size=13),
+        legend_title=pln.element_text(size=12),
+        legend_text=pln.element_text(size=11),
         legend_background=pln.element_blank(),
     )
-).save(os.path.join(OUTPUT_DIR, "confusion_matrix.png"), dpi=300)
+)
+save_plotnine(_cm_plot, os.path.join(OUTPUT_DIR, "confusion_matrix"),
+              width_in=7.5, aspect=0.95)
 
 print(f"\nDone. Outputs written to: {OUTPUT_DIR}")
 print("  - confusion_matrix.png")

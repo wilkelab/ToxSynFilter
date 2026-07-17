@@ -20,6 +20,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP, NONTOXIC, TOXIC
+from figures.plotnine_style import paper_theme, save_plotnine
+from figures.cm_plotnine import cm_style
 
 import numpy as np
 import pandas as pd
@@ -157,7 +159,7 @@ def estimator_scores(pipeline, X):
     return pipeline.predict(X), "predict"
 
 
-def make_cm_plot(cm, title, model_name):
+def make_cm_plot(cm, model_name):
     col_sums = cm.sum(axis=0, keepdims=True)
     cm_pct = np.divide(
         cm,
@@ -184,15 +186,26 @@ def make_cm_plot(cm, title, model_name):
     return (
         pln.ggplot(cm_df, pln.aes(x="predicted", y="actual", fill="percentage"))
         + pln.geom_tile(color="white", size=1.5)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=20)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=12, nudge_y=-0.15)
+        # Cell text sized to match the axis text (geom_text size ~= points here):
+        # counts at 15 (= axis titles), percentages at 13 (= tick labels).
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.15)
         + pln.scale_color_identity()
         + pln.scale_fill_cmap(CM_CMAPS[model_name], limits=(0, 100))
         + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
         + pln.scale_y_discrete(limits=["nontoxic", "toxic"])
-        + pln.labs(title=title, x="Predicted", y="Actual", fill="% of predicted")
+        + pln.coord_equal()   # square tiles regardless of the legend's horizontal footprint
+        + pln.labs(x="Predicted", y="Actual", fill="% of predicted")
         + pln.theme_minimal()
-        + pln.theme(figure_size=(5, 3.5))
+        + cm_style("one_col")
+        # Balance axis/tick/legend text with the geom_text cell numbers (which render
+        # larger than their point size); sizes chosen so neither dwarfs the other.
+        + pln.theme(
+            axis_title=pln.element_text(size=15),
+            axis_text=pln.element_text(size=13),
+            legend_title=pln.element_text(size=12),
+            legend_text=pln.element_text(size=11),
+        )
     )
 
 
@@ -214,7 +227,7 @@ def plot_curve_overlay(curve_df, model_name, curve_type):
             + pln.scale_linetype_manual(values=linetype_map)
             + pln.labs(title=title, x=x_lab, y=y_lab, color="Test split", linetype="Test split")
             + pln.theme_bw()
-            + pln.theme(figure_size=(6, 4))
+            + paper_theme()
         )
     else:
         x_col, y_col = "recall", "precision"
@@ -227,10 +240,10 @@ def plot_curve_overlay(curve_df, model_name, curve_type):
             + pln.scale_color_manual(values=SPLIT_COLORS)
             + pln.labs(title=title, x=x_lab, y=y_lab, color="Test split")
             + pln.theme_bw()
-            + pln.theme(figure_size=(6, 4))
+            + paper_theme()
         )
-    p.save(os.path.join(OUTPUT_DIR, fname), dpi=300)
-    print(f"  Saved: {fname}")
+    save_plotnine(p, os.path.join(OUTPUT_DIR, fname[:-4]), width_class="one_col")
+    print(f"  Saved: {fname[:-4]}.pdf / .png")
 
 
 def plot_matched_model_overlay(curve_df, curve_type):
@@ -257,14 +270,13 @@ def plot_matched_model_overlay(curve_df, curve_type):
         )
     else:
         x_col, y_col = "recall", "precision"
-        title = "Matched test PR curves"
         fname = "pr_overlay_matched_tests.png"
         x_lab, y_lab = "Recall", "Precision"
         p = (
             pln.ggplot(curve_df[curve_df["matched"]], pln.aes(x=x_col, y=y_col, color="model_label"))
             + pln.geom_line(size=1.1)
             + pln.scale_color_manual(values=MODEL_COLORS)
-            + pln.labs(title=title, x=x_lab, y=y_lab, color="Model")
+            + pln.labs(x=x_lab, y=y_lab, color="Model")
             + pln.theme_bw()
             + pln.theme(figure_size=(6, 4))
         )
@@ -407,10 +419,11 @@ for model_name, model_info in models.items():
         } for i in range(len(y_true)))
 
         cm = confusion_matrix(y_true, preds)
-        title = f"{model_name} model -> {split_name} sequences"
-        fname = os.path.join(OUTPUT_DIR, f"confusion_matrix_{model_name}_{split_name}.png")
-        make_cm_plot(cm, title, model_name).save(fname, dpi=300)
-        print(f"  Saved: {fname}")
+        stem = os.path.join(OUTPUT_DIR, f"confusion_matrix_{model_name}_{split_name}")
+        # Landscape canvas + coord_equal give square tiles with minimal whitespace;
+        # width_in/aspect chosen so the balanced text sits legibly beside the legend.
+        save_plotnine(make_cm_plot(cm, model_name), stem, width_in=4.8, aspect=0.82)
+        print(f"  Saved: {os.path.basename(stem)}.pdf / .png")
 
         fpr, tpr, roc_thresholds = roc_curve(y_true, scores, pos_label=1)
         for x, y, t in zip(fpr, tpr, roc_thresholds):
