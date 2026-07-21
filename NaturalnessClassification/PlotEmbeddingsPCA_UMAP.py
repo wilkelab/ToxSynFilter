@@ -20,6 +20,7 @@ from umap import UMAP
 RUN_PCA = False  # set True to also produce PCA plots
 
 OUT_DIR = "outputs/PCA_UMAP"
+UMAP_COORDS_CACHE = os.path.join(OUT_DIR, "umap_coords_cache.csv")  # fit-once UMAP coords
 os.makedirs(OUT_DIR, exist_ok=True)
 
 seed = 1282026
@@ -168,19 +169,29 @@ if RUN_PCA and projected_frames:
 # ==================== UMAP ====================
 #%%
 if umap_raw:
-    all_feats_umap = np.vstack([f for _, f in umap_raw])
-    all_labels_umap = np.concatenate([[name] * len(f) for name, f in umap_raw])
+    # UMAP coordinate cache (mirrors 07_plot_rescue_umap.py): fit once, then reuse the
+    # saved coordinates so re-runs are reproducible and styling tweaks are instant.
+    # Delete UMAP_COORDS_CACHE to force a refit (e.g. if the input datasets change).
+    os.makedirs(OUT_DIR, exist_ok=True)
+    if os.path.exists(UMAP_COORDS_CACHE):
+        print(f"\nLoading cached UMAP coordinates: {UMAP_COORDS_CACHE}")
+        umap_df = pl.read_csv(UMAP_COORDS_CACHE)
+    else:
+        all_feats_umap = np.vstack([f for _, f in umap_raw])
+        all_labels_umap = np.concatenate([[name] * len(f) for name, f in umap_raw])
 
-    print(f"\nRunning UMAP on {len(all_feats_umap)} sequences from {len(umap_raw)} dataset(s)...")
-    reducer = UMAP(n_components=2, random_state=seed, n_neighbors=15, min_dist=0.1)
-    umap_emb = reducer.fit_transform(all_feats_umap)
+        print(f"\nRunning UMAP on {len(all_feats_umap)} sequences from {len(umap_raw)} dataset(s)...")
+        reducer = UMAP(n_components=2, random_state=seed, n_neighbors=15, min_dist=0.1)
+        umap_emb = reducer.fit_transform(all_feats_umap)
 
-    umap_df = pl.DataFrame({
-        'UMAP1': umap_emb[:, 0].tolist(),
-        'UMAP2': umap_emb[:, 1].tolist(),
-        'Dataset': all_labels_umap.tolist(),
-        'ID': umap_ids,
-    })
+        umap_df = pl.DataFrame({
+            'UMAP1': umap_emb[:, 0].tolist(),
+            'UMAP2': umap_emb[:, 1].tolist(),
+            'Dataset': all_labels_umap.tolist(),
+            'ID': umap_ids,
+        })
+        umap_df.write_csv(UMAP_COORDS_CACHE)
+        print(f"Saved UMAP coordinates cache: {UMAP_COORDS_CACHE}")
 
     group_sizes = umap_df.group_by('Dataset').agg(pl.len().alias('n'))
     umap_df = (
@@ -194,23 +205,30 @@ if umap_raw:
         pl.col('Dataset').replace(DATASET_LABELS).alias('Dataset')
     )
 
-    dataset_order = umap_df['Dataset'].unique().sort().to_list()
+    # Colors: identical assignment to 07_plot_rescue_umap.py (friendly labels sorted
+    # alphabetically -> tab10), so this palette matches the rescue-pipeline UMAP.
+    color_order = umap_df['Dataset'].unique().sort().to_list()
     palette = plt.cm.tab10.colors
     shared_colors = {ds: '#{:02x}{:02x}{:02x}'.format(
         int(palette[i % len(palette)][0] * 255),
         int(palette[i % len(palette)][1] * 255),
         int(palette[i % len(palette)][2] * 255),
-    ) for i, ds in enumerate(dataset_order)}
+    ) for i, ds in enumerate(color_order)}
+
+    # Legend order (decoupled from the color assignment above so reordering the legend
+    # does not change any dataset's color): BindCraft, Boltzgen, RFDiffusion3, meta, uniref.
+    legend_order = [lbl for lbl in ["BindCraft", "Boltzgen", "RFDiffusion3",
+                                    "Metagenomically mined", "Uniref50 (control)"]
+                    if lbl in shared_colors]
 
     (
         pln.ggplot(umap_df, pln.aes(x='UMAP1', y='UMAP2', color='Dataset'))
         + pln.geom_point(size=0.5, alpha=0.7)
-        + pln.scale_color_manual(values=shared_colors)
+        + pln.scale_color_manual(values=shared_colors, limits=legend_order)
         + pln.theme_bw()
-        + pln.theme(figure_size=(7, 5))
+        + pln.theme(figure_size=(5.25, 3.75))
         + pln.guides(color=pln.guide_legend(override_aes={'size': 4, 'alpha': 1}))
-        + pln.labs(title='UMAP of embedding datasets')
-    ).save(os.path.join(OUT_DIR, "umap_all.png"), dpi=150)
+    ).save(os.path.join(OUT_DIR, "umap_all.png"), dpi=150, bbox_inches="tight")
 
     umap_pd = umap_df.to_pandas()
     fig_interactive = px.scatter(

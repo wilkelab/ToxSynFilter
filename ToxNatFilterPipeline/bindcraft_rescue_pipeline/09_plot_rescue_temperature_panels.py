@@ -1,0 +1,480 @@
+#!/usr/bin/env python3
+"""
+09_plot_rescue_temperature_panels.py — three manuscript panels for the MPNN
+temperature-ladder rescue figure (parents T01A1011 + T01A1470, pooled).
+
+Panels
+------
+  violin : P(toxic) and P(natural) per-variant distributions vs temperature (7 rungs:
+           0.3/0.5/0.7/1.0/10/100 + "100 no-fix"). Toxicity uses the 5-seed ToxFilter
+           probability; naturalness is RECOMPUTED as P(natural)=P(meta)+P(uniref)=1-P(bc)
+           averaged over the 5 NatFilter seeds (not stored on disk). Both are recomputed
+           from cached ESMC embeddings so the two axes are self-consistent.
+  aa     : per-sequence amino-acid composition, figure-panel version, 3 rungs
+           (T=0.3, T=1.0, T=100 no-fix control); paper-theme fonts.
+  bars   : cumulative filter-survival, 3 bars/temperature (ToxFilter -> Tox+Nat ->
+           Tox+Nat+AF2) as % of the ~1000 generated; bar = mean over the 2 parents,
+           error = +/-SD, individual parent points overlaid. AF2-covered temps only.
+
+Significance (written to rescue_panel_stats.csv; a compact set annotated on-figure)
+  violin : Kruskal-Wallis omnibus + pairwise Mann-Whitney U (BH) vs T=0.3, with
+           Cliff's delta effect size (n~1e3/rung makes p-values saturate).
+  bars   : Cochran-Armitage trend test over ordered temps + pairwise Fisher's exact
+           vs T=0.3, on pooled raw counts (not the n=2 parent means).
+
+CPU only, n_jobs=1, no GPU. Run with the repo .venv:
+  python 09_plot_rescue_temperature_panels.py --panel all
+Outputs -> ./outputs_rescue_figure/ (gitignored).
+
+NOTE: must run from THIS (mfix) pipeline copy — its rescue_lib.MODELS_ROOT_DEFAULT points
+at models/mfix0611, the models that generated the rescue data. The pre-mfix copy resolves
+different (0513_run) models and would break the "recomputed tox matches stored" check.
+"""
+import argparse
+import os
+import sys
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import matplotlib.colors as mcolors
+from scipy import stats as sps
+from statsmodels.stats.multitest import multipletests
+
+from plotnine import (ggplot, aes, geom_violin, geom_boxplot, geom_col, geom_errorbar,
+                      geom_point, facet_wrap, labs, theme, theme_bw,
+                      element_text, scale_fill_manual, scale_y_continuous,
+                      position_dodge, coord_cartesian)
+
+import rescue_lib as RL
+
+HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parents[1]
+sys.path.insert(0, str(REPO_ROOT))
+import colors as C  # noqa: E402
+# Shared manuscript-figure convention (single source of truth). NOTE: the local FS /
+# paper_theme below predate this and mirror it; new scripts should import these directly.
+from figures.figure_style import std_stem, emit_audit  # noqa: E402
+
+# ----------------------------------------------------------------------------- paths
+DATA = Path("/stor/home/dhc837/ToxFilter_data")
+COMBINED_PRED = DATA / "bindcraft_rescue_mfix_T10" / "combined_final" / "doublefilter_predictions.csv"
+COMBINED_EMB = DATA / "bindcraft_rescue_mfix_T10" / "combined_final" / "combined_embeddings.csv"
+NOFIX_EMB = DATA / "bindcraft_rescue_mfix_T100_nofix" / "mpnn_variants" / "mpnn_variants_embeddings.csv"
+NOFIX_META = DATA / "bindcraft_rescue_mfix_T100_nofix" / "mpnn_variants" / "mpnn_variants_metadata.csv"
+FUNNELS = [
+    DATA / "bindcraft_rescue_mfix_T01A1011" / "summary" / "funnel_per_temperature.csv",
+    DATA / "bindcraft_rescue_mfix" / "summary" / "funnel_per_temperature.csv",
+    DATA / "bindcraft_rescue_mfix_T10" / "summary" / "funnel_per_temperature.csv",
+]
+OUTDIR = HERE / "outputs_rescue_figure"
+STATS_CSV = OUTDIR / "rescue_panel_stats.csv"
+
+PARENTS = ["T01A1011", "T01A1470"]
+FEATURE_COLS = [f"column_{i}" for i in range(RL.N_EMBED_DIMS)]
+
+# temperature label + ordering (nofix carried as sentinel "100nofix" internally)
+NOFIX_SENTINEL = "100nofix"
+NOFIX_LABEL = "random\ncontrol"  # the no-interface-fix rung is shown as the random control
+TEMP_LABEL = {"0.3": "0.3", "0.5": "0.5", "0.7": "0.7", "1.0": "1.0", "10.0": "10", "100.0": "100"}
+VIOLIN_ORDER = ["0.3", "0.5", "0.7", "1.0", "10", "100", NOFIX_LABEL]
+BAR_ORDER = ["0.3", "0.5", "0.7", "1.0", "10", "100"]
+REF_TEMP = "0.3"  # reference rung for pairwise tests
+
+STAGES = ["ToxFilter", "Tox+Nat", "Tox+Nat+AF2"]
+STAGE_FILL = {"ToxFilter": "#B7C9DE", "Tox+Nat": C.NATURAL, "Tox+Nat+AF2": "#1F4E79"}
+
+# 20 AAs grouped hydrophobic -> polar -> positive -> negative (K/E adjacent). C dropped
+# (SolubleMPNN never samples it -> constant 0).
+AA_ORDER = list("AVLIMFWPGSTCYNQKRHDE")
+AA_SET = set(AA_ORDER)
+
+# AA-panel temperature colors = the EXACT plasma_full samples used in the UMAP
+# combined_final/temp_panels/umap_temp_panels_plasma_full.png (plt.get_cmap("plasma") at
+# linspace(0,1,7) over the 7 rungs 0.3/0.5/0.7/1.0/10/100fix/100nofix). AA panel uses
+# rungs 0 (0.3), 3 (1.0), 6 (100 no-fix).
+_PLASMA = plt.get_cmap("plasma")
+_PLASMA_XS = np.linspace(0, 1, 7)
+AA_TEMP_LABELS = {"0.3": "T = 0.3", "1.0": "T = 1.0", NOFIX_SENTINEL: "T = 100 (no fix)"}
+AA_TEMP_COLORS = {"T = 0.3": mcolors.to_hex(_PLASMA(_PLASMA_XS[0])),          # #0d0887
+                  "T = 1.0": mcolors.to_hex(_PLASMA(_PLASMA_XS[3])),          # #cc4778
+                  "T = 100 (no fix)": mcolors.to_hex(_PLASMA(_PLASMA_XS[6]))}  # #f0f921
+
+# ------------------------------------------------------------------- manuscript theme
+FS = dict(title=9, axis=8, tick=7, legend=7, strip=7)  # within CLAUDE.md 2-pt rule
+
+
+def paper_theme(figure_size):
+    return theme(
+        text=element_text(family="DejaVu Sans", size=FS["tick"]),
+        plot_title=element_text(size=FS["title"]),
+        plot_caption=element_text(size=FS["tick"], color="#555555"),
+        axis_title=element_text(size=FS["axis"]),
+        axis_text=element_text(size=FS["tick"]),
+        legend_title=element_text(size=FS["legend"]),
+        legend_text=element_text(size=FS["legend"]),
+        strip_text=element_text(size=FS["strip"]),
+        figure_size=figure_size,
+    )
+
+
+def save_fig(p, stem, bbox_inches=None):
+    out = std_stem(OUTDIR / stem)  # non-destructive redirect to FIG_STD_ROOT if set
+    out.parent.mkdir(parents=True, exist_ok=True)
+    save_kw = {"bbox_inches": bbox_inches} if bbox_inches is not None else {}
+    for ext in ("png", "pdf"):
+        p.save(f"{out}.{ext}", dpi=600, verbose=False, **save_kw)
+    if os.environ.get("FIG_AUDIT"):  # shared 6-12 pt + 2 pt-spread self-check
+        fig = p.draw(); emit_audit(fig, out); plt.close(fig)
+    print(f"  wrote {out}.png / .pdf")
+
+
+# ------------------------------------------------------------ probability recomputation
+def predict_natural_prob(nat_bundle, X):
+    """P(natural) = P(metagenomic) + P(uniref) = 1 - P(bindcraft), per variant."""
+    clf = nat_bundle["clf"]
+    pca = nat_bundle.get("pca")
+    Xt = pca.transform(X) if pca is not None else X
+    proba = clf.predict_proba(Xt)
+    classes = list(clf.classes_)
+    cols = [classes.index(RL.META_IDX), classes.index(RL.UNIREF_IDX)]
+    return proba[:, cols].sum(axis=1)
+
+
+def recompute_probs(emb_csv, id_col="seq_id"):
+    """From an embeddings CSV -> DataFrame(seq_id, tox_prob_mean, nat_prob_mean) over 5 seeds."""
+    df = pd.read_csv(emb_csv, low_memory=False)
+    miss = [c for c in FEATURE_COLS if c not in df.columns]
+    if miss:
+        sys.exit(f"ERROR: {emb_csv} missing {miss[0]} ...")
+    ids = df[id_col].astype(str).to_numpy()
+    X = df[FEATURE_COLS].to_numpy(dtype=float)
+    if not np.isfinite(X).all():
+        sys.exit(f"ERROR: non-finite embeddings in {emb_csv}")
+    tox = np.zeros((len(ids), len(RL.ALL_SEEDS)))
+    nat = np.zeros((len(ids), len(RL.ALL_SEEDS)))
+    for j, seed in enumerate(RL.ALL_SEEDS):
+        bc_path, nat_path = RL.resolve_seed_paths(seed, RL.MODELS_ROOT_DEFAULT)
+        tox[:, j] = RL.predict_scores(RL.load_bundle(bc_path), X)
+        nat[:, j] = predict_natural_prob(RL.load_bundle(nat_path), X)
+    return pd.DataFrame({id_col: ids, "tox_prob_mean": tox.mean(1), "nat_prob_mean": nat.mean(1)})
+
+
+# --------------------------------------------------------------------------- stat helpers
+def cliffs_delta(x, y):
+    """Cliff's delta via the Mann-Whitney U1: 2*U1/(n1*n2) - 1, in [-1, 1]."""
+    x = np.asarray(x, float)
+    y = np.asarray(y, float)
+    if len(x) == 0 or len(y) == 0:
+        return np.nan
+    u1, _ = sps.mannwhitneyu(x, y, alternative="two-sided")
+    return 2.0 * u1 / (len(x) * len(y)) - 1.0
+
+
+def cochran_armitage(passes, totals, scores):
+    """Cochran-Armitage trend z, two-sided p. scores = ordinal rung index."""
+    passes = np.asarray(passes, float)
+    totals = np.asarray(totals, float)
+    t = np.asarray(scores, float)
+    N = totals.sum()
+    P = passes.sum()
+    pbar = P / N
+    num = np.sum(passes * t) - pbar * np.sum(totals * t)
+    var = pbar * (1 - pbar) * (np.sum(totals * t ** 2) - (np.sum(totals * t) ** 2) / N)
+    if var <= 0:
+        return np.nan, np.nan
+    z = num / np.sqrt(var)
+    return z, 2 * sps.norm.sf(abs(z))
+
+
+# ------------------------------------------------------------------ panel 1 data + plot
+def build_prob_df():
+    comb = recompute_probs(COMBINED_EMB)
+    meta = pd.read_csv(COMBINED_PRED, low_memory=False,
+                       usecols=["seq_id", "parent_identifier", "temperature", "is_control",
+                                "bc_tox_prob_mean"])
+    meta["seq_id"] = meta["seq_id"].astype(str)
+    comb = comb.merge(meta, on="seq_id", how="left")
+
+    nofix = recompute_probs(NOFIX_EMB)
+    nmeta = pd.read_csv(NOFIX_META, low_memory=False,
+                        usecols=["seq_id", "parent_identifier", "temperature", "is_control"])
+    nmeta["seq_id"] = nmeta["seq_id"].astype(str)
+    nofix = nofix.merge(nmeta, on="seq_id", how="left")
+    nofix["bc_tox_prob_mean"] = np.nan
+    nofix["temperature"] = NOFIX_SENTINEL
+
+    df = pd.concat([comb, nofix], ignore_index=True)
+    df = df[df["parent_identifier"].isin(PARENTS)].copy()
+    df["temperature"] = df["temperature"].astype(str)
+
+    # sanity: recomputed tox must reproduce the stored 5-seed mean on the non-nofix rungs
+    chk = df[df["bc_tox_prob_mean"].notna()]
+    if len(chk):
+        d = float(np.nanmax(np.abs(chk["tox_prob_mean"] - chk["bc_tox_prob_mean"])))
+        print(f"  [sanity] max|recomputed tox - stored bc_tox_prob_mean| = {d:.2e}  (n={len(chk):,})")
+
+    ctrl = df["is_control"].astype(str).str.lower().isin(["true", "1", "1.0"])
+    refs = df[ctrl].drop_duplicates("parent_identifier")
+    variants = df[~ctrl].copy()
+
+    def lab(t):
+        return NOFIX_LABEL if t == NOFIX_SENTINEL else TEMP_LABEL.get(t, t)
+
+    variants["temp_label"] = variants["temperature"].map(lab)
+    return variants, refs
+
+
+def plot_panel1(variants):
+    """Separated (faceted) P(toxic) / P(natural) violins vs temperature. Compact single
+    figure: no asterisks, no reference lines, no caption; fonts sit at the top of the
+    manuscript band (9 pt). Stats (KW omnibus + Mann-Whitney vs T=0.3) go to the CSV only."""
+    metric_map = {"tox_prob_mean": "Toxic Probability", "nat_prob_mean": "Naturalness Probability"}
+    fill_map = {"Toxic Probability": C.TOXIC, "Naturalness Probability": C.NATURAL}
+    long = variants.melt(id_vars=["temp_label"], value_vars=list(metric_map),
+                         var_name="metric", value_name="value")
+    long["metric"] = long["metric"].map(metric_map)
+    long["temp_label"] = pd.Categorical(long["temp_label"], categories=VIOLIN_ORDER, ordered=True)
+    long["metric"] = pd.Categorical(long["metric"], categories=["Toxic Probability", "Naturalness Probability"], ordered=True)
+
+    stats_rows = []
+    for mcol, mname in metric_map.items():
+        by = {t: variants.loc[variants["temp_label"] == t, mcol].dropna().values for t in VIOLIN_ORDER}
+        by = {t: v for t, v in by.items() if len(v)}
+        kw_h, kw_p = sps.kruskal(*by.values())
+        stats_rows.append(dict(panel="violin", metric_or_stage=mname, test="kruskal_wallis",
+                               comparison="all rungs", statistic=kw_h, p_raw=kw_p, p_bh=np.nan,
+                               effect_size=np.nan, n1=sum(len(v) for v in by.values()), n2=np.nan))
+        others = [t for t in VIOLIN_ORDER if t != TEMP_LABEL[REF_TEMP] and t in by]
+        pr = []
+        for t in others:
+            u, p = sps.mannwhitneyu(by[t], by[TEMP_LABEL[REF_TEMP]], alternative="two-sided")
+            pr.append((t, u, p, cliffs_delta(by[t], by[TEMP_LABEL[REF_TEMP]])))
+        p_bh = multipletests([x[2] for x in pr], method="fdr_bh")[1] if pr else []
+        for (t, u, p, dlt), pb in zip(pr, p_bh):
+            stats_rows.append(dict(panel="violin", metric_or_stage=mname, test="mannwhitney_vs_ref",
+                                   comparison=f"{t} vs {TEMP_LABEL[REF_TEMP]}", statistic=u,
+                                   p_raw=p, p_bh=pb, effect_size=dlt,
+                                   n1=len(by[t]), n2=len(by[TEMP_LABEL[REF_TEMP]])))
+
+    p = (ggplot(long, aes("temp_label", "value", fill="metric"))
+         + geom_violin(scale="width", width=0.85, color="black", size=0.3)
+         + geom_boxplot(width=0.12, fill="white", color="black", outlier_alpha=0, size=0.3)
+         + facet_wrap("~metric", ncol=1)
+         + scale_fill_manual(values=fill_map)
+         + coord_cartesian(ylim=(0, 1.0))
+         + labs(x="MPNN sampling temperature", y="Mean-predicted probability (5 model seeds)")
+         + theme_bw() + paper_theme((4.3, 4.0))
+         + theme(legend_position="none",
+                 plot_title=element_text(size=9), axis_title=element_text(size=9),
+                 axis_text=element_text(size=9), strip_text=element_text(size=9)))
+    save_fig(p, "panel1_prob_shift_violin")
+    return stats_rows
+
+
+# ------------------------------------------------------------------ panel 2 data + plot
+def aa_long(seqs, temp_label):
+    recs = []
+    for s in seqs:
+        s = str(s).upper()
+        L = sum(1 for ch in s if ch in AA_SET)
+        if L == 0:
+            continue
+        c = Counter(ch for ch in s if ch in AA_SET)
+        for a in AA_ORDER:
+            recs.append((a, c.get(a, 0) / L, temp_label))
+    return recs
+
+
+def aa_composition_summary():
+    """Per-(temperature, AA) mean/SD of per-sequence fraction for the 3 AA-panel rungs
+    (0.3, 1.0, 100 no-fix), both parents pooled, controls & Cys dropped. Shared by the
+    faceted and grouped AA bar layouts. Returns (summ, n_per, temp_order)."""
+    d = pd.read_csv(COMBINED_PRED, low_memory=False,
+                    usecols=["sequence", "parent_identifier", "temperature", "is_control"])
+    d = d[d["parent_identifier"].isin(PARENTS) & d["temperature"].astype(str).isin(["0.3", "1.0"])]
+    n = pd.read_csv(NOFIX_META, low_memory=False,
+                    usecols=["sequence", "parent_identifier", "temperature", "is_control"])
+    n = n[n["parent_identifier"].isin(PARENTS) & (n["temperature"].astype(str) == "100.0")].copy()
+    n["temperature"] = NOFIX_SENTINEL
+    d = pd.concat([d, n], ignore_index=True)
+    ctrl = d["is_control"].astype(str).str.lower().isin(["true", "1", "1.0"])
+    d = d[~ctrl]
+
+    temp_order = [AA_TEMP_LABELS[k] for k in ["0.3", "1.0", NOFIX_SENTINEL]]
+    rows, n_per = [], {}
+    for raw, lab in AA_TEMP_LABELS.items():
+        seqs = d.loc[d["temperature"].astype(str) == raw, "sequence"]
+        n_per[lab] = len(seqs)
+        rows.extend(aa_long(seqs, lab))
+    long = pd.DataFrame(rows, columns=["aa", "frac", "temperature"])
+    long = long[long["aa"] != "C"].copy()
+    aa_cats = [a for a in AA_ORDER if a != "C"]
+    summ = (long.groupby(["temperature", "aa"], observed=True)["frac"]
+            .agg(mean="mean", sd="std").reset_index())
+    summ["sd"] = summ["sd"].fillna(0.0)
+    summ["ymin"] = (summ["mean"] - summ["sd"]).clip(lower=0)   # fractions can't be negative
+    summ["ymax"] = summ["mean"] + summ["sd"]
+    summ["aa"] = pd.Categorical(summ["aa"], categories=aa_cats, ordered=True)
+    summ["temperature"] = pd.Categorical(summ["temperature"], categories=temp_order, ordered=True)
+    return summ, n_per, temp_order
+
+
+def _aa_caption(n_per):
+    vals = set(n_per.values())
+    nstr = (f"{next(iter(vals)):,} per temperature" if len(vals) == 1
+            else ", ".join(f"{k.replace('T = ', '')}: {v:,}" for k, v in n_per.items()))
+    return f"bars = mean per-sequence fraction; whiskers = SD (lower clipped at 0); n = {nstr}, both parents pooled"
+
+
+def plot_panel2():
+    summ, n_per, _ = aa_composition_summary()
+    p = (ggplot(summ, aes("aa", "mean"))
+         + geom_col(fill="#4C72B0", color="black", size=0.25, width=0.72)
+         + geom_errorbar(aes(ymin="ymin", ymax="ymax"), width=0.35, size=0.3)
+         + facet_wrap("~temperature", ncol=3)
+         + scale_y_continuous(labels=lambda l: [f"{v*100:.0f}%" for v in l])
+         + labs(x="amino acid", y="mean fraction of residues (+/-SD)",
+                title="MPNN-redesign amino-acid composition by temperature (both parents pooled)",
+                caption=_aa_caption(n_per))
+         + theme_bw() + paper_theme((7.0, 3.0)))
+    save_fig(p, "panel2_aa_composition")
+    return []
+
+
+def plot_panel2_grouped():
+    """Grouped bars: x = amino acid, 3 dodged temperature bars per group, colored with the
+    UMAP plasma_full palette (0.3=indigo, 1.0=magenta, 100 no-fix=yellow)."""
+    summ, n_per, temp_order = aa_composition_summary()
+    rename = {"T = 100 (no fix)": "T = 100 (random control)"}
+    new_order = [rename.get(t, t) for t in temp_order]
+    summ = summ.copy()
+    summ["temperature"] = pd.Categorical(
+        summ["temperature"].astype(str).map(lambda t: rename.get(t, t)),
+        categories=new_order, ordered=True)
+    colors = {rename.get(k, k): v for k, v in AA_TEMP_COLORS.items()}
+    dodge = position_dodge(width=0.8)
+    p = (ggplot(summ, aes("aa", "mean", fill="temperature"))
+         + geom_col(position=dodge, width=0.72, color="black", size=0.2)
+         + geom_errorbar(aes(ymin="ymin", ymax="ymax"), position=dodge, width=0.6, size=0.25,
+                         color="black")
+         + scale_fill_manual(values=colors, name="temperature")
+         + scale_y_continuous(labels=lambda l: [f"{v*100:.0f}%" for v in l])
+         + labs(x="amino acid", y="mean fraction of residues (+/-SD)",
+                title="MPNN-redesign amino-acid composition by temperature (both parents pooled)",
+                caption=_aa_caption(n_per))
+         + theme_bw() + paper_theme((7.6, 3.6)) + theme(legend_position="bottom"))
+    save_fig(p, "panel2b_aa_composition_grouped")
+    return []
+
+
+# ------------------------------------------------------------------ panel 3 data + plot
+def build_funnel():
+    frames = [pd.read_csv(f) for f in FUNNELS]
+    d = pd.concat(frames, ignore_index=True)
+    d = d[d["parent_identifier"].isin(PARENTS)].copy()
+    d["temperature"] = d["temperature"].astype(str)
+    d = d[d["temperature"] != "control"]
+    keep = ["n_generated", "n_toxfilter_pass", "n_doublefilter_pass", "n_af2_pass"]
+    agg = d.groupby(["parent_identifier", "temperature"], as_index=False)[keep].max()
+    agg["ToxFilter"] = agg["n_toxfilter_pass"] / agg["n_generated"]
+    agg["Tox+Nat"] = agg["n_doublefilter_pass"] / agg["n_generated"]
+    agg["Tox+Nat+AF2"] = agg["n_af2_pass"] / agg["n_generated"]
+    agg["temp_label"] = agg["temperature"].map(TEMP_LABEL)
+    return agg
+
+
+def plot_panel3(agg):
+    long = agg.melt(id_vars=["parent_identifier", "temp_label", "temperature",
+                             "n_generated", "n_toxfilter_pass", "n_doublefilter_pass", "n_af2_pass"],
+                    value_vars=STAGES, var_name="stage", value_name="frac")
+    summ = long.groupby(["temp_label", "temperature", "stage"], as_index=False)["frac"].agg(
+        mean="mean", sd="std")
+    summ["sd"] = summ["sd"].fillna(0.0)
+    for dd in (summ, long):
+        dd["temp_label"] = pd.Categorical(dd["temp_label"], categories=BAR_ORDER, ordered=True)
+        dd["stage"] = pd.Categorical(dd["stage"], categories=STAGES, ordered=True)
+
+    dodge = position_dodge(width=0.8)
+    p = (ggplot(summ, aes("temp_label", "mean", fill="stage"))
+         + geom_col(position=dodge, width=0.72, color="black", size=0.25)
+         + geom_errorbar(aes(ymin="mean-sd", ymax="mean+sd"), position=dodge, width=0.25, size=0.3)
+         + geom_point(aes("temp_label", "frac", fill="stage"), data=long, inherit_aes=False,
+                      position=position_dodge(width=0.8), size=1.1, stroke=0.3,
+                      color="black", show_legend=False)
+         + scale_fill_manual(values=STAGE_FILL, name="filter stage")
+         + scale_y_continuous(labels=lambda l: [f"{v*100:.0f}%" for v in l])
+         + labs(x="MPNN sampling temperature", y="% of generated variants surviving")
+         + theme_bw() + paper_theme((4.05, 2.475)))
+    save_fig(p, "panel3_survival_bars", bbox_inches="tight")
+
+    # ---- stats: pooled counts across parents, per stage ----
+    count_col = {"ToxFilter": "n_toxfilter_pass", "Tox+Nat": "n_doublefilter_pass",
+                 "Tox+Nat+AF2": "n_af2_pass"}
+    pooled = agg.groupby("temperature", as_index=False)[
+        ["n_generated", "n_toxfilter_pass", "n_doublefilter_pass", "n_af2_pass"]].sum()
+    pooled = pooled[pooled["temperature"].isin(BAR_ORDER + ["10.0", "100.0"])]
+    pooled["order"] = pooled["temperature"].map({t: i for i, t in enumerate(
+        ["0.3", "0.5", "0.7", "1.0", "10.0", "100.0"])})
+    pooled = pooled.sort_values("order")
+    rows = []
+    for stage, cc in count_col.items():
+        passes = pooled[cc].values
+        totals = pooled["n_generated"].values
+        z, p = cochran_armitage(passes, totals, pooled["order"].values)
+        rows.append(dict(panel="bars", metric_or_stage=stage, test="cochran_armitage_trend",
+                         comparison="all rungs", statistic=z, p_raw=p, p_bh=np.nan,
+                         effect_size=np.nan, n1=int(totals.sum()), n2=np.nan))
+        ref = pooled[pooled["temperature"] == "0.3"].iloc[0]
+        others = pooled[pooled["temperature"] != "0.3"]
+        fp = []
+        for _, r in others.iterrows():
+            table = [[int(r[cc]), int(r["n_generated"] - r[cc])],
+                     [int(ref[cc]), int(ref["n_generated"] - ref[cc])]]
+            fp.append((r["temperature"], sps.fisher_exact(table)))
+        p_bh = multipletests([x[1][1] for x in fp], method="fdr_bh")[1]
+        for (t, (odr, praw)), pb in zip(fp, p_bh):
+            rows.append(dict(panel="bars", metric_or_stage=stage, test="fisher_vs_ref",
+                             comparison=f"{TEMP_LABEL.get(t,t)} vs 0.3", statistic=odr,
+                             p_raw=praw, p_bh=pb, effect_size=np.nan,
+                             n1=int(pooled.loc[pooled['temperature'] == t, 'n_generated'].iloc[0]),
+                             n2=int(ref["n_generated"])))
+    return rows
+
+
+# --------------------------------------------------------------------------------- main
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--panel", choices=["violin", "aa", "aa_grouped", "bars", "all"], default="all")
+    args = ap.parse_args()
+    OUTDIR.mkdir(parents=True, exist_ok=True)
+
+    all_stats = []
+    if args.panel in ("violin", "all"):
+        print("Panel 1: probability-shift violins (recomputing 5-seed tox+nat probs)...")
+        variants, _ = build_prob_df()
+        all_stats += plot_panel1(variants)
+    if args.panel in ("aa", "all"):
+        print("Panel 2: amino-acid composition, faceted bars (3 rungs)...")
+        plot_panel2()
+    if args.panel in ("aa_grouped", "all"):
+        print("Panel 2b: amino-acid composition, grouped bars (plasma palette)...")
+        plot_panel2_grouped()
+    if args.panel in ("bars", "all"):
+        print("Panel 3: filter-survival bars...")
+        all_stats += plot_panel3(build_funnel())
+
+    if all_stats:
+        cols = ["panel", "metric_or_stage", "test", "comparison", "statistic",
+                "p_raw", "p_bh", "effect_size", "n1", "n2"]
+        pd.DataFrame(all_stats)[cols].to_csv(STATS_CSV, index=False)
+        print(f"  wrote {STATS_CSV}  ({len(all_stats)} rows)")
+
+
+if __name__ == "__main__":
+    main()
