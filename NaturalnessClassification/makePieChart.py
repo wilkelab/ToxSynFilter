@@ -9,6 +9,10 @@ import numpy as np
 import polars as pl
 import matplotlib.pyplot as plt
 
+from figures.figure_style import apply_style, FS, save_figure
+
+apply_style()
+
 # ==================== CONFIGURATION ====================
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
 OUTPUT_DIR = "outputs"
@@ -43,7 +47,7 @@ for ax, (origin, subset) in zip(axes, groups.items()):
         colors=[TOXIC, NONTOXIC],
         startangle=90,
         wedgeprops=dict(edgecolor='white'),
-        textprops=dict(fontsize=15),
+        textprops=dict(fontsize=FS['tick']),
         pctdistance=0.8,
     )
     # Set per-text pctdistance manually
@@ -58,12 +62,12 @@ for ax, (origin, subset) in zip(axes, groups.items()):
         autotext.set_position((x * 0.4, y * 0.4))
         
     for t in autotexts:
-        t.set_fontsize(15)
-    ax.set_title(f'{origin}\n(n={subset.height:,})', fontsize=15)
+        t.set_fontsize(FS['annot'])
+    ax.set_title(f'{origin}\n(n={subset.height:,})', fontsize=FS['subtitle'])
 
-fig.suptitle('Toxicity by Sequence Origin', fontsize=16)
+fig.suptitle('Toxicity by Sequence Origin', fontsize=FS['title'])
 plt.tight_layout()
-out_path = os.path.join(OUTPUT_DIR, "toxicity_by_origin.png")
-plt.savefig(out_path, dpi=300, bbox_inches='tight')
+out_stem = os.path.join(OUTPUT_DIR, "toxicity_by_origin")
+save_figure(fig, out_stem, width_class="two_col")
 plt.close()
-print(f"Saved: {out_path}")
+print(f"Saved: {out_stem}.pdf / .png")

@@ -66,7 +66,7 @@ p_density <- data_plot %>%
     "normalized frequency",
     expand = expansion(mult = c(0, 0.05))
   ) +
-  theme_bw(14) +
+  theme_bw(base_size = 9) +   # manuscript hierarchy: axis-title 9, tick ~7 (0.8x)
   theme(
     legend.title    = element_blank(),
     legend.position = "bottom"
@@ -87,7 +87,7 @@ p_unique <- coverage_summary %>%
     expand = expansion(mult = c(0, 0.12))
   ) +
   scale_x_discrete(name = NULL) +
-  theme_bw(14) +
+  theme_bw(base_size = 9) +   # manuscript hierarchy: axis-title 9, tick ~7 (0.8x)
   theme(
     legend.position = "none"
   )
@@ -95,5 +95,9 @@ p_unique <- coverage_summary %>%
 print(p_density)
 print(p_unique)
 
-ggsave(file.path(out_dir, "plot_read_count_distribution.png"), p_density, width = 8, height = 5, dpi = 150)
-ggsave(file.path(out_dir, "plot_unique_ids.png"),              p_unique,  width = 5, height = 5, dpi = 150)
+# Standardized manuscript widths (two_col = 17.8 cm = 7.008 in; intermediate = 11.4 cm = 4.488 in),
+# vector PDF + 600-dpi PNG so text stays editable and consistent with the Python figures.
+ggsave(file.path(out_dir, "plot_read_count_distribution.pdf"), p_density, width = 7.008, height = 4.38, device = cairo_pdf)
+ggsave(file.path(out_dir, "plot_read_count_distribution.png"), p_density, width = 7.008, height = 4.38, dpi = 600)
+ggsave(file.path(out_dir, "plot_unique_ids.pdf"),              p_unique,  width = 4.488, height = 4.488, device = cairo_pdf)
+ggsave(file.path(out_dir, "plot_unique_ids.png"),              p_unique,  width = 4.488, height = 4.488, dpi = 600)

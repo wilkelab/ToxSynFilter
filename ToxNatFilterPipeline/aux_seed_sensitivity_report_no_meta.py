@@ -40,6 +40,7 @@ OUTPUTS_ROOT = Path(str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611"))
 MODELS_ROOT  = Path(str(_REPO / "models/mfix0611"))
 
 sys.path.insert(0, str(REPO_ROOT))
+from figures.plotnine_style import legend_inside  # noqa: E402
 try:
     from colors import GENERATED, NATURAL
 except ImportError:
@@ -330,6 +331,7 @@ def plot_pr_overlay(seeds, file_maps, rep_seed, out_dir):
                    x="Recall", y="Precision", color="Seed")
         + pln.theme_bw()
         + pln.theme(figure_size=(6, 4.5))
+        + legend_inside()
     )
     p.save(out_dir / "pr_curves_bc_seeds.png", dpi=300)
     print("  Saved: pr_curves_bc_seeds.png")

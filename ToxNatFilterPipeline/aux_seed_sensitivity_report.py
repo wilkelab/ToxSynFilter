@@ -33,6 +33,9 @@ import numpy as np
 import pandas as pd
 import plotnine as pln
 
+sys.path.insert(0, str(_REPO))
+from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # noqa: E402
+
 SCRIPT_DIR   = Path(__file__).resolve().parent
 REPO_ROOT    = SCRIPT_DIR.parent
 OUTPUTS_ROOT = Path(str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611"))
@@ -326,11 +329,11 @@ def plot_strip(per_df, rep_seed, seeds, out_dir):
                    subtitle=f"Black bar = median  |  diamond = representative seed ({rep_seed})",
                    x=None, y="Value", color="Seed")
         + pln.theme_bw()
-        + pln.theme(figure_size=(11, 5),
-                    axis_text_x=pln.element_text(angle=0, ha="center"))
+        + paper_theme()
+        + pln.theme(axis_text_x=pln.element_text(angle=0, ha="center", size=7))
     )
-    p.save(out_dir / "strip_bc_metrics.png", dpi=300)
-    print("  Saved: strip_bc_metrics.png")
+    save_plotnine(p, out_dir / "strip_bc_metrics", width_class="two_col", aspect=0.45)
+    print("  Saved: strip_bc_metrics.pdf / .png")
 
 
 def plot_pr_overlay(seeds, file_maps, rep_seed, out_dir):
@@ -363,10 +366,11 @@ def plot_pr_overlay(seeds, file_maps, rep_seed, out_dir):
         + pln.labs(title="BC ToxFilter — Test PR curves across 5 seeds",
                    x="Recall", y="Precision", color="Seed")
         + pln.theme_bw()
-        + pln.theme(figure_size=(6, 4.5))
+        + paper_theme()
+        + legend_inside()
     )
-    p.save(out_dir / "pr_curves_bc_seeds.png", dpi=300)
-    print("  Saved: pr_curves_bc_seeds.png")
+    save_plotnine(p, out_dir / "pr_curves_bc_seeds", width_class="intermediate", aspect=0.75)
+    print("  Saved: pr_curves_bc_seeds.pdf / .png")
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────

@@ -39,6 +39,9 @@ import polars as pl
 _repo_root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_repo_root))
 from colors import NONTOXIC, TOXIC  # noqa: E402
+from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
+
+apply_style()
 
 OUT_DIR              = Path(__file__).resolve().parent / "outputs" / "neighbors_sweep"
 LOOKALIKES_BC        = OUT_DIR / "synthetic_natural_lookalikes.csv"
@@ -114,7 +117,7 @@ def make_pie(ax, n_toxic: int, n_nontoxic: int, title: str) -> None:
         startangle=90,
         wedgeprops=dict(edgecolor="white"),
     )
-    ax.set_title(f"{title}\n(n={sum(counts):,})", fontsize=13)
+    ax.set_title(f"{title}\n(n={sum(counts):,})", fontsize=FS["subtitle"])
 
 
 def join_labels(lookalike_df: pl.DataFrame, id_col: str, nn_col: str,
@@ -208,12 +211,12 @@ def main() -> None:
              "Synthetic-looking Metagenomic\n(lookalikes)")
     make_pie(axes[3], all_meta_counts["toxic"],  all_meta_counts["nontoxic"],
              "All labeled Metagenomic\n(splits baseline)")
-    fig.suptitle("Toxicity: UMAP lookalikes vs full pools", fontsize=15)
+    fig.suptitle("Toxicity: UMAP lookalikes vs full pools", fontsize=FS["title"])
     plt.tight_layout()
-    pie_path = OUT_DIR / "lookalike_toxicity_pies.png"
-    plt.savefig(pie_path, dpi=300, bbox_inches="tight")
+    pie_stem = OUT_DIR / "lookalike_toxicity_pies"
+    save_figure(fig, pie_stem, width_class="two_col")
     plt.close()
-    print(f"\nSaved pie chart: {pie_path}")
+    print(f"\nSaved pie chart: {pie_stem}.pdf / .png")
 
     # ------------------------------------------------------------------ #
     # Bar chart                                                            #
@@ -235,18 +238,18 @@ def main() -> None:
 
     for i, (bar, tot) in enumerate(zip(bars, totals)):
         ax.text(i, bar.get_height() + 0.5, f"n={tot}", ha="center", va="bottom",
-                fontsize=9, color="black")
+                fontsize=FS["annot"], color="black")
 
     ax.set_xticks(list(x))
-    ax.set_xticklabels(labels, fontsize=10)
+    ax.set_xticklabels(labels, fontsize=FS["tick"])
     ax.set_ylabel("% toxic (of labeled)")
-    ax.set_title("Toxicity rate: UMAP lookalikes vs full pools", fontsize=12)
+    ax.set_title("Toxicity rate: UMAP lookalikes vs full pools", fontsize=FS["subtitle"])
     ax.spines[["top", "right"]].set_visible(False)
     plt.tight_layout()
-    bar_path = OUT_DIR / "lookalike_toxicity_bars.png"
-    plt.savefig(bar_path, dpi=300, bbox_inches="tight")
+    bar_stem = OUT_DIR / "lookalike_toxicity_bars"
+    save_figure(fig2, bar_stem, width_class="intermediate")
     plt.close()
-    print(f"Saved bar chart: {bar_path}")
+    print(f"Saved bar chart: {bar_stem}.pdf / .png")
 
 
 if __name__ == "__main__":

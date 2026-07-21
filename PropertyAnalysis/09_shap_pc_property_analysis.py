@@ -52,6 +52,9 @@ from scipy.stats import spearmanr
 
 _REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO))
+from figures.figure_style import apply_style, FS, format_colorbar, save_figure  # noqa: E402
+
+apply_style()
 from PropertyAnalysis._metrics_lib import METRIC_COLS, compute_metrics
 
 # ---------------------------------------------------------------------------
@@ -183,12 +186,18 @@ def plot_shap_beeswarm(shap_values: np.ndarray, pc_scores: np.ndarray,
         values=sv, data=fv, feature_names=feature_names,
     )
     shap.plots.beeswarm(expl, max_display=len(feature_names), show=False)
-    plt.title(title)
-    plt.xlabel(f"SHAP value (impact on {decision_label})")
+    fig = plt.gcf(); ax = plt.gca()
+    ax.set_title(title, fontsize=FS["subtitle"])
+    ax.set_xlabel(f"SHAP value (impact on {decision_label})", fontsize=FS["axis"])
+    ax.tick_params(labelsize=FS["tick"])
+    for _cb_ax in fig.axes[1:]:  # shap beeswarm colorbar ("Feature value")
+        _cb_ax.tick_params(labelsize=FS["cbar_tick"])
+        if _cb_ax.get_ylabel():
+            _cb_ax.yaxis.label.set_size(FS["cbar_label"])
     plt.tight_layout()
-    plt.savefig(out_path, dpi=200, bbox_inches="tight")
+    save_figure(fig, Path(str(out_path).rsplit(".", 1)[0]), width_class="intermediate")
     plt.close()
-    print(f"    Saved: {out_path}")
+    print(f"    Saved: {out_path} (standardized)")
 
 
 def plot_corr_heatmap(corr_df: pd.DataFrame, title: str, out_path: Path):
@@ -208,12 +217,13 @@ def plot_corr_heatmap(corr_df: pd.DataFrame, title: str, out_path: Path):
             v = corr_df.iloc[i, j]
             if abs(v) >= 0.5:
                 ax.text(j + 0.5, i + 0.5, f"{v:.2f}",
-                        ha="center", va="center", color="white", fontsize=7)
-    ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha="right", fontsize=7)
-    ax.set_yticklabels(ax.get_yticklabels(), rotation=0, fontsize=8)
-    ax.set_title(title, fontsize=10, pad=10)
+                        ha="center", va="center", color="white", fontsize=FS["cell"])
+    ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha="right", fontsize=FS["tick"])
+    ax.set_yticklabels(ax.get_yticklabels(), rotation=0, fontsize=FS["tick"])
+    format_colorbar(ax.collections[0].colorbar)
+    ax.set_title(title, fontsize=FS["subtitle"], pad=10)
     plt.tight_layout()
-    plt.savefig(out_path, dpi=200, bbox_inches="tight")
+    save_figure(fig, Path(str(out_path).rsplit(".", 1)[0]), width_class="one_col")
     plt.close()
     print(f"    Saved: {out_path}")
 

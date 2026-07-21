@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import TOXIC, NONTOXIC, GENERATED, NATURAL  # noqa: F401
+from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
 import numpy as np
 import polars as pl
@@ -123,14 +124,16 @@ if RUN_PCA and projected_frames:
     base_datasets = {'generated', 'natural'}
     other_rows = all_projected.filter(~pl.col('Dataset').is_in(base_datasets))
 
-    (
+    _pca_plot = (
         pln.ggplot(all_projected.sort('Dataset', descending=True), pln.aes(x='PC1', y='PC2', color='Dataset'))
         + pln.geom_point(size=1.5, alpha=0.7)
         + pln.scale_color_manual(values={'generated': GENERATED, 'natural': NATURAL})
         + pln.theme_bw()
-        + pln.theme(figure_size=(7, 5))
+        + paper_theme()
         + pln.labs(x=pc1_lbl, y=pc2_lbl, title='Naturalness + projected datasets')
-    ).save(os.path.join(OUT_DIR, "pca_naturalness.png"), dpi=150)
+    )
+    save_plotnine(_pca_plot, os.path.join(OUT_DIR, "pca_naturalness"),
+                  width_class="intermediate", aspect=5 / 7)
 
 # ==================== UMAP ====================
 #%%
@@ -186,7 +189,7 @@ if umap_raw:
     ) for i, ds in enumerate(dataset_order)}
 
     # ---- static plot: base points colored by dataset, sentinels overlaid as stars ----
-    (
+    _umap_plot = (
         pln.ggplot(umap_df, pln.aes(x='UMAP1', y='UMAP2'))
         + pln.geom_point(pln.aes(color='Dataset'), size=0.5, alpha=0.7)
         + pln.geom_point(
@@ -197,10 +200,12 @@ if umap_raw:
         + pln.scale_color_manual(values=shared_colors)
         + pln.scale_shape_manual(values={'Sentinel': '*'})
         + pln.theme_bw()
-        + pln.theme(figure_size=(7, 5))
+        + paper_theme()
         + pln.guides(color=pln.guide_legend(override_aes={'size': 4, 'alpha': 1}))
         + pln.labs(title='UMAP of embedding datasets (sentinels = stars)', shape='')
-    ).save(os.path.join(OUT_DIR, "umap_all_sentinels.png"), dpi=150)
+    )
+    save_plotnine(_umap_plot, os.path.join(OUT_DIR, "umap_all_sentinels"),
+                  width_class="intermediate", aspect=5 / 7)
 
     # ---- interactive: dataset scatter + sentinel star trace (hover shows ID + reason) ----
     umap_pd = umap_df.to_pandas()

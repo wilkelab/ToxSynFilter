@@ -228,7 +228,7 @@ _cm_plot = (
     pln.ggplot(cm_df, pln.aes(x="predicted", y="actual", fill="recall"))
     + pln.geom_tile(color="#888888", size=1.0)
     + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15, nudge_y=0.15)
-    + pln.geom_text(pln.aes(label="pct_label",   color="text_color"), size=12,  nudge_y=-0.18)
+    + pln.geom_text(pln.aes(label="pct_label",   color="text_color"), size=10,  nudge_y=-0.18)
     + pln.scale_color_identity()
     + pln.scale_fill_distiller(type="seq", palette=NATURALNESS_CM_PALETTE, direction=1)
     + pln.scale_x_discrete(limits=PRED_ORDER)
@@ -248,7 +248,7 @@ _cm_plot = (
     )
 )
 save_plotnine(_cm_plot, os.path.join(OUTPUT_DIR, "confusion_matrix"),
-              width_in=7.5, aspect=0.95)
+              width_in=5.625, aspect=0.95, bbox_inches="tight")
 
 print(f"\nDone. Outputs written to: {OUTPUT_DIR}")
 print("  - confusion_matrix.png")

@@ -72,6 +72,7 @@ from colors import (  # noqa: E402
     NONTOXIC,
     TOXIC,
 )
+from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
 
 parser = argparse.ArgumentParser(description="Focused BC-ToxFilter + NatFilter combined inference")
@@ -287,11 +288,14 @@ def _venn_companion_barplot(bc_results, out_dir, fname):
 
 
 def nat_cm_plot(y_true, y_pred, out_dir):
+    # Short axis tick labels for the CM (kept separate from NAT_DISPLAY_LABELS,
+    # which is still used by the classification_report).
+    nat_cm_labels = ["BindCraft", "Metagenomic", "Uniref50"]
     nat_cm = confusion_matrix(y_true, y_pred, labels=list(range(len(NAT_CLASSES))))
     nat_cm_pct = nat_cm / np.maximum(nat_cm.sum(axis=0, keepdims=True), 1) * 100
     rows = []
-    for i, actual in enumerate(NAT_DISPLAY_LABELS):
-        for j, predicted in enumerate(NAT_DISPLAY_LABELS):
+    for i, actual in enumerate(nat_cm_labels):
+        for j, predicted in enumerate(nat_cm_labels):
             pct = float(nat_cm_pct[i, j])
             rows.append({
                 "actual": actual,
@@ -302,20 +306,29 @@ def nat_cm_plot(y_true, y_pred, out_dir):
                 "count_label": str(int(nat_cm[i, j])),
                 "pct_label": f"({pct:.1f}%)",
             })
-    (
+    p = (
         pln.ggplot(pl.DataFrame(rows), pln.aes(x="predicted", y="actual", fill="percentage"))
         + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=14)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=9, nudge_y=-0.18)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.18)
         + pln.scale_color_identity()
         + pln.scale_fill_distiller(type="seq", palette=NATURALNESS_CM_PALETTE, direction=1)
-        + pln.scale_x_discrete(limits=NAT_DISPLAY_LABELS)
-        + pln.scale_y_discrete(limits=list(reversed(NAT_DISPLAY_LABELS)))
+        + pln.scale_x_discrete(limits=nat_cm_labels)
+        + pln.scale_y_discrete(limits=list(reversed(nat_cm_labels)))
         + pln.labs(x="Predicted", y="Actual", fill="Precision\n(%)")
         + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
-        + pln.theme(figure_size=(6, 5), axis_text_x=pln.element_text(angle=35, hjust=1))
-    ).save(os.path.join(out_dir, "confusion_matrix_natfilter.png"), dpi=300)
+        + paper_theme()
+        + pln.theme(
+            axis_title=pln.element_text(size=15),
+            axis_text=pln.element_text(size=13),
+            axis_text_x=pln.element_text(angle=35, hjust=1, size=13),
+            legend_title=pln.element_text(size=12),
+            legend_text=pln.element_text(size=11),
+        )
+    )
+    save_plotnine(p, os.path.join(out_dir, "confusion_matrix_natfilter"),
+                  width_in=5.625, aspect=0.95)
     print("  Saved: confusion_matrix_natfilter.png")
 
 

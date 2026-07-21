@@ -23,6 +23,10 @@ from venn import venn
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
+
+apply_style()
+
 SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
 SPLITS_BASE = Path("/stor/home/dhc837/ToxFilter_data")
 OUT_DIR = Path(__file__).resolve().parent / "outputs_testset_overlap"
@@ -41,13 +45,29 @@ def main():
     sizes = [len(s) for s in sets.values()]
     print(f"\nMin: {min(sizes)}  Max: {max(sizes)}  Intersection: {len(set.intersection(*sets.values()))}")
 
-    fig, ax = plt.subplots(figsize=(8, 7))
+    fig, ax = plt.subplots(figsize=(8, 7.6))
     venn(sets, ax=ax, cmap="plasma")
-    ax.set_title("Test set overlap across 5 seeds (Test_bindcraft.csv)", fontsize=13)
-    out_png = OUT_DIR / "venn_testset_overlap.png"
-    fig.savefig(out_png, dpi=300, bbox_inches="tight")
+    # the venn library hardcodes its subset-count labels + legend at 13 pt (ignores
+    # rcParams); resize both to the shared sizes for consistency.
+    for t in ax.texts:
+        t.set_fontsize(FS["annot"])
+    # the library puts the legend at loc="upper right" *inside* the axes, where it covers
+    # the petal counts; move it below the diagram (3 per row) instead.
+    _leg = ax.get_legend()
+    if _leg is not None:
+        handles = _leg.legend_handles
+        labels = [t.get_text() for t in _leg.get_texts()]
+        _leg.remove()
+        ax.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, -0.01),
+                  ncol=3, frameon=False, fontsize=FS["legend"],
+                  handlelength=1.4, handleheight=0.9, columnspacing=1.4,
+                  borderaxespad=0.0)
+    fig.subplots_adjust(left=0.01, right=0.99, top=0.94, bottom=0.10)
+    ax.set_title("Test set overlap across 5 seeds (Test_bindcraft.csv)", fontsize=FS["subtitle"])
+    out_stem = OUT_DIR / "venn_testset_overlap"
+    save_figure(fig, out_stem, width_class="intermediate")
     plt.close(fig)
-    print(f"\nSaved: {out_png}")
+    print(f"\nSaved: {out_stem}.pdf / .png")
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP, NONTOXIC, TOXIC
-from figures.plotnine_style import paper_theme, save_plotnine
+from figures.plotnine_style import paper_theme, save_plotnine, legend_inside
 from figures.cm_plotnine import cm_style
 
 import numpy as np
@@ -84,6 +84,7 @@ for stale_path in Path(OUTPUT_DIR).glob("threshold_sweep_*"):
 
 feature_cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]
 MODEL_COLORS = {"BC": GENERATED, "META": NATURAL}
+MODEL_DISPLAY = {"BC": "BindCraft", "META": "Metagenomic"}  # readable legend labels
 SPLIT_COLORS = {"Bindcraft": GENERATED, "Metagenomic": NATURAL}
 CM_CMAPS = {"BC": TOX_CM_CMAP, "META": META_CM_CMAP}
 CLASS_LABELS = ["nontoxic", "toxic"]
@@ -241,6 +242,7 @@ def plot_curve_overlay(curve_df, model_name, curve_type):
             + pln.labs(title=title, x=x_lab, y=y_lab, color="Test split")
             + pln.theme_bw()
             + paper_theme()
+            + legend_inside()
         )
     save_plotnine(p, os.path.join(OUTPUT_DIR, fname[:-4]), width_class="one_col")
     print(f"  Saved: {fname[:-4]}.pdf / .png")
@@ -275,13 +277,19 @@ def plot_matched_model_overlay(curve_df, curve_type):
         p = (
             pln.ggplot(curve_df[curve_df["matched"]], pln.aes(x=x_col, y=y_col, color="model_label"))
             + pln.geom_line(size=1.1)
-            + pln.scale_color_manual(values=MODEL_COLORS)
-            + pln.labs(x=x_lab, y=y_lab, color="Model")
+            + pln.scale_color_manual(values=MODEL_COLORS, labels=MODEL_DISPLAY)
+            + pln.labs(x=x_lab, y=y_lab, color="Toxicity Classifier Model")
             + pln.theme_bw()
-            + pln.theme(figure_size=(6, 4))
+            + paper_theme()
+            + legend_inside()
         )
-    p.save(os.path.join(OUTPUT_DIR, fname), dpi=300)
-    print(f"  Saved: {fname}")
+    if curve_type == "roc":
+        p.save(os.path.join(OUTPUT_DIR, fname), dpi=300)
+        print(f"  Saved: {fname}")
+    else:
+        # manuscript-compliant: paper_theme fonts + vector PDF/600-dpi PNG at a fixed 2.56 x 2.24 in
+        save_plotnine(p, os.path.join(OUTPUT_DIR, fname[:-4]), width_in=2.56, aspect=0.875)
+        print(f"  Saved: {fname[:-4]}.pdf / .png")
 
 
 def plot_score_distributions(predictions_df):
@@ -422,7 +430,7 @@ for model_name, model_info in models.items():
         stem = os.path.join(OUTPUT_DIR, f"confusion_matrix_{model_name}_{split_name}")
         # Landscape canvas + coord_equal give square tiles with minimal whitespace;
         # width_in/aspect chosen so the balanced text sits legibly beside the legend.
-        save_plotnine(make_cm_plot(cm, model_name), stem, width_in=4.8, aspect=0.82)
+        save_plotnine(make_cm_plot(cm, model_name), stem, width_in=6.0, aspect=0.82)
         print(f"  Saved: {os.path.basename(stem)}.pdf / .png")
 
         fpr, tpr, roc_thresholds = roc_curve(y_true, scores, pos_label=1)

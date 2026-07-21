@@ -29,6 +29,20 @@ from venn import venn
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 from colors import TOXIC, NATURAL  # noqa: E402
+from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
+from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
+
+apply_style()
+
+
+def _style_venn(ax):
+    """venn library hardcodes 13 pt count + legend text; resize to shared sizes."""
+    for t in ax.texts:
+        t.set_fontsize(FS["annot"])
+    leg = ax.get_legend()
+    if leg is not None:
+        for t in leg.get_texts():
+            t.set_fontsize(FS["legend"])
 
 DEFAULT_DIR = REPO_ROOT / "ToxNatFilterPipeline" / "outputs_untested_BindCraft"
 
@@ -97,35 +111,35 @@ def main():
     labeled_toxic = {f"Seed {i+1}": s for i, s in enumerate(toxic_sets.values())}
 
     venn(labeled_pass, cmap=args.cmap)
-    pass_png = args.out_dir / "venn_unanimous_pass.png"
-    plt.savefig(pass_png, dpi=300, bbox_inches="tight")
+    _style_venn(plt.gca())
+    save_figure(plt.gcf(), args.out_dir / "venn_unanimous_pass", width_class="one_col")
     plt.close()
-    print(f"Saved: {pass_png}")
+    print("Saved: venn_unanimous_pass.pdf / .png")
 
     venn(labeled_toxic, cmap=args.cmap)
-    toxic_png = args.out_dir / "venn_unanimous_toxic.png"
-    plt.savefig(toxic_png, dpi=300, bbox_inches="tight")
+    _style_venn(plt.gca())
+    save_figure(plt.gcf(), args.out_dir / "venn_unanimous_toxic", width_class="one_col")
     plt.close()
-    print(f"Saved: {toxic_png}")
+    print("Saved: venn_unanimous_toxic.pdf / .png")
 
     long = pd.concat([
-        df.assign(group="all")[["mean_bc_score", "group"]],
-        df[df["design_id"].isin(unanimous_pass)].assign(group="unanimous_pass")[["mean_bc_score", "group"]],
-        df[df["design_id"].isin(unanimous_toxic)].assign(group="unanimous_toxic")[["mean_bc_score", "group"]],
+        df[df["design_id"].isin(unanimous_pass)].assign(group="Unanimous Passers")[["mean_bc_score", "group"]],
+        df[df["design_id"].isin(unanimous_toxic)].assign(group="Unanimously Toxic")[["mean_bc_score", "group"]],
     ], ignore_index=True)
 
-    palette = {"all": "#888888", "unanimous_pass": NATURAL, "unanimous_toxic": TOXIC}
+    palette = {"Unanimous Passers": NATURAL, "Unanimously Toxic": TOXIC}
     p = (pln.ggplot(long, pln.aes(x="mean_bc_score", fill="group", color="group"))
          + pln.geom_density(alpha=0.42, size=0.8)
          + pln.scale_fill_manual(values=palette)
          + pln.scale_color_manual(values=palette)
-         + pln.labs(x="Mean predicted toxicity (ToxFilter, avg over 5 seeds)",
-                    y="relative density",
-                    title="Distribution of average predicted toxicity")
-         + pln.theme_bw())
-    dist_png = args.out_dir / "mean_bc_score_distribution.png"
-    p.save(dist_png, dpi=300, width=7, height=4.5, verbose=False)
-    print(f"Saved: {dist_png}")
+         + pln.labs(x="Mean predicted toxicity (over 5 training seeds)",
+                    y="Relative density")
+         + pln.theme_bw() + paper_theme())
+    # Shrink toward 75% width (0.75 x intermediate = 3.366 in); bbox_inches="tight"
+    # stops the fixed-size x-title/legend from clipping when it can't reach full 75%.
+    save_plotnine(p, args.out_dir / "mean_bc_score_distribution",
+                  width_in=3.366, aspect=4.5 / 7, bbox_inches="tight")
+    print("Saved: mean_bc_score_distribution.pdf / .png")
 
 
 if __name__ == "__main__":

@@ -32,6 +32,9 @@ _REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO))
 
 from PropertyAnalysis._metrics_lib import METRIC_COLS  # noqa: F401
+from figures.figure_style import apply_style, FS, format_colorbar, save_figure  # noqa: E402
+
+apply_style()
 
 
 DEFAULT_SEED = 5132030
@@ -108,7 +111,7 @@ def regenerate(
         yticklabels=True,
         annot=annot_labels,
         fmt="",
-        annot_kws={"fontsize": 7},
+        annot_kws={"fontsize": FS["cell"]},
         cbar_kws={
             "label": "Spearman ρ",
             "shrink": 0.7,
@@ -121,31 +124,33 @@ def regenerate(
         ax.get_xticklabels(),
         rotation=90,
         ha="center",
-        fontsize=7,
+        fontsize=FS["tick"],
     )
 
     ax.set_yticklabels(
         ax.get_yticklabels(),
         rotation=0,
-        fontsize=8,
+        fontsize=FS["tick"],
     )
 
     ax.set_xlabel("")
     ax.set_ylabel("")
 
+    format_colorbar(ax.collections[0].colorbar)  # cbar label 8 pt, ticks 7 pt
+
     ax.set_title(
         f"{filter_dir.name} — top {n_rows} PCs × top {n_cols} properties",
-        fontsize=10,
+        fontsize=FS["subtitle"],
         pad=8,
     )
 
     plt.tight_layout()
 
-    out_path = filter_dir / f"pc_property_heatmap_top{n_rows}x{n_cols}.png"
-    plt.savefig(out_path, dpi=200, bbox_inches="tight")
+    out_stem = filter_dir / f"pc_property_heatmap_top{n_rows}x{n_cols}"
+    save_figure(fig, out_stem, width_class="one_col")
     plt.close()
 
-    print(f"  Saved: {out_path}")
+    print(f"  Saved: {out_stem}.pdf / .png")
 
 
 def main():
