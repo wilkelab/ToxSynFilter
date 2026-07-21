@@ -59,6 +59,51 @@ from esm.models.esmc import ESMC
 from esm.tokenization import get_esmc_model_tokenizers
 
 
+# ── Protein sequence cleaning ─────────────────────────────────────────────────
+
+def clean_protein_seqs(seqs, ids=None):
+    """Normalise protein sequences before tokenisation.
+
+    The ESMC tokenizer has no '*' and no whitespace in its 33-token vocab, so both
+    map to <unk> (id 3) and get mean-pooled into the embedding as if they were
+    residues. Training-data sequences come from Seq(...).translate(to_stop=True)
+    and never contain either, so leaving them in creates an OOD offset applied only
+    to inference inputs. Two fixes, in order:
+
+      1. truncate at the first '*' — a stop codon ends the translated product
+      2. strip all whitespace — a space is a FASTA line-wrap artifact, never a residue
+
+    Also uppercases. Returns (cleaned_seqs, list of (id, reason) that changed).
+    """
+    import re
+    cleaned, changed = [], []
+    for i, s in enumerate(seqs):
+        orig = str(s)
+        s2 = orig.upper()
+        reasons = []
+        if "*" in s2:
+            s2 = s2.split("*", 1)[0]
+            reasons.append("truncated at stop codon")
+        if re.search(r"\s", s2):
+            s2 = re.sub(r"\s+", "", s2)
+            reasons.append("whitespace stripped")
+        if reasons:
+            changed.append((ids[i] if ids else i, "; ".join(reasons)))
+        cleaned.append(s2)
+    return cleaned, changed
+
+
+def report_cleaning(changed, total):
+    if not changed:
+        print(f"[clean] no changes needed across {total} sequences")
+        return
+    print(f"[clean] modified {len(changed)}/{total} sequences:")
+    for sid, reason in changed[:10]:
+        print(f"    {sid}: {reason}")
+    if len(changed) > 10:
+        print(f"    ... and {len(changed) - 10} more")
+
+
 # ── M-prepend helpers ──────────────────────────────────────────────────────────
 
 def resolve_prepend_flags(seqs, mode, token="M"):
@@ -246,17 +291,22 @@ def run_table(args, device, input_type):
     df = df.select(keep).drop_nulls(subset=required)
     print(f"  {len(df):,} sequences")
 
+    all_ids = df[args.id_col].cast(pl.Utf8).to_list()
+
+    # Clean BEFORE the prepend decision: leading whitespace would defeat startswith("M").
     seqs = df[args.seq_col].to_list()
+    seqs, changed = clean_protein_seqs(seqs, all_ids)
+    report_cleaning(changed, len(seqs))
+
     flags = resolve_prepend_flags(seqs, args.prepend_m)
     n_prepend = sum(flags)
     if n_prepend:
         print(f"[prepend-m={args.prepend_m}] prepending M to {n_prepend}/{len(seqs)} sequences")
         seqs = apply_prepend(seqs, flags)
-        df = df.with_columns(pl.Series(args.seq_col, seqs))
     else:
         print(f"[prepend-m={args.prepend_m}] no prepend (all sequences already M-led)")
-
-    all_ids = df[args.id_col].cast(pl.Utf8).to_list()
+    # always write back, so the output CSV shows exactly what was embedded
+    df = df.with_columns(pl.Series(args.seq_col, seqs))
     cache = {}
     if args.cache_dir:
         cache = load_cache_dir(args.cache_dir, all_ids)
@@ -287,6 +337,11 @@ def run_fasta(args, device):
     print(f"Loaded {len(records)} sequences from {args.input}")
 
     seqs = [r["Protein"] for r in records]
+    seqs, changed = clean_protein_seqs(seqs, [r["ID"] for r in records])
+    report_cleaning(changed, len(seqs))
+    for r, s in zip(records, seqs):
+        r["Protein"] = s
+
     flags = resolve_prepend_flags(seqs, args.prepend_m)
     n_prepend = sum(flags)
     if n_prepend:
