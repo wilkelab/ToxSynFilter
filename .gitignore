@@ -236,3 +236,15 @@ _archive/
 CODEBASE_QUESTIONNAIRE.md
 CODEBASE_VALIDITY_AUDIT.md
 MFIX_RETRAIN_README.md
+
+# Generated manuscript-figure outputs (regenerable via figures/render_all_figures.py)
+# Track figure CODE (scripts, style package, README, hooks); ignore rendered artifacts.
+figures/standardized/
+figures/standardized_heavy/
+figures/*/panels/
+figures/audit/*.csv
+figures/audit/*.png
+figures/audit/*.pdf
+
+# Plot/analysis outputs under bare outputs/ dirs (outputs_* already ignored above)
+**/outputs/

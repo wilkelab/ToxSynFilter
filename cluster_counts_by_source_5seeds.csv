@@ -1,4 +1,0 @@
-source_class,n_sequences,clusters_mean,clusters_std,clusters_min,clusters_max,n_seeds
-metagenomic,28183,22187.0,7.2,22176,22196,5
-bindcraft,6759,4035.2,1.1,4034,4037,5
-uniref,50000,49729.0,1.4,49728,49731,5
