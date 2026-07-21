@@ -1,0 +1,36 @@
+# paper.mplstyle — shared Matplotlib defaults for ToxicityFilter manuscript figures.
+# Load via figures.figure_style.apply_style() (NOT plt.style.use directly, so the
+# package path resolves). Covers the matplotlib-drawn figures only; plotnine figures
+# use figures.plotnine_style.paper_theme(). Typography hierarchy (points, at final size):
+#   panel letter 11 bold | figure title 10 | axis/panel title 9 | axis label 8
+#   tick 7 | legend 7 | annotation 7 | colorbar label 8 | colorbar tick 7 | heatmap cell 7-8
+
+# --- font ---
+font.family:        DejaVu Sans
+font.size:          7          # base = tick / legend / annotation level
+axes.titlesize:     9          # short panel/axis title
+axes.labelsize:     8          # axis labels
+xtick.labelsize:    7
+ytick.labelsize:    7
+legend.fontsize:    7
+legend.title_fontsize: 7
+figure.titlesize:   10         # suptitle (rare)
+
+# --- line weights (thin, print-appropriate) ---
+axes.linewidth:     0.6
+lines.linewidth:    1.0
+grid.linewidth:     0.4
+xtick.major.width:  0.6
+ytick.major.width:  0.6
+xtick.minor.width:  0.4
+ytick.minor.width:  0.4
+patch.linewidth:    0.6
+
+# --- editable vector text + raster preview ---
+pdf.fonttype:       42         # embed TrueType (editable text in Illustrator)
+ps.fonttype:        42
+svg.fonttype:       none       # keep text as text in SVG
+savefig.dpi:        600
+figure.dpi:         600
+savefig.bbox:       standard   # do NOT auto-tight (would change physical width)
+savefig.transparent: False

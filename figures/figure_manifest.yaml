@@ -1,0 +1,142 @@
+# figure_manifest.yaml — intended final physical width per manuscript panel.
+# Width classes: one_col = 8.7 cm (3.42 in) | intermediate = 11.4 cm (4.49 in) |
+#                two_col = 17.8 cm (7.01 in).
+# Inferred from the assembly deck's relative sizes (Figures_ToxicityFilter_v2_07142026.pptx).
+# EDIT freely — this is the single source of truth consumed by save_figure/save_plotnine.
+# Only LOCKED panels are listed; WIP/placeholder and external/structure images are excluded.
+
+version: 1
+default_dpi: 600
+formats: [pdf, png]
+
+panels:
+
+  # ---- Figure 2 (naturalness / origin) ----
+  fig2_origin_pies:
+    script: NaturalnessClassification/makePieChart.py
+    output: NaturalnessClassification/outputs/toxicity_by_origin
+    lib: matplotlib
+    width_class: two_col
+    type: pie
+  fig2_umap_tox_vs_library:
+    script: NaturalnessClassification/PlotUMAP_ToxLibrary.py
+    output: NaturalnessClassification/outputs/PCA_UMAP/umap_tox_vs_library
+    lib: matplotlib
+    width_class: two_col
+    type: umap
+    note: replaces old pca_combined (Fig 2 WIP resolved by user 2026-07-14)
+
+  # ---- Figure 4 (natfilter) ----
+  fig4_natfilter_cm:
+    script: ToxNatFilterPipeline/eval_natfilter_3class_on_generated.py
+    output: outputs_eval_natfilter_3class_on_generated/confusion_matrix
+    lib: plotnine
+    width_class: intermediate
+    type: confusion-matrix
+  fig4_pca_umap_sentinels:
+    script: NaturalnessClassification/PlotEmbeddingsPCA_UMAP_sentinels.py
+    output: outputs/PCA_UMAP/umap_all_sentinels
+    lib: plotnine
+    width_class: intermediate
+    type: umap
+  fig4_unanimous_venn:
+    script: ToxNatFilterPipeline/05b_venn_unanimous_per_seed.py
+    output: venn_unanimous_pass
+    lib: matplotlib-venn
+    width_class: one_col
+    type: venn
+  fig4_bc_score_distribution:
+    script: ToxNatFilterPipeline/05b_venn_unanimous_per_seed.py
+    output: mean_bc_score_distribution
+    lib: plotnine
+    width_class: intermediate
+    type: distribution
+
+  # ---- Figure 5 (SHAP / property) ----  (SHAP scripts NOT auto-run; user runs later)
+  fig5_shap_beeswarm_bc_meta:
+    script: PropertyAnalysis/09_shap_pc_property_analysis.py
+    output: shap_beeswarm_top10_PCs
+    lib: shap/matplotlib
+    width_class: intermediate
+    type: shap-beeswarm
+  fig5_shap_beeswarm_nat:
+    script: PropertyAnalysis/09b_shap_nat_decisionfunction.py
+    output: NAT_dscore/shap_beeswarm_top10_PCs
+    lib: shap/matplotlib
+    width_class: intermediate
+    type: shap-beeswarm
+  fig5_pc_property_heatmap:
+    script: PropertyAnalysis/09c_regenerate_heatmaps.py
+    output: pc_property_heatmap_top10x10
+    lib: seaborn
+    width_class: one_col
+    type: heatmap
+
+  # ---- Figure 3 / model figures ----
+  cm_2x2_panel:
+    script: ToxNatFilterPipeline/aux_matched_hyperparam_comparison.py
+    output: confusion_matrix_2x2_panel
+    lib: plotnine
+    width_class: two_col
+    type: confusion-2x2
+  toxfilter_leah_cm:
+    script: ToxNatFilterPipeline/04_predict_leah.py
+    output: confusion_matrix_BC
+    lib: plotnine
+    width_class: one_col
+    type: confusion-matrix
+  roc_pr_crosscheck:
+    script: ToxNatFilterPipeline/01b_crosscheck_toxfilter.py
+    output: roc_overlay_BC
+    lib: plotnine
+    width_class: one_col
+    type: roc-pr
+
+  # ---- Supplemental ----
+  supp_lookalike_pies:
+    script: NaturalnessClassification/analyze_lookalike_toxicity.py
+    output: neighbors_sweep/lookalike_toxicity_pies
+    lib: matplotlib
+    width_class: two_col
+    type: pie-row
+  supp_testset_venn:
+    script: ToxNatFilterPipeline/05c_venn_testset_overlap.py
+    output: outputs_testset_overlap/venn_testset_overlap
+    lib: matplotlib-venn
+    width_class: intermediate
+    type: venn
+  supp_seed_sensitivity_pr:
+    script: ToxNatFilterPipeline/aux_seed_sensitivity_report.py
+    output: pr_curves_bc_seeds
+    lib: plotnine
+    width_class: intermediate
+    type: pr
+  supp_natfilter_5class_cm:
+    script: ToxNatFilterPipeline/02_train_natfilter_5class.py
+    output: confusion_matrix
+    lib: plotnine
+    width_class: intermediate
+    type: confusion-matrix
+
+  # ---- Rescue (Fig 6/7) ----
+  rescue_aa_composition_grouped:
+    script: ToxNatFilterPipeline/bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py
+    output: outputs_rescue_figure/panel2b_aa_composition_grouped
+    lib: plotnine
+    width_class: two_col   # rendered at 7.6 in (slightly over two_col); see save_fig figure_size
+    type: aa-composition-bars
+    note: run with `--panel aa_grouped`; FS/paper_theme mirror the shared convention
+  rescue_umap_temp_panels:
+    script: /stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix_T10/plot_temp_panels_umap.py
+    output: combined_final/temp_panels/umap_temp_panels_plasma_full
+    lib: matplotlib
+    width_class: two_col
+    type: umap-panels
+    note: EXTERNAL (in ToxFilter_data). 2x3 grid (T=0.3/0.5/0.7, 1/10/100fix); T=100 no-fix
+      excluded; boxed legend on right. Fonts hardcoded to 9/8/7 (mirror FS).
+
+# Excluded (documented):
+#   R/ggplot read-count distribution -> matching theme added separately in R_scripts.
+#   External/unmatched (structure renders, graphical abstract, rescue AA/MPNN-temp):
+#     img2,4,12,19,20,24-30 -> user's Illustrator/PyMOL domain.
+#   WIP placeholders (Fig 3 "strict natfilter CM", Fig 5 "mpnn temp", Fig 6 rescue).
