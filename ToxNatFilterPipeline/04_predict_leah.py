@@ -21,7 +21,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import GENERATED, NATURAL, TOXIC, NONTOXIC, TOX_CM_CMAP, META_CM_CMAP
-from figures.plotnine_style import paper_theme, save_plotnine
+from figures.plotnine_style import paper_theme, save_plotnine, legend_inside
 from figures.cm_plotnine import cm_style
 
 import numpy as np
@@ -48,9 +48,12 @@ from sklearn.metrics import (
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_mpnn_global_id_sequence_embeddings.csv"
+# Default = m_conditional (non-addM) Leah embeddings: the manuscript run (218 predicted
+# toxic at P75). The addM variant embeds with a prepended Met and lands 343 toxic in
+# outputs_04_LEAH_mpnn_addM; it is NOT the figure we show.
+EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_mpnn.csv"
 RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
-OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_04_LEAH_mpnn_addM")
+OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_04_LEAH_mpnn")
 
 BC_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
 META_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_META/toxfilter_meta_pca300_oof.pkl")
@@ -73,6 +76,7 @@ OPERATING_PRECISION_TARGET = {
 
 MODEL_COLORS = {"BC": TOX_CM_CMAP, "META": META_CM_CMAP}
 LINE_COLORS = {"BC": GENERATED, "META": NATURAL}
+MODEL_DISPLAY = {"BC": "BindCraft", "META": "Metagenomic"}  # readable legend labels
 CLASS_LABELS = ["recovered", "not recovered"]
 
 
@@ -329,30 +333,51 @@ def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
     stats_df.to_csv(stats_path, index=False)
     print(f"  Saved: {stats_path}")
 
-    subtitle = f"Mann-Whitney p={p_val:.2e}" if np.isfinite(p_val) else ""
+    # Pairwise significance shown as a bracket + stars (from the Mann-Whitney p above),
+    # not a p-value subtitle.
+    def _sig_stars(pv):
+        if not np.isfinite(pv):
+            return "n.s."
+        for thr, s in ((1e-4, "****"), (1e-3, "***"), (1e-2, "**"), (5e-2, "*")):
+            if pv < thr:
+                return s
+        return "n.s."
 
     counts = {"toxic": n_toxic, "nontoxic": n_nontoxic}
     df["x_label"] = df["predicted"].apply(lambda c: f"{c}\n(n={counts[c]:,})")
     label_order = [f"toxic\n(n={n_toxic:,})", f"nontoxic\n(n={n_nontoxic:,})"]
     df["x_label"] = pd.Categorical(df["x_label"], categories=label_order, ordered=True)
 
+    # Bracket connecting the two categories (discrete x positions 1 and 2), just above data.
+    y_top = float(df["ratio_KE"].max())
+    bar_y = y_top + 0.04
+    tick = 0.02
+    bracket = pd.DataFrame({
+        "x":    [1.0, 1.0, 2.0],
+        "xend": [2.0, 1.0, 2.0],
+        "y":    [bar_y, bar_y, bar_y],
+        "yend": [bar_y, bar_y - tick, bar_y - tick],
+    })
+
     p = (
         pln.ggplot(df, pln.aes(x="x_label", y="ratio_KE", fill="predicted"))
         + pln.geom_violin(alpha=0.6, trim=True)
         + pln.geom_boxplot(width=0.08, fill="white", outlier_alpha=0)
         + pln.scale_fill_manual(values={"toxic": TOXIC, "nontoxic": NONTOXIC})
+        + pln.geom_segment(pln.aes(x="x", xend="xend", y="y", yend="yend"),
+                           data=bracket, inherit_aes=False, size=0.5)
+        + pln.annotate("text", x=1.5, y=bar_y + 0.025, label=_sig_stars(p_val), size=12)
+        + pln.expand_limits(y=bar_y + 0.08)
         + pln.labs(
-            title="K+E ratio: BC model predicted toxic vs nontoxic",
-            subtitle=subtitle,
             x="Predicted",
             y="K+E fraction",
             fill="Predicted",
         )
         + pln.theme_bw()
-        + pln.theme(figure_size=(5, 5))
+        + pln.theme(figure_size=(3.75, 3.75))
     )
     fname = os.path.join(output_dir, "ke_predicted_toxic_vs_nontoxic_BC.png")
-    p.save(fname, dpi=300)
+    p.save(fname, dpi=300, bbox_inches="tight")
     print(f"  Saved: {fname}")
 
 
@@ -414,10 +439,11 @@ def plot_curves(curve_df, curve_type, output_dir):
         p = (
             pln.ggplot(curve_df, pln.aes(x=x_col, y=y_col, color="model"))
             + pln.geom_line(size=1.1)
-            + pln.scale_color_manual(values=LINE_COLORS)
-            + pln.labs(title=title, x=x_lab, y=y_lab, color="Model")
+            + pln.scale_color_manual(values=LINE_COLORS, labels=MODEL_DISPLAY)
+            + pln.labs(title=title, x=x_lab, y=y_lab, color="Toxicity Classifier Model")
             + pln.theme_bw()
             + pln.theme(figure_size=(6, 4))
+            + legend_inside()
         )
     p.save(os.path.join(output_dir, fname), dpi=300)
     print(f"  Saved: {fname}")
