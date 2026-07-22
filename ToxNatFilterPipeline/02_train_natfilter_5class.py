@@ -19,10 +19,13 @@ from pathlib import Path
 _REPO = Path(__file__).resolve().parents[1]
 
 # ==================== CONFIGURATION ====================
-EMBEDDINGS_DIR = "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP"
+# M-fixed inputs: BindCraft rebuilt from the M-fixed splits, boltzgen/rfdiffusion3
+# from the m_conditional re-embeds. Assemble with aux_build_5class_embeddings_mfix.py.
+# Pre-M-fix dir was embeddings_PCA_UMAP (kept for comparison; models/5class_run/).
+EMBEDDINGS_DIR = "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP_mfix"
 SKIP_FILE      = "bindcraft_joint_embeddings.csv"
-OUTPUT_DIR     = "outputs_5class/outputs_natfilter_5class"
-MODELS_DIR     = str(_REPO / "models/5class_run/")
+OUTPUT_DIR     = "outputs_5class/outputs_natfilter_5class_mfix"
+MODELS_DIR     = str(_REPO / "models/5class_run_mfix/")
 SEED           = 5112026
 N_PCA          = 20
 N_EMBED_DIMS   = 960
