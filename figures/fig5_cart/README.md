@@ -22,10 +22,9 @@ Both read whatever `--input-dir` points at. Default = **m_conditional**
 (`outputs_04b_LEAH_mpnn_DoubleFilter`), which matches the manuscript text and the project
 inference convention. To render the addM variant, pass the corresponding `..._addM` output dir.
 
-## Font audit (enforced)
+## Font self-check (advisory)
 ```bash
-FIG_AUDIT=1 python figures/fig5_cart/cart_doublefilter_recovery.py  # writes *.audit.json + self-check
-python figures/audit_figure_text.py --strict                        # repo gate
+FIG_AUDIT=1 python figures/fig5_cart/cart_doublefilter_recovery.py  # inline font-size warnings
 ```
 
 ## Error bars

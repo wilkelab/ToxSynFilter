@@ -20,10 +20,10 @@ Every figure script depends on these; they are not repeated per row:
 | `figures/cm_plotnine.py` | confusion-matrix styling — `cm_style` |
 | `figures/paper.mplstyle` | matplotlib rc |
 
-Typography sidecars: render with `FIG_AUDIT=1`, then check with
-`python figures/audit_figure_text.py --root <dir> --strict`. NOTE: the pre-commit hook
-(`figures/hooks/pre-commit`) is currently a NO-OP — it only fires on sidecars under the
-deleted `figures/standardized*` tree. See figures/README.md to re-arm it.
+There is **no automated typography gate**. Rendering with `FIG_AUDIT=1` still emits
+`*.audit.json` sidecars and warns inline, but nothing reads them. The old gate checked font
+size only — figure width/height was never enforced — and it scanned a separate re-render
+tree, not the shipped figures; it was retired 2026-08-04.
 
 Models used by the inference/figure scripts: `models/mfix0611/seed_*/` (5 seeds,
 5132026–5132030). Representative seed for single-seed panels: **5132030**.

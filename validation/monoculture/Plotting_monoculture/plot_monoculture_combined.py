@@ -150,9 +150,11 @@ def panel_induced_slide(g: pd.DataFrame, args, ylim, ylab) -> p9.ggplot:
     """Induced arm only, single panel, no facet strip, enlarged text -- for slides.
 
     Deliberately OUTSIDE the manuscript typography convention: --slide-scale multiplies
-    every text element past the 6-12 pt band that figures/audit_figure_text.py enforces.
-    That is why main() suppresses the FIG_AUDIT sidecar for this one file (see there) --
-    otherwise it would fail the --strict gate and block commits via the pre-commit hook.
+    every text element past the 6-12 pt band the manuscript figures keep to. main()
+    therefore suppresses the FIG_AUDIT sidecar for this one file (see there), so the
+    slide variants are not mistaken for convention-compliant panels.
+    (The automated --strict gate that used to enforce this was retired 2026-08-04;
+    the suppression is kept because the intent still holds.)
     Do not use this variant for the paper; use <stem>.pdf.
     """
     constructs, controls = G.split_series(g)
@@ -486,10 +488,9 @@ def main() -> None:
         w, h = save_plotnine(p, args.outdir / stem, width_class=wc, aspect=asp)
         print(f"wrote {args.outdir / stem}.[pdf|png]  ({w} x {h} in)")
 
-    # The slide variants intentionally break the 6-12 pt manuscript band, so writing an
-    # audit sidecar for them would fail figures/audit_figure_text.py --strict and block
-    # commits through the pre-commit hook. Suppress FIG_AUDIT for these two saves only --
-    # an explicit, commented exemption rather than a silently unenforced figure.
+    # The slide variants intentionally break the 6-12 pt manuscript band, so they must not
+    # emit an audit sidecar claiming otherwise. Suppress FIG_AUDIT for these two saves only
+    # -- an explicit, commented exemption rather than a silently non-compliant figure.
     audit = os.environ.pop("FIG_AUDIT", None)
     try:
         for p, stem in ((p_slide, f"{args.stem}_induced_slide"),

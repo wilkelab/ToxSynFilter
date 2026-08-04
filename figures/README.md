@@ -36,34 +36,19 @@ Never hard-code `fontsize=`/`labelsize=` outside `FS`. Specialized objects (venn
 seaborn colorbars, SHAP beeswarm) hard-code their own sizes — resize them after drawing with
 `FS`/`format_colorbar` (see `05c_venn_testset_overlap.py`, `09c_regenerate_heatmaps.py`).
 
-## Verify
-
-```bash
-FIG_AUDIT=1 python your_script.py                        # writes *.audit.json sidecars
-python figures/audit_figure_text.py --root <dir> --strict # check a specific output tree
-```
-`FIG_AUDIT=1` makes every `save_figure`/`save_plotnine` write a `*.audit.json` sidecar and
-warn on range/spread violations.
-
-> **The pre-commit gate is currently OFF, by choice.** `figures/hooks/pre-commit` only fires
-> when sidecars exist under `figures/standardized*`, and that tree was deleted as a redundant
-> second copy of already-rendered figures. The hook is therefore a silent no-op — a green
-> commit proves nothing about typography.
->
-> Sidecars do still exist next to the real figures (`validation/monoculture/`,
-> `outputs_testset_overlap/`, `figures/*/panels/`, `outputs_aux_3class_bc/`). To re-arm the
-> gate, point `audit_figure_text.py` at those directories with `--root` and update the hook's
-> existence check to match.
-
 ## Files
-`figure_style.py` (matplotlib helpers + FS + audit), `plotnine_style.py` (plotnine theme +
-save), `cm_plotnine.py` (confusion-matrix sizes), `paper.mplstyle`, `audit_figure_text.py`,
-`render_confusion_matrices.py` (the four manuscript CM panels, palettes locked in its
-CONFIG block).
+`figure_style.py` (matplotlib helpers + FS), `plotnine_style.py` (plotnine theme + save),
+`cm_plotnine.py` (confusion-matrix sizes), `paper.mplstyle`, `render_confusion_matrices.py`
+(the four manuscript CM panels, palettes locked in its CONFIG block).
 
-`render_all_figures.py` and `make_contact_sheet.py` were retired on 2026-08-04: both existed
-only to build and QC the `figures/standardized*` tree. Recover with
+There is no typography gate. `audit_figure_text.py`, the pre-commit hook and the audit
+notes were retired on 2026-08-04: the gate only ever failed on font size (6-12 pt band,
+2 pt spread) -- figure width/height was printed but never checked -- and it scanned a
+separate `figures/standardized*` re-render tree rather than the shipped figures. Setting
+`FIG_AUDIT=1` still makes `save_figure`/`save_plotnine` emit `*.audit.json` sidecars and
+warn inline; nothing reads them. Recover the tooling with
 `git log --diff-filter=D -- figures/`.
+
 
 The per-panel width map formerly in `figure_manifest.yaml` now lives in the top-level
 [`FIGURES.md`](../FIGURES.md), which maps every panel to its generating script. The YAML
