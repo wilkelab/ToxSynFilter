@@ -88,7 +88,7 @@ not exist in this repo; the scripts read CLI args, not that YAML.
 | UMAP before/after clustering | `NaturalnessClassification/umap_before_after_clustering.py` | `NaturalnessClassification/` |
 | log2FC densities, read-count distributions | `R_scripts/log2fold-toxic-nontoxic.R`, `PlotDistribution.R`, `plot_tox_score_dist.R` | `R_scripts/` |
 | log2FC densities for UMAP lookalikes | `R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R` | `R_scripts/supplemental/` |
-| IVTT toxicity vs NGS log2FC | `validation/kaci_ivtt/04d_kaci_ivtt_vs_ngs.py` (scored by `04c_predict_kaci_ivtt.py`) | repo root |
+| IVTT toxicity vs NGS log2FC (`log2FC_by_ivtt`) | `validation/kaci_ivtt/04d_kaci_ivtt_vs_ngs.py` — reads only `Kaci_ivtt_tox.csv` + the two DESeq2 CSVs + the reference FASTAs; **no model, no ToxFilter prediction** | repo root |
 | NatFilter-alone CAR-T enrichment | `figures/fig5_cart/natfilter_alone_enrichment.py` | repo root |
 | CAR-T panels A/B/C | `figures/fig5_cart/panel_{A_schematic,B_transfer,C_convergence,C_props_compare}.py` | repo root |
 
