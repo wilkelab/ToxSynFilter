@@ -1,0 +1,146 @@
+{
+  "stem": "/stor/home/dhc837/ToxicityFilter_mfix/scratch/Plotting_monoculture/monoculture_growth_curves",
+  "size_in": [
+    7.008,
+    3.154
+  ],
+  "n_text": 22,
+  "violations": [],
+  "spread_pt": 0.0,
+  "max_spread_pt": 2,
+  "spread_violations": [],
+  "all": [
+    {
+      "text": "Uninduced",
+      "fontsize_pt": 8.0,
+      "kind": "StripText",
+      "weight": "normal"
+    },
+    {
+      "text": "Induced",
+      "fontsize_pt": 8.0,
+      "kind": "StripText",
+      "weight": "normal"
+    },
+    {
+      "text": "Control",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "GFP",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "Blank (media)",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "NGS log$_2$FC",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "-10",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "-5",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "0",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "5",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "0",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "5",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "10",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "0.0",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "0.5",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "1.0",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "1.5",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "0",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "5",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "10",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "Time (h)",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    },
+    {
+      "text": "OD$_{600}$",
+      "fontsize_pt": 8.0,
+      "kind": "Text",
+      "weight": "normal"
+    }
+  ]
+}

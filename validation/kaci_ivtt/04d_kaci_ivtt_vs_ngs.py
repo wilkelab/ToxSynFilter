@@ -35,7 +35,7 @@ from Bio.Seq import Seq
 from scipy import stats
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-_REPO = SCRIPT_DIR.parent
+_REPO = SCRIPT_DIR.parents[1]
 sys.path.insert(0, str(_REPO))
 
 from colors import TOXIC, NONTOXIC, GENERATED, NATURAL       # noqa: E402
@@ -43,7 +43,7 @@ from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
 # ==================== CONFIGURATION ====================
 
-SHEET_CSV = str(_REPO / "scratch/Kaci_pred/Kaci_ivtt_tox.csv")
+SHEET_CSV = str(_REPO / "validation/kaci_ivtt/Kaci_ivtt_tox.csv")
 DESEQ_BC = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv")
 DESEQ_META = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv")
 REFS = Path("/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun/References")

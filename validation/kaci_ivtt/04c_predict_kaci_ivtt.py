@@ -15,7 +15,7 @@ trained on: IVTT toxicity is a cell-free translation readout, the training label
 in-vivo pooled growth-depletion phenotype. See 04d_kaci_ivtt_vs_ngs.py for the direct
 comparison of the two labels.
 
-Embeddings: reuses scratch/Kaci_pred/Kaci_ivtt_tox_embeddings.csv as-is. Those were
+Embeddings: reuses validation/kaci_ivtt/Kaci_ivtt_tox_embeddings.csv as-is. Those were
 built from the raw sheet, so '*' and stray spaces tokenize to <unk> (97/116 sequences,
 mean 0.9% of the pooled vector). Deliberate choice to stay consistent with the
 already-generated predictions_per_seed.csv.
@@ -47,7 +47,7 @@ from sklearn.metrics import (
 )
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-_REPO = SCRIPT_DIR.parent
+_REPO = SCRIPT_DIR.parents[1]
 sys.path.insert(0, str(_REPO))
 
 from colors import TOX_CM_CMAP, TOXIC, NONTOXIC          # noqa: E402
@@ -56,8 +56,8 @@ from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
 # ==================== CONFIGURATION ====================
 
-EMBEDDINGS_CSV = str(_REPO / "scratch/Kaci_pred/Kaci_ivtt_tox_embeddings.csv")
-SHEET_CSV = str(_REPO / "scratch/Kaci_pred/Kaci_ivtt_tox.csv")
+EMBEDDINGS_CSV = str(_REPO / "validation/kaci_ivtt/Kaci_ivtt_tox_embeddings.csv")
+SHEET_CSV = str(_REPO / "validation/kaci_ivtt/Kaci_ivtt_tox.csv")
 OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_04c_KACI_IVTT")
 BC_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
 

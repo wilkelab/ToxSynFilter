@@ -13,7 +13,9 @@ NATURAL   = '#547D31'   # (metagenomic / natural) #547D31
 #F8F1FB
 
 # Confusion-matrix colormaps
-TOX_CM_CMAP = 'YlOrRd'
+# BuPu is the palette used by the manuscript ToxFilter confusion matrices
+# (Fig 3 BC/Bindcraft, Fig 5 Leah) — see figures/render_confusion_matrices.py.
+TOX_CM_CMAP = 'BuPu'
 META_CM_CMAP = 'YlGnBu'
 
 # Colormap for naturalness filter confusion matrix

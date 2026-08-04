@@ -30,7 +30,7 @@ PIPELINE_DIR = REPO_ROOT / "ToxNatFilterPipeline"
 DESIGN_TYPES = {
     "BindCraft": PIPELINE_DIR / "outputs_untested_BindCraft",
     "BoltzGen":  PIPELINE_DIR / "outputs_untested_BoltzGen",
-    "RFD3":      PIPELINE_DIR / "outputs_untested_RFD3",
+    "RFD3":      PIPELINE_DIR / "outputs_untested_RFdiffusion3",
 }
 
 OUT_DIR = PIPELINE_DIR / "outputs_select_for_testing"
