@@ -4,6 +4,13 @@ Double-filter pipeline for screening BindCraft protein binder designs before
 in-vitro testing. Classifies designs as (1) toxic/non-toxic (ToxFilter) and
 (2) natural-binder–like vs synthetic (NatFilter), using ESMC embeddings → PCA → sklearn model.
 
+## Figures
+
+**[`FIGURES.md`](FIGURES.md) maps every manuscript panel, supplemental output, trained
+model and wet-lab order-list row to the script that produced it** — including the working
+directory each script must be run from, which matters because several use relative output
+paths. Start there rather than grepping.
+
 ## Install
 
 ```bash

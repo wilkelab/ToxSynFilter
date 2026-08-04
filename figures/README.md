@@ -52,6 +52,11 @@ python figures/make_contact_sheet.py           # true-physical-size contact shee
 
 ## Files
 `figure_style.py` (matplotlib helpers + FS + audit), `plotnine_style.py` (plotnine theme +
-save), `cm_plotnine.py` (confusion-matrix sizes), `paper.mplstyle`, `cache.py`,
-`figure_manifest.yaml` (per-panel width map), `render_all_figures.py`, `audit_figure_text.py`,
-`make_contact_sheet.py`. Audit deliverables in `figures/audit/`.
+save), `cm_plotnine.py` (confusion-matrix sizes), `paper.mplstyle`,
+`render_all_figures.py`, `audit_figure_text.py`, `make_contact_sheet.py`,
+`render_confusion_matrices.py` (the four manuscript CM panels, palettes locked in its
+CONFIG block). Audit deliverables in `figures/audit/`.
+
+The per-panel width map formerly in `figure_manifest.yaml` now lives in the top-level
+[`FIGURES.md`](../FIGURES.md), which maps every panel to its generating script. The YAML
+was retired because nothing loaded it (see `git show attic-retired`).

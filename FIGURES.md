@@ -1,0 +1,201 @@
+# FIGURES.md — which script made which figure
+
+The map from every manuscript panel, supplemental output, trained model and wet-lab
+order-list row back to the code that produced it. If you are looking for "what made
+this plot", this file is the answer; you should not need to grep.
+
+**Read the `cwd` column.** Several scripts use *relative* output paths, so they write
+wherever you launch them. Two figures in this paper were generated into a different
+checkout of the repo that way. When a row says `cwd = repo root`, that is load-bearing.
+
+## Shared dependencies
+
+Every figure script depends on these; they are not repeated per row:
+
+| Module | Role |
+|---|---|
+| `colors.py` | palette. `GENERATED` `#9a4cb2` (purple, designed) / `NATURAL` `#547D31` (green, natural); `TOX_CM_CMAP = 'BuPu'`; `META_CM_CMAP = 'YlGnBu'`; `NATURALNESS_CM_PALETTE = 'BuPu'` |
+| `figures/figure_style.py` | matplotlib path — `apply_style`, `FS`, `save_figure`, width classes (one_col 8.7 cm / intermediate 11.4 cm / two_col 17.8 cm) |
+| `figures/plotnine_style.py` | plotnine path — `paper_theme`, `save_plotnine` |
+| `figures/cm_plotnine.py` | confusion-matrix styling — `cm_style` |
+| `figures/paper.mplstyle` | matplotlib rc |
+
+Typography is enforced: run with `FIG_AUDIT=1`, gate with
+`python figures/audit_figure_text.py --strict`. The pre-commit hook
+(`figures/hooks/pre-commit`) blocks commits that violate it.
+
+Models used by the inference/figure scripts: `models/mfix0611/seed_*/` (5 seeds,
+5132026–5132030). Representative seed for single-seed panels: **5132030**.
+
+---
+
+## Main figures
+
+| Panel | What it shows | Script | cwd | Upstream | Cost |
+|---|---|---|---|---|---|
+| **1** | Monoculture toxicity, error bars | `validation/monoculture/Plotting_monoculture/plot_monoculture_combined.py --trials 2 --stem trial2 --outdir results_trial2` | its own dir | `tidy_monoculture_od.py` → `combine_trials.py` | cheap |
+| **2a** | Toxicity by library origin (pies) | `NaturalnessClassification/makePieChart.py` | `NaturalnessClassification/` | split CSVs | cheap |
+| **2b** | PCA, toxicity + library origin | `ToxNatFilterPipeline/aux_plot_PCA_embeddings.py` | **repo root** | split CSVs | cheap |
+| **3a** | ToxFilter CM, BC head / BindCraft split (BuPu) | `figures/render_confusion_matrices.py` → key `tox` | repo root | `01b_crosscheck_toxfilter.py` | cheap |
+| **3b** | PR overlay, matched tests | `ToxNatFilterPipeline/01b_crosscheck_toxfilter.py`, restyled by `aux_replot_pr_overlay_matched.py` | repo root | `orchestrate_seed_sensitivity.py` | cheap (replot) |
+| **3c** | NatFilter CM, held-out test set | `figures/render_confusion_matrices.py` → key `nattest` | repo root | `02_train_natfilter.py` | cheap |
+| **3d** | % toxic funnel, 5 seeds, grey bars | `figures/fig_doublefilter/panel_toxicity_funnel_5seed.py` | repo root | per-seed predictions under `outputs_mfix0611/` | cheap |
+| **4a** | UMAP, all 5 datasets | `NaturalnessClassification/PlotEmbeddingsPCA_UMAP.py` | **repo root** | `embeddings_PCA_UMAP*`; caches coords | heavy first run |
+| **4b** | Mean BC score distribution (BoltzGen) | `ToxNatFilterPipeline/05b_venn_unanimous_per_seed.py --out-dir …/outputs_untested_BoltzGen` | repo root | `05_predict_general_DF_inference_multiseed.py` | cheap |
+| **4c** | NatFilter CM on generated designs | `figures/render_confusion_matrices.py` → key `natgen` | repo root | `eval_natfilter_3class_on_generated.py` | cheap |
+| **5a** | ToxFilter CM on Leah CAR-T set | `figures/render_confusion_matrices.py` → key `leah` | repo root | `04_predict_leah.py` | cheap |
+| **5b** | K+E, predicted toxic vs non-toxic | `ToxNatFilterPipeline/04_predict_leah.py` | repo root | `prepare_leah_embeddings.py` | cheap |
+| **5c** | Double-filter recovery, CAR-T | `figures/fig5_cart/panel_D_doublefilter.py` | repo root | `04b_predict_leah_double_filter.py` | cheap |
+| **6a** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07c_plot_temp_panels_umap_grouped.py --cmap plasma` | its own dir | `07_plot_rescue_umap.py` (writes `umap_cache.npz`) | cheap |
+| **6b** | Rescue survival bars | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel all` | its own dir | `06_summarize_rescue_funnel.py` | cheap |
+
+`render_confusion_matrices.py` renders all four CM panels from already-saved numbers —
+no model inference. Its palettes are locked in the CONFIG block at the top of the file
+(`TOX_PALETTE = "BuPu"`, shared by `tox` and `leah`; a cubehelix dict for `natgen`/
+`nattest`). Edit that block to re-tune, then re-run. It writes into `figures/`.
+
+### Figure 6 provenance — the rescue parents
+
+Fig 6 depends on a selection step that is easy to miss:
+
+```
+06_filter_unanimous_toxic_bindcraft.py            (writes removed_unanimous_toxic.csv)
+  -> bindcraft_rescue_pipeline/02_select_parent_designs.py   (its hardcoded DEFAULT_TOXIC)
+  -> selected_parent_designs.csv                  (T01A1279, T01A1470)
+  -> 03_generate_mpnn_variants.py -> 05_run_bindcraft_af2_validation.py
+  -> 06_summarize_rescue_funnel.py -> 09_plot_rescue_temperature_panels.py   (Fig 6b)
+  -> combined UMAP cache            -> 07c_plot_temp_panels_umap_grouped.py  (Fig 6a)
+```
+
+Note `bindcraft_rescue_pipeline/configs/rescue_default.yaml` points at a path that does
+not exist in this repo; the scripts read CLI args, not that YAML.
+
+---
+
+## Supplemental
+
+| Output | Script | cwd |
+|---|---|---|
+| Per-seed PR curves, seed-sensitivity report | `ToxNatFilterPipeline/aux_seed_sensitivity_report.py` | repo root |
+| Per-seed 2×2 filter panels | `ToxNatFilterPipeline/aux_perseed_filter_2x2.py` | repo root |
+| Dataset-ablation QC (all seeds) | `ToxNatFilterPipeline/aux_matched_hyperparam_comparison.py --seed <S>` | repo root |
+| 5-seed test-set overlap Venn | `ToxNatFilterPipeline/05c_venn_testset_overlap.py` | repo root |
+| Untested-design panels (BindCraft / BoltzGen / RFdiffusion3) | `05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` (+ `_nontoxic` variant) | repo root |
+| 5-class NatFilter CM | `ToxNatFilterPipeline/02_train_natfilter_5class.py` | `ToxNatFilterPipeline/` |
+| 3-class NatFilter on generated designs | `ToxNatFilterPipeline/eval_natfilter_3class_on_generated.py` | repo root |
+| SHAP PC↔property analysis | `PropertyAnalysis/09_shap_pc_property_analysis.py`; `09b_shap_nat_decisionfunction.py`; heatmap re-render `09c_regenerate_heatmaps.py` | repo root |
+| UMAP neighbours sweep + lookalikes | `NaturalnessClassification/umap_neighbors_sweep.py` → `analyze_lookalike_toxicity.py` → `summarize_overlap_report.py` | `NaturalnessClassification/` |
+| UMAP before/after clustering | `NaturalnessClassification/umap_before_after_clustering.py` | `NaturalnessClassification/` |
+| UMAP with sentinels / tox library / Leah MPNN | `PlotEmbeddingsPCA_UMAP_sentinels.py`, `PlotUMAP_ToxLibrary.py`, `PlotUMAP_leah_mpnn.py` | `NaturalnessClassification/` |
+| log2FC densities, read-count distributions | `R_scripts/log2fold-toxic-nontoxic.R`, `PlotDistribution.R`, `plot_tox_score_dist.R` | `R_scripts/` |
+| log2FC densities for UMAP lookalikes | `R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R` | `R_scripts/supplemental/` |
+| IVTT toxicity vs NGS log2FC | `validation/kaci_ivtt/04d_kaci_ivtt_vs_ngs.py` (scored by `04c_predict_kaci_ivtt.py`) | repo root |
+| NatFilter-alone CAR-T enrichment | `figures/fig5_cart/natfilter_alone_enrichment.py` | repo root |
+| CAR-T panels A/B/C | `figures/fig5_cart/panel_{A_schematic,B_transfer,C_convergence,C_props_compare}.py` | repo root |
+
+`R_scripts/supplemental/` was previously named `Archived_scripts/`. It was renamed
+rather than flattened: the script resolves the repo root as `file.path(.here, "..", "..")`,
+so moving the file up one level would break it.
+
+---
+
+## Models
+
+`models/mfix0611/seed_<S>/` for 5 seeds (5132026–5132030), each holding
+`natfilter_pca20.pkl`, `AP-based_BC/toxfilter_bc_pca<N>_oof.pkl`,
+`AP-based_META/toxfilter_meta_pca300_oof.pkl`.
+
+Driver: **`ToxNatFilterPipeline/orchestrate_seed_sensitivity.py`** (runs everything below per seed)
+
+```
+data/*DESeq2*.csv + reference{7k,30k}Lib.f{a,na}
+  -> 00_consolidate_data.py  --(subprocess)-->  embed_sequences.py   (ESMC, GPU)
+  -> df_original_mfix0603.csv                                        (external, ~437 MB)
+  -> 00_cluster_and_split.py (needs the `mmseqs` binary)
+  -> splits_mfix0611_seed<S>/
+  -> 01_train_toxfilter.py  (writes the toxfilter .pkl, both heads)
+     02_train_natfilter.py  (writes natfilter_pca20.pkl)
+```
+
+The orchestrator also runs, per seed, `aux_matched_hyperparam_comparison.py`,
+`01b_crosscheck_toxfilter.py`, `03_combined_inference.py`, `04_predict_leah.py` and
+`04b_predict_leah_double_filter.py`. Leah embeddings come from
+`prepare_leah_embeddings.py` (+ `ToxNatFilterPipeline/data_refs/12k_mpnn_used_map.csv`).
+
+Splits and embeddings live **outside** the repo, under `/stor/home/dhc837/ToxFilter_data/`.
+`00_cluster_and_split.py` re-runs MMseqs2 without a fixed seed, so splits are not
+bit-reproducible across runs.
+
+---
+
+## Order list / wet-lab panel
+
+`validation/order_list/collated_order_list_draft_0710_26_NT_v3.xlsx` — 72 rows
+(46 designs + 26 GSAF). **The consumer here is a hand-assembled spreadsheet, not a
+script**, so no code trace can recover this mapping. That is why it is written down.
+
+| Sheet rows | Selected by |
+|---|---|
+| 30 untested designs (5 toxic + 5 non-toxic × BindCraft / BoltzGen / RFdiffusion3) | re-derived from `outputs_untested_*/unanimous_{pass,toxic}.csv` ← `05_predict_general_DF_inference_multiseed.py` + `05b_venn_unanimous_per_seed.py`. Method ancestor: `aux_select_for_testing.py` — see caveat below |
+| 10 Leah rows (`leah_dropout_TP`, `leah_recovered_TN`) | 5-seed BC consensus over per-seed `04_predict_leah.py` outputs |
+| 16 `reference7k` rows (sentinels, toxic siblings, rescue parents, model TP/TN, depleter/enricher ladder) | monoculture panel design + `ToxNatFilterPipeline/sentinel_ids.csv`; rescue parents ← `06_filter_unanimous_toxic_bindcraft.py` |
+| 10 `reference30k` rows | metagenomic arm, META-head bundles |
+| 6 `rescue_variant_T*` + 2 `rescue_parent` | `bindcraft_rescue_pipeline/08_export_rescue_candidates.py` |
+| nt for the 46 design rows | `tools/codon_optimization/run_dnachisel_optimize_designs.py` → `CodonOptimize.py` (DNAChisel; e_coli, avoid AarI `CACCTGC`, GC 0.3–0.7, rare < 0.2, `numpy.random.seed(123)`) |
+| nt for the 26 GSAF rows | exact assayed library nt from `reference7kLib.fa` / `reference30kLib.fna` — deliberately *not* re-optimized |
+
+**Three traps, all verified:**
+
+1. **`aux_select_for_testing.py` is the ancestor, not the generator.** Its outputs
+   (`top20_per_method_{pass,toxic}.csv`) exist only in the pre-mfix repo. The ordered rows
+   were independently re-derived after the Met fix: 22/30 overlap by ID but **0/22 scores
+   match**, and 13 of those 22 older sequences are the ordered sequence *minus the leading
+   M*. Treat it as documentation of the selection method (mmseqs cluster at 30 % identity,
+   most extreme `mean_bc_score` per cluster), not as a reproducer.
+2. **`T06A0377` is not the model TP.** It is `role = extreme_depleter`, chosen off the
+   log2FC ladder. The consensus-derived picks are **`model_TP = T06A1103`** and
+   **`model_TN = T02A0195`**, from `collate_seed_predictions.py`.
+3. **`collate_seed_predictions.py`'s metagenomic rows are the BC head applied to meta
+   sequences.** They are not valid META model calls — never reuse them as such.
+
+`_v3` differs from `_v2` in the `nt_source` column only: the 46 design rows were
+relabelled `revtrans_ref7k_scheme_bsaI_aarI_free` → `dnachisel_ecoli_aarI_avoid`. The
+old label was stale — the nucleotides are byte-identical to the DNAChisel workbook in
+72/72 rows, so nothing needed re-ordering. `_v2` is retained byte-untouched as the backup.
+
+---
+
+## `tools/` — utilities, not paper figures
+
+`codon_optimization/` (order-list nucleotide provenance — DNAChisel, the Forsberg
+`CodonOptimize.py`, plus the ref7k bit-identity experiment), `cluster_csv.py`,
+`convertDNA.py`, `filter_syntheticPDB.py`, `download_Uniref50_filter.py`,
+`make_lite_csv.py`, `cluster_downsample.sh`.
+
+`convertDNA.py` resolves the repo root as `parents[1]`, so it must stay at `tools/` top
+level. More generally: **scripts in this repo assume they sit one directory below the
+repo root** (`figures/__init__.py` documents this). Moving a script between directory
+levels silently retargets its `_REPO` and makes it read and write the wrong tree — with
+no error. Check the depth before relocating anything.
+
+---
+
+## Retired code
+
+Everything with no kept output was moved to `attic/` and then removed from the tree.
+Nothing was lost — including scripts that had never been committed before.
+
+```bash
+git show --stat attic-retired            # list everything retired
+git checkout attic-retired -- attic/<path>   # restore one file
+git show --stat scratch-rescue           # the pre-reorg scratch/ snapshot
+```
+
+| Tag | Contents |
+|---|---|
+| `scratch-rescue` | every `scratch/` code file, committed verbatim at its original path before any move |
+| `attic-retired` | the 44 retired files, at their original paths under `attic/` |
+
+Non-code `scratch/` contents (manuscript `.pptx`/`.docx`, PDFs, large embedding CSVs)
+were **moved, not deleted**, to
+`/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804/`.
