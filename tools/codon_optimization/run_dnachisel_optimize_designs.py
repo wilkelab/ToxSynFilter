@@ -8,12 +8,14 @@ Env: mfix .venv with `pip install dnachisel` (3.2.16). Run:  python run_dnachise
 Output: designs_dnachisel_optimized.csv
 """
 import sys, itertools, re, os, contextlib
-sys.path.insert(0, "/home/dhc837/ToxicityFilter_mfix/scratch")   # so `from CodonOptimize import optimize` resolves
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_REPO = os.path.dirname(os.path.dirname(_HERE))
+sys.path.insert(0, _HERE)                   # so `from CodonOptimize import optimize` resolves
 import pandas as pd
 from CodonOptimize import optimize          # imports dnachisel + sets numpy.random.seed(123) (exact original)
 
-XLSX = "/home/dhc837/ToxicityFilter_mfix/scratch/collated_order_list_draft_0710_26.xlsx"
-OUT  = "/home/dhc837/ToxicityFilter_mfix/scratch/designs_dnachisel_optimized.csv"
+XLSX = os.path.join(_REPO, "validation/order_list/collated_order_list_draft_0710_26.xlsx")
+OUT  = os.path.join(_HERE, "designs_dnachisel_optimized.csv")
 DESIGN_SRC = "revtrans_ref7k_scheme_bsaI_aarI_free"   # the 46 non-reference (design) rows to (re)optimize
 
 # --- codon table for verification only ---
