@@ -20,6 +20,7 @@ Pass --recompute to force a fresh UMAP fit.
 Inspired by NaturalnessClassification/PlotEmbeddingsPCA_UMAP.py.
 """
 import argparse
+import colorsys
 import os
 import random
 import sys
@@ -27,6 +28,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import TOXIC, NONTOXIC, GENERATED, NATURAL
+
+
+def _lighten(hex_color, amount=0.10):
+    """Shift HSL lightness by `amount` (additive; negative darkens), clamped to [0,1]. Returns 6-digit hex."""
+    h = hex_color.lstrip('#')[:6]
+    r, g, b = (int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
+    hue, l, s = colorsys.rgb_to_hls(r, g, b)
+    r, g, b = colorsys.hls_to_rgb(hue, max(0.0, min(1.0, l + amount)), s)
+    return '#' + ''.join(f'{round(c * 255):02X}' for c in (r, g, b))
+
+
+# Library-source panel: metagenomic +10% lighter, bindcraft -10% darker (reversed luminance)
+NATURAL_LIB = _lighten(NATURAL, 0.10)
+GENERATED_LIB = _lighten(GENERATED, -0.10)
 
 import numpy as np
 import polars as pl
@@ -162,9 +177,9 @@ def main():
     style_panel(ax_l, "NGS Toxicity")
 
     # ---- Right panel: library source (minority = BindCraft, drawn on top) ----
-    scatter_layer(ax_r, coords, pl.col("source_class") == "metagenomic", NATURAL,
+    scatter_layer(ax_r, coords, pl.col("source_class") == "metagenomic", NATURAL_LIB,
                   "Metagenomic", size=3, alpha=0.45)
-    scatter_layer(ax_r, coords, pl.col("source_class") == "bindcraft", GENERATED,
+    scatter_layer(ax_r, coords, pl.col("source_class") == "bindcraft", GENERATED_LIB,
                   "BindCraft", size=4, alpha=0.8)
     style_panel(ax_r, "Library source")
 

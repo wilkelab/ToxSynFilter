@@ -20,6 +20,7 @@ PANEL_SIZE = 500  # px per panel
 # =======================================================
 
 import argparse
+import colorsys
 import os
 import sys
 from pathlib import Path
@@ -31,12 +32,20 @@ from plotly.subplots import make_subplots
 from sklearn.decomposition import PCA
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import TOXIC, NONTOXIC, GENERATED, NATURAL, FONT_FAMILY, PLOTLY_FONT
+from colors import TOXIC, NONTOXIC, GENERATED, NATURAL
 
 def _strip_alpha(hex_color):
     """Convert 8-digit hex (#RRGGBBAA) to 6-digit (#RRGGBB) for plotly compatibility."""
     h = hex_color.lstrip('#')
     return '#' + h[:6] if len(h) == 8 else hex_color
+
+def _lighten(hex_color, amount=0.10):
+    """Shift HSL lightness by `amount` (additive; negative darkens), clamped to [0,1]. Returns 6-digit hex."""
+    h = _strip_alpha(hex_color).lstrip('#')
+    r, g, b = (int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
+    hue, l, s = colorsys.rgb_to_hls(r, g, b)
+    r, g, b = colorsys.hls_to_rgb(hue, max(0.0, min(1.0, l + amount)), s)
+    return '#' + ''.join(f'{round(c * 255):02X}' for c in (r, g, b))
 
 _parser = argparse.ArgumentParser()
 _parser.add_argument('--splits-dir', default=SPLITS_DIR)
@@ -58,8 +67,13 @@ HIT_IDS   = set(pl.read_csv(_sentinel_csv)['ID'].to_list())
 HIT_COLOR = "#FFD700"
 POINT_SIZE = 6
 
+DISPLAY_NAMES = {
+    'nontoxic': 'Nontoxic', 'toxic': 'Toxic',
+    'metagenomic': 'Metagenomic', 'bindcraft': 'BindCraft',
+}
+
 TOX_COLORS = {'nontoxic': _strip_alpha(NONTOXIC), 'toxic': _strip_alpha(TOXIC)}
-LIB_COLORS = {'bindcraft': _strip_alpha(GENERATED), 'metagenomic': _strip_alpha(NATURAL)}
+LIB_COLORS = {'bindcraft': "#9a4cb2", 'metagenomic': "#A0D6AD"}
 
 # ── load + concatenate ─────────────────────────────────────────────────────────
 print("Loading splits...")
@@ -119,16 +133,17 @@ axis_style = dict(
     tickfont=dict(size=FONT_SIZE - 1),
 )
 
-def add_scatter_traces(fig, x, y, labels, color_map, draw_order, col):
+def add_scatter_traces(fig, x, y, labels, color_map, draw_order, col, opacity=0.5):
     for label in draw_order:
         mask = labels == label
         fig.add_trace(
             go.Scattergl(
                 x=x[mask], y=y[mask],
                 mode='markers',
-                marker=dict(size=POINT_SIZE, color=color_map[label], opacity=0.5, line=dict(width=0)),
-                name=label,
+                marker=dict(size=POINT_SIZE, color=color_map[label], opacity=opacity, line=dict(width=0)),
+                name=DISPLAY_NAMES.get(label, label),
                 legendgroup=f"col{col}_{label}",
+                legend="legend" if col == 1 else f"legend{col}",
                 showlegend=True,
             ),
             row=1, col=col,
@@ -137,7 +152,7 @@ def add_scatter_traces(fig, x, y, labels, color_map, draw_order, col):
 add_scatter_traces(fig, X_pca[:, 0], X_pca[:, 1], tox_arr, TOX_COLORS,
                    ['nontoxic', 'toxic'], col=1)
 add_scatter_traces(fig, X_pca[:, 0], X_pca[:, 1], lib_arr, LIB_COLORS,
-                   ['metagenomic', 'bindcraft'], col=2)
+                   ['metagenomic', 'bindcraft'], col=2, opacity=0.8)
 
 if SHOW_HITS and hit_mask.sum() > 0:
     for col in (1, 2):
@@ -155,13 +170,24 @@ if SHOW_HITS and hit_mask.sum() > 0:
 
 fig.update_xaxes(title_text=pc1_lab, **axis_style)
 fig.update_yaxes(title_text=pc2_lab, **axis_style)
+# Two horizontal legends, one centered beneath each panel (like the UMAP figure).
+_legend_common = dict(
+    orientation='h',
+    y=-0.22, yanchor='top',
+    xanchor='center',
+    font=dict(size=FONT_SIZE - 1),
+    itemsizing='constant',
+    bgcolor='rgba(0,0,0,0)',
+)
 fig.update_layout(
-    width=PANEL_SIZE * 2 + 150,
-    height=PANEL_SIZE,
+    width=PANEL_SIZE * 2 + 80,
+    height=PANEL_SIZE + 90,
     plot_bgcolor='white',
     paper_bgcolor='white',
-    font=dict(size=FONT_SIZE, **PLOTLY_FONT),
-    legend=dict(font=dict(size=FONT_SIZE - 1), itemsizing='constant'),
+    font=dict(size=FONT_SIZE, family="DejaVu Sans"),
+    margin=dict(t=60, b=130, l=70, r=30),
+    legend={**_legend_common, 'x': 0.20},   # under left panel (Toxicity)
+    legend2={**_legend_common, 'x': 0.80},  # under right panel (Library origin)
 )
 
 out_path = os.path.join(OUTPUT_DIR, 'pca_combined.png')

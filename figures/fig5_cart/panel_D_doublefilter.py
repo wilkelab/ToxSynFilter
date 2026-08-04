@@ -47,7 +47,6 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(_REPO))
 from figures.figure_style import apply_style, FS, save_figure
-from colors import NATURAL, GENERATED, TOXIC
 
 DEF_IN = _REPO / "ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter"
 DEF_RESULTS = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
@@ -59,17 +58,16 @@ GROUP_LABEL = {
     "tox_pass_nat_fail": "ToxFilter-pass /\nNatFilter-fail",
     "double_pass": "Double-pass\n(Tox+Nat)",
 }
-# Bar fills carry the group's meaning: pred-toxic = toxic red, NatFilter-fail = BindCraft
-# salmon, double-pass = metagenomic teal. Edges are darker shades of each fill.
+# All three bars use a single neutral gray fill with a darker gray edge.
 GROUP_FILL = {
-    "model_positive": TOXIC,        # pred. toxic
-    "tox_pass_nat_fail": GENERATED,  # BindCraft / NatFilter-fail
-    "double_pass": NATURAL,          # metagenomic
+    "model_positive": "#9E9E9E",
+    "tox_pass_nat_fail": "#9E9E9E",
+    "double_pass": "#9E9E9E",
 }
 GROUP_EDGE = {
-    "model_positive": "#c22e38",
-    "tox_pass_nat_fail": "#c2564e",
-    "double_pass": "#2a6f72",
+    "model_positive": "#616161",
+    "tox_pass_nat_fail": "#616161",
+    "double_pass": "#616161",
 }
 N_BOOT = 5000
 RNG_SEED = 0

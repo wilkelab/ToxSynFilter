@@ -209,11 +209,14 @@ if umap_raw:
     # alphabetically -> tab10), so this palette matches the rescue-pipeline UMAP.
     color_order = umap_df['Dataset'].unique().sort().to_list()
     palette = plt.cm.tab10.colors
-    shared_colors = {ds: '#{:02x}{:02x}{:02x}'.format(
-        int(palette[i % len(palette)][0] * 255),
-        int(palette[i % len(palette)][1] * 255),
-        int(palette[i % len(palette)][2] * 255),
-    ) for i, ds in enumerate(color_order)}
+    shared_colors = {
+        "BindCraft":              "#8b5a9d",
+        "Boltzgen":               "#ae4d65",
+        "RFDiffusion3":           "#6f65a3",
+        "Metagenomically mined":  "#A0D6AD",
+        "Uniref50 (control)":     "#dfc69d",
+    }
+
 
     # Legend order (decoupled from the color assignment above so reordering the legend
     # does not change any dataset's color): BindCraft, Boltzgen, RFDiffusion3, meta, uniref.
@@ -223,14 +226,15 @@ if umap_raw:
 
     (
         pln.ggplot(umap_df, pln.aes(x='UMAP1', y='UMAP2', color='Dataset'))
-        + pln.geom_point(size=0.5, alpha=0.7)
+        + pln.geom_point(size=0.3, alpha=0.5)
         + pln.scale_color_manual(values=shared_colors, limits=legend_order)
         + pln.theme_bw()
-        + pln.theme(figure_size=(5.25, 3.75))
+        + pln.theme(figure_size=(5.25, 5.25), aspect_ratio=1)
         + pln.guides(color=pln.guide_legend(override_aes={'size': 4, 'alpha': 1}))
     ).save(os.path.join(OUT_DIR, "umap_all.png"), dpi=150, bbox_inches="tight")
 
     umap_pd = umap_df.to_pandas()
+    """
     fig_interactive = px.scatter(
         umap_pd,
         x='UMAP1', y='UMAP2',
@@ -242,6 +246,7 @@ if umap_raw:
     )
     fig_interactive.show()
     fig_interactive.write_html(os.path.join(OUT_DIR, "umap_interactive.html"))
+    """
 else:
     print("No CSV files found for UMAP.")
 

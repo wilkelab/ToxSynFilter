@@ -134,7 +134,8 @@ def main():
          + pln.scale_color_manual(values=palette)
          + pln.labs(x="Mean predicted toxicity (over 5 training seeds)",
                     y="Relative density")
-         + pln.theme_bw() + paper_theme())
+         + pln.theme_bw() + paper_theme()
+         + pln.theme(legend_title=pln.element_blank()))
     # Shrink toward 75% width (0.75 x intermediate = 3.366 in); bbox_inches="tight"
     # stops the fixed-size x-title/legend from clipping when it can't reach full 75%.
     save_plotnine(p, args.out_dir / "mean_bc_score_distribution",

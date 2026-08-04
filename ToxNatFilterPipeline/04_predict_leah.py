@@ -44,6 +44,20 @@ from sklearn.metrics import (
     roc_curve,
 )
 
+
+def _darken(hex_color: str, factor: float = 0.6) -> str:
+    """Return an opaque, lower-luminance version of a fill hex.
+
+    Accepts #RRGGBB or #RRGGBBAA (the alpha byte is dropped) and multiplies the
+    RGB channels by `factor` so violin/boxplot borders read as a darker shade of
+    the fill already in place.
+    """
+    h = hex_color.lstrip("#")[:6]
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    r, g, b = (max(0, min(255, round(c * factor))) for c in (r, g, b))
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
 # ==================== CONFIGURATION ====================
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -360,10 +374,12 @@ def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
     })
 
     p = (
-        pln.ggplot(df, pln.aes(x="x_label", y="ratio_KE", fill="predicted"))
+        pln.ggplot(df, pln.aes(x="x_label", y="ratio_KE", fill="predicted", color="predicted"))
         + pln.geom_violin(alpha=0.6, trim=True)
         + pln.geom_boxplot(width=0.08, fill="white", outlier_alpha=0)
         + pln.scale_fill_manual(values={"toxic": TOXIC, "nontoxic": NONTOXIC})
+        + pln.scale_color_manual(
+            values={"toxic": _darken(TOXIC), "nontoxic": _darken(NONTOXIC)}, guide=None)
         + pln.geom_segment(pln.aes(x="x", xend="xend", y="y", yend="yend"),
                            data=bracket, inherit_aes=False, size=0.5)
         + pln.annotate("text", x=1.5, y=bar_y + 0.025, label=_sig_stars(p_val), size=12)

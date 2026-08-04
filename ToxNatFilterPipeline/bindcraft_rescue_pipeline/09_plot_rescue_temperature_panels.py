@@ -47,8 +47,8 @@ from statsmodels.stats.multitest import multipletests
 
 from plotnine import (ggplot, aes, geom_violin, geom_boxplot, geom_col, geom_errorbar,
                       geom_point, facet_wrap, labs, theme, theme_bw,
-                      element_text, scale_fill_manual, scale_y_continuous,
-                      position_dodge, coord_cartesian)
+                      element_text, scale_fill_manual, scale_color_manual,
+                      scale_y_continuous, position_dodge, coord_cartesian)
 
 import rescue_lib as RL
 
@@ -86,7 +86,8 @@ BAR_ORDER = ["0.3", "0.5", "0.7", "1.0", "10", "100"]
 REF_TEMP = "0.3"  # reference rung for pairwise tests
 
 STAGES = ["ToxFilter", "Tox+Nat", "Tox+Nat+AF2"]
-STAGE_FILL = {"ToxFilter": "#B7C9DE", "Tox+Nat": C.NATURAL, "Tox+Nat+AF2": "#1F4E79"}
+# Tox+Nat fill is hardcoded to the original teal, not C.NATURAL (which is now green).
+STAGE_FILL = {"ToxFilter": "#B7C9DE", "Tox+Nat": "#00BFC4", "Tox+Nat+AF2": "#1F4E79"}
 
 # 20 AAs grouped hydrophobic -> polar -> positive -> negative (K/E adjacent). C dropped
 # (SolubleMPNN never samples it -> constant 0).
@@ -191,6 +192,14 @@ def cochran_armitage(passes, totals, scores):
     return z, 2 * sps.norm.sf(abs(z))
 
 
+# ---------------------------------------------------------------- violin color helpers
+def _darken(hex_color, factor=0.6):
+    """Deep violin/box BORDER: a lower-luminance, same-hue shade of the fill
+    (RGB * factor). Matches the Leah K+E violin styling (04_predict_leah.py)."""
+    r, g, b = mcolors.to_rgb(hex_color)
+    return mcolors.to_hex((r * factor, g * factor, b * factor))
+
+
 # ------------------------------------------------------------------ panel 1 data + plot
 def build_prob_df():
     comb = recompute_probs(COMBINED_EMB)
@@ -234,7 +243,11 @@ def plot_panel1(variants):
     figure: no asterisks, no reference lines, no caption; fonts sit at the top of the
     manuscript band (9 pt). Stats (KW omnibus + Mann-Whitney vs T=0.3) go to the CSV only."""
     metric_map = {"tox_prob_mean": "Toxic Probability", "nat_prob_mean": "Naturalness Probability"}
+    # Toxic panel = palette red (colors.py TOXIC), matching the Leah K+E violin.
+    # Naturalness panel = palette teal (colors.py NATURAL).
+    # Translucent fill (alpha 0.6) + a lower-luminance same-hue border per metric.
     fill_map = {"Toxic Probability": C.TOXIC, "Naturalness Probability": C.NATURAL}
+    border_map = {"Toxic Probability": _darken(C.TOXIC), "Naturalness Probability": _darken(C.NATURAL)}
     long = variants.melt(id_vars=["temp_label"], value_vars=list(metric_map),
                          var_name="metric", value_name="value")
     long["metric"] = long["metric"].map(metric_map)
@@ -261,11 +274,12 @@ def plot_panel1(variants):
                                    p_raw=p, p_bh=pb, effect_size=dlt,
                                    n1=len(by[t]), n2=len(by[TEMP_LABEL[REF_TEMP]])))
 
-    p = (ggplot(long, aes("temp_label", "value", fill="metric"))
-         + geom_violin(scale="width", width=0.85, color="black", size=0.3)
-         + geom_boxplot(width=0.12, fill="white", color="black", outlier_alpha=0, size=0.3)
+    p = (ggplot(long, aes("temp_label", "value", fill="metric", color="metric"))
+         + geom_violin(alpha=0.6, scale="width", width=0.85, size=0.3)
+         + geom_boxplot(width=0.12, fill="white", outlier_alpha=0, size=0.3)
          + facet_wrap("~metric", ncol=1)
          + scale_fill_manual(values=fill_map)
+         + scale_color_manual(values=border_map)
          + coord_cartesian(ylim=(0, 1.0))
          + labs(x="MPNN sampling temperature", y="Mean-predicted probability (5 model seeds)")
          + theme_bw() + paper_theme((4.3, 4.0))
@@ -407,7 +421,8 @@ def plot_panel3(agg):
                       position=position_dodge(width=0.8), size=1.1, stroke=0.3,
                       color="black", show_legend=False)
          + scale_fill_manual(values=STAGE_FILL, name="filter stage")
-         + scale_y_continuous(labels=lambda l: [f"{v*100:.0f}%" for v in l])
+         + scale_y_continuous(labels=lambda l: [f"{v*100:.0f}%" for v in l],
+                              expand=(0, 0, 0.05, 0))
          + labs(x="MPNN sampling temperature", y="% of generated variants surviving")
          + theme_bw() + paper_theme((4.05, 2.475)))
     save_fig(p, "panel3_survival_bars", bbox_inches="tight")
