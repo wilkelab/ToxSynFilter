@@ -13,7 +13,7 @@ Full-pipeline seed-sensitivity orchestrator. For each seed S, runs:
     04b_predict_leah_double_filter.py
 
 with all outputs aggregated under ToxNatFilterPipeline/outputs_0513/seed_<S>/
-and per-seed model bundles under models/0513_run/seed_<S>/.
+and per-seed model bundles under models/mfix0611/seed_<S>/.
 
 Existing seed_5132026 reference run is NOT migrated — it stays at the
 original `outputs_0513/<existing_layout>/` paths. Orchestrator defaults to

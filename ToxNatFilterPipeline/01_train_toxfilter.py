@@ -41,6 +41,9 @@ _REPO = Path(__file__).resolve().parents[1]
 # ==================== CONFIGURATION ====================
 SPLITS_DIR   = "/stor/home/dhc837/ToxFilter_data/splits_mfix_real"
 OUTPUT_DIR   = "outputs_0513/0513_run/just_AP_BC/outputs_revamped_OOF_multimetric_focused"
+# WRITE target for standalone runs. Deliberately NOT models/mfix0611/ — pointing it
+# there would let a standalone run overwrite the canonical bundles. The orchestrator
+# passes --models-dir explicitly. models/0513_run itself is archived; this recreates it.
 MODELS_DIR   = str(_REPO / "models/0513_run/just_AP")
 SEED         = 5132026
 N_CV_FOLDS   = 5

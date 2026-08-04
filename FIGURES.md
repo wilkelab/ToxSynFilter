@@ -190,6 +190,13 @@ figure code reads them, and deleting them breaks a figure:
 | `ToxNatFilterPipeline/outputs_eval_natfilter_3class_on_generated/` | `figures/render_confusion_matrices.py:80` (`confusion_matrix_summary.csv`) | **Figure 4c** |
 | `ToxNatFilterPipeline/outputs_unanimous_tox_BC_GSAF/` | `bindcraft_rescue_pipeline/02_select_parent_designs.py:35` — hardcoded `DEFAULT_TOXIC` = `removed_unanimous_toxic.csv` | **Figure 6** (both panels; this is what makes the rescue parents T01A1279 / T01A1470) |
 
+Model bundles: `models/mfix0611/` (canonical, 5 seeds) and `models/5class_run_mfix/`
+(backs the 5-class CM). `0513_run`, `mfix0603`, `optuna_5132030`, `5class_run` and
+`layer_sweep` are archived. The default model paths in `03_combined_inference.py` and
+`01b_crosscheck_toxfilter.py` now point at mfix0611 seed 5132030; the *write* defaults in
+`01_train_toxfilter.py` / `02_train_natfilter.py` still say `models/0513_run/` on purpose,
+so a standalone training run cannot overwrite the canonical bundles.
+
 Retired on 2026-08-04 to
 `/stor/work/Ellington/DougC/ToxicityFilter_archive/outputs_retired_20260804/` (5.9 GB,
 no code references): `outputs_0513` (one superseded PCA render), `outputs_layer_sweep`

@@ -26,8 +26,10 @@ _REPO = Path(__file__).resolve().parents[1]
 
 # ==================== CONFIGURATION ====================
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
-BC_TOX_MODEL = str(_REPO / "models/0513_run/just_AP/toxfilter_bc_pca300_oof.pkl")
-NAT_MODEL = str(_REPO / "models/0513_run/natfilter_pca20.pkl")
+# Defaults point at the canonical mfix0611 bundle, representative seed 5132030.
+# The orchestrator overrides these per seed; they matter only for a standalone run.
+BC_TOX_MODEL = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
+NAT_MODEL = str(_REPO / "models/mfix0611/seed_5132030/natfilter_pca20.pkl")
 
 OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_0513/0513_run/combined_inference_BC_just_AP")
 OUTPUT_DIR_THRESH = str(_REPO / "ToxNatFilterPipeline/outputs_0513/0513_run/combined_inference_thresh_BC_just_AP")
