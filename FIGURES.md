@@ -146,7 +146,9 @@ script**, so no code trace can recover this mapping. That is why it is written d
 **Three traps, all verified:**
 
 1. **`aux_select_for_testing.py` is the ancestor, not the generator.** Its outputs
-   (`top20_per_method_{pass,toxic}.csv`) exist only in the pre-mfix repo. The ordered rows
+   (`top20_per_method_{pass,toxic}.csv`) were produced in the pre-mfix repo and are kept at
+   `ToxicityFilter_archive/outputs_retired_20260804/old_repo_rescue/outputs_select_for_testing/`.
+   The ordered rows
    were independently re-derived after the Met fix: 22/30 overlap by ID but **0/22 scores
    match**, and 13 of those 22 older sequences are the ordered sequence *minus the leading
    M*. Treat it as documentation of the selection method (mmseqs cluster at 30 % identity,
