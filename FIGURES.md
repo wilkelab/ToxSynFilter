@@ -20,9 +20,10 @@ Every figure script depends on these; they are not repeated per row:
 | `figures/cm_plotnine.py` | confusion-matrix styling — `cm_style` |
 | `figures/paper.mplstyle` | matplotlib rc |
 
-Typography is enforced: run with `FIG_AUDIT=1`, gate with
-`python figures/audit_figure_text.py --strict`. The pre-commit hook
-(`figures/hooks/pre-commit`) blocks commits that violate it.
+Typography sidecars: render with `FIG_AUDIT=1`, then check with
+`python figures/audit_figure_text.py --root <dir> --strict`. NOTE: the pre-commit hook
+(`figures/hooks/pre-commit`) is currently a NO-OP — it only fires on sidecars under the
+deleted `figures/standardized*` tree. See figures/README.md to re-arm it.
 
 Models used by the inference/figure scripts: `models/mfix0611/seed_*/` (5 seeds,
 5132026–5132030). Representative seed for single-seed panels: **5132030**.

@@ -36,26 +36,34 @@ Never hard-code `fontsize=`/`labelsize=` outside `FS`. Specialized objects (venn
 seaborn colorbars, SHAP beeswarm) hard-code their own sizes — resize them after drawing with
 `FS`/`format_colorbar` (see `05c_venn_testset_overlap.py`, `09c_regenerate_heatmaps.py`).
 
-## Verify + enforce
+## Verify
+
 ```bash
-# render into a separate tree (originals untouched) with the self-check on:
-FIG_STD_ROOT=$PWD/figures/standardized FIG_AUDIT=1 python your_script.py
-python figures/render_all_figures.py          # re-render the standard set + aggregate CSVs
-python figures/audit_figure_text.py --strict   # GATE: non-zero exit on any violation
-python figures/make_contact_sheet.py           # true-physical-size contact sheet
+FIG_AUDIT=1 python your_script.py                        # writes *.audit.json sidecars
+python figures/audit_figure_text.py --root <dir> --strict # check a specific output tree
 ```
-- `FIG_AUDIT=1` makes every `save_figure`/`save_plotnine` write a `*.audit.json` sidecar and
-  warn on range/spread violations.
-- The **pre-commit hook** (`figures/hooks/pre-commit`, install:
-  `cp figures/hooks/pre-commit .git/hooks/pre-commit`) runs the strict gate and blocks
-  commits that introduce a violation (bypass one commit with `git commit --no-verify`).
+`FIG_AUDIT=1` makes every `save_figure`/`save_plotnine` write a `*.audit.json` sidecar and
+warn on range/spread violations.
+
+> **The pre-commit gate is currently OFF, by choice.** `figures/hooks/pre-commit` only fires
+> when sidecars exist under `figures/standardized*`, and that tree was deleted as a redundant
+> second copy of already-rendered figures. The hook is therefore a silent no-op — a green
+> commit proves nothing about typography.
+>
+> Sidecars do still exist next to the real figures (`validation/monoculture/`,
+> `outputs_testset_overlap/`, `figures/*/panels/`, `outputs_aux_3class_bc/`). To re-arm the
+> gate, point `audit_figure_text.py` at those directories with `--root` and update the hook's
+> existence check to match.
 
 ## Files
 `figure_style.py` (matplotlib helpers + FS + audit), `plotnine_style.py` (plotnine theme +
-save), `cm_plotnine.py` (confusion-matrix sizes), `paper.mplstyle`,
-`render_all_figures.py`, `audit_figure_text.py`, `make_contact_sheet.py`,
+save), `cm_plotnine.py` (confusion-matrix sizes), `paper.mplstyle`, `audit_figure_text.py`,
 `render_confusion_matrices.py` (the four manuscript CM panels, palettes locked in its
-CONFIG block). Audit deliverables in `figures/audit/`.
+CONFIG block).
+
+`render_all_figures.py` and `make_contact_sheet.py` were retired on 2026-08-04: both existed
+only to build and QC the `figures/standardized*` tree. Recover with
+`git log --diff-filter=D -- figures/`.
 
 The per-panel width map formerly in `figure_manifest.yaml` now lives in the top-level
 [`FIGURES.md`](../FIGURES.md), which maps every panel to its generating script. The YAML
