@@ -168,14 +168,22 @@ old label was stale — the nucleotides are byte-identical to the DNAChisel work
 
 `codon_optimization/` (order-list nucleotide provenance — DNAChisel, the Forsberg
 `CodonOptimize.py`, plus the ref7k bit-identity experiment), `cluster_csv.py`,
-`convertDNA.py`, `filter_syntheticPDB.py`, `download_Uniref50_filter.py`,
-`make_lite_csv.py`, `cluster_downsample.sh`.
+`download_Uniref50_filter.py`, `make_lite_csv.py`, `cluster_downsample.sh`.
 
-`convertDNA.py` resolves the repo root as `parents[1]`, so it must stay at `tools/` top
-level. More generally: **scripts in this repo assume they sit one directory below the
-repo root** (`figures/__init__.py` documents this). Moving a script between directory
-levels silently retargets its `_REPO` and makes it read and write the wrong tree — with
-no error. Check the depth before relocating anything.
+`cluster_csv.py` is an MMseqs2 easy-cluster wrapper (adds a `cluster_rep` column).
+`embed_sequences.py` does **not** do clustering, so it is not a replacement — but note
+the pipeline does not use this script either: `00_cluster_and_split.py` calls `mmseqs`
+directly. It is a standalone convenience tool.
+
+Retired here: `convertDNA.py` (DNA→protein translation, subsumed by
+`embed_sequences.py --input-type dna_fasta`, which carries its own `find_and_translate`
+at line 145) and `filter_syntheticPDB.py`.
+
+**Scripts in this repo assume they sit one directory below the repo root**
+(`figures/__init__.py` documents this). Moving a script between directory levels
+silently retargets its `_REPO` and makes it read and write the wrong tree — with no
+error, no exception, just output in the wrong place. Check the depth before relocating
+anything.
 
 ---
 
