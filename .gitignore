@@ -251,3 +251,7 @@ figures/audit/*.pdf
 # Derived comparison output of the ref7k bit-identity experiment (5.4 MB);
 # regenerate with tools/codon_optimization/ref7k_optimizer/run_bit_identity_experiment.py
 tools/codon_optimization/ref7k_optimizer/ref7k_reoptimized_comparison.csv
+
+# Rendered confusion-matrix panels (regenerate: python figures/render_confusion_matrices.py)
+figures/cm_playground_*.png
+figures/cm_playground_*.pdf
