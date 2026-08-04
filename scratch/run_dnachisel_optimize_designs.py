@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""
+Driver that ran the ORIGINAL CodonOptimize.py (DNAChisel) on the 46 design rows of the order list.
+Exact call = the DARPA_bakeoff_optimize.py params: species e_coli, avoid_pattern "CACCTGC" (AarI/PaqCI),
+GC 0.3-0.7, rare-codon-min-freq 0.2. The 26 GSAF reference7k/30k rows are left on their authentic library nt.
+
+Env: mfix .venv with `pip install dnachisel` (3.2.16). Run:  python run_dnachisel_optimize_designs.py
+Output: designs_dnachisel_optimized.csv
+"""
+import sys, itertools, re, os, contextlib
+sys.path.insert(0, "/home/dhc837/ToxicityFilter_mfix/scratch")   # so `from CodonOptimize import optimize` resolves
+import pandas as pd
+from CodonOptimize import optimize          # imports dnachisel + sets numpy.random.seed(123) (exact original)
+
+XLSX = "/home/dhc837/ToxicityFilter_mfix/scratch/collated_order_list_draft_0710_26.xlsx"
+OUT  = "/home/dhc837/ToxicityFilter_mfix/scratch/designs_dnachisel_optimized.csv"
+DESIGN_SRC = "revtrans_ref7k_scheme_bsaI_aarI_free"   # the 46 non-reference (design) rows to (re)optimize
+
+# --- codon table for verification only ---
+FWD = "TCAG"; AAO = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+c2a = {a+b+c: AAO[i] for i, (a, b, c) in enumerate(itertools.product(FWD, repeat=3))}
+tr  = lambda s: "".join(c2a.get(str(s).upper()[j:j+3], "X") for j in range(0, len(str(s))-2, 3))
+mrun = lambda s: max((len(m.group()) for m in re.finditer(r'(.)\1*', str(s))), default=0)
+
+def main():
+    d = pd.read_excel(XLSX)
+    des = d[d.nt_source == DESIGN_SRC].copy()
+    print(f"optimizing {len(des)} design proteins with exact CodonOptimize.optimize("
+          f"e_coli, CACCTGC/AarI, 0.3, 0.7, 0.2) ...")
+    rows, fails = [], []
+    devnull = open(os.devnull, "w")
+    for _, r in des.iterrows():
+        prot = str(r["sequence"])                       # M-prepended expressed protein
+        try:
+            # optimize() reverse-translates then strips a leading ATG -> nt encodes protein-minus-start-Met
+            with contextlib.redirect_stderr(devnull), contextlib.redirect_stdout(devnull):
+                nt = str(optimize(prot, "e_coli", "CACCTGC", 0.3, 0.7, 0.2)).upper()
+        except Exception as e:
+            fails.append((r.ID, str(e)[:60])); nt = ""
+        rows.append({
+            "ID": r.ID, "protein": prot, "dnachisel_nt": nt, "nt_len": len(nt),
+            "encodes_prot_minus_M": tr(nt).rstrip("*") == prot[1:],
+            "maxrun": mrun(nt),
+            "AarI": nt.count("CACCTGC") + nt.count("GCAGGTG"),
+            "BsaI": nt.count("GGTCTC") + nt.count("GAGACC"),
+        })
+    o = pd.DataFrame(rows)
+    o.to_csv(OUT, index=False)
+    print(f"failures: {fails if fails else 'none'}")
+    print(f"all encode protein-minus-M: {bool(o.encodes_prot_minus_M.all())} ({int(o.encodes_prot_minus_M.sum())}/{len(o)})")
+    print(f"max homopolymer run: {o.maxrun.max()} | AarI total: {int(o.AarI.sum())} | BsaI total: {int(o.BsaI.sum())}")
+    print("wrote", OUT)
+
+if __name__ == "__main__":
+    main()

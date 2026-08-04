@@ -1,0 +1,17 @@
+question,comparison,ID,role,true_class,log2FC,status,pair_partner,pct_identity,expected_monoculture
+Q2 sentinel-sibling,pairA_functional↔toxic,T08A0152,functional_sentinel,nontoxic,0.32,new,T08A0153,88,normal (functional)
+Q2 sentinel-sibling,pairA_functional↔toxic,T08A0153,toxic_sibling,toxic,-4.26,new,T08A0152,88,stunt
+Q2 sentinel-sibling,pairB_functional↔toxic,T08A0445,functional_sentinel,nontoxic,-0.4,new,T08A0444,79,normal (functional)
+Q2 sentinel-sibling,pairB_functional↔toxic,T08A0444,toxic_sibling,toxic,-4.73,new,T08A0445,79,stunt
+Q2 extra nontox controls,functional_no_sibling,T08A0263,functional_sentinel,nontoxic,0.71,new,,,normal (functional)
+Q2 extra nontox controls,functional_no_sibling,T03A0593,functional_sentinel,nontoxic,0.52,new,,,normal (functional)
+Q4 rescue parent,parent_vs_future_rescued_variants(25),T01A1011,rescue_parent,toxic,-5.34,new,,,stunt (baseline for rescued set)
+Q4 rescue parent,parent_vs_future_rescued_variants(24),T01A1470,rescue_parent,toxic,-1.87,new,,,stunt (baseline for rescued set)
+Q3 model TP,predicted_toxic_&_toxic,T06A0377,extreme_depleter,toxic,-10.08,new,,,stunt
+Q3 model TP,predicted_toxic_&_toxic,T06A1103,model_TP,toxic,-4.44,new,,,stunt
+Q3 model TP,predicted_toxic_&_toxic,T02A1985,bought_toxic,toxic,-6.04,already_bought,,,stunt
+Q3 model TN,predicted_nontoxic_&_nontoxic,T04A0962,extreme_enriched,nontoxic,6.05,new,,,normal
+Q3 model TN,predicted_nontoxic_&_nontoxic,T02A0195,model_TN,nontoxic,2.14,new,,,normal
+Q1 assay ladder (bought),depletion_gradient,T08A0122,bought_toxic,toxic,-1.97,already_bought,,,mild stunt
+Q1 assay ladder (bought),depletion_gradient,T04A0949,bought_nontoxic,nontoxic,2.01,already_bought,,,normal/better
+Q1 assay ladder (discard),low_baseMean_discard,T05A1201,discard_low_baseMean,toxic,-1.04,already_bought_DISCARD,,,unreliable

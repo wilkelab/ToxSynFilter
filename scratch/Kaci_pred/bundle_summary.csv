@@ -1,0 +1,11 @@
+seed,role,path,model_name,n_pca,precision_target,threshold
+5132026,BC ToxFilter,/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132026/AP-based_BC/toxfilter_bc_pca125_oof.pkl,MLP,125,0.75,0.7507117668618227
+5132026,NatFilter,/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132026/natfilter_pca20.pkl,SVM (legacy),20,,0.15
+5132027,BC ToxFilter,/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132027/AP-based_BC/toxfilter_bc_pca300_oof.pkl,SVM,300,0.75,0.6872497912797715
+5132027,NatFilter,/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132027/natfilter_pca20.pkl,SVM (legacy),20,,0.15
+5132028,BC ToxFilter,/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132028/AP-based_BC/toxfilter_bc_pca300_oof.pkl,SVM,300,0.75,0.7194273652787019
+5132028,NatFilter,/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132028/natfilter_pca20.pkl,SVM (legacy),20,,0.15
+5132029,BC ToxFilter,/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132029/AP-based_BC/toxfilter_bc_pca200_oof.pkl,MLP,200,0.75,0.7344298844824391
+5132029,NatFilter,/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132029/natfilter_pca20.pkl,SVM (legacy),20,,0.15
+5132030,BC ToxFilter,/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl,Logistic Regression,300,0.75,0.8316106339586326
+5132030,NatFilter,/stor/home/dhc837/ToxicityFilter_mfix/models/mfix0611/seed_5132030/natfilter_pca20.pkl,SVM (legacy),20,,0.15

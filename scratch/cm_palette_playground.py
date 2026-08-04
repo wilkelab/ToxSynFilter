@@ -1,0 +1,311 @@
+#!/usr/bin/env python
+"""
+CONFUSION-MATRIX PALETTE PLAYGROUND  (3 matrices, each independently colored)
+============================================================================
+Recolors three confusion matrices so you can tune a *separate* seaborn palette
+for each one and see the result. Nothing is re-computed from models — each CM is
+rebuilt from already-saved numbers, so this is fast and safe to run repeatedly.
+
+The four matrices
+-----------------
+  tox      2x2 ToxFilter, BC head on the Bindcraft split      ("% of predicted")
+  natgen   3x3 NatFilter on generated designs (Recall %)      (BindCraft/RFdiff3/BoltzGen)
+  nattest  3x3 NatFilter on the held-out test set (Precision %)(BindCraft/Meta/Uniref50)
+  leah     2x2 ToxFilter (BC) on the Leah cross-kingdom set   (shares TOX_PALETTE)
+
+HOW TO USE
+----------
+1. Edit the CONFIG block below — each CM has its OWN palette + fill-range.
+2. Run:   python scratch/cm_palette_playground.py
+3. Open the printed .png paths (written into this scratch/ dir). Repeat.
+
+Each palette can be given two ways (both seaborn):
+  * a cubehelix-kwargs dict :  dict(start=0.5, rot=-0.75, hue=0.8, ...)
+        -> sns.cubehelix_palette(**dict, as_cmap=True)
+  * a seaborn palette string:  "ch:s=.5,r=-.75"  or  "mako" / "rocket" / "crest" / "flare"
+        -> sns.color_palette(string, as_cmap=True)
+
+Text color (black/white) is auto-chosen per cell from its brightness, so labels
+stay readable for any palette or direction.
+"""
+
+# ======================================================================
+# ============================  CONFIG  ================================
+# ======================================================================
+# Render only the ones you're tuning (comment out the rest to go faster):
+RENDER = ["tox", "natgen", "nattest", "leah"]
+
+# ---- tox : 2x2 ToxFilter (BC / Bindcraft) --------------------------------
+TOX_PALETTE     = "BuPu"     # straight ColorBrewer BuPu (also colors leah, which = TOX_PALETTE)
+# alt cubehelix BuPu-approx: dict(start=0.8, rot=-0.45, gamma=1.05, hue=1.0, dark=0.15, light=0.98, reverse=False)
+TOX_FILL_LIMITS = (0, 100)      # ToxFilter CM is drawn on a fixed 0-100% scale
+
+# ---- natgen : 3x3 NatFilter on generated designs (Recall %) --------------
+NATGEN_PALETTE     = dict(start=.5, rot=-.75, hue=0.5, gamma=0.9, light=.95)
+NATGEN_FILL_LIMITS = None       # None = auto-range to the data
+
+# ---- nattest : 3x3 NatFilter on the test set (Precision %) ---------------
+NATTEST_PALETTE     = NATGEN_PALETTE
+NATTEST_FILL_LIMITS = None
+
+# ---- leah : 2x2 ToxFilter (BC) on the Leah cross-kingdom host-burden set --
+LEAH_PALETTE     = TOX_PALETTE   # shares the ToxFilter palette (per request)
+LEAH_FILL_LIMITS = (0, 100)      # native Leah CM scale is fixed 0-100%
+# ======================================================================
+# =========================  END CONFIG  ==============================
+# ======================================================================
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import plotnine as pln
+import seaborn as sns
+import matplotlib.colors as mcolors
+from sklearn.metrics import confusion_matrix
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
+sys.path.insert(0, str(REPO))
+from figures.cm_plotnine import cm_style                       # noqa: E402
+from figures.plotnine_style import paper_theme, save_plotnine   # noqa: E402
+
+PIPE = REPO / "ToxNatFilterPipeline"
+TOX_CSV     = PIPE / "outputs_mfix0611/seed_5132030/outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv"
+NATGEN_CSV  = PIPE / "outputs_eval_natfilter_3class_on_generated/confusion_matrix_summary.csv"
+
+
+# ---------------------------------------------------------------- helpers
+def make_cmap(spec):
+    """spec is a seaborn palette string OR a cubehelix-kwargs dict."""
+    if isinstance(spec, str):
+        return sns.color_palette(spec, as_cmap=True)
+    return sns.cubehelix_palette(**spec, as_cmap=True)
+
+
+def grad(cmap):
+    return [mcolors.to_hex(cmap(x)) for x in np.linspace(0, 1, 256)]
+
+
+def text_picker(cmap, lo, hi):
+    """Return f(value)->'white'/'black' using the mapped cell luminance."""
+    def f(v):
+        norm = (v - lo) / (hi - lo) if hi > lo else 0.0
+        r, g, b, _ = cmap(float(np.clip(norm, 0, 1)))
+        return "white" if (0.2126 * r + 0.7152 * g + 0.0722 * b) < 0.5 else "black"
+    return f
+
+
+def col_normalize(cm):
+    cs = cm.sum(axis=0, keepdims=True)
+    return np.divide(cm, cs, out=np.zeros_like(cm, dtype=float), where=cs != 0) * 100
+
+
+def fill_scale(cmap, fill_limits):
+    kw = {} if fill_limits is None else {"limits": tuple(fill_limits)}
+    return pln.scale_fill_gradientn(colors=grad(cmap), **kw)
+
+
+def limits_for(values, fill_limits):
+    return fill_limits if fill_limits is not None else (float(min(values)), float(max(values)))
+
+
+# ---------------------------------------------------------------- tox 2x2
+def build_tox(spec, fill_limits):
+    cmap = make_cmap(spec)
+    labels = ["nontoxic", "toxic"]
+    preds = pd.read_csv(TOX_CSV)
+    sub = preds[(preds["model"] == "BC") & (preds["split"] == "Bindcraft")]
+    cm = confusion_matrix(sub["label"].to_numpy(), sub["prediction"].to_numpy())
+    pct = col_normalize(cm)
+    pcts = [float(pct[0, 0]), float(pct[0, 1]), float(pct[1, 0]), float(pct[1, 1])]
+    lo, hi = limits_for(pcts, fill_limits)
+    tcol = text_picker(cmap, lo, hi)
+    df = pd.DataFrame({
+        "actual": [labels[i] for i in [0, 0, 1, 1]],
+        "predicted": [labels[j] for j in [0, 1, 0, 1]],
+        "count": [int(cm[0, 0]), int(cm[0, 1]), int(cm[1, 0]), int(cm[1, 1])],
+        "percentage": pcts,
+        "text_color": [tcol(p) for p in pcts],
+    })
+    df["count_label"] = df["count"].astype(str)
+    df["pct_label"] = "(" + df["percentage"].round(1).astype(str) + "%)"
+    p = (
+        pln.ggplot(df, pln.aes(x="predicted", y="actual", fill="percentage"))
+        + pln.geom_tile(color="#888888", size=1.0)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.15)
+        + pln.scale_color_identity()
+        + fill_scale(cmap, fill_limits)
+        + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
+        + pln.scale_y_discrete(limits=["nontoxic", "toxic"])
+        + pln.coord_equal()
+        + pln.labs(x="Predicted", y="Actual", fill="% of predicted")
+        + pln.theme_minimal()
+        + cm_style("one_col")
+        + pln.theme(axis_title=pln.element_text(size=15), axis_text=pln.element_text(size=13),
+                    legend_title=pln.element_text(size=12), legend_text=pln.element_text(size=11))
+    )
+    return p, dict(width_in=6.0, aspect=0.82)
+
+
+# ---------------------------------------------------------------- leah 2x2
+def build_leah(spec, fill_limits):
+    cmap = make_cmap(spec)
+    # BC ToxFilter on the Leah cross-kingdom host-burden set
+    # (seed 5132030, outputs_04_LEAH_mpnn/confusion_matrix_BC).
+    # rows = actual [recovered, not recovered]; cols = predicted [nontoxic, toxic].
+    # Counts reconcile exactly to the displayed column-normalized % of predicted.
+    labels = ["recovered", "not recovered"]
+    cm = np.array([[4020, 13], [4723, 205]])
+    pct = col_normalize(cm)
+    pcts = [float(pct[0, 0]), float(pct[0, 1]), float(pct[1, 0]), float(pct[1, 1])]
+    lo, hi = limits_for(pcts, fill_limits)
+    tcol = text_picker(cmap, lo, hi)
+    df = pd.DataFrame({
+        "actual": [labels[i] for i in [0, 0, 1, 1]],
+        "predicted": ["nontoxic", "toxic", "nontoxic", "toxic"],
+        "count": [int(cm[0, 0]), int(cm[0, 1]), int(cm[1, 0]), int(cm[1, 1])],
+        "percentage": pcts,
+        "text_color": [tcol(p) for p in pcts],
+    })
+    df["count_label"] = df["count"].astype(str)
+    df["pct_label"] = "(" + df["percentage"].round(1).astype(str) + "%)"
+    p = (
+        pln.ggplot(df, pln.aes(x="predicted", y="actual", fill="percentage"))
+        + pln.geom_tile(color="#888888", size=1.0)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.15)
+        + pln.scale_color_identity()
+        + fill_scale(cmap, fill_limits)
+        + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
+        + pln.scale_y_discrete(limits=["recovered", "not recovered"])
+        + pln.coord_fixed(ratio=1)
+        + pln.labs(x="Predicted", y="Actual", fill="% of predicted")
+        + pln.theme_minimal()
+        + cm_style("one_col")
+        + pln.theme(axis_title=pln.element_text(size=15), axis_text=pln.element_text(size=13),
+                    legend_title=pln.element_text(size=12), legend_text=pln.element_text(size=11))
+    )
+    return p, dict(width_in=6.0, aspect=0.82)
+
+
+# ------------------------------------------------- shared 3x3 nat renderer
+def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
+               fill_col, pct_labels, y_lab, fill_lab):
+    cmap = make_cmap(spec)
+    pct = col_normalize(cm_counts)              # both nat CMs are column-normalized
+    vals = [float(pct[i, j]) for i in range(3) for j in range(3)]
+    lo, hi = limits_for(vals, fill_limits)
+    tcol = text_picker(cmap, lo, hi)
+    rows = []
+    for i, actual in enumerate(actual_order):
+        for j, pred in enumerate(pred_order):
+            v = float(pct[i, j])
+            rows.append({
+                "actual": actual, "predicted": pred, fill_col: v,
+                "text_color": tcol(v),
+                "count_label": str(int(cm_counts[i, j])),
+                "pct_label": pct_labels[(i, j)],
+            })
+    df = pd.DataFrame(rows)
+    p = (
+        pln.ggplot(df, pln.aes(x="predicted", y="actual", fill=fill_col))
+        + pln.geom_tile(color="#888888", size=1.0)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.18)
+        + pln.scale_color_identity()
+        + fill_scale(cmap, fill_limits)
+        + pln.scale_x_discrete(limits=pred_order)
+        + pln.scale_y_discrete(limits=list(reversed(actual_order)))
+        + pln.labs(x="Predicted", y=y_lab, fill=fill_lab)
+        + pln.coord_fixed(ratio=1)
+        + pln.theme_minimal()
+        + paper_theme()
+        + pln.theme(axis_title=pln.element_text(size=15), axis_text=pln.element_text(size=13),
+                    axis_text_x=pln.element_text(angle=35, hjust=1, size=13),
+                    legend_title=pln.element_text(size=12), legend_text=pln.element_text(size=11))
+    )
+    return p, dict(width_in=5.625, aspect=0.95)
+
+
+# ---------------- nattest : NatFilter test-set CM (Precision %) ----------
+# Counts from 03_thresh_relock_0710/confusion_matrix_natfilter (seed 5132030);
+# they reconcile exactly to the displayed column-normalized precision %.
+def build_nattest(spec, fill_limits):
+    labels = ["BindCraft", "Metagenomic", "Uniref50"]
+    counts = np.array([[1322, 22, 0], [27, 4678, 905], [10, 2360, 7614]])
+    pct = col_normalize(counts)
+    pct_labels = {(i, j): f"({pct[i, j]:.1f}%)" for i in range(3) for j in range(3)}
+    return build_nat3(spec, fill_limits, counts, labels, labels,
+                      "precision", pct_labels, "Actual", "Precision\n(%)")
+
+
+# ---------------- natgen : NatFilter on generated designs (Recall %) -----
+def build_natgen(spec, fill_limits):
+    actual_order = ["BindCraft", "RFdiffusion3", "BoltzGen"]
+    pred_order = ["BindCraft", "Metagenomic", "UniRef50"]
+    summ = pd.read_csv(NATGEN_CSV)
+    # recall% and ±std come straight from the summary CSV; recolor only.
+    counts = np.zeros((3, 3), dtype=int)
+    recall = np.zeros((3, 3))
+    pct_labels = {}
+    for i, a in enumerate(actual_order):
+        for j, pr in enumerate(pred_order):
+            r = summ[(summ["actual"] == a) & (summ["predicted"] == pr)].iloc[0]
+            counts[i, j] = int(round(float(r["mean_count"])))
+            recall[i, j] = float(r["mean_recall_pct"])
+            pct_labels[(i, j)] = f"{recall[i, j]:.1f}% ± {float(r['std_recall_pct']):.1f}"
+    # natgen fill is ROW-normalized recall (not column) — build rows directly.
+    cmap = make_cmap(spec)
+    vals = [recall[i, j] for i in range(3) for j in range(3)]
+    lo, hi = limits_for(vals, fill_limits)
+    tcol = text_picker(cmap, lo, hi)
+    rows = []
+    for i, a in enumerate(actual_order):
+        for j, pr in enumerate(pred_order):
+            rows.append({"actual": a, "predicted": pr, "recall": recall[i, j],
+                         "text_color": tcol(recall[i, j]),
+                         "count_label": str(counts[i, j]), "pct_label": pct_labels[(i, j)]})
+    df = pd.DataFrame(rows)
+    p = (
+        pln.ggplot(df, pln.aes(x="predicted", y="actual", fill="recall"))
+        + pln.geom_tile(color="#888888", size=1.0)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15, nudge_y=0.15)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=10, nudge_y=-0.18)
+        + pln.scale_color_identity()
+        + fill_scale(cmap, fill_limits)
+        + pln.scale_x_discrete(limits=pred_order)
+        + pln.scale_y_discrete(limits=list(reversed(actual_order)))
+        + pln.labs(x="Predicted naturalness class", y="Actual (generation method)", fill="Recall\n(%)")
+        + pln.coord_fixed(ratio=1)
+        + pln.theme_minimal()
+        + paper_theme()
+        + pln.theme(axis_title=pln.element_text(size=15), axis_text=pln.element_text(size=13),
+                    axis_text_x=pln.element_text(angle=35, hjust=1, size=13),
+                    legend_title=pln.element_text(size=12), legend_text=pln.element_text(size=11),
+                    legend_background=pln.element_blank())
+    )
+    return p, dict(width_in=5.625, aspect=0.95, bbox_inches="tight")
+
+
+BUILDERS = {
+    "tox":     (build_tox,     TOX_PALETTE,     TOX_FILL_LIMITS),
+    "natgen":  (build_natgen,  NATGEN_PALETTE,  NATGEN_FILL_LIMITS),
+    "nattest": (build_nattest, NATTEST_PALETTE, NATTEST_FILL_LIMITS),
+    "leah":    (build_leah,    LEAH_PALETTE,    LEAH_FILL_LIMITS),
+}
+
+
+def main():
+    for key in RENDER:
+        builder, spec, limits = BUILDERS[key]
+        plot, save_kw = builder(spec, limits)
+        stem = str(HERE / f"cm_playground_{key}")
+        save_plotnine(plot, stem, **save_kw)
+        print(f"[{key:7s}] palette={spec!r}  fill_limits={limits}  ->  {stem}.png")
+
+
+if __name__ == "__main__":
+    main()
