@@ -261,3 +261,11 @@ figures/cm_playground_*.pdf
 validation/**/*.png
 validation/**/*.pdf
 validation/**/*.audit.json
+
+# ESMC layer-sweep model artifacts (58 MB). Their training code is not on this
+# branch -- see the esmc-layer-sweep branch. Untracked here, as before the cleanup.
+models/layer_sweep/
+
+# Unused variant of the IVTT embeddings; 04c reads Kaci_ivtt_tox_embeddings.csv
+validation/kaci_ivtt/Kaci_ivtt_tox_clean_embeddings.csv
+validation/kaci_ivtt/*.orig
