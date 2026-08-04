@@ -1,10 +1,10 @@
 library(tidyverse)
 library(cowplot)
 
-bhcas12b <- read_csv("/home/dhc837/ToxicityFilter_mfix/scratch/bhcas12b_predictions/predictions_per_seed.csv") |>
+bhcas12b <- read_csv("/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804/bhcas12b_predictions/predictions_per_seed.csv") |>
   mutate(library = "BhCas12b")
 
-lbcas12a <- read_csv("/home/dhc837/ToxicityFilter_mfix/scratch/lbcas12a_predictions/predictions_per_seed.csv") |>
+lbcas12a <- read_csv("/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804/lbcas12a_predictions/predictions_per_seed.csv") |>
   mutate(library = "LbCas12a")
 
 data <- bind_rows(bhcas12b, lbcas12a)
@@ -39,6 +39,6 @@ p <- data |>
 p
 
 ggsave(
-  "/home/dhc837/ToxicityFilter_mfix/scratch/tox_score_dist_comparison.png",
+  "/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804/tox_score_dist_comparison.png",
   p, width = 5, height = 4, bg = "white"
 )

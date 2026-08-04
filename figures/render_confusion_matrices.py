@@ -1,23 +1,27 @@
 #!/usr/bin/env python
 """
-CONFUSION-MATRIX PALETTE PLAYGROUND  (3 matrices, each independently colored)
-============================================================================
-Recolors three confusion matrices so you can tune a *separate* seaborn palette
-for each one and see the result. Nothing is re-computed from models — each CM is
-rebuilt from already-saved numbers, so this is fast and safe to run repeatedly.
+MANUSCRIPT CONFUSION MATRICES  (4 matrices, each independently colored)
+======================================================================
+Renders the four confusion-matrix panels used in the paper, each with its own
+seaborn palette. Nothing is re-computed from models — each CM is rebuilt from
+already-saved numbers, so this is fast and safe to run repeatedly.
 
-The four matrices
+The four matrices  (see FIGURES.md for where each one lands)
 -----------------
-  tox      2x2 ToxFilter, BC head on the Bindcraft split      ("% of predicted")
-  natgen   3x3 NatFilter on generated designs (Recall %)      (BindCraft/RFdiff3/BoltzGen)
-  nattest  3x3 NatFilter on the held-out test set (Precision %)(BindCraft/Meta/Uniref50)
-  leah     2x2 ToxFilter (BC) on the Leah cross-kingdom set   (shares TOX_PALETTE)
+  tox      2x2 ToxFilter, BC head on the Bindcraft split      -> Figure 3
+  natgen   3x3 NatFilter on generated designs (Recall %)      -> Figure 4
+  nattest  3x3 NatFilter on the held-out test set (Precision %)-> Figure 3
+  leah     2x2 ToxFilter (BC) on the Leah cross-kingdom set   -> Figure 5
+
+The CONFIG block below holds the palettes as published; it doubles as the place
+to re-tune them. Was scratch/cm_palette_playground.py; kept at figures/ top level
+(depth 1) on purpose, because REPO = HERE.parent must resolve to the repo root.
 
 HOW TO USE
 ----------
 1. Edit the CONFIG block below — each CM has its OWN palette + fill-range.
-2. Run:   python scratch/cm_palette_playground.py
-3. Open the printed .png paths (written into this scratch/ dir). Repeat.
+2. Run:   python figures/render_confusion_matrices.py
+3. Open the printed .png paths (written into figures/). Repeat.
 
 Each palette can be given two ways (both seaborn):
   * a cubehelix-kwargs dict :  dict(start=0.5, rot=-0.75, hue=0.8, ...)
