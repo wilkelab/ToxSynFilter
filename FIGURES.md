@@ -180,6 +180,22 @@ no error. Check the depth before relocating anything.
 
 ---
 
+## Two `outputs_*` dirs are INPUTS — do not clear them
+
+Most `outputs_*/` directories are disposable renders. These two are not; downstream
+figure code reads them, and deleting them breaks a figure:
+
+| Directory | Read by | Breaks |
+|---|---|---|
+| `ToxNatFilterPipeline/outputs_eval_natfilter_3class_on_generated/` | `figures/render_confusion_matrices.py:80` (`confusion_matrix_summary.csv`) | **Figure 4c** |
+| `ToxNatFilterPipeline/outputs_unanimous_tox_BC_GSAF/` | `bindcraft_rescue_pipeline/02_select_parent_designs.py:35` — hardcoded `DEFAULT_TOXIC` = `removed_unanimous_toxic.csv` | **Figure 6** (both panels; this is what makes the rescue parents T01A1279 / T01A1470) |
+
+Retired on 2026-08-04 to
+`/stor/work/Ellington/DougC/ToxicityFilter_archive/outputs_retired_20260804/` (5.9 GB,
+no code references): `outputs_0513` (one superseded PCA render), `outputs_layer_sweep`
+(code on the `esmc-layer-sweep` branch), `outputs_mfix0603` (superseded by mfix0611),
+`outputs_optuna_5132030` (the BO run that tied the grid search), `scratch_scaling_ab3`.
+
 ## Retired code
 
 Everything with no kept output was moved to `attic/` and then removed from the tree.
