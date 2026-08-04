@@ -255,3 +255,9 @@ tools/codon_optimization/ref7k_optimizer/ref7k_reoptimized_comparison.csv
 # Rendered confusion-matrix panels (regenerate: python figures/render_confusion_matrices.py)
 figures/cm_playground_*.png
 figures/cm_playground_*.pdf
+
+# Rendered monoculture / validation figure outputs (regenerate from the scripts in
+# validation/monoculture/Plotting_monoculture/ -- see FIGURES.md)
+validation/**/*.png
+validation/**/*.pdf
+validation/**/*.audit.json
