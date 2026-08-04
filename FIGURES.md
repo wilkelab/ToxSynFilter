@@ -86,7 +86,6 @@ not exist in this repo; the scripts read CLI args, not that YAML.
 | SHAP PC↔property analysis | `PropertyAnalysis/09_shap_pc_property_analysis.py`; `09b_shap_nat_decisionfunction.py`; heatmap re-render `09c_regenerate_heatmaps.py` | repo root |
 | UMAP neighbours sweep + lookalikes | `NaturalnessClassification/umap_neighbors_sweep.py` → `analyze_lookalike_toxicity.py` → `summarize_overlap_report.py` | `NaturalnessClassification/` |
 | UMAP before/after clustering | `NaturalnessClassification/umap_before_after_clustering.py` | `NaturalnessClassification/` |
-| UMAP with sentinels / tox library / Leah MPNN | `PlotEmbeddingsPCA_UMAP_sentinels.py`, `PlotUMAP_ToxLibrary.py`, `PlotUMAP_leah_mpnn.py` | `NaturalnessClassification/` |
 | log2FC densities, read-count distributions | `R_scripts/log2fold-toxic-nontoxic.R`, `PlotDistribution.R`, `plot_tox_score_dist.R` | `R_scripts/` |
 | log2FC densities for UMAP lookalikes | `R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R` | `R_scripts/supplemental/` |
 | IVTT toxicity vs NGS log2FC | `validation/kaci_ivtt/04d_kaci_ivtt_vs_ngs.py` (scored by `04c_predict_kaci_ivtt.py`) | repo root |
