@@ -1,6 +1,9 @@
 """
-Fig 5 (CAR-T transfer) — Panel D (interim, Architecture C): naturalness filtering further
-enriches recovered sequences among MPNN CAR-T designs.
+CAR-T transfer: naturalness filtering further enriches recovered sequences among
+MPNN CAR-T designs.
+
+(Was panel_D_doublefilter.py. Renamed because the companion panels A-C are not used
+in the paper; the figure is assembled from other material.)
 
 Recovery rate for three nested groups, with error bars set by --errorbar:
   1. Model-positive          (BC ToxFilter predicts toxic)
@@ -27,9 +30,7 @@ Rates are sequence-weighted (total recovered / total sequences). The team column
 joined from --results-csv; 'cluster'/'sd' need it, 'se' does not.
 
 Reads the existing 04b double-filter predictions (no re-inference). Embedding convention is
-whatever --input-dir points at (default = m_conditional, matching Panel B).
-When monoculture data are available this panel is replaced by panel_D_monoculture.py at the
-same footprint.
+whatever --input-dir points at (default = m_conditional).
 """
 from pathlib import Path
 
@@ -150,7 +151,7 @@ def main():
     ap.add_argument("--output-dir", default=str(DEF_OUT))
     ap.add_argument("--width-class", default="one_col",
                     choices=["one_col", "intermediate", "two_col"])
-    ap.add_argument("--stem", default="panel_D_doublefilter")
+    ap.add_argument("--stem", default="cart_doublefilter_recovery")
     ap.add_argument("--id-col", default="global_id")
     ap.add_argument("--errorbar", choices=["cluster", "se", "sd"], default="cluster",
                     help="cluster = 95%% team-clustered bootstrap CI (default, primary); "

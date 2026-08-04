@@ -1,26 +1,38 @@
-# ToxicityFilter — Python 3.11+ (pinned to a working environment, 2026-07)
+# ToxicityFilter — Python 3.11+
 #
+# Deliberately unpinned so the environment can be rebuilt on any machine.
 # Core analysis (splits, training, inference, figures) runs CPU-only.
 # `torch` + `esm` (ESM-C) are needed only for the embedding step
 # (embed_sequences.py); install a CUDA-matched torch build for GPU embedding.
 #
 # Also required but not pip-installable here:
 #   - MMseqs2 (system binary) for 00_cluster_and_split.py
-polars==1.39.3
-plotnine==0.15.3
-numpy==2.4.4
-pandas==3.0.2
-torch==2.11.0
-tqdm==4.67.3
-scikit-learn==1.8.0
-esm==3.2.1.post1
-httpx==0.28.1
-pyarrow==23.0.1
-fastexcel==0.19.0
-ipykernel==7.2.0
-seaborn==0.13.2
-umap-learn==0.5.12
-xgboost==3.2.0
-plotly==6.7.0
+#
+# EMBEDDING REPRODUCIBILITY — read before changing the `esm` or `torch` lines.
+# `esm` supplies ESM-C, so its version decides the 960-d embeddings that every
+# model in models/mfix0611 was trained on. Verified by embedding three fixed probe
+# sequences on CPU before and after a clean rebuild from this file. Re-run that
+# check before accepting an `esm` or `torch` upgrade.
+#
+# Separately: the STORED embeddings were produced on GPU, where the weights are
+# bfloat16-rounded before the float32 cast. Re-embedding on CPU differs from them
+# by ~5e-3 relative L2 regardless of versions, and cosine similarity cannot detect
+# that — always gate on relative L2, never cosine.
+polars
+plotnine
+numpy
+pandas
+torch
+tqdm
+scikit-learn
+esm
+httpx
+pyarrow
+fastexcel
+ipykernel
+seaborn
+umap-learn
+xgboost
+plotly
 matplotlib
 matplotlib-venn

@@ -5,7 +5,9 @@
 # Bypass a single commit with:  git commit --no-verify
 set -euo pipefail
 REPO="$(git rev-parse --show-toplevel)"
-PY="${FIG_PY:-/stor/home/dhc837/ToxicityFilter/.venv/bin/python}"
+# Repo-local venv by default, so the gate follows the repo instead of an absolute
+# path in another checkout. Falls back to system python3 if that venv is absent.
+PY="${FIG_PY:-$REPO/.venv/bin/python}"
 [ -x "$PY" ] || PY="python3"
 
 # Only gate if any figure audit sidecars exist (i.e. figures were rendered with FIG_AUDIT).

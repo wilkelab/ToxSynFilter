@@ -45,7 +45,7 @@ Models used by the inference/figure scripts: `models/mfix0611/seed_*/` (5 seeds,
 | **4c** | NatFilter CM on generated designs | `figures/render_confusion_matrices.py` → key `natgen` | repo root | `eval_natfilter_3class_on_generated.py` | cheap |
 | **5a** | ToxFilter CM on Leah CAR-T set | `figures/render_confusion_matrices.py` → key `leah` | repo root | `04_predict_leah.py` | cheap |
 | **5b** | K+E, predicted toxic vs non-toxic | `ToxNatFilterPipeline/04_predict_leah.py` | repo root | `prepare_leah_embeddings.py` | cheap |
-| **5c** | Double-filter recovery, CAR-T | `figures/fig5_cart/panel_D_doublefilter.py` | repo root | `04b_predict_leah_double_filter.py` | cheap |
+| **5c** | Double-filter recovery, CAR-T | `figures/fig5_cart/cart_doublefilter_recovery.py` | repo root | `04b_predict_leah_double_filter.py` | cheap |
 | **6a** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07c_plot_temp_panels_umap_grouped.py --cmap plasma` | its own dir | `07_plot_rescue_umap.py` (writes `umap_cache.npz`) | cheap |
 | **6b** | Rescue survival bars | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel all` | its own dir | `06_summarize_rescue_funnel.py` | cheap |
 
@@ -90,7 +90,6 @@ not exist in this repo; the scripts read CLI args, not that YAML.
 | log2FC densities for UMAP lookalikes | `R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R` | `R_scripts/supplemental/` |
 | IVTT toxicity vs NGS log2FC (`log2FC_by_ivtt`) | `validation/kaci_ivtt/04d_kaci_ivtt_vs_ngs.py` — reads only `Kaci_ivtt_tox.csv` + the two DESeq2 CSVs + the reference FASTAs; **no model, no ToxFilter prediction** | repo root |
 | NatFilter-alone CAR-T enrichment | `figures/fig5_cart/natfilter_alone_enrichment.py` | repo root |
-| CAR-T panels A/B/C | `figures/fig5_cart/panel_{A_schematic,B_transfer,C_convergence,C_props_compare}.py` | repo root |
 
 `R_scripts/supplemental/` was previously named `Archived_scripts/`. It was renamed
 rather than flattened: the script resolves the repo root as `file.path(.here, "..", "..")`,
