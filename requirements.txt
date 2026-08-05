@@ -56,5 +56,10 @@ dnachisel
 # shap      -> PropertyAnalysis/09_shap_pc_property_analysis.py, 09b_shap_nat_decisionfunction.py
 # dnachisel -> tools/codon_optimization/CodonOptimize.py (order-list nucleotide provenance)
 #
+# NO kaleido: plotly is used only for interactive HTML (PlotEmbeddingsPCA_UMAP.py,
+# 07_plot_rescue_umap.py). Static export via kaleido was dropped on 2026-08-04 when
+# aux_plot_PCA_embeddings.py moved to plotnine -- kaleido >=1 drives a real headless
+# Chrome, which hung indefinitely at 0%% CPU on this host.
+#
 # OPTIONAL: pdfminer.six enables the PDF font-size self-check in figures/figure_style.py:209,
 # which is wrapped in try/except and returns None when absent. Not needed for any figure.

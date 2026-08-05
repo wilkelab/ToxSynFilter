@@ -1,51 +1,55 @@
 """
 ToxNatFilterPipeline/aux_plot_PCA_embeddings.py
 
-Loads Train_combined.csv + Test_combined.csv, drops uniref and unlabeled rows, then:
+Loads the split CSVs, drops uniref and unlabeled rows, then:
   1. PCA (N_PCA components) — two-panel plot:
        a. Colored by toxicity label  (0=nontoxic, 1=toxic)
        b. Colored by library origin  (source_class: bindcraft / metagenomic)
 
 Use --show-hits to overlay confirmed functional hits in gold.
+
+Rendering: plotnine + the shared figures/ style package.
+Ported from plotly on 2026-08-04. plotly's static export goes through kaleido, which
+since kaleido 1.x drives a REAL headless Chrome subprocess (kaleido 0.2.x bundled its
+own Chromium). On this host that hung indefinitely at 0% CPU with no error while
+software-rasterising ~35k points, twice. Nothing else in the repo needs Chrome, and
+this was also the only manuscript panel outside the shared typography convention
+(it hardcoded FONT_SIZE=24 / PANEL_SIZE=500 px and emitted no audit sidecar).
 """
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
+SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/splits_mfix0611_seed5132026"
 OUTPUT_DIR = "outputs_0513"
 SEED       = 5022026
 N_PCA      = 20
 N_EMBED_DIMS = 960
-FONT_SIZE  = 24
-PANEL_SIZE = 500  # px per panel
+POINT_SIZE = 1.6           # plotnine units. NOT px: the old plotly version used 6 px markers
+                           # on a 2160 px canvas; this renders at 600 dpi (~4200 px), so the
+                           # equivalent is ~1.6. Retune visually if the width class changes.
 # =======================================================
 
 import argparse
-import colorsys
 import os
 import sys
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import polars as pl
-import plotly.graph_objects as go
-from plotly.subplots import make_subplots
+import plotnine as pln
 from sklearn.decomposition import PCA
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import TOXIC, NONTOXIC, GENERATED, NATURAL
+from colors import TOXIC, NONTOXIC                                  # noqa: E402
+from figures.plotnine_style import paper_theme                       # noqa: E402
+from figures.figure_style import save_figure                         # noqa: E402
+
 
 def _strip_alpha(hex_color):
-    """Convert 8-digit hex (#RRGGBBAA) to 6-digit (#RRGGBB) for plotly compatibility."""
+    """Convert 8-digit hex (#RRGGBBAA) to 6-digit (#RRGGBB)."""
     h = hex_color.lstrip('#')
     return '#' + h[:6] if len(h) == 8 else hex_color
 
-def _lighten(hex_color, amount=0.10):
-    """Shift HSL lightness by `amount` (additive; negative darkens), clamped to [0,1]. Returns 6-digit hex."""
-    h = _strip_alpha(hex_color).lstrip('#')
-    r, g, b = (int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
-    hue, l, s = colorsys.rgb_to_hls(r, g, b)
-    r, g, b = colorsys.hls_to_rgb(hue, max(0.0, min(1.0, l + amount)), s)
-    return '#' + ''.join(f'{round(c * 255):02X}' for c in (r, g, b))
 
 _parser = argparse.ArgumentParser()
 _parser.add_argument('--splits-dir', default=SPLITS_DIR)
@@ -65,15 +69,19 @@ feature_cols = [f'column_{i}' for i in range(N_EMBED_DIMS)]
 _sentinel_csv = Path(__file__).resolve().parent / "sentinel_ids.csv"
 HIT_IDS   = set(pl.read_csv(_sentinel_csv)['ID'].to_list())
 HIT_COLOR = "#FFD700"
-POINT_SIZE = 6
 
 DISPLAY_NAMES = {
     'nontoxic': 'Nontoxic', 'toxic': 'Toxic',
     'metagenomic': 'Metagenomic', 'bindcraft': 'BindCraft',
 }
 
-TOX_COLORS = {'nontoxic': _strip_alpha(NONTOXIC), 'toxic': _strip_alpha(TOXIC)}
-LIB_COLORS = {'bindcraft': "#9a4cb2", 'metagenomic': "#A0D6AD"}
+TOX_COLORS = {'Nontoxic': _strip_alpha(NONTOXIC), 'Toxic': _strip_alpha(TOXIC)}
+LIB_COLORS = {'BindCraft': "#9a4cb2", 'Metagenomic': "#A0D6AD"}
+
+# Draw order: the second entry is plotted last, i.e. on top (matches the plotly version,
+# which added traces in this order).
+TOX_ORDER = ['Nontoxic', 'Toxic']
+LIB_ORDER = ['Metagenomic', 'BindCraft']
 
 # ── load + concatenate ─────────────────────────────────────────────────────────
 print("Loading splits...")
@@ -108,89 +116,51 @@ var_exp = pca.explained_variance_ratio_[:2] * 100
 pc1_lab = f"PC1 ({var_exp[0]:.1f}%)"
 pc2_lab = f"PC2 ({var_exp[1]:.1f}%)"
 
-tox_arr = np.array(tox_labels)
-lib_arr = np.array(lib_labels)
+df = pd.DataFrame({
+    "PC1": X_pca[:, 0],
+    "PC2": X_pca[:, 1],
+    "Toxicity": [DISPLAY_NAMES[t] for t in tox_labels],
+    "Library":  [DISPLAY_NAMES[l] for l in lib_labels],
+    "is_hit":   [i in HIT_IDS for i in ids_all],
+})
 
-hit_mask = np.array([id_ in HIT_IDS for id_ in ids_all]) if SHOW_HITS else None
 if SHOW_HITS:
-    print(f"  Hits in PCA: {hit_mask.sum()} / {len(HIT_IDS)}")
+    print(f"  Hits in PCA: {int(df['is_hit'].sum())} / {len(HIT_IDS)}")
 
-# ── build two-panel plotly figure ──────────────────────────────────────────────
-fig = make_subplots(
-    rows=1, cols=2,
-    subplot_titles=["Toxicity", "Library origin"],
-    horizontal_spacing=0.20,
-)
-for ann in fig.layout.annotations:
-    ann.font.size = FONT_SIZE
 
-axis_style = dict(
-    showgrid=True, gridcolor='#E5E5E5', gridwidth=1,
-    showline=True, linecolor='#333333', linewidth=1,
-    mirror=True,
-    ticks='outside',
-    title_font=dict(size=FONT_SIZE),
-    tickfont=dict(size=FONT_SIZE - 1),
-)
-
-def add_scatter_traces(fig, x, y, labels, color_map, draw_order, col, opacity=0.5):
-    for label in draw_order:
-        mask = labels == label
-        fig.add_trace(
-            go.Scattergl(
-                x=x[mask], y=y[mask],
-                mode='markers',
-                marker=dict(size=POINT_SIZE, color=color_map[label], opacity=opacity, line=dict(width=0)),
-                name=DISPLAY_NAMES.get(label, label),
-                legendgroup=f"col{col}_{label}",
-                legend="legend" if col == 1 else f"legend{col}",
-                showlegend=True,
-            ),
-            row=1, col=col,
+def panel(col, order, colors, title, alpha):
+    """One PCA panel coloured by `col`. Rows are ordered so `order[-1]` draws on top."""
+    d = df.copy()
+    d[col] = pd.Categorical(d[col], categories=order, ordered=True)
+    d = d.sort_values(col)                       # last category ends up on top
+    p = (
+        pln.ggplot(d, pln.aes("PC1", "PC2", color=col))
+        + pln.geom_point(size=POINT_SIZE, alpha=alpha, stroke=0)
+        + pln.scale_color_manual(values=colors, limits=order)
+        + pln.labs(title=title, x=pc1_lab, y=pc2_lab, color="")
+        + pln.theme_minimal()
+        + paper_theme()
+        + pln.theme(legend_position="bottom", legend_direction="horizontal")
+        + pln.guides(color=pln.guide_legend(override_aes={"size": 3, "alpha": 1}))
+    )
+    if SHOW_HITS and d["is_hit"].any():
+        p = p + pln.geom_point(
+            data=d[d["is_hit"]], mapping=pln.aes("PC1", "PC2"),
+            color=HIT_COLOR, size=POINT_SIZE * 2, alpha=1.0, stroke=0, inherit_aes=False,
         )
+    return p
 
-add_scatter_traces(fig, X_pca[:, 0], X_pca[:, 1], tox_arr, TOX_COLORS,
-                   ['nontoxic', 'toxic'], col=1)
-add_scatter_traces(fig, X_pca[:, 0], X_pca[:, 1], lib_arr, LIB_COLORS,
-                   ['metagenomic', 'bindcraft'], col=2, opacity=0.8)
 
-if SHOW_HITS and hit_mask.sum() > 0:
-    for col in (1, 2):
-        fig.add_trace(
-            go.Scattergl(
-                x=X_pca[hit_mask, 0], y=X_pca[hit_mask, 1],
-                mode='markers',
-                marker=dict(size=POINT_SIZE, color=HIT_COLOR, opacity=1.0, line=dict(width=0.5, color=HIT_COLOR)),
-                name='hits',
-                legendgroup=f"col{col}_hits",
-                showlegend=(col == 1),
-            ),
-            row=1, col=col,
-        )
+p_tox = panel("Toxicity", TOX_ORDER, TOX_COLORS, "Toxicity", alpha=0.5)
+p_lib = panel("Library",  LIB_ORDER, LIB_COLORS, "Library origin", alpha=0.8)
 
-fig.update_xaxes(title_text=pc1_lab, **axis_style)
-fig.update_yaxes(title_text=pc2_lab, **axis_style)
-# Two horizontal legends, one centered beneath each panel (like the UMAP figure).
-_legend_common = dict(
-    orientation='h',
-    y=-0.22, yanchor='top',
-    xanchor='center',
-    font=dict(size=FONT_SIZE - 1),
-    itemsizing='constant',
-    bgcolor='rgba(0,0,0,0)',
-)
-fig.update_layout(
-    width=PANEL_SIZE * 2 + 80,
-    height=PANEL_SIZE + 90,
-    plot_bgcolor='white',
-    paper_bgcolor='white',
-    font=dict(size=FONT_SIZE, family="DejaVu Sans"),
-    margin=dict(t=60, b=130, l=70, r=30),
-    legend={**_legend_common, 'x': 0.20},   # under left panel (Toxicity)
-    legend2={**_legend_common, 'x': 0.80},  # under right panel (Library origin)
-)
+# plotnine's Compose.save() ignores width/height, so draw to a matplotlib Figure and hand
+# it to save_figure(), which scales uniformly to the exact two-column width.
+fig = (p_tox | p_lib).draw()
+fig.set_size_inches(10.0, 5.0)                   # sets the aspect; save_figure rescales width
 
-out_path = os.path.join(OUTPUT_DIR, 'pca_combined.png')
-fig.write_image(out_path, scale=2)
-print(f"\nSaved: {out_path}")
+out_stem = os.path.join(OUTPUT_DIR, 'pca_combined')
+size = save_figure(fig, out_stem, width_class="two_col")
+
+print(f"\nSaved: {out_stem}.png / .pdf  at {size[0]}x{size[1]} in")
 print(f"Done. All outputs in: {OUTPUT_DIR}")

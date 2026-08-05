@@ -38,7 +38,7 @@ np.random.seed(seed)
 random.seed(seed)
 
 # ==================== LOAD EMBEDDINGS ====================
-embed_dir = "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP"
+embed_dir = "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP_mfix"
 feature_cols = [f'column_{i}' for i in range(960)]
 
 skip_files = {"bindcraft_joint_embeddings.csv"}

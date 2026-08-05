@@ -14,7 +14,7 @@ from figures.figure_style import apply_style, FS, save_figure
 apply_style()
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_GSAF_0501"
+SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/splits_mfix0611_seed5132026"
 OUTPUT_DIR = "outputs"
 # =======================================================
 

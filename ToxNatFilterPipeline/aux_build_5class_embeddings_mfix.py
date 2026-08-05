@@ -2,9 +2,16 @@
 """
 Assemble an M-fixed embeddings directory for the 5-class NatFilter trainer.
 
+HISTORICAL — this script built embeddings_PCA_UMAP_mfix, which now exists and is the
+only embeddings dir. On 2026-08-04 the pre-M-fix source dir was archived to
+  ToxicityFilter_archive/ToxFilter_data_archive/embeddings_PCA_UMAP_pre_mfix/
+and the two files this script used to symlink from it (GSAF_metagenomic.csv,
+uniref50_sample_embeddings.csv) were moved into OUT as real files. Re-running this
+script therefore requires restoring OLD_EMBED from the archive first. Kept as the
+build recipe / provenance record.
+
 02_train_natfilter_5class.py loads every CSV in EMBEDDINGS_DIR (except SKIP_FILE)
-and maps each to a source_class. The original dir
-(/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP) predates the M-fix:
+and maps each to a source_class. The original dir predated the M-fix:
   - GSAF_bindcraft.csv was embedded before the start-codon collapse fix (0 'MM'
     starts vs 127 in the M-fixed splits), and
   - boltzgen/rfdiffusion3 joint embeddings were embedded with no Met handling
@@ -36,7 +43,9 @@ import polars as pl
 DATA        = Path("/stor/home/dhc837/ToxFilter_data")
 SEED        = 5132026  # any mfix0611 seed: Train+Test union is the same BindCraft set
 SPLITS      = DATA / f"splits_mfix0611_seed{SEED}"
-OLD_EMBED   = DATA / "embeddings_PCA_UMAP"                 # pre-M-fix dir the trainer used
+# Pre-M-fix source dir, ARCHIVED 2026-08-04 (see module docstring). Restore it from the
+# archive before re-running; it no longer exists under DATA.
+OLD_EMBED   = Path("/stor/work/Ellington/DougC/ToxicityFilter_archive/ToxFilter_data_archive/embeddings_PCA_UMAP_pre_mfix")
 JOINT_MFIX  = DATA / "joint_untested_csvs_BC_BG_RF3"       # m_conditional generated-design re-embeds
 OUT         = DATA / "embeddings_PCA_UMAP_mfix"
 # =======================================================

@@ -36,7 +36,7 @@ _repo_root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_repo_root))
 
 # ── config (mirrors PlotEmbeddingsPCA_UMAP.py) ────────────────────────────────
-EMBED_DIR = "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP"
+EMBED_DIR = "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP_mfix"
 OUT_DIR   = str(Path(__file__).resolve().parent / "outputs" / "neighbors_sweep")
 
 N_NEIGHBORS_LIST = [4, 5, 6, 8, 10, 12, 16, 20]

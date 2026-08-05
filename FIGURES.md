@@ -35,8 +35,8 @@ Models used by the inference/figure scripts: `models/mfix0611/seed_*/` (5 seeds,
 | Panel | What it shows | Script | cwd | Upstream | Cost |
 |---|---|---|---|---|---|
 | **1** | Monoculture toxicity, error bars | `validation/monoculture/Plotting_monoculture/plot_monoculture_combined.py --trials 2 --stem trial2 --outdir results_trial2` | its own dir | `tidy_monoculture_od.py` → `combine_trials.py` | cheap |
-| **2a** | Toxicity by library origin (pies) | `NaturalnessClassification/makePieChart.py` | `NaturalnessClassification/` | split CSVs | cheap |
-| **2b** | PCA, toxicity + library origin | `ToxNatFilterPipeline/aux_plot_PCA_embeddings.py` | **repo root** | split CSVs | cheap |
+| **2a** | Toxicity by library origin (pies) | `NaturalnessClassification/makePieChart.py` | `NaturalnessClassification/` | `splits_mfix0611_seed5132026` | cheap |
+| **2b** | PCA, toxicity + library origin | `ToxNatFilterPipeline/aux_plot_PCA_embeddings.py` | **repo root** | `splits_mfix0611_seed5132026` | cheap |
 | **3a** | ToxFilter CM, BC head / BindCraft split (BuPu) | `figures/render_confusion_matrices.py` → key `tox` | repo root | `01b_crosscheck_toxfilter.py` | cheap |
 | **3b** | PR overlay, matched tests | `ToxNatFilterPipeline/01b_crosscheck_toxfilter.py`, restyled by `aux_replot_pr_overlay_matched.py` | repo root | `orchestrate_seed_sensitivity.py` | cheap (replot) |
 | **3c** | NatFilter CM, held-out test set | `figures/render_confusion_matrices.py` → key `nattest` | repo root | `02_train_natfilter.py` | cheap |
@@ -49,6 +49,17 @@ Models used by the inference/figure scripts: `models/mfix0611/seed_*/` (5 seeds,
 | **5c** | Double-filter recovery, CAR-T | `figures/fig5_cart/cart_doublefilter_recovery.py` | repo root | `04b_predict_leah_double_filter.py` | cheap |
 | **6a** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07c_plot_temp_panels_umap_grouped.py --cmap plasma` | its own dir | `07_plot_rescue_umap.py` (writes `umap_cache.npz`) | cheap |
 | **6b** | Rescue survival bars | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel all` | its own dir | `06_summarize_rescue_funnel.py` | cheap |
+
+**Figure 2 moved to the M-fixed splits on 2026-08-04.** Both panels previously read
+`holdoutDoubleFilter_splits_GSAF_0501`, which predates the start-codon fix (0 MM-starting
+BindCraft sequences vs 103 in mfix0611) — so Fig 2b was a PCA of uncorrected embeddings.
+Effect on the published numbers: none. BindCraft toxic stays **30.1%** (n 2032→2030 of
+6759→6751) and metagenomic stays **7.7%** (unchanged); only 8 BindCraft sequences differ.
+
+**Fig 2b was ported from plotly to plotnine at the same time.** plotly's static export runs
+through kaleido, which since v1 drives a real headless Chrome — it hung indefinitely at 0%
+CPU on this host, twice. Nothing in the repo calls `write_image` any more, so kaleido and
+Chrome are no longer dependencies. plotly remains only for interactive HTML.
 
 `render_confusion_matrices.py` renders all four CM panels from already-saved numbers —
 no model inference. Its palettes are locked in the CONFIG block at the top of the file

@@ -43,5 +43,5 @@ af2:                                   # Stage 6 (GPU)
   filters_json:  "/stor/work/Ellington/DougC/BindCraft/settings_filters/default_filters.json"
 
 umap:                                  # Stage 7b
-  bg_dir: "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP"
+  bg_dir: "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP_mfix"
   seed: 1282026
