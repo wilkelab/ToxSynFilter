@@ -99,5 +99,6 @@ python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dr
 | **Not exact, by design** | MMseqs2 clustering is unseeded — re-running stage 00 gives a different split (~4.6% of IDs change cluster representative), so retrained models will differ slightly from the shipped ones. Use the splits in this bundle to avoid that. |
 | **Not exact** | SolubleMPNN sampling in the rescue pipeline is stochastic; KernelSHAP is not seeded. In both cases the leading result is stable and the tail is noise. |
 
-Full stage-by-stage provenance, including which links have been verified by execution or
+Step-by-step verification instructions are in `VERIFY_BUNDLE.md`. Full stage-by-stage provenance,
+including which links have been verified by execution or
 checksum, is in `PROVENANCE.md` in the repo.
