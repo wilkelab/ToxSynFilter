@@ -19,13 +19,14 @@ this was also the only manuscript panel outside the shared typography convention
 
 # ==================== CONFIGURATION ====================
 SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/splits_mfix0611_seed5132026"
-OUTPUT_DIR = "outputs_0513"
+OUTPUT_DIR = "outputs_Fig2_PCA_embeddings"
 SEED       = 5022026
 N_PCA      = 20
 N_EMBED_DIMS = 960
 POINT_SIZE = 1.6           # plotnine units. NOT px: the old plotly version used 6 px markers
                            # on a 2160 px canvas; this renders at 600 dpi (~4200 px), so the
                            # equivalent is ~1.6. Retune visually if the width class changes.
+FONT_BUMP  = 2             # pt added to every FS size (panel is read at ~half two-col width)
 # =======================================================
 
 import argparse
@@ -42,7 +43,7 @@ from sklearn.decomposition import PCA
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import TOXIC, NONTOXIC                                  # noqa: E402
 from figures.plotnine_style import paper_theme                       # noqa: E402
-from figures.figure_style import save_figure                         # noqa: E402
+from figures.figure_style import save_figure, FS                     # noqa: E402
 
 
 def _strip_alpha(hex_color):
@@ -128,7 +129,7 @@ if SHOW_HITS:
     print(f"  Hits in PCA: {int(df['is_hit'].sum())} / {len(HIT_IDS)}")
 
 
-def panel(col, order, colors, title, alpha):
+def panel(col, order, colors, alpha):
     """One PCA panel coloured by `col`. Rows are ordered so `order[-1]` draws on top."""
     d = df.copy()
     d[col] = pd.Categorical(d[col], categories=order, ordered=True)
@@ -137,10 +138,24 @@ def panel(col, order, colors, title, alpha):
         pln.ggplot(d, pln.aes("PC1", "PC2", color=col))
         + pln.geom_point(size=POINT_SIZE, alpha=alpha, stroke=0)
         + pln.scale_color_manual(values=colors, limits=order)
-        + pln.labs(title=title, x=pc1_lab, y=pc2_lab, color="")
+        + pln.labs(x=pc1_lab, y=pc2_lab, color="")            # no per-panel title
         + pln.theme_minimal()
         + paper_theme()
-        + pln.theme(legend_position="bottom", legend_direction="horizontal")
+        + pln.theme(
+            legend_position="bottom", legend_direction="horizontal",
+            aspect_ratio=1,                                   # square panel
+            panel_border=pln.element_rect(                     # closed box on all 4 sides
+                color="#333333", fill="none", size=0.6),
+            # Every text element bumped by FONT_BUMP pt. Kept as one offset so the whole
+            # figure stays inside the project's "all text within 2 pt" rule.
+            axis_title=pln.element_text(size=FS["axis"] + FONT_BUMP),
+            axis_text=pln.element_text(size=FS["tick"] + FONT_BUMP),
+            legend_text=pln.element_text(size=FS["legend"] + FONT_BUMP),
+            # Each half of the composition otherwise carries a wide default margin, which
+            # reads as a big gap between the two panels. Trim it.
+            plot_margin=0.005,
+            legend_box_margin=0,
+        )
         + pln.guides(color=pln.guide_legend(override_aes={"size": 3, "alpha": 1}))
     )
     if SHOW_HITS and d["is_hit"].any():
@@ -151,13 +166,24 @@ def panel(col, order, colors, title, alpha):
     return p
 
 
-p_tox = panel("Toxicity", TOX_ORDER, TOX_COLORS, "Toxicity", alpha=0.5)
-p_lib = panel("Library",  LIB_ORDER, LIB_COLORS, "Library origin", alpha=0.8)
+p_tox = panel("Toxicity", TOX_ORDER, TOX_COLORS, alpha=0.5)
+p_lib = panel("Library",  LIB_ORDER, LIB_COLORS, alpha=0.8)
 
 # plotnine's Compose.save() ignores width/height, so draw to a matplotlib Figure and hand
 # it to save_figure(), which scales uniformly to the exact two-column width.
 fig = (p_tox | p_lib).draw()
-fig.set_size_inches(10.0, 5.0)                   # sets the aspect; save_figure rescales width
+fig.set_size_inches(10.0, 5.4)                   # sets the aspect; save_figure rescales width
+
+# Force square panels at the matplotlib level. plotnine's theme(aspect_ratio=1) does NOT
+# survive this path: matplotlib axes hold *fractional* positions, so set_size_inches() and
+# save_figure()'s uniform rescale both re-stretch the panel afterwards. set_box_aspect pins
+# the drawn box to 1:1 regardless of canvas size. Data axes only (skips the legend axes).
+for _ax in fig.axes:
+    if _ax.collections:
+        _ax.set_box_aspect(1)
+
+# NOTE: fig.tight_layout() cannot be used here -- plotnine's Compose builds a custom
+# p9GridSpec that lacks matplotlib's locally_modified_subplot_params hook, so it raises.
 
 out_stem = os.path.join(OUTPUT_DIR, 'pca_combined')
 size = save_figure(fig, out_stem, width_class="two_col")
