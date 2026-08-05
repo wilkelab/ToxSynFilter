@@ -214,7 +214,7 @@ ToxicityFilterWorkspace.code-workspace
 # Generated outputs (plots, CSVs, predictions) — too large and noisy for version control
 **/outputs_*/
 KE_classifier_toxfilter/
-
+**/deseq2_results_GSAF_*/
 # Per-seed model bundles from seed-sensitivity sweep (regenerable from script + seed)
 models/0513_run/seed_*/
 
