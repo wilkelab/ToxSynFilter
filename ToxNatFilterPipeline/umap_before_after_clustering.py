@@ -1,5 +1,5 @@
 """
-NaturalnessClassification/umap_before_after_clustering.py
+ToxNatFilterPipeline/umap_before_after_clustering.py
 
 Shows how MMseqs2 clustering reduces redundancy:
   BEFORE: UMAP of all sequences in INPUT_CSV + UNIREF_CSV
@@ -44,7 +44,7 @@ from colors import GENERATED, NATURAL
 # ── config ────────────────────────────────────────────────────────────────────
 INPUT_CSV        = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original_mfix0603.csv"  # mfix-corrected (BC MM fix)
 UNIREF_CSV       = "/stor/home/dhc837/ToxFilter_data/Naturalness_classification/embeddings/uniref50_sample_embeddings.csv"
-OUT_DIR          = _REPO / "NaturalnessClassification/outputs/PCA_UMAP"
+OUT_DIR          = _REPO / "ToxNatFilterPipeline/outputs/PCA_UMAP"
 COORDS_CACHE     = OUT_DIR / "umap_coords_before_after_clustering.csv"
 FIG_STEM         = OUT_DIR / "umap_before_after_clustering"
 BINDCRAFT_PREFIX = "T0"

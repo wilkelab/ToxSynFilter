@@ -6,7 +6,10 @@ library(cowplot)
 .file <- sub("^--file=", "", .args[grep("^--file=", .args)])
 .here <- if (length(.file)) dirname(.file) else getwd()
 REPO  <- normalizePath(file.path(.here, "..", ".."))
-LOOKALIKES_DIR <- file.path(REPO, "NaturalnessClassification", "outputs", "neighbors_sweep")
+# The producing scripts (umap_neighbors_sweep.py -> analyze_lookalike_toxicity.py)
+# moved from NaturalnessClassification/ into ToxNatFilterPipeline/, and they write
+# relative to their own directory, so their output moved with them.
+LOOKALIKES_DIR <- file.path(REPO, "ToxNatFilterPipeline", "outputs", "neighbors_sweep")
 
 tox_colors <- c(toxic = "#D5414B", nontoxic = "gray35")
 

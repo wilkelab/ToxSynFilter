@@ -1,5 +1,5 @@
 """
-NaturalnessClassification/umap_neighbors_sweep.py
+ToxNatFilterPipeline/umap_neighbors_sweep.py
 
 Sweeps UMAP n_neighbors over [4, 5, 6, 8, 10, 12, 16, 20] for three min_dist
 values (0.01, 0.1, 0.5), producing one 2x4 panel figure per min_dist.
@@ -8,9 +8,9 @@ Data: identical to the UMAP section of PlotEmbeddingsPCA_UMAP.py —
       additional embedding CSVs only (embeddingsNaturalness.csv excluded).
 
 Usage (from repo root or script directory):
-    python NaturalnessClassification/umap_neighbors_sweep.py
+    python ToxNatFilterPipeline/umap_neighbors_sweep.py
 
-Output: NaturalnessClassification/outputs/neighbors_sweep/
+Output: ToxNatFilterPipeline/outputs/neighbors_sweep/
     umap_sweep_mindist0p01.png
     umap_sweep_mindist0p1.png
     umap_sweep_mindist0p5.png

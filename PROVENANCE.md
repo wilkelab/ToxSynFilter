@@ -53,12 +53,12 @@ flowchart TD
 
     M1 --> INF["03_combined_inference.py · 01b_crosscheck · 04/04b (CAR-T) · 05 (untested)"]
     M2 --> INF
-    INF --> OUT["ToxNatFilterPipeline/outputs_mfix0611/ (18 GB)<br/>outputs_untested_* · outputs_unanimous_tox_BC_GSAF"]
+    INF --> OUT["ToxNatFilterPipeline/outputs_model_training_0611/ (18 GB)<br/>outputs/untested_* · outputs/unanimous_tox_BC_GSAF"]
 
     SPL --> P2C["aux_compute_PCA_embeddings.py<br/>(compute only → pca_coords.csv)"]
     P2C --> P2R["R_scripts/plot_Fig2_PCA.R<br/>(ggplot2 + patchwork → Fig 2b)"]
 
-    OUT --> F["figures/ · NaturalnessClassification/ · PropertyAnalysis/<br/>manuscript panels"]
+    OUT --> F["figures/ · ToxNatFilterPipeline/ · PropertyAnalysis/<br/>manuscript panels"]
     OUT --> R6["06_filter_unanimous_toxic_bindcraft.py<br/>→ removed_unanimous_toxic.csv"]
     R6 --> RES["bindcraft_rescue_pipeline/ 00→09<br/>SolubleMPNN → double filter → AF2 → Fig 6"]
     OUT --> ORD["validation/order_list/<br/>collated_order_list_draft_0710_26_NT_v3.xlsx"]
@@ -219,10 +219,10 @@ exists.
 
 | Step | Script | Reads | Writes |
 |---|---|---|---|
-| 1 · compute | `ToxNatFilterPipeline/aux_compute_PCA_embeddings.py` | `splits_mfix0611_seed5132026/*` (drops uniref + unlabeled), `ToxNatFilterPipeline/sentinel_ids.csv` | `outputs_Fig2_PCA_embeddings/pca_coords.csv` + `pca_meta.csv` |
-| 2 · render | `Rscript R_scripts/plot_Fig2_PCA.R` | those two CSVs | `outputs_Fig2_PCA_embeddings/pca_combined.{png,pdf}` |
+| 1 · compute | `ToxNatFilterPipeline/aux_compute_PCA_embeddings.py` | `splits_mfix0611_seed5132026/*` (drops uniref + unlabeled), `ToxNatFilterPipeline/sentinel_ids.csv` | `outputs/Fig2_PCA_embeddings/pca_coords.csv` + `pca_meta.csv` |
+| 2 · render | `Rscript R_scripts/plot_Fig2_PCA.R` | those two CSVs | `outputs/Fig2_PCA_embeddings/pca_combined.{png,pdf}` |
 
-**Both steps anchor `outputs_Fig2_PCA_embeddings/` to the repo root**, not to cwd — Python via
+**Both steps anchor `outputs/Fig2_PCA_embeddings/` to the repo root**, not to cwd — Python via
 `_REPO = Path(__file__).resolve().parents[1]`, R via `normalizePath(file.path(dirname(--file=), ".."))`.
 That is deliberate: a cwd-relative default previously put the two halves in different directories.
 So this pair is **cwd-independent**, unlike most of the figure code.
@@ -237,7 +237,7 @@ on this host; a brief plotnine version preceded the R port. `requirements.txt` d
 ### Stage 5 · models → predictions → figures
 
 See `FIGURES.md` for the panel-by-panel map. The bulk output is
-`ToxNatFilterPipeline/outputs_mfix0611/` — **18 GB**, larger than everything else in the repo
+`ToxNatFilterPipeline/outputs_model_training_0611/` — **18 GB**, larger than everything else in the repo
 combined by ~350×, and gitignored.
 
 ---
@@ -358,14 +358,14 @@ re-deriving them from scratch needs only the UniRef FASTA plus the normal consol
 
 1. ~~`biopython` absent from `requirements.txt`~~ — **FIXED 2026-08-04.** It is required by
    `00_consolidate_data.py:53-54` (`from Bio import SeqIO`), the pipeline's first step.
-2. ~~`outputs_eval_natfilter_3class_on_generated/` missing → Figure 4c unbuildable~~ —
+2. ~~`outputs/eval_natfilter_3class_on_generated/` missing → Figure 4c unbuildable~~ —
    **REGENERATED 2026-08-04, and it reproduced the published panel exactly** (all 9 counts and all
    9 recall ± SD values identical to the prior render). **[V]** Two things this exposed:
 
    - **`FIGURES.md:88` gives the wrong cwd.** It says run `eval_natfilter_3class_on_generated.py`
-     from the repo root, but its `OUTPUT_DIR = "outputs_eval_natfilter_3class_on_generated"` is
+     from the repo root, but its `OUTPUT_DIR = "outputs/eval_natfilter_3class_on_generated"` is
      **cwd-relative** (line 40) while the consumer reads a `__file__`-anchored
-     `REPO/ToxNatFilterPipeline/outputs_eval_natfilter_3class_on_generated/`
+     `REPO/ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated/`
      (`render_confusion_matrices.py:80`). Run from the repo root it writes to a directory nothing
      reads. **Correct cwd is `ToxNatFilterPipeline/`.**
    - **Clone survival — FIXED.** `**/outputs_*/` was swallowing both of the directories
@@ -376,14 +376,14 @@ re-deriving them from scratch needs only the UniRef FASTA plus the normal consol
 
      | Now tracked | Size | Unblocks |
      |---|---|---|
-     | `outputs_eval_natfilter_3class_on_generated/{confusion_matrix_summary,confusion_matrix_counts_per_seed,nonbindcraft_pct_by_class}.csv` | 2.4 KB | Figure 4c |
-     | `outputs_unanimous_tox_BC_GSAF/{removed_unanimous_toxic.csv,summary.csv,run_args.json}` | 38 KB | Figure 6 (the rescue parents T01A1279 / T01A1470) |
+     | `outputs/eval_natfilter_3class_on_generated/{confusion_matrix_summary,confusion_matrix_counts_per_seed,nonbindcraft_pct_by_class}.csv` | 2.4 KB | Figure 4c |
+     | `outputs/unanimous_tox_BC_GSAF/{removed_unanimous_toxic.csv,summary.csv,run_args.json}` | 38 KB | Figure 6 (the rescue parents T01A1279 / T01A1470) |
 
      Still ignored, deliberately: `confusion_matrix.{png,pdf}`, `figures/cm_playground_*`, the two
-     ~3 MB per-sequence prediction dumps, and all of `outputs_mfix0611/` (18 GB).
+     ~3 MB per-sequence prediction dumps, and all of `outputs_model_training_0611/` (18 GB).
 
      **[V] Verified by actually cloning**: a fresh `git clone` (172 MB) contains both input sets,
-     omits `outputs_mfix0611/`, and renders Figure 4c correctly with no access to `ToxFilter_data`.
+     omits `outputs_model_training_0611/`, and renders Figure 4c correctly with no access to `ToxFilter_data`.
 
      Rebuild from scratch (needs `ToxFilter_data`); rendering alone needs only the clone:
      ```bash

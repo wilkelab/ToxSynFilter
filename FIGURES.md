@@ -40,14 +40,14 @@ Models used by the inference/figure scripts: `models/mfix0611/seed_*/` (5 seeds,
 | Panel | What it shows | Script | cwd | Upstream | Cost |
 |---|---|---|---|---|---|
 | **1** | Monoculture toxicity, error bars | `validation/monoculture/Plotting_monoculture/plot_monoculture_combined.py --trials 2 --stem trial2 --outdir results_trial2` | its own dir | `tidy_monoculture_od.py` → `combine_trials.py` | cheap |
-| **2a** | Toxicity by library origin (pies) | `NaturalnessClassification/makePieChart.py` | `NaturalnessClassification/` | `splits_mfix0611_seed5132026` | cheap |
+| **2a** | Toxicity by library origin (pies) | `ToxNatFilterPipeline/makePieChart.py` | `ToxNatFilterPipeline/` | `splits_mfix0611_seed5132026` | cheap |
 | **2b** | PCA, toxicity + library origin | **two steps**: `ToxNatFilterPipeline/aux_compute_PCA_embeddings.py` → `Rscript R_scripts/plot_Fig2_PCA.R` | any (both repo-anchored) | `splits_mfix0611_seed5132026` | cheap |
 | **3a** | ToxFilter CM, BC head / BindCraft split (BuPu) | `figures/render_confusion_matrices.py` → key `tox` | repo root | `01b_crosscheck_toxfilter.py` | cheap |
 | **3b** | PR overlay, matched tests | `ToxNatFilterPipeline/01b_crosscheck_toxfilter.py`, restyled by `aux_replot_pr_overlay_matched.py` | repo root | `orchestrate_seed_sensitivity.py` | cheap (replot) |
 | **3c** | NatFilter CM, held-out test set | `figures/render_confusion_matrices.py` → key `nattest` | repo root | `02_train_natfilter.py` | cheap |
-| **3d** | % toxic funnel, 5 seeds, grey bars | `figures/fig_doublefilter/panel_toxicity_funnel_5seed.py` | repo root | per-seed predictions under `outputs_mfix0611/` | cheap |
-| **4a** | UMAP, all 5 datasets | `NaturalnessClassification/PlotEmbeddingsPCA_UMAP.py` | **repo root** | `embeddings_PCA_UMAP*`; caches coords | heavy first run |
-| **4b** | Mean BC score distribution (BoltzGen) | `ToxNatFilterPipeline/05b_venn_unanimous_per_seed.py --out-dir …/outputs_untested_BoltzGen` | repo root | `05_predict_general_DF_inference_multiseed.py` | cheap |
+| **3d** | % toxic funnel, 5 seeds, grey bars | `figures/fig_doublefilter/panel_toxicity_funnel_5seed.py` | repo root | per-seed predictions under `outputs_model_training_0611/` | cheap |
+| **4a** | UMAP, all 5 datasets | `ToxNatFilterPipeline/PlotEmbeddingsPCA_UMAP.py` | **repo root** | `embeddings_PCA_UMAP*`; caches coords | heavy first run |
+| **4b** | Mean BC score distribution (BoltzGen) | `ToxNatFilterPipeline/05b_venn_unanimous_per_seed.py --out-dir …/outputs/untested_BoltzGen` | repo root | `05_predict_general_DF_inference_multiseed.py` | cheap |
 | **4c** | NatFilter CM on generated designs | `figures/render_confusion_matrices.py` → key `natgen` | repo root | `eval_natfilter_3class_on_generated.py` | cheap |
 | **5a** | ToxFilter CM on Leah CAR-T set | `figures/render_confusion_matrices.py` → key `leah` | repo root | `04_predict_leah.py` | cheap |
 | **5b** | K+E, predicted toxic vs non-toxic | `ToxNatFilterPipeline/04_predict_leah.py` | repo root | `prepare_leah_embeddings.py` | cheap |
@@ -109,8 +109,8 @@ that exists in neither repo); they now match `02_select_parent_designs.py:35`.
 | 5-class NatFilter CM | `ToxNatFilterPipeline/02_train_natfilter_5class.py` | `ToxNatFilterPipeline/` |
 | 3-class NatFilter on generated designs | `ToxNatFilterPipeline/eval_natfilter_3class_on_generated.py` | **`ToxNatFilterPipeline/`** — its `OUTPUT_DIR` is cwd-relative, but `render_confusion_matrices.py:80` reads a `__file__`-anchored path. Run from the repo root it writes where nothing reads. |
 | SHAP PC↔property analysis | `PropertyAnalysis/09_shap_pc_property_analysis.py`; `09b_shap_nat_decisionfunction.py`; heatmap re-render `09c_regenerate_heatmaps.py` | repo root |
-| UMAP neighbours sweep + lookalikes | `NaturalnessClassification/umap_neighbors_sweep.py` → `analyze_lookalike_toxicity.py` → `summarize_overlap_report.py` | `NaturalnessClassification/` |
-| UMAP before/after clustering | `NaturalnessClassification/umap_before_after_clustering.py` | `NaturalnessClassification/` |
+| UMAP neighbours sweep + lookalikes | `ToxNatFilterPipeline/umap_neighbors_sweep.py` → `analyze_lookalike_toxicity.py` → `summarize_overlap_report.py` | `ToxNatFilterPipeline/` |
+| UMAP before/after clustering | `ToxNatFilterPipeline/umap_before_after_clustering.py` | `ToxNatFilterPipeline/` |
 | log2FC densities, read-count distributions | `R_scripts/log2fold-toxic-nontoxic.R`, `PlotDistribution.R`, `plot_tox_score_dist.R` | `R_scripts/` |
 | log2FC densities for UMAP lookalikes | `R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R` | `R_scripts/supplemental/` |
 | IVTT toxicity vs NGS log2FC (`log2FC_by_ivtt`) | `validation/kaci_ivtt/04d_kaci_ivtt_vs_ngs.py` — reads only `Kaci_ivtt_tox.csv` + the two DESeq2 CSVs + the reference FASTAs; **no model, no ToxFilter prediction** | repo root |
@@ -220,8 +220,8 @@ figure code reads them, and deleting them breaks a figure:
 
 | Directory | Read by | Breaks |
 |---|---|---|
-| `ToxNatFilterPipeline/outputs_eval_natfilter_3class_on_generated/` | `figures/render_confusion_matrices.py:80` (`confusion_matrix_summary.csv`) | **Figure 4c** |
-| `ToxNatFilterPipeline/outputs_unanimous_tox_BC_GSAF/` | `bindcraft_rescue_pipeline/02_select_parent_designs.py:35` — hardcoded `DEFAULT_TOXIC` = `removed_unanimous_toxic.csv` | **Figure 6** (both panels; this is what makes the rescue parents T01A1279 / T01A1470) |
+| `ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated/` | `figures/render_confusion_matrices.py:80` (`confusion_matrix_summary.csv`) | **Figure 4c** |
+| `ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/` | `bindcraft_rescue_pipeline/02_select_parent_designs.py:35` — hardcoded `DEFAULT_TOXIC` = `removed_unanimous_toxic.csv` | **Figure 6** (both panels; this is what makes the rescue parents T01A1279 / T01A1470) |
 
 Model bundles: `models/mfix0611/` (canonical, 5 seeds) and `models/5class_run_mfix/`
 (backs the 5-class CM). `0513_run`, `mfix0603`, `optuna_5132030`, `5class_run` and

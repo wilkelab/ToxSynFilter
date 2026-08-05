@@ -1,5 +1,5 @@
 """
-NaturalnessClassification/summarize_overlap_report.py
+ToxNatFilterPipeline/summarize_overlap_report.py
 
 Reads umap_overlap_report.csv (produced by umap_neighbors_sweep.py) and:
   1. Prints aggregate summary tables describing how each dataset sits relative
@@ -7,10 +7,10 @@ Reads umap_overlap_report.csv (produced by umap_neighbors_sweep.py) and:
   2. Writes filtered subsets of "boundary-crossing" sequences to CSV.
 
 Usage (from repo root or script directory):
-    python NaturalnessClassification/summarize_overlap_report.py
+    python ToxNatFilterPipeline/summarize_overlap_report.py
 
 Inputs:
-    NaturalnessClassification/outputs/neighbors_sweep/umap_overlap_report.csv
+    ToxNatFilterPipeline/outputs/neighbors_sweep/umap_overlap_report.csv
 
 Outputs (written next to the input):
     synthetic_natural_lookalikes.csv  — BindCraft + Boltzgen seqs with

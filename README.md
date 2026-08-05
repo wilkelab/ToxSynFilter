@@ -77,10 +77,11 @@ are deterministic given fixed splits.
 ```
 ToxNatFilterPipeline/  Active pipeline (see above)
 PropertyAnalysis/              Physicochemical metrics and figures
-NaturalnessClassification/     UMAP / embedding visualizations
-Leah_classifier/               Leah-specific ToxFilter training
+figures/                       Shared figure style package + panel scripts
+R_scripts/                     DESeq2 pipeline, log2FC / read-count plots
+validation/                    Monoculture, IVTT, wet-lab order list
+tools/                         Utilities + codon-optimization provenance
 models/                        Saved .pkl bundles
 data/                          DESeq2 CSVs and small reference data
-_archive/                      Superseded scripts and prior runs
 colors.py                      Shared plot palette
 ```

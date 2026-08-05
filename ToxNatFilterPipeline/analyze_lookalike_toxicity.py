@@ -1,5 +1,5 @@
 """
-NaturalnessClassification/analyze_lookalike_toxicity.py
+ToxNatFilterPipeline/analyze_lookalike_toxicity.py
 
 Two analyses:
 
@@ -22,7 +22,7 @@ Sources joined:
     sentinel.csv, Test_bindcraft.csv, Train_bindcraft.csv  (BC analysis)
     Test_metagenomic.csv, Train_metagenomic.csv            (meta analysis)
 
-Outputs (in NaturalnessClassification/outputs/neighbors_sweep/):
+Outputs (in ToxNatFilterPipeline/outputs/neighbors_sweep/):
   lookalike_toxicity_labels.csv          — BC lookalike join result
   meta_lookalike_toxicity_labels.csv     — metagenomic lookalike join result
   lookalike_toxicity_pies.png            — pie charts for both analyses

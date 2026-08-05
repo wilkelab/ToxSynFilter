@@ -1,5 +1,5 @@
 {
-  "output_dir": "/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs_unanimous_tox_BC_GSAF",
+  "output_dir": "/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF",
   "bc_precision_target": 0.75,
   "seeds": [
     "5132026",
