@@ -46,3 +46,15 @@ xgboost
 plotly
 matplotlib
 matplotlib-venn
+venn
+shap
+dnachisel
+
+# matplotlib-venn and venn are DIFFERENT packages and both are needed:
+#   matplotlib_venn -> 04b_predict_leah_double_filter.py (2-set Venns)
+#   venn            -> 05b_venn_unanimous_per_seed.py, 05c_venn_testset_overlap.py (5-set Venns)
+# shap      -> PropertyAnalysis/09_shap_pc_property_analysis.py, 09b_shap_nat_decisionfunction.py
+# dnachisel -> tools/codon_optimization/CodonOptimize.py (order-list nucleotide provenance)
+#
+# OPTIONAL: pdfminer.six enables the PDF font-size self-check in figures/figure_style.py:209,
+# which is wrapped in try/except and returns None when absent. Not needed for any figure.
