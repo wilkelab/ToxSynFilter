@@ -3,9 +3,6 @@
 # Step 2 of 2. Coordinates are computed in Python; this script only renders them:
 #   python ToxNatFilterPipeline/aux_compute_PCA_embeddings.py   -> pca_coords.csv
 #   Rscript R_scripts/plot_Fig2_PCA.R                           -> pca_combined.png/.pdf
-#
-# PCA deliberately stays in Python: re-running prcomp here risks component sign flips and
-# LAPACK differences that would silently move the published figure.
 
 suppressPackageStartupMessages({
   library(readr)
@@ -22,7 +19,7 @@ REPO  <- normalizePath(file.path(.here, ".."))
 
 # Repo-root anchored, matching OUTPUT_DIR in aux_compute_PCA_embeddings.py. Neither step
 # depends on the working directory it is launched from.
-in_dir  <- file.path(REPO, "outputs_Fig2_PCA_embeddings")
+in_dir  <- file.path(REPO, "ToxNatFilterPipeline/outputs/Fig2_PCA_embeddings")
 out_dir <- in_dir
 
 coords_path <- file.path(in_dir, "pca_coords.csv")
@@ -38,7 +35,6 @@ meta   <- read_csv(meta_path,   show_col_types = FALSE)
 pc1_lab <- sprintf("PC1 (%.1f%%)", meta$pc1_var_pct[1])
 pc2_lab <- sprintf("PC2 (%.1f%%)", meta$pc2_var_pct[1])
 
-# Colours from colors.py: NONTOXIC / TOXIC, and GENERATED (BindCraft) / metagenomic.
 tox_colors <- c("Nontoxic" = "#ADADAD", "Toxic" = "#FC434F")
 lib_colors <- c("Metagenomic" = "#A0D6AD", "BindCraft" = "#9a4cb2")
 
@@ -46,9 +42,8 @@ lib_colors <- c("Metagenomic" = "#A0D6AD", "BindCraft" = "#9a4cb2")
 TOX_ORDER <- c("Nontoxic", "Toxic")
 LIB_ORDER <- c("Metagenomic", "BindCraft")
 
-PT_SIZE  <- 1.15   # geom_point size in MM (not px, not pt). ~35k points at 7 in wide:
-                   # 0.35 renders as sparse specks, 1.15 matches the original density.
-FONT_PT  <- 10     # every text element, so the "within 2 pt" rule is satisfied trivially
+PT_SIZE  <- 1.15   
+FONT_PT  <- 10     
 
 base_theme <- theme_minimal(base_size = FONT_PT) +
   theme(
@@ -81,7 +76,6 @@ p_lib <- panel("Library",  LIB_ORDER, lib_colors, alpha = 0.8)
 
 combined <- p_tox | p_lib
 
-# two_col width = 17.8 cm (the project's wide class). Height follows the square panels.
 W_IN <- 17.8 / 2.54
 H_IN <- 3.8
 

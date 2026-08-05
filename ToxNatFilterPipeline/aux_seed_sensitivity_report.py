@@ -38,7 +38,7 @@ from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # 
 
 SCRIPT_DIR   = Path(__file__).resolve().parent
 REPO_ROOT    = SCRIPT_DIR.parent
-OUTPUTS_ROOT = Path(str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611"))
+OUTPUTS_ROOT = Path(str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611"))
 MODELS_ROOT  = Path(str(_REPO / "models/mfix0611"))
 
 sys.path.insert(0, str(REPO_ROOT))

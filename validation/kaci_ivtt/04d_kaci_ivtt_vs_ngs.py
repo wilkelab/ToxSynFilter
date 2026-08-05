@@ -49,7 +49,7 @@ DESEQ_META = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv")
 REFS = Path("/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun/References")
 FASTA_BC = str(REFS / "reference7kLib.fa")
 FASTA_META = str(REFS / "reference30kLib.fna")
-OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_04d_KACI_IVTT_vs_NGS")
+OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04d_KACI_IVTT_vs_NGS")
 
 # label thresholds — keep in sync with 00_consolidate_data.py
 BASEMEAN_MIN = 5

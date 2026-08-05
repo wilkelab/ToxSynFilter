@@ -32,7 +32,7 @@ import sys
 
 import pandas as pd
 
-DEFAULT_TOXIC = Path(str(_REPO / "ToxNatFilterPipeline/outputs_unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv"))
+DEFAULT_TOXIC = Path(str(_REPO / "ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv"))
 DEFAULT_INDEX = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/"
                      "bindcraft_accepted_design_index.csv")
 DEFAULT_OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/selected_parent_designs.csv")

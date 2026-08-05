@@ -9,7 +9,7 @@ Inputs:
   (one per seed, 5 total)
 
 Outputs:
-  outputs_testset_overlap/venn_testset_overlap.png
+  outputs/testset_overlap/venn_testset_overlap.png
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ apply_style()
 
 SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
 SPLITS_BASE = Path("/stor/home/dhc837/ToxFilter_data")
-OUT_DIR = Path(__file__).resolve().parent / "outputs_testset_overlap"
+OUT_DIR = Path(__file__).resolve().parent / "outputs/testset_overlap"
 
 
 def main():

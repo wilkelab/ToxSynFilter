@@ -24,7 +24,7 @@ _REPO = Path(__file__).resolve().parents[1]
 # Pre-M-fix dir was embeddings_PCA_UMAP (kept for comparison; models/5class_run/).
 EMBEDDINGS_DIR = "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP_mfix"
 SKIP_FILE      = "bindcraft_joint_embeddings.csv"
-OUTPUT_DIR     = "outputs_5class/outputs_natfilter_5class_mfix"
+OUTPUT_DIR     = "outputs/5class/outputs_natfilter_5class_mfix"
 MODELS_DIR     = str(_REPO / "models/5class_run_mfix/")
 SEED           = 5112026
 N_PCA          = 20

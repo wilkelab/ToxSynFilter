@@ -28,7 +28,7 @@ MODEL_COLORS = {"BC": "#6D2C81", "META": "#3C611A"}
 MODEL_DISPLAY = {"BC": "BindCraft", "META": "Metagenomic"}
 
 DEFAULT_DIR = str(
-    _REPO / "ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_01b_crosscheck_toxfilters"
+    _REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01b_crosscheck_toxfilters"
 )
 
 parser = argparse.ArgumentParser(description=__doc__)

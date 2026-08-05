@@ -61,7 +61,7 @@ from scipy import stats
 
 REPO_ROOT    = Path(__file__).resolve().parent.parent
 MODELS_ROOT  = Path(str(_REPO / "models/mfix0611"))
-OUTPUTS_ROOT = Path(str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611"))
+OUTPUTS_ROOT = Path(str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611"))
 sys.path.insert(0, str(REPO_ROOT))
 try:
     from colors import TOXIC, NONTOXIC

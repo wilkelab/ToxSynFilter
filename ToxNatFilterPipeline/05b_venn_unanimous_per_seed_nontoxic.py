@@ -38,7 +38,7 @@ from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
 apply_style()
 
-DEFAULT_DIR = REPO_ROOT / "ToxNatFilterPipeline" / "outputs_untested_BindCraft"
+DEFAULT_DIR = REPO_ROOT / "ToxNatFilterPipeline" / "outputs/untested_BindCraft"
 
 SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
 

@@ -29,8 +29,8 @@ import os
 import polars as pl
 
 SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
-BASE = (str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611/seed_{seed}/outputs_03_thresh_p75/test_combined_all_predictions.csv"))
-OUT_DIR = (str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611/collated"))
+BASE = (str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_{seed}/outputs_03_thresh_p75/test_combined_all_predictions.csv"))
+OUT_DIR = (str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/collated"))
 
 ID_COLS = ["ID", "sequence", "label", "source_class", "Name", "cluster_rep",
            "compound_label"]

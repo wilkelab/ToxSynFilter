@@ -30,7 +30,7 @@ SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/splits_mfix0611_seed5132026"
 # Anchored to the repo root on purpose, NOT relative to cwd: R_scripts/plot_Fig2_PCA.R has
 # to find this directory too, and a cwd-relative default silently put the two steps in
 # different places (which is also how earlier figures ended up in the wrong checkout).
-OUTPUT_DIR = str(_REPO / "outputs_Fig2_PCA_embeddings")
+OUTPUT_DIR = str(_REPO / "outputs/Fig2_PCA_embeddings")
 SEED       = 5022026
 N_PCA      = 20
 N_EMBED_DIMS = 960

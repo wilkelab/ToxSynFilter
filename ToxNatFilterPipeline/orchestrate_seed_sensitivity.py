@@ -78,7 +78,7 @@ from data_paths import (                                    # noqa: E402
 DEFAULT_SEEDS = SEEDS
 SPLITS_ROOT   = DATA_ROOT
 MODELS_ROOT   = Path(str(_REPO / "models/mfix0611"))
-OUTPUTS_ROOT  = Path(str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611"))
+OUTPUTS_ROOT  = Path(str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611"))
 SCRIPT_DIR    = Path(__file__).resolve().parent
 N_JOBS_01     = 48
 # Every external path below is passed EXPLICITLY to its step, so an orchestrated run

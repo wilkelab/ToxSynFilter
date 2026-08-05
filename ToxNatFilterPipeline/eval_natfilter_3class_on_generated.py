@@ -37,7 +37,7 @@ _REPO = Path(__file__).resolve().parents[1]
 MODELS_ROOT    = str(_REPO / "models/mfix0611")
 NATFILTER_PKL  = "natfilter_pca20.pkl"
 EMBEDDINGS_DIR = "/stor/home/dhc837/ToxFilter_data/joint_untested_csvs_BC_BG_RF3"
-OUTPUT_DIR     = "outputs_eval_natfilter_3class_on_generated"
+OUTPUT_DIR     = "outputs/eval_natfilter_3class_on_generated"
 N_EMBED_DIMS   = 960
 
 # Which embedding files are the GENERATED test sources (explicit; skips first5 / raw csvs).

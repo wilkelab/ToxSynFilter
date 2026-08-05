@@ -7,13 +7,13 @@ Builds 5-set Venn diagrams of per-seed agreement for untested BindCraft
 double-filter predictions, and (re)writes the two unanimous CSVs.
 
 Inputs:
-  outputs_untested_BindCraft/predictions_per_seed.csv
+  outputs/untested_BindCraft/predictions_per_seed.csv
 
 Outputs:
-  outputs_untested_BindCraft/venn_unanimous_pass.png
-  outputs_untested_BindCraft/venn_unanimous_toxic.png
-  outputs_untested_BindCraft/unanimous_pass_BindCraft.csv
-  outputs_untested_BindCraft/unanimous_toxic_BindCraft.csv
+  outputs/untested_BindCraft/venn_unanimous_pass.png
+  outputs/untested_BindCraft/venn_unanimous_toxic.png
+  outputs/untested_BindCraft/unanimous_pass_BindCraft.csv
+  outputs/untested_BindCraft/unanimous_toxic_BindCraft.csv
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def _style_venn(ax):
         for t in leg.get_texts():
             t.set_fontsize(FS["legend"])
 
-DEFAULT_DIR = REPO_ROOT / "ToxNatFilterPipeline" / "outputs_untested_BindCraft"
+DEFAULT_DIR = REPO_ROOT / "ToxNatFilterPipeline" / "outputs/untested_BindCraft"
 
 SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
 

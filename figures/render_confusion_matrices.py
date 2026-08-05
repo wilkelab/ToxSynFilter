@@ -76,8 +76,8 @@ from figures.cm_plotnine import cm_style                       # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine   # noqa: E402
 
 PIPE = REPO / "ToxNatFilterPipeline"
-TOX_CSV     = PIPE / "outputs_mfix0611/seed_5132030/outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv"
-NATGEN_CSV  = PIPE / "outputs_eval_natfilter_3class_on_generated/confusion_matrix_summary.csv"
+TOX_CSV     = PIPE / "outputs_model_training_0611/seed_5132030/outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv"
+NATGEN_CSV  = PIPE / "outputs/eval_natfilter_3class_on_generated/confusion_matrix_summary.csv"
 
 
 # ---------------------------------------------------------------- helpers

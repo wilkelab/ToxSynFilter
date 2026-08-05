@@ -21,7 +21,7 @@ has LOWER % toxic than "all"; direction fixed by the filters' design purpose,
 not chosen to minimise p): all -> ToxFilter pass, and all -> double-pass.
 
 Data = the per-seed prediction CSVs used by aux_perseed_filter_2x2.py:
-    ToxNatFilterPipeline/outputs_mfix0611/seed_{seed}/outputs_03_thresh_p75/
+    ToxNatFilterPipeline/outputs_model_training_0611/seed_{seed}/outputs_03_thresh_p75/
         test_combined_all_predictions.csv
 No re-inference.
 
@@ -48,7 +48,7 @@ sys.path.insert(0, str(_REPO))
 from figures.figure_style import apply_style, FS, save_figure
 from colors import GENERATED, NATURAL
 
-OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline/outputs_mfix0611"
+OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611"
 DEF_OUT = _REPO / "figures/fig_doublefilter/panels"
 DEF_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 

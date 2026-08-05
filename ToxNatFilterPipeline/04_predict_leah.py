@@ -68,11 +68,11 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 from data_paths import LEAH_MPNN_EMBEDDINGS, LEAH_RESULTS   # noqa: E402
 EMBEDDINGS_CSV = str(LEAH_MPNN_EMBEDDINGS)
 RESULTS_CSV = str(LEAH_RESULTS)
-OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_04_LEAH_mpnn")
+OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_mpnn")
 
 BC_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
 META_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_META/toxfilter_meta_pca300_oof.pkl")
-META_MCC_JSON = str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/mcc_summary_meta.json")
+META_MCC_JSON = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/mcc_summary_meta.json")
 
 ID_COL = "global_id"
 SEQ_COL = "sequence"

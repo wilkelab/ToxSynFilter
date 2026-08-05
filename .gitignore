@@ -230,7 +230,9 @@ _archive/
 /Dowook_colab
 /Leah_classifier
 **/NOTES.md
-CLAUDE.md
+# Agent instruction files — root and any subdirectory (e.g. figures/CLAUDE.md).
+# Local-only by design: they are guidance for Claude, not part of the paper repo.
+**/CLAUDE.md
 
 # Personal/draft READMEs (not for paper repo)
 /README_revamped_draft.md

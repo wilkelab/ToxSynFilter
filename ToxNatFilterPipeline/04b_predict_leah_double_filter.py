@@ -41,7 +41,7 @@ BC_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter
 
 NAT_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/natfilter_pca20.pkl")
 
-OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter_addM")
+OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter_addM")
 ID_COL = "global_id"
 LABEL_COL = "leah_12k_detected"
 TWIST_COL = "leah_12k_twist_dna_detected"

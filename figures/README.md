@@ -1,55 +1,148 @@
-# Manuscript figure convention (shared + ENFORCED)
+# `figures/` — manuscript figure code, style package, and rendered panels
 
-Every Python-generated figure for the ToxicityFilter paper must use this package so all
-figures share one typography hierarchy and are rendered at a standard physical width. This
-is enforced by an audit gate + pre-commit hook — do not hand-roll fonts/sizes per script.
+> **Note.** This directory is the collection point for the manuscript figures. Panel
+> scripts and their rendered outputs are being gathered here so the paper's figures are
+> in one place instead of scattered across directories throughout the repo.
+> This is an ongoing migration — expect the contents below to grow and change over time.
+> The authoritative panel → script map is always the top-level [`FIGURES.md`](../FIGURES.md).
 
-## The convention
-- **Typography band (2 pt):** body text lives in **8–9 pt** — tick/legend/annotation 8,
-  axis-label/colorbar-label/cell 8, axis-title/panel-title/figure-title 9. Panel letters are
-  11 pt bold and are a **deck element** (added in PowerPoint/Illustrator), exempt from the
-  2 pt-spread rule.
-- **Absolute range:** nothing outside **6–12 pt** at final size.
-- **Width classes:** one_col = 8.7 cm (3.42 in), intermediate = 11.4 cm (4.49 in),
-  two_col = 17.8 cm (7.01 in). Render each panel at the width it will be *placed* at.
-- **Output:** editable vector **PDF + 600-dpi PNG**; `pdf.fonttype=42`; never rely on
-  `bbox_inches='tight'` to set the width.
+*Writing or editing figure code? The rules live in [`CLAUDE.md`](CLAUDE.md) — style API,
+depth contract, what not to commit. This file is orientation: what is here and how to run it.*
 
-## How to write a compliant figure
-```python
-import sys; from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root (adjust depth)
+## What is actually in here
 
-# matplotlib / seaborn:
-from figures.figure_style import apply_style, FS, panel_label, format_colorbar, save_figure
-apply_style()
-...                                   # use FS['axis'], FS['tick'], FS['cell'], ...
-save_figure(fig, out_stem, width_class="one_col")   # exact width, PDF+PNG, self-audit
-
-# plotnine:
-from figures.plotnine_style import paper_theme, save_plotnine
-p = (ggplot(...) + ... + theme_minimal() + paper_theme())
-save_plotnine(p, out_stem, width_class="intermediate")
-# confusion matrices: + cm_style("one_col") and geom_text size=CM_COUNT_SIZE / CM_PCT_SIZE
 ```
-Never hard-code `fontsize=`/`labelsize=` outside `FS`. Specialized objects (venn library,
-seaborn colorbars, SHAP beeswarm) hard-code their own sizes — resize them after drawing with
-`FS`/`format_colorbar` (see `05c_venn_testset_overlap.py`, `09c_regenerate_heatmaps.py`).
+figures/
+  figure_style.py            matplotlib helpers: apply_style, FS, panel_label,
+                             format_colorbar, format_heatmap_text, save_figure, WIDTHS
+  plotnine_style.py          plotnine helpers: paper_theme, legend_inside,
+                             figure_size_for, save_plotnine
+  cm_plotnine.py             confusion-matrix typography: cm_style, CM_COUNT_SIZE, CM_PCT_SIZE
+  paper.mplstyle             matplotlib rcParams loaded by apply_style()
+  __init__.py                package docstring + the sys.path wiring recipe
 
-## Files
-`figure_style.py` (matplotlib helpers + FS), `plotnine_style.py` (plotnine theme + save),
-`cm_plotnine.py` (confusion-matrix sizes), `paper.mplstyle`, `render_confusion_matrices.py`
-(the four manuscript CM panels, palettes locked in its CONFIG block).
+  render_confusion_matrices.py     the four manuscript CM panels (see below)
+  cm_playground_{tox,natgen,nattest,leah}.{pdf,png}    <- its output, written HERE
 
-There is no typography gate. `audit_figure_text.py`, the pre-commit hook and the audit
-notes were retired on 2026-08-04: the gate only ever failed on font size (6-12 pt band,
-2 pt spread) -- figure width/height was printed but never checked -- and it scanned a
-separate `figures/standardized*` re-render tree rather than the shipped figures. Setting
-`FIG_AUDIT=1` still makes `save_figure`/`save_plotnine` emit `*.audit.json` sidecars and
-warn inline; nothing reads them. Recover the tooling with
-`git log --diff-filter=D -- figures/`.
+  fig5_cart/                 CAR-T transfer panels (Fig 5c + a supplementary panel)
+    cart_doublefilter_recovery.py
+    natfilter_alone_enrichment.py
+    README.md                per-figure notes: error bars, embedding convention, provenance
+    panels/                  rendered output (gitignored)
 
+  fig_doublefilter/          double-filter toxicity funnel (Fig 3d)
+    panel_toxicity_funnel_5seed.py
+    panels/                  rendered output (gitignored)
 
-The per-panel width map formerly in `figure_manifest.yaml` now lives in the top-level
-[`FIGURES.md`](../FIGURES.md), which maps every panel to its generating script. The YAML
-was retired because nothing loaded it (see `git show attic-retired`).
+  audit/                     LEFTOVER artifacts from the retired audit tooling (see below)
+
+  CLAUDE.md                  rules for agents editing figure code (gitignored, local-only)
+```
+
+Everything here renders from **already-computed** pipeline outputs — no model inference, no
+GPU. All of it is cheap and safe to re-run.
+
+## The panels that currently live here
+
+| Panel | Script | Output |
+|---|---|---|
+| **3a** ToxFilter CM, BC head / BindCraft split | `render_confusion_matrices.py` key `tox` | `figures/cm_playground_tox.*` |
+| **3c** NatFilter CM, held-out test set | `render_confusion_matrices.py` key `nattest` | `figures/cm_playground_nattest.*` |
+| **3d** % toxic funnel across 5 seeds | `fig_doublefilter/panel_toxicity_funnel_5seed.py` | `fig_doublefilter/panels/` |
+| **4c** NatFilter CM on generated designs | `render_confusion_matrices.py` key `natgen` | `figures/cm_playground_natgen.*` |
+| **5a** ToxFilter CM on the Leah CAR-T set | `render_confusion_matrices.py` key `leah` | `figures/cm_playground_leah.*` |
+| **5c** Double-filter recovery, CAR-T | `fig5_cart/cart_doublefilter_recovery.py` | `fig5_cart/panels/` |
+| supp. NatFilter-alone CAR-T enrichment | `fig5_cart/natfilter_alone_enrichment.py` | `fig5_cart/panels/` |
+
+Other manuscript panels are still produced by scripts elsewhere in the repo (pipeline,
+`R_scripts/`, `validation/`, `PropertyAnalysis/`) — `FIGURES.md` maps all of them.
+
+## Running them
+
+From the repo root (the scripts resolve the repo root from `__file__` and append literal
+subpaths, so the working directory matters):
+
+```bash
+cd /stor/home/dhc837/ToxicityFilter_mfix
+python figures/render_confusion_matrices.py
+python figures/fig_doublefilter/panel_toxicity_funnel_5seed.py
+python figures/fig5_cart/cart_doublefilter_recovery.py
+python figures/fig5_cart/natfilter_alone_enrichment.py
+```
+
+`render_confusion_matrices.py` recomputes nothing from models — each matrix is rebuilt from
+saved numbers. Its `CONFIG` block holds the published per-matrix palettes and fill ranges and
+is the place to re-tune them; set `RENDER = [...]` to render only the ones you're working on.
+The `cm_playground_` stem is historical — it came from `scratch/cm_palette_playground.py`.
+These are the shipped panels, not a playground.
+
+## Tracked vs. generated
+
+Figure **code** is tracked; rendered **artifacts** are not (`.gitignore:245-252` and
+`.gitignore:300-302`):
+
+| Path | Status |
+|---|---|
+| `*.py`, `*.mplstyle`, `README.md` | tracked |
+| `CLAUDE.md` | ignored — agent instructions are local-only (`.gitignore:235`) |
+| `figures/*/panels/` | ignored |
+| `figures/cm_playground_*.{png,pdf}` | ignored |
+| `figures/audit/*.{csv,png,pdf}` | ignored |
+| `figures/standardized/`, `figures/standardized_heavy/` | ignored (no longer produced) |
+| `__pycache__/` | ignored |
+
+So the rendered panels sitting in this directory are **local build products**. Anyone cloning
+the repo gets the scripts and must re-run them.
+
+## The typography / dimension convention
+
+What the shared package guarantees, for reference when placing panels in the manuscript:
+
+- **Body text 8–9 pt**, inside a 2 pt band — tick / legend / annotation 8, axis-label /
+  colorbar-label / cell 8, axis-title / panel-title / figure-title 9. Authoritative values are
+  the `FS` dict in `figure_style.py:40-51`.
+- **Panel letters** are bold, `FS["letter"]` = 9 pt, and are a **deck element** added in
+  PowerPoint / Illustrator — exempt from the 2 pt-spread rule.
+- **Absolute range:** nothing outside **6–12 pt** at final size.
+- **Width classes:** `one_col` 8.7 cm (3.42 in), `intermediate` 11.4 cm (4.49 in), `two_col`
+  17.8 cm (7.01 in). Each panel is rendered at the width it will be *placed* at.
+- **Output:** editable vector **PDF + 600-dpi PNG**, `pdf.fonttype=42`. `save_figure` scales
+  the figure uniformly to the exact target width rather than relying on `bbox_inches='tight'`,
+  which would silently change it.
+
+**Known drift:** `paper.mplstyle` still carries the pre-bump rc defaults (`font.size 7`,
+`xtick/ytick.labelsize 7`, `legend.fontsize 7`, `figure.titlesize 10`) while `FS` was raised to
+8/9 on 2026-07-20. Text sized from `FS` is correct; text that falls through to the rc defaults
+renders a point small. The `cm_plotnine.py` comments carry the same stale "7 pt" next to
+`FS["annot"]`, now 8. Neither has been reconciled, because changing the mplstyle would alter
+existing renders.
+
+## History — the audit tooling is retired
+
+There is **no typography gate**, by decision. `audit_figure_text.py`, the pre-commit hook,
+`render_all_figures.py`, `make_contact_sheet.py`, the `figure_manifest.yaml` width map and the
+audit notes were all retired on 2026-08-04 (commit `e288fc9`), because:
+
+- the gate only ever failed on **font size** (the 6–12 pt band and the 2 pt spread) — figure
+  width/height was printed but never checked;
+- it scanned a separate `figures/standardized*` re-render tree rather than the shipped figures;
+- nothing loaded `figure_manifest.yaml`.
+
+`audit/` holds the CSVs and contact sheet that pass produced on 2026-07-14/15. Nothing reads or
+regenerates them; they are gitignored and kept only as a historical record.
+
+The per-panel width map that was in `figure_manifest.yaml` now lives in
+[`FIGURES.md`](../FIGURES.md). Recover the retired tooling with
+`git log --diff-filter=D -- figures/` or `git show attic-retired`.
+
+Two environment switches survive from that era:
+
+- `FIG_AUDIT=1` makes `save_figure` / `save_plotnine` emit `*.audit.json` sidecars next to the
+  outputs and warn inline. Advisory self-check only — nothing consumes them.
+- `FIG_STD_ROOT=<dir>` redirects every output stem into a parallel tree mirroring the
+  repo-relative path (`figure_style.py:60-75`), so a re-render never overwrites a script's
+  originals. This was the mechanism behind the retired `figures/standardized/` tree.
+
+One stale pointer worth knowing: the `.gitignore` comment above the figure rules
+(`.gitignore:264`) still says the outputs are "regenerable via `figures/render_all_figures.py`".
+That script no longer exists — regenerate by running the individual panel scripts above.
