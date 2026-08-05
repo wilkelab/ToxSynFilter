@@ -242,6 +242,42 @@ combined by ~350×, and gitignored.
 
 ---
 
+## Part 2b — Relocating the external data (`data_paths.py`)
+
+Everything in Part 3 lives outside the checkout, so every path to it used to be an absolute
+`/stor/home/dhc837/...` literal repeated in each script. They had drifted: **five pointed at split
+directories that no longer existed**, so those scripts crashed when run standalone — they only ever
+worked because `orchestrate_seed_sensitivity.py` overrode every path on the command line.
+
+`data_paths.py` (repo root) is now the single source of truth. To run this pipeline against data in
+a different location, set one variable instead of editing ten files:
+
+```bash
+export TOXFILTER_DATA_ROOT=/path/to/ToxFilter_data
+export BITS_TO_BINDERS_DATA=/path/to/bits-to-binders/data   # only needed by 04 / 04b
+```
+
+| Constant | Default (under `TOXFILTER_DATA_ROOT`) | Consumed by |
+|---|---|---|
+| `CANONICAL_SPLITS` | `splits_mfix0611_seed5132030/` | 01, 01b, 02, 03, `aux_matched_hyperparam` |
+| `DF_ORIGINAL` | `MMseqs2_output/df_original_mfix0603.csv` | 00_cluster_and_split |
+| `UNIREF_EMBEDDINGS` | `Naturalness_classification/embeddings/uniref50_sample_embeddings.csv` | 00_cluster_and_split |
+| `LEAH_MPNN_EMBEDDINGS` | `12k_esmc_embeddings_mpnn.csv` | 04 |
+| `LEAH_GLOBALID_EMBEDDINGS` | `12k_mpnn_global_id_sequence_embeddings.csv` | 04b |
+| `LEAH_RESULTS` | `$BITS_TO_BINDERS_DATA/12k_all_results.csv` | 04, 04b |
+| `STANDALONE_SPLITS_SINK` | `splits_standalone_run/` | 00_cluster_and_split **(write)** |
+
+**The write default is deliberately not a canonical split.** `00_cluster_and_split.py` *writes* its
+output directory; if that default were `splits_mfix0611_seed5132030/`, a stray
+`python 00_cluster_and_split.py` would overwrite the exact splits every model in `models/mfix0611/`
+was trained on — and since MMseqs2 runs unseeded it could not reproduce them. Same protective
+convention as the model write-defaults in 01/02 (see `FIGURES.md`).
+
+Orchestrated runs are unaffected: the orchestrator passes every path explicitly, and now also passes
+`--uniref` and `--results-csv`, which were previously the only two paths left to a script's own
+default. **[V]** verified by `--force --dry-run` on seed 5132030: all `--splits-dir` resolve to
+`splits_mfix0611_seed5132030`, and every default resolves to a file that exists.
+
 ## Part 3 — External roots (none of these come with a `git clone`)
 
 | Root | Holds | Size |

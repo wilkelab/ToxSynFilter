@@ -15,10 +15,19 @@ Usage:
     python 00_cluster_and_split.py --output-dir /path/to/splits --seed 4152026
 """
 
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
+from data_paths import DF_ORIGINAL, UNIREF_EMBEDDINGS, STANDALONE_SPLITS_SINK
+
 # ==================== CONFIGURATION ====================
-INPUT_CSV        = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original_mfix0603.csv"  # mfix-corrected (BC MM fix); was df_original_20260501.csv (pre-mfix)
-UNIREF_CSV       = "/stor/home/dhc837/ToxFilter_data/Naturalness_classification/embeddings/uniref50_sample_embeddings.csv"
-OUTPUT_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
+INPUT_CSV        = str(DF_ORIGINAL)         # mfix-corrected (BC MM fix); NOT the pre-mfix df_original_20260501.csv
+UNIREF_CSV       = str(UNIREF_EMBEDDINGS)
+# This script WRITES here. The default is deliberately NOT a canonical
+# splits_mfix0611_seed<S>/ dir: a bare run would otherwise overwrite the exact splits
+# models/mfix0611/ was trained on, and MMseqs2 is unseeded so it could not reproduce
+# them. orchestrate_seed_sensitivity.py always passes --output-dir explicitly.
+OUTPUT_DIR       = str(STANDALONE_SPLITS_SINK)
 BINDCRAFT_PREFIX = "T0"
 MIN_SEQ_ID       = 0.30
 COVERAGE         = 0.80

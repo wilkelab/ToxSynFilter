@@ -25,7 +25,10 @@ from pathlib import Path
 _REPO = Path(__file__).resolve().parents[1]
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
+import sys as _sys                                        # noqa: E402
+_sys.path.insert(0, str(_REPO))
+from data_paths import CANONICAL_SPLITS                    # noqa: E402
+SPLITS_DIR = str(CANONICAL_SPLITS)   # was holdoutDoubleFilter_splits_revamped_OOF_0513 (did not exist)
 # Defaults point at the canonical mfix0611 bundle, representative seed 5132030.
 # The orchestrator overrides these per seed; they matter only for a standalone run.
 BC_TOX_MODEL = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")

@@ -47,7 +47,8 @@ from sklearn.metrics import (
 # The orchestrator overrides these per seed; they matter only for a standalone run.
 BC_BUNDLE_PATH_DEFAULT = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
 META_BUNDLE_PATH_DEFAULT = str(_REPO / "models/mfix0611/seed_5132030/AP-based_META/toxfilter_meta_pca300_oof.pkl")
-SPLITS_DIR_DEFAULT = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
+from data_paths import CANONICAL_SPLITS                    # noqa: E402
+SPLITS_DIR_DEFAULT = str(CANONICAL_SPLITS)   # was holdoutDoubleFilter_splits_revamped_OOF_0513 (did not exist)
 OUTPUT_DIR_DEFAULT = str(_REPO / "ToxNatFilterPipeline/outputs_0513/0513_run/outputs_crosscheck_toxfilters_justAP_BC")
 N_EMBED_DIMS = 960
 

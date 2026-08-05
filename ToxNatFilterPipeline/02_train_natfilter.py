@@ -20,7 +20,10 @@ from pathlib import Path
 _REPO = Path(__file__).resolve().parents[1]
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR       = "/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513"
+import sys as _sys                                        # noqa: E402
+_sys.path.insert(0, str(_REPO))
+from data_paths import CANONICAL_SPLITS                    # noqa: E402
+SPLITS_DIR       = str(CANONICAL_SPLITS)   # was holdoutDoubleFilter_splits_revamped_OOF_0513 (did not exist)
 OUTPUT_DIR       = "outputs_0513/0513_run/outputs_natfilter_GSAF_OOF"
 OUTPUT_DIR_THRESH = "outputs_0513/0513_run/outputs_natfilter_GSAFthresh0.15_OOF"
 # WRITE target for standalone runs. Deliberately NOT models/mfix0611/ — pointing it

@@ -65,19 +65,29 @@ import sys
 import time
 
 # ── Defaults ─────────────────────────────────────────────────────────────────
-DEFAULT_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
-SPLITS_ROOT   = Path("/stor/home/dhc837/ToxFilter_data")
+sys.path.insert(0, str(_REPO))
+from data_paths import (                                    # noqa: E402
+    DATA_ROOT,
+    SEEDS,
+    DF_ORIGINAL,
+    UNIREF_EMBEDDINGS,
+    LEAH_MPNN_EMBEDDINGS,
+    LEAH_RESULTS,
+)
+
+DEFAULT_SEEDS = SEEDS
+SPLITS_ROOT   = DATA_ROOT
 MODELS_ROOT   = Path(str(_REPO / "models/mfix0611"))
 OUTPUTS_ROOT  = Path(str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611"))
 SCRIPT_DIR    = Path(__file__).resolve().parent
 N_JOBS_01     = 48
-# mfix-corrected embeddings — passed EXPLICITLY to 00_cluster_and_split so a run can never
-# silently fall back to the script's pre-mfix default (df_original_20260501.csv).
-DF_ORIGINAL   = Path("/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original_mfix0603.csv")
-# Leah 12k embeddings — passed EXPLICITLY to 04/04b so the step never depends on the
-# script's mutable default. Both use the mpnn subset (--prepend-m never; see
-# prepare_leah_embeddings.py for provenance).
-LEAH_MPNN_EMBEDDINGS = Path("/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_mpnn.csv")
+# Every external path below is passed EXPLICITLY to its step, so an orchestrated run
+# never depends on a script's own default. Change the location once, in data_paths.py
+# (or via $TOXFILTER_DATA_ROOT), not here.
+#   DF_ORIGINAL          mfix-corrected embeddings; guards against the pre-mfix table
+#   UNIREF_EMBEDDINGS    the 'natural' class of the NatFilter, consumed by step 00
+#   LEAH_MPNN_EMBEDDINGS mpnn subset (--prepend-m never; see prepare_leah_embeddings.py)
+#   LEAH_RESULTS         the 12k label table 04/04b join against
 
 REQUIRED_MODULES = ["polars", "sklearn", "plotnine", "matplotlib_venn", "pandas", "numpy"]
 
@@ -250,7 +260,8 @@ def run_seed(seed: int) -> None:
     # start-codon fix is somehow absent.
     step_00_force_arg = ["--force"] if ARGS.force else []
     run("00_cluster_and_split", "00_cluster_and_split.py",
-        ["--seed", seed, "--input", DF_ORIGINAL, "--output-dir", splits_dir, *step_00_force_arg],
+        ["--seed", seed, "--input", DF_ORIGINAL, "--uniref", UNIREF_EMBEDDINGS,
+         "--output-dir", splits_dir, *step_00_force_arg],
         log_dir / "00_cluster_and_split.log",
         sentinels=[
             splits_dir / "Test_combined.csv",
@@ -411,6 +422,7 @@ def run_seed(seed: int) -> None:
             "--bc-bundle",      bc_tox_pkl_effective,
             "--meta-bundle",    meta_tox_pkl_effective,
             "--embeddings",     LEAH_MPNN_EMBEDDINGS,
+            "--results-csv",    LEAH_RESULTS,
             "--output-dir",     leah_out,
             "--meta-threshold", meta_threshold_effective,
         ],
@@ -424,10 +436,11 @@ def run_seed(seed: int) -> None:
     leah_df_out = out_root / "outputs_04b_LEAH_mpnn_DoubleFilter"
     run("04b_predict_leah_double_filter", "04b_predict_leah_double_filter.py",
         [
-            "--bc-bundle",  bc_tox_pkl_effective,
-            "--nat-bundle", natfilter_pkl,
-            "--embeddings", LEAH_MPNN_EMBEDDINGS,
-            "--output-dir", leah_df_out,
+            "--bc-bundle",   bc_tox_pkl_effective,
+            "--nat-bundle",  natfilter_pkl,
+            "--embeddings",  LEAH_MPNN_EMBEDDINGS,
+            "--results-csv", LEAH_RESULTS,
+            "--output-dir",  leah_df_out,
         ],
         log_dir / "04b_predict_leah_double_filter.log",
         sentinels=[

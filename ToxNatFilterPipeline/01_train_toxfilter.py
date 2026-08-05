@@ -39,7 +39,10 @@ _REPO = Path(__file__).resolve().parents[1]
 # ─────────────────────────────────────────────────────────────────────────────
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR   = "/stor/home/dhc837/ToxFilter_data/splits_mfix_real"
+import sys as _sys                                        # noqa: E402
+_sys.path.insert(0, str(_REPO))
+from data_paths import CANONICAL_SPLITS                    # noqa: E402
+SPLITS_DIR   = str(CANONICAL_SPLITS)   # was splits_mfix_real (did not exist)
 OUTPUT_DIR   = "outputs_0513/0513_run/just_AP_BC/outputs_revamped_OOF_multimetric_focused"
 # WRITE target for standalone runs. Deliberately NOT models/mfix0611/ — pointing it
 # there would let a standalone run overwrite the canonical bundles. The orchestrator

@@ -65,8 +65,9 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 # Default = m_conditional (non-addM) Leah embeddings: the manuscript run (218 predicted
 # toxic at P75). The addM variant embeds with a prepended Met and lands 343 toxic in
 # outputs_04_LEAH_mpnn_addM; it is NOT the figure we show.
-EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_esmc_embeddings_mpnn.csv"
-RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
+from data_paths import LEAH_MPNN_EMBEDDINGS, LEAH_RESULTS   # noqa: E402
+EMBEDDINGS_CSV = str(LEAH_MPNN_EMBEDDINGS)
+RESULTS_CSV = str(LEAH_RESULTS)
 OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_mfix0611/seed_5132030/outputs_04_LEAH_mpnn")
 
 BC_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")

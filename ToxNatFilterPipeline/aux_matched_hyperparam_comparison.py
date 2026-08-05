@@ -46,7 +46,8 @@ SVM_CLASS_WT  = "balanced"
 SEED_DEFAULT  = 5132026
 N_EMBED_DIMS  = 960
 
-SPLITS_DIR_DEFAULT = Path("/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513")
+from data_paths import CANONICAL_SPLITS  # noqa: E402
+SPLITS_DIR_DEFAULT = CANONICAL_SPLITS   # was holdoutDoubleFilter_splits_revamped_OOF_0513 (did not exist)
 OUT_DIR_DEFAULT    = Path(__file__).resolve().parent / "outputs_0513/outputs_matched_hyperparam_pca20"
 
 _parser = argparse.ArgumentParser(description=__doc__)

@@ -33,8 +33,9 @@ from colors import GENERATED, NATURAL, NONTOXIC, TOXIC  # noqa: E402
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-EMBEDDINGS_CSV = "/stor/home/dhc837/ToxFilter_data/12k_mpnn_global_id_sequence_embeddings.csv"
-RESULTS_CSV = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
+from data_paths import LEAH_GLOBALID_EMBEDDINGS, LEAH_RESULTS   # noqa: E402
+EMBEDDINGS_CSV = str(LEAH_GLOBALID_EMBEDDINGS)
+RESULTS_CSV = str(LEAH_RESULTS)
 
 BC_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
 
