@@ -4,6 +4,21 @@ Double-filter pipeline for screening BindCraft protein binder designs before
 in-vitro testing. Classifies designs as (1) toxic/non-toxic (ToxFilter) and
 (2) natural-binder–like vs synthetic (NatFilter), using ESMC embeddings → PCA → sklearn model.
 
+## The pipeline at a glance
+
+![ToxicityFilter pipeline: raw FASTQ through NGS trimming and alignment, DESeq2, the toxicity labels, ESMC embedding, MMseqs2 splits, model training, inference and figures](docs/pipeline_flow.svg)
+
+Two things this picture is meant to make obvious. **The red arrow is the only hand step in the
+chain** — DESeq2 writes into a timestamped directory and a human lifts the results file out and
+renames it, so nothing records which run produced the labels every model is trained on. And
+**everything in a dashed box lives outside the repo**: a clone gets you the code, the 16 model
+bundles and the labels, but not the 437 MB embedded table, the 623 MB UniRef embeddings or the
+1.6 GB-per-seed splits.
+
+**[`PROVENANCE.md`](PROVENANCE.md) is the full version** — every stage with its exact inputs and
+outputs, which links have been verified by execution or checksum, and what a third party would
+need in order to reproduce this from the read counts.
+
 ## Figures
 
 **[`FIGURES.md`](FIGURES.md) maps every manuscript panel, supplemental output, trained

@@ -1,129 +1,237 @@
-# BindCraft Toxic-Design Rescue Pipeline
+# BindCraft Toxic-Design Rescue
 
-Computationally "rescue" BindCraft binder designs that are **both predicted toxic**
-(ESMC double-filter) **and experimentally toxic** (NGS depletion): diversify them with
-SolubleMPNN, re-screen on sequence, and AF2-revalidate the survivors.
+**What this does.** Some BindCraft binder designs are toxic when expressed in *E. coli* — they
+deplete from a pooled NGS growth assay after induction. This pipeline tries to *rescue* them:
+keep the backbone and the binding interface, resample the sequence with SolubleMPNN, then throw
+away everything that our sequence-level filters predict is still toxic or still looks synthetic,
+and finally re-fold the survivors with AlphaFold2 to check the binder still folds and still
+docks. What comes out is a short list of variants worth ordering.
 
-Modular stages — run them in order; each writes to a shared `--out-dir`
-(default `/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/`, kept out of the repo
-because the tables are large). Defaults are documented in `configs/rescue_default.yaml`.
-The pre-M-fix run that used `bindcraft_rescue/` was archived on 2026-08-04 to
-`ToxicityFilter_archive/ToxFilter_data_archive/`.
+**Will you reproduce my exact sequences? No.** SolubleMPNN sampling is stochastic and unseeded,
+so your variants will differ from mine. What *should* reproduce is the shape of the funnel — the
+pass rates at each stage, and the monotone trend across the temperature ladder. If your pass
+rates land in the same ballpark as the table below, you have reproduced this work.
 
-## Compute & safety
+---
 
-| Stage | Script | Compute | Notes |
-|------|--------|---------|------|
-| 1 | `00_make_mega_metadata_final_design_stats.py` | CPU | merge all `final_design_stats.csv` onto the workbook |
-| 2 | `01_build_bindcraft_design_index.py` | CPU | Design → Accepted PDB + binder/target chains + fixed/redesignable positions |
-| 3 | `02_select_parent_designs.py` | CPU | predicted ∩ actual toxic, with a structure, ranked by log2FoldChange |
-| 4 | `03_generate_mpnn_variants.py` | **GPU** | SolubleMPNN (`ligandmpnn_env`); **defaults to dry-run**, pass `--run` |
-| 5 | `04_predict_doublefilter_from_fasta.py` | **GPU encode** + CPU filter | ESMC (`ESMC` env) then 5-seed double-filter; supply `--embeddings-csv` to skip the GPU encode |
-| 6 | `05_run_bindcraft_af2_validation.py` (+ `_bindcraft_af2_driver.py`) | **GPU** | AF2 Tier-1 revalidation (`BindCraft` env); **defaults to dry-run**, pass `--run` |
-| 6b | `05b_bindcraft_tier2_scoring.py` | **GPU** + CPU | Tier-2 PyRosetta interface scoring (dG, ShapeComplementarity, clashes, RMSDs, hbonds, SS); restartable with per-design cache; `--recompute` to force |
-| 7 | `06_summarize_rescue_funnel.py`, `07_plot_rescue_umap.py` | CPU | funnel stats; UMAP with two panels: left=temperature coloring, right=funnel-stage (not passed / Tier-1 AF2 / Tier-2 all-filters) |
-| 8 | `08_export_rescue_candidates.py` | CPU | apply BindCraft filters inline → FASTA + summary CSV; `--copy-to-accepted` copies best-model PDB (highest `1_i_pTM` vs `2_i_pTM`) to `Accepted/` |
+## TL;DR — what "passing" means
 
-**GPU rule (this project):** GPU stages run as separate `conda run -n <env>` subprocesses,
-**one at a time**, never wrapped in joblib/multiprocessing. The CUDA-touching code
-(`rescue_lib.esmc_embed`, LigandMPNN, the AF2 driver) is gated behind `--run` or an absent
-`--embeddings-csv`, so CPU-only nodes can run everything except the heavy steps.
+Sequence-level filters use **five independently trained model seeds** (5132026–5132030). A
+variant is scored by all five, and the passes are counted. The three rules are **not** the same,
+which matters:
 
-`rescue_lib.py` holds the shared helpers: PDB chain parsing, the double-filter bundle
-helpers (copied from `05_predict_general_DF_inference_multiseed.py`), and `esmc_embed`
-(replicates `NaturalnessClassification/embedFASTA.py`: esmc_300m, mean-pool tokens [1:-1],
-`column_0..959`).
+| Filter | Rule | Why this rule |
+|---|---|---|
+| **ToxFilter pass** | non-toxic in **≥ 4 of 5 seeds** | Near-unanimous. Toxicity is what we are trying to remove, so this is the strict one. |
+| **NatFilter pass** | "natural" in **≥ 3 of 5 seeds** | Simple majority. "Natural" = the 3-class model's **argmax** is `metagenomic` **or** `uniref` — i.e. *not* `bindcraft`. |
+| **Double-filter pass** | **≥ 3 of 5 seeds** where *that same seed* says **both** non-toxic **and** natural | Majority of seeds that individually agree on both. |
 
-## Run order
+> **The double-filter is not `ToxFilter pass AND NatFilter pass`.** It is a per-seed conjunction
+> counted across seeds. A variant that is non-toxic on seeds 1–4 and natural on seeds 2–5 passes
+> both individual filters, but only contributes 3 seeds to the double count. Counting per-seed
+> stops the two filters being satisfied by disjoint sets of models.
 
-Strictly linear — no going back to a prior stage.
+Per-seed calls, before the vote:
+
+- **toxic** if the BindCraft-head ToxFilter score ≥ that seed's threshold at a **precision target
+  of 0.75**, read from the model bundle (the threshold differs per seed — it is not a fixed number).
+- **natural** if the 3-class NatFilter argmax is `metagenomic` or `uniref`. Plain argmax — the
+  0.15 ratio override used elsewhere in this project is **not** applied here.
+
+### What an "AF2 passer" is — specifically
+
+There are **two** structural gates, and they are not the same thing. Both apply BindCraft's own
+filter set (`settings_filters/default_filters.json`, 54 active thresholds), but they can only
+evaluate the metrics that have actually been computed at that point.
+
+**Tier 1 — `pass_af2_filters`** (stage 05). AlphaFold2 re-folds the binder against the fixed
+target and BindCraft checks its **prediction-confidence** metrics. This is the only thing the
+Tier-1 output table contains — `model{1,2}_{pLDDT, pTM, i_pTM, pAE, i_pAE}` — so it is the only
+family of thresholds that can gate here:
+
+| Metric | Threshold | Meaning |
+|---|---|---|
+| `pLDDT` | ≥ 0.80 | per-residue confidence; is the fold confident |
+| `pTM` | ≥ 0.55 | global fold confidence |
+| `i_pTM` | ≥ 0.50 | **interface** confidence — does it still dock |
+| `i_pAE` | ≤ 0.35 | interface positional error; lower is better |
+
+applied to the average and to each of the 2 prediction models.
+
+**Tier 2 — `pass_all_filters`** (stage 05b). PyRosetta scores the actual interface, then the
+**full** BindCraft filter set is applied — the confidence metrics above *plus* the physics and
+geometry terms that need a scored structure:
+
+| Metric | Threshold | | Metric | Threshold |
+|---|---|---|---|---|
+| `dG` | ≤ 0 | | `ShapeComplementarity` | ≥ 0.60 avg / 0.55 per-model |
+| `dSASA` | ≥ 1 | | `n_InterfaceResidues` | ≥ 7 |
+| `n_InterfaceHbonds` | ≥ 3 | | `n_InterfaceUnsatHbonds` | ≤ 4 |
+| `Binder_Energy_Score` | ≤ 0 | | `Surface_Hydrophobicity` | ≤ 0.35 |
+| `Binder_RMSD` | ≤ 3.5 Å | | `Hotspot_RMSD` | ≤ 6 Å |
+| `Binder_pLDDT` | ≥ 0.80 | | `Binder_Loop%` | ≤ 90 |
+
+**The final rescue candidates are Tier 2** — `08_export_rescue_candidates.py` selects
+`pass_all_filters == True`. Tier-1 passers are an intermediate: 601 became 27, so Tier 2 is
+about 20× stricter.
+
+> **Read the axis before comparing numbers.** The survival figure (Fig 6b,
+> `09_plot_rescue_temperature_panels.py:400`) plots `n_af2_pass / n_generated` — its
+> `Tox+Nat+AF2` bar is **Tier 1 only**, the AF2 confidence gate. The exported candidate list is
+> Tier 2. The two differ by roughly 20×, so the bar height is not the rescue yield.
+
+---
+
+## What my run produced
+
+Two parent designs (`T01A1279`, `T01A1470`), 5 temperatures × 1000 sequences each.
+
+| Stage | Count | Of previous |
+|---|---:|---:|
+| MPNN variants generated | 10,002 | — |
+| unique | 9,999 | 100% |
+| ToxFilter pass (≥4/5) | 8,937 | 89.4% |
+| NatFilter pass (≥3/5) | 3,884 | 38.8% |
+| **Double-filter pass** | **3,873** | 38.7% |
+| submitted to AF2 | 3,594 | 92.8% |
+| **Tier-1 AF2 pass** | **601** | 16.7% |
+| Tier-2 scored | 601 | 100% |
+| **Tier-2 all-filters pass** | **27** | 4.5% |
+
+Final deliverable: **27 rescue candidates**, all from `T01A1470`. `T01A1279` produced 67 Tier-1
+passers but **zero** survived Tier-2 — it hit a shape-complementarity wall. Expect one of your
+parents to fail completely; that is a real outcome, not a bug.
+
+**The temperature trend is the result worth reproducing.** As MPNN sampling temperature rises,
+sequences drift further from the toxic parent, so the sequence filters pass more often — but the
+structure degrades, so AF2 survival eventually collapses. Double-filter pass rate for `T01A1279`:
+
+| Temperature | 0.3 | 0.5 | 0.7 | 1.0 | 100 |
+|---|---:|---:|---:|---:|---:|
+| double-filter pass | 0.9% | 4.7% | 12.3% | 44.6% | 99.7% |
+
+T=100 is the "infinite temperature" control — essentially random sequence. It passes the sequence
+filters ~100% of the time and fails structurally, which is exactly the sanity check you want: it
+confirms the sequence filters alone are not sufficient, and that the AF2 stage is doing real work.
+
+---
+
+## Setting up
+
+You need **three** separate environments. They conflict; do not try to merge them.
+
+### 1. BindCraft (AF2 + PyRosetta) — you must install your own
+
+Follow the upstream instructions at <https://github.com/martinpacesa/BindCraft>. You need a GPU,
+the AF2 weights, and a **PyRosetta licence** (free for academics, from
+<https://els2.comotion.uw.edu/product/pyrosetta>). Then set:
+
+```bash
+export BINDCRAFT_REPO=/path/to/your/BindCraft
+export BINDCRAFT_PYTHON=/path/to/conda/envs/BindCraft/bin/python
+```
+
+Two paths in `05_run_bindcraft_af2_validation.py` are hardcoded to my install and **must** be
+changed: `DEFAULT_BC_PYTHON` (line 48) and `DEFAULT_FILTERS` (line 57), which points at
+`$BINDCRAFT_REPO/settings_filters/default_filters.json`. Keep the default filters file unless you
+mean to change the acceptance criteria — the numbers above assume it.
+
+### 2. LigandMPNN / SolubleMPNN
+
+From <https://github.com/dauparas/LigandMPNN>. Run its weight-download script. This pipeline calls
+`run.py --model_type soluble_mpnn`; update the interpreter and `run.py` paths at the top of
+`03_generate_mpnn_variants.py`.
+
+### 3. ESMC embeddings
+
+The `esm` package with GPU support (the repo's `.venv_cuda`). Used once, to embed MPNN variants
+before the sequence filters.
+
+### Inputs you also need
+
+- **Trained filter models** — `models/mfix0611/seed_*/`, shipped in this repo.
+- **Parent structures** — BindCraft `Accepted/*.pdb` complexes for the designs you want to rescue.
+  These are *your* BindCraft outputs; mine are not redistributable. Point
+  `01_build_bindcraft_design_index.py` at them with `--bindcraft-roots`.
+- **A toxic-design list** — `ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv`,
+  tracked in this repo. These are designs predicted toxic by all 5 seeds *and* experimentally
+  depleted. To rescue your own designs, substitute your list via `--toxic-csv`.
+
+---
+
+## Running it
+
+Everything writes to one `--out-dir`, outside the repo (the tables are large). Stages are strictly
+linear. Stages 4 and 6 **default to a dry run** — they print the exact GPU commands without
+launching anything, so check them before committing compute.
 
 ```bash
 cd ToxNatFilterPipeline/bindcraft_rescue_pipeline
 
-# 1. authoritative metadata (CPU)
-python 00_make_mega_metadata_final_design_stats.py
+python 00_make_mega_metadata_final_design_stats.py     # CPU, merge design stats
+python 01_build_bindcraft_design_index.py              # CPU, index Accepted PDBs
+python 02_select_parent_designs.py --top-n 3           # CPU, pick parents by depletion
 
-# 2. accepted-design index (CPU)
-python 01_build_bindcraft_design_index.py
+python 03_generate_mpnn_variants.py                    # dry run — inspect the commands
+python 03_generate_mpnn_variants.py --run              # GPU, SolubleMPNN
 
-# 3. select parents (CPU) — top 3 SpCas9 by depletion
-python 02_select_parent_designs.py --top-n 3
-
-# 4. MPNN variants — DRY-RUN first, then --run on a GPU node
-python 03_generate_mpnn_variants.py                 # prints commands, writes nothing
-python 03_generate_mpnn_variants.py --run           # pilot: 1000/parent/temp (GPU)
-#   collate parses LigandMPNN .fa -> mpnn_variants.fasta + mpnn_variants_metadata.csv
-
-# 5. ESMC + double-filter (GPU encode + CPU filter)
 python 04_predict_doublefilter_from_fasta.py \
-    --fasta .../mpnn_variants.fasta \
-    --meta-csv .../mpnn_variants_metadata.csv \
-    --embeddings-csv .../mpnn_variants_embeddings.csv   # caches embeddings for restart/UMAP
+    --fasta   <out>/mpnn_variants/mpnn_variants.fasta \
+    --meta-csv <out>/mpnn_variants/mpnn_variants_metadata.csv \
+    --embeddings-csv <out>/mpnn_variants/mpnn_variants_embeddings.csv   # cache; reused by the UMAP
 
-# 6. AF2 Tier-1 revalidation — DRY-RUN first, then --run inside the BindCraft env on a GPU node
-python 05_run_bindcraft_af2_validation.py           # prints driver commands
-python 05_run_bindcraft_af2_validation.py --run     # launches _bindcraft_af2_driver.py
-#   writes per-parent final_design_stats.csv (pass_af2_filters) to af2_validation/<parent>/
+python 05_run_bindcraft_af2_validation.py              # dry run
+python 05_run_bindcraft_af2_validation.py --run        # GPU, AF2 Tier 1
 
-# 6b. Tier-2 PyRosetta + interface scoring (BindCraft env, GPU node)
-#   Applies BindCraft check_filters by default → writes pass_all_filters/filter_failures
-#   Use --recompute to force re-score (required if re-running from a fresh GPU pass)
-CUDA_VISIBLE_DEVICES=1 XLA_PYTHON_CLIENT_PREALLOCATE=false \
-LD_LIBRARY_PATH=/stor/work/Ellington/drg3433/Global_Conda/lib \
-/stor/work/Ellington/drg3433/Global_Conda/envs/BindCraft/bin/python \
-    05b_bindcraft_tier2_scoring.py [--af2-validation-dir ...] [--recompute]
+$BINDCRAFT_PYTHON 05b_bindcraft_tier2_scoring.py       # GPU + PyRosetta, Tier 2
 
-# 7. Merge all stages + funnel stats (CPU, any env)
-#   Builds rescue_final_design_stats.csv (everything: Tier-1 + tox + Tier-2 + pass columns)
-#   Also writes tier1_design_passers.csv and funnel_*.csv
-python 06_summarize_rescue_funnel.py
-python 07_plot_rescue_umap.py --rescue-embeddings .../mpnn_variants_embeddings.csv
-#   outputs: umap_rescue_funnel.png/html
-
-# 8. export final candidates (CPU, any env)
-#   Reads tier2_interface_stats.csv; selects pass_all_filters == True (from 05b check_filters)
-python 08_export_rescue_candidates.py                  # FASTA + summary CSV
-python 08_export_rescue_candidates.py --copy-to-accepted  # also copies best-model PDB to Accepted/
+python 06_summarize_rescue_funnel.py                   # CPU, the funnel table
+python 08_export_rescue_candidates.py                  # CPU, final FASTA + CSV
 ```
 
-## Known issues & fixes
+**Budget.** AF2 dominates. Stage 05 takes `--af2-budget` (default 30) so you can cap it; my full
+run submitted 3,594 sequences. Do a pilot first: `03 --n-per-temp 20 --temps 0.5` then `04`, and
+read the double-filter pass rate before scaling.
 
-**`05b` i_pTM/pTM/pAE/i_pAE were NaN in tier2_interface_stats.csv** (fixed 2026-06-01).
-The Tier-1 AF2 driver wrote these metrics to `final_design_stats.csv` as `model1_i_pTM` etc.,
-but `05b`'s PyRosetta scoring loop never read them back — so the corresponding `1_i_pTM` /
-`Average_i_pTM` columns were always null. Fix: `05b:223–235` now seeds `per_model[n]` from
-`final_design_stats.csv` before the PyRosetta loop. Existing CSVs can be backfilled without
-rerunning PyRosetta (the values are already in `final_design_stats.csv`); see the inline
-backfill script pattern in the git history.
+**Do not parallelise the GPU stages.** They are launched one at a time as separate `conda run`
+subprocesses, deliberately. Wrapping them in joblib or multiprocessing will hang the GPU.
 
-## Reusing only the FASTA → ESMC → double-filter step (other pipelines)
+---
 
-`04_predict_doublefilter_from_fasta.py` is standalone and not rescue-specific. For any
-FASTA of protein sequences:
+## Caveats worth knowing before you trust the output
 
-```bash
-python 04_predict_doublefilter_from_fasta.py --fasta my_designs.fasta --out-csv preds.csv
-# or skip GPU encode if you already have ESMC embeddings (id col + column_0..959):
-python 04_predict_doublefilter_from_fasta.py --embeddings-csv my_emb.csv --out-csv preds.csv
-```
-It emits `bc_tox_prob_seed_*`, `bc_tox_prob_mean/std`, and `toxfilter_pass /
-naturalness_pass / doublefilter_pass`.
+- **`predict_initial_guess = True`** in `configs/bindcraft_advanced_rescue.json`. AF2 is seeded
+  with the parent complex, so Tier 1 is a *template re-scoring*, not independent de-novo docking.
+  It is the right test for "did this mutation break the fold", and the wrong test for "would this
+  bind if I had never seen the parent". For the stricter version, use `configs/bindcraft_denovo.json`.
+- **`_bindcraft_af2_driver.py` mirrors BindCraft's validation path but was written against one
+  revision of it.** Confirm the `mk_afdesign_model` / `predict_binder_complex` signatures and the
+  AF2 weights directory against your BindCraft checkout before trusting a large run.
+- **The Fig 6a UMAP needs a script that is not in this repo** (`combine_final_umap.sh`, which lives
+  in the data tree). The funnel table and Fig 6b do not.
+- Non-toxic here means "no detected induction-dependent fitness defect in the pooled assay". It
+  says nothing about expression, folding *in vivo*, solubility or binding. See the assay semantics
+  in the repo root `CLAUDE.md`.
 
-## Dry-run / small test
+## Files
 
-Stages 4 and 6 are dry-run by default — they print exact commands without launching GPU.
-For a tiny pilot, run Stage 3 with `--top-n 1` and Stage 4 with `--n-per-temp 20
---batch-size 10 --temps 0.5` to estimate the double-filter pass rate before scaling up.
+| Stage | Script | Compute |
+|---|---|---|
+| 00 | `00_make_mega_metadata_final_design_stats.py` | CPU |
+| 01 | `01_build_bindcraft_design_index.py` | CPU |
+| 02 | `02_select_parent_designs.py` | CPU |
+| 03 | `03_generate_mpnn_variants.py` | **GPU** (LigandMPNN) |
+| 04 | `04_predict_doublefilter_from_fasta.py` | GPU encode + CPU filter |
+| 05 | `05_run_bindcraft_af2_validation.py` + `_bindcraft_af2_driver.py` | **GPU** (BindCraft) |
+| 05b | `05b_bindcraft_tier2_scoring.py` | **GPU** + PyRosetta |
+| 06 | `06_summarize_rescue_funnel.py` | CPU |
+| 07 | `07_plot_rescue_umap.py`, `07b/07c_plot_temp_panels_umap*.py` | CPU |
+| 08 | `08_export_rescue_candidates.py` | CPU |
+| 09 | `09_plot_rescue_temperature_panels.py` | CPU (Fig 6b) |
 
-## Current scope & caveats
+`rescue_lib.py` holds shared helpers: PDB chain parsing, model-bundle loading, and `esmc_embed`.
 
-- **Only the SpCas9 toxic designs have on-disk structures.** Of 137 toxic designs, 5
-  (all SpCas9) have Accepted PDBs; the user selected the **top 3** by depletion. The other
-  nucleases' BindCraft outputs were cleaned from the tree (stats CSVs remain). Point Stage 1/2
-  at additional `--bindcraft-roots` to fold in more if/when those PDBs surface.
-- The workbook `file` column is unreliable (paths reorganized) — everything joins on `Design`.
-- **`_bindcraft_af2_driver.py` is a scaffold** mirroring `bindcraft.py`'s validation path; it
-  could not be executed in the dev env (no GPU/colabdesign/PyRosetta). Confirm `af_params_dir`
-  (AF2 weights) in `--advanced-json` and the `mk_afdesign_model`/`predict_binder_complex`
-  signatures against your BindCraft revision before trusting outputs.
+Stage 04 is standalone and not rescue-specific — point it at any protein FASTA to get 5-seed
+double-filter predictions.
+
+Developer and agent notes are in `AGENTS.md`.
