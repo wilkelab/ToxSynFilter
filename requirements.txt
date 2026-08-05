@@ -1,33 +1,3 @@
-# ToxicityFilter — Python 3.11+
-#
-# Deliberately unpinned so the environment can be rebuilt on any machine.
-# Core analysis (splits, training, inference, figures) runs CPU-only.
-# `torch` + `esm` (ESM-C) are needed only for the embedding step
-# (embed_sequences.py); install a CUDA-matched torch build for GPU embedding.
-#
-# Also required but not pip-installable here:
-#   - MMseqs2 (system binary) for 00_cluster_and_split.py
-#
-# EMBEDDING REPRODUCIBILITY — read before changing the `esm` or `torch` lines.
-# `esm` supplies ESM-C, so its version decides the 960-d embeddings that every
-# model in models/mfix0611 was trained on.
-#
-# Tested 2026-08-04: three fixed probe sequences (short / binder-length / rare-residue)
-# embedded on CPU before and after a clean rebuild from this unpinned file.
-#   before: esm 3.2.1.post1, torch 2.11.0   after: esm 3.2.1.post1, torch 2.13.0
-#   result: BIT-IDENTICAL — relative L2 = 0.000e+00 on all three probes.
-# A minor torch upgrade (plus the numpy / scikit-learn / plotnine bumps that came with
-# it) does not move ESM-C output at all.
-#
-# LIMIT OF THAT TEST: pip resolved the SAME esm version both times (3.2.1.post1 is
-# current), so an actual esm version change was never exercised. If pip ever resolves a
-# different `esm`, re-run the probe before trusting the rebuild — that is the one
-# dependency here that can silently invalidate every trained model.
-#
-# Separately: the STORED embeddings were produced on GPU, where the weights are
-# bfloat16-rounded before the float32 cast. Re-embedding on CPU differs from them
-# by ~5e-3 relative L2 regardless of versions, and cosine similarity cannot detect
-# that — always gate on relative L2, never cosine.
 polars
 plotnine
 numpy
@@ -50,21 +20,3 @@ venn
 shap
 dnachisel
 biopython
-
-# biopython -> 00_consolidate_data.py:53-54 (`from Bio import SeqIO`, `from Bio.Seq import Seq`),
-#              which translates the reference FASTAs and is the FIRST step of the pipeline.
-#              Without it a clean install cannot build df_original at all.
-#
-# matplotlib-venn and venn are DIFFERENT packages and both are needed:
-#   matplotlib_venn -> 04b_predict_leah_double_filter.py (2-set Venns)
-#   venn            -> 05b_venn_unanimous_per_seed.py, 05c_venn_testset_overlap.py (5-set Venns)
-# shap      -> PropertyAnalysis/09_shap_pc_property_analysis.py, 09b_shap_nat_decisionfunction.py
-# dnachisel -> tools/codon_optimization/CodonOptimize.py (order-list nucleotide provenance)
-#
-# NO kaleido: plotly is used only for interactive HTML (PlotEmbeddingsPCA_UMAP.py,
-# 07_plot_rescue_umap.py). Static export via kaleido was dropped on 2026-08-04 when
-# aux_plot_PCA_embeddings.py moved to plotnine -- kaleido >=1 drives a real headless
-# Chrome, which hung indefinitely at 0%% CPU on this host.
-#
-# OPTIONAL: pdfminer.six enables the PDF font-size self-check in figures/figure_style.py:209,
-# which is wrapped in try/except and returns None when absent. Not needed for any figure.
