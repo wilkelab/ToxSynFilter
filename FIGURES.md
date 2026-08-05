@@ -36,7 +36,7 @@ Models used by the inference/figure scripts: `models/mfix0611/seed_*/` (5 seeds,
 |---|---|---|---|---|---|
 | **1** | Monoculture toxicity, error bars | `validation/monoculture/Plotting_monoculture/plot_monoculture_combined.py --trials 2 --stem trial2 --outdir results_trial2` | its own dir | `tidy_monoculture_od.py` → `combine_trials.py` | cheap |
 | **2a** | Toxicity by library origin (pies) | `NaturalnessClassification/makePieChart.py` | `NaturalnessClassification/` | `splits_mfix0611_seed5132026` | cheap |
-| **2b** | PCA, toxicity + library origin | `ToxNatFilterPipeline/aux_plot_PCA_embeddings.py` | **repo root** | `splits_mfix0611_seed5132026` | cheap |
+| **2b** | PCA, toxicity + library origin | **two steps**: `ToxNatFilterPipeline/aux_compute_PCA_embeddings.py` → `Rscript R_scripts/plot_Fig2_PCA.R` | any (both repo-anchored) | `splits_mfix0611_seed5132026` | cheap |
 | **3a** | ToxFilter CM, BC head / BindCraft split (BuPu) | `figures/render_confusion_matrices.py` → key `tox` | repo root | `01b_crosscheck_toxfilter.py` | cheap |
 | **3b** | PR overlay, matched tests | `ToxNatFilterPipeline/01b_crosscheck_toxfilter.py`, restyled by `aux_replot_pr_overlay_matched.py` | repo root | `orchestrate_seed_sensitivity.py` | cheap (replot) |
 | **3c** | NatFilter CM, held-out test set | `figures/render_confusion_matrices.py` → key `nattest` | repo root | `02_train_natfilter.py` | cheap |
@@ -56,10 +56,16 @@ BindCraft sequences vs 103 in mfix0611) — so Fig 2b was a PCA of uncorrected e
 Effect on the published numbers: none. BindCraft toxic stays **30.1%** (n 2032→2030 of
 6759→6751) and metagenomic stays **7.7%** (unchanged); only 8 BindCraft sequences differ.
 
-**Fig 2b was ported from plotly to plotnine at the same time.** plotly's static export runs
-through kaleido, which since v1 drives a real headless Chrome — it hung indefinitely at 0%
-CPU on this host, twice. Nothing in the repo calls `write_image` any more, so kaleido and
-Chrome are no longer dependencies. plotly remains only for interactive HTML.
+**Fig 2b is now a two-step Python→R figure.** It was plotly, which hung: plotly's static
+export runs through kaleido, and kaleido ≥1 drives a real headless Chrome, which stalled at 0%
+CPU on this host twice. Nothing in the repo calls `write_image` any more, so kaleido and Chrome
+are no longer dependencies; plotly remains only for interactive HTML.
+
+PCA stays in Python (`aux_compute_PCA_embeddings.py` → `pca_coords.csv` + `pca_meta.csv`) so
+the published coordinates cannot move — re-running `prcomp` in R risks component sign flips and
+LAPACK differences. R reads the ~2 MB coordinate table rather than 380 MB of 960-column
+embeddings. **Both steps anchor their paths to the repo root**, so unlike every other row here
+neither depends on the working directory.
 
 `render_confusion_matrices.py` renders all four CM panels from already-saved numbers —
 no model inference. Its palettes are locked in the CONFIG block at the top of the file
