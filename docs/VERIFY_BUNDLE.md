@@ -4,36 +4,39 @@ Seven independent checks. Each states what it proves, the command, and the numbe
 should see. Run them in order — a failure tells you which link is broken rather than just
 "it doesn't work".
 
-Checks 1–4 are cheap (seconds to a couple of minutes). Check 5 takes ~5 min. Checks 6–7 are
-optional and heavy.
+Checks 1–4 are cheap (seconds to a couple of minutes). Check 5 takes ~5 min. Check 6 is optional.
 
 Set this up once:
 
 ```bash
-tar -xzf toxfilter_bundle.tar.gz
-export BUNDLE=$PWD/toxfilter_bundle
-export TOXFILTER_DATA_ROOT=$BUNDLE/ToxFilter_data
-export BITS_TO_BINDERS_DATA=$BUNDLE/bits_to_binders_data
+cd external_data
+./setup_links.sh
+export TOXFILTER_DATA_ROOT=$PWD/ToxFilter_data
+export BITS_TO_BINDERS_DATA=$PWD/bits_to_binders_data
 
-git clone <repo-url> ToxicityFilter && cd ToxicityFilter
+cd ../ToxicityFilter_mfix
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
 ---
 
-## 1 · The archive arrived intact
+## 1 · Both folders arrived intact
 
-*Proves: nothing was corrupted in transit to or from Box.*
+*Proves: nothing was dropped in transit to or from Box.*
 
 ```bash
-gzip -t toxfilter_bundle.tar.gz && echo "archive OK"
-tar -tzf toxfilter_bundle.tar.gz | wc -l
+ls -d ToxicityFilter_mfix external_data
+find external_data -type f | wc -l
+cd ToxicityFilter_mfix && git log --oneline -1 && git branch -a | wc -l && git tag | wc -l
 ```
 
-**Expect:** `archive OK`, and **180** entries (129 files plus their directories).
+**Expect:** both folders present, **82** files under `external_data`, and inside the repo a
+readable `git log`, **14** branches and **7** tags.
 
-If the entry count is right but a later check fails, suspect the data, not the transfer.
+If `git log` fails, the `.git` directory did not survive the upload — the working tree alone
+is not enough, because the `adaptyv` branch and the `attic-retired` / `scratch-rescue` tags
+carry code referenced elsewhere in these docs. Re-upload as a zip in that case.
 
 ---
 
@@ -42,7 +45,7 @@ If the entry count is right but a later check fails, suspect the data, not the t
 *Proves: the two environment variables are enough — no path editing.*
 
 ```bash
-ls $BUNDLE
+ls external_data
 python -c "
 import sys; sys.path.insert(0,'.')
 import data_paths as d
@@ -53,8 +56,8 @@ for n in ['DATA_ROOT','CANONICAL_SPLITS','DF_ORIGINAL','UNIREF_EMBEDDINGS',
     print(('OK      ' if Path(p).exists() else 'MISSING ') + n, p)"
 ```
 
-**Expect:** five top-level entries (`BaseSpace`, `ToxFilter_data`, `bits_to_binders_data`,
-`raw_fastq`, `README_BUNDLE.md`) and **`OK` on all seven paths**.
+**Expect:** `BaseSpace`, `ToxFilter_data`, `bits_to_binders_data`, `rescue_inputs`,
+`supplemental` plus the two docs and `setup_links.sh` — and **`OK` on all seven paths**.
 
 Any `MISSING` here means the env vars are wrong or the extract was partial — fix before going on.
 
@@ -167,21 +170,12 @@ cwd-relative output directory while the renderer reads a fixed one.
 
 ---
 
-## 7 · Rebuilding from the raw reads *(optional, heavy)*
+## 7 · Rebuilding from the raw reads — *not possible from this delivery*
 
-*Proves: the whole chain, from the sequencer.* Only worth doing if you distrust the
-committed count CSVs. Needs cutadapt, minimap2, samtools and a few hours.
-
-```bash
-ls $BUNDLE/raw_fastq | wc -l                      # expect 30 sample directories
-ls $BUNDLE/raw_fastq/*/ | grep -c fastq.gz        # expect 60 files
-```
-
-The two producing scripts are in `$BUNDLE/BaseSpace/FirstToxGSAFrun/scripts/DualReadScripts/`.
-**They contain absolute paths to the original sequencing tree** — edit `REFERENCE`,
-`ADAPTOR_LIST` and `INPUT` at the top of each, and rewrite the sample lists
-(`fastqc_input_{7k,30k}.txt`) to point at `$BUNDLE/raw_fastq/`. Then compare your
-`*_read_id_counts.csv` against the committed ones from check 3.
+The raw FASTQ (6.6 GB) was excluded. The NGS scripts, reference FASTAs and sample lists are
+included under `external_data/BaseSpace/FirstToxGSAFrun/` for reference, but the reads
+themselves are not. The chain is still verifiable from the read counts onward — those are
+committed in the repo and checked in step 3.
 
 ---
 

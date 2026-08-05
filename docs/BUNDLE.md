@@ -4,34 +4,41 @@ Everything the pipeline needs that is **not** in the git repository. The repo is
 self-contained for code; splits, embeddings, the consolidated table and the raw reads are
 far too large to version, so they live here.
 
-Built by `tools/package_for_release.py`. To rebuild or inspect the manifest:
-`python tools/package_for_release.py --dry-run`.
+Built by `tools/package_for_release.py --no-fastq`. To inspect the manifest:
+`python tools/package_for_release.py --dry-run --no-fastq`.
 
-## Unpack and point the code at it
+## Setting up
+
+This delivery is **two folders**, not an archive:
+
+    ToxicityFilter_mfix/    the code — a full git clone, including the 16 trained models
+    external_data/          everything the code needs that is too large to version
 
 ```bash
-tar -xzf toxfilter_bundle.tar.gz
-cd toxfilter_bundle
-
+cd external_data
+./setup_links.sh                        # recreates 4 symlinks; needed for Figs 4a and 6a
 export TOXFILTER_DATA_ROOT=$PWD/ToxFilter_data
 export BITS_TO_BINDERS_DATA=$PWD/bits_to_binders_data
-```
 
-Those two variables are the whole configuration. `data_paths.py` in the repo derives every
-external path from them, so nothing else needs editing for the training pipeline.
-
-Then get the code and the trained models:
-
-```bash
-git clone <repo-url> ToxicityFilter
-cd ToxicityFilter
+cd ../ToxicityFilter_mfix
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt         # + MMseqs2 on PATH for stage 00
 ```
 
-The 16 trained model bundles ship inside the repo (`models/mfix0611/`), so inference and
-every figure work immediately — you only need this bundle to retrain or to rebuild from the
-reads.
+Those two variables are the whole configuration. `data_paths.py` derives every external
+path from them, so nothing else needs editing for the training pipeline.
+
+`ToxicityFilter_mfix/` is a real git repository with full history — `git log`, `git branch -a`
+and `git tag` all work offline. That matters: several things referenced elsewhere in these
+docs exist only in history (the `adaptyv` branch, the `attic-retired` and `scratch-rescue`
+tags, and files deleted in later commits). Keep the `.git` directory.
+
+The 16 trained model bundles are inside the repo (`models/mfix0611/`), so inference and every
+figure work immediately — `external_data/` is needed only to retrain or to rebuild upstream.
+
+**No raw FASTQ in this delivery.** The earliest entry point is DESeq2, whose inputs (the 30
+read-count CSVs) are committed inside the repo. Re-running the NGS alignment is out of scope
+here; the scripts and references are included for reference under `BaseSpace/`.
 
 ## What is in here
 
@@ -45,7 +52,9 @@ reads.
 | `ToxFilter_data/Property_analysis/raw/` | 8 MB | `uniref50_sample.fasta`, the source the UniRef embeddings were made from. |
 | `bits_to_binders_data/` | 5 MB | `12k_all_results.csv`, the label table 04/04b join against. |
 | `BaseSpace/FirstToxGSAFrun/` | 12 MB | the NGS stage: reference FASTAs, the two producing shell scripts, adapters, sample lists. |
-| `raw_fastq/` | 6.6 GB | the 30 raw paired-end FASTQ files, in their original sample directory names. |
+| `ToxFilter_data/embeddings_PCA_UMAP_mfix/` | 0.3 GB | UMAP class files (Figs 4a, 6a, 5-class CM, neighbours sweep). Run `./setup_links.sh` once to complete it. |
+| `rescue_inputs/` | 47 MB | the two parent Accepted complexes, design index, mega-metadata and `umap_cache.npz` — the only route into the rescue pipeline. |
+| `supplemental/` | 103 KB | prediction tables for `plot_tox_score_dist.R`. |
 
 ## What is deliberately absent
 
@@ -54,8 +63,7 @@ Not oversights — each is either regenerable from what is here, or never read b
 | Left out | Size | Why |
 |---|---:|---|
 | `train.csv`, `test.csv`, `Test_uniref.csv` in every splits dir | 5.7 GB | Written by `00_cluster_and_split.py:345-353` and **read by nothing** — verified by searching every `.py` and `.R` in the repo. `train.csv` is exactly the three `Train_*.csv` concatenated. |
-| `embeddings_PCA_UMAP_mfix/` | 1.1 GB | Its class files are `Train_<src>.csv` + `Test_<src>.csv` concatenated. Rebuild from the splits with `aux_build_5class_embeddings_mfix.py`. |
-| Each sample's `Trimmed_data/` (trimmed FASTQ, BAM/BAI, QC) | ~24 GB | Regenerable by re-running the NGS scripts on `raw_fastq/`. |
+| Raw FASTQ and all NGS byproducts | ~31 GB | Out of scope for this delivery; DESeq2's inputs are committed in the repo. |
 | `outputs_model_training_0611/` | 18 GB | All regenerable; the trained models are in the repo. |
 
 ## Reproducing, from whichever point you want to start
@@ -74,16 +82,6 @@ python promote_deseq2_labels.py --force    # adopt your run, and record which ru
 This should reproduce the shipped labels exactly — 7330 rows / 2032 toxic for 7k, 29957 /
 2200 for 30k. `promote_deseq2_labels.py` compares at the level of *toxic calls*, not bytes,
 because re-running DESeq2 perturbs the last decimal places without moving a single label.
-
-**From the raw reads.** Re-run the NGS stage. Note the two scripts contain absolute paths to
-the original BaseSpace tree and expect the sample directory layout preserved in `raw_fastq/`;
-you will need to repoint `REFERENCE`, `ADAPTOR_LIST` and `INPUT` at the top of each.
-
-```bash
-BaseSpace/FirstToxGSAFrun/scripts/DualReadScripts/minimap2_7klibR1R2.sh
-```
-
-cutadapt → minimap2 `-ax sr` → samtools (primary alignments only) → `count_fasta_occurences.py`.
 
 **From the splits** (retrain the models):
 
