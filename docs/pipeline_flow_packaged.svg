@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 620" width="1240" height="620"
+     font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+     role="img" aria-label="ToxicityFilter pipeline flow: raw Illumina FASTQ through cutadapt and minimap2 to read-count CSVs, DESeq2 to the toxicity labels, ESMC embedding, MMseqs2 splits, model training, inference, and figures. Dashed boxes are external to the repository. The copy of DESeq2 results into the labels file is a manual step with no script.">
+
+  <!-- own ground so the figure reads the same in light and dark READMEs -->
+  <rect x="0" y="0" width="1240" height="620" rx="10" fill="#fbfafc"/>
+
+  <text x="30" y="34" font-size="17" font-weight="700" fill="#2b2536">ToxicityFilter — what ships, and where you can start</text>
+  <text x="30" y="53" font-size="12" fill="#6f6880">Violet = in the git repo · teal = in the Box bundle · dashed grey = you regenerate it · red dashed = now scripted (promote_deseq2_labels.py)</text>
+
+  <!-- ================= ROW 1 ================= -->
+  <g>
+    <rect x="30" y="76" width="210" height="62" rx="5" fill="#eef7f7" stroke="#0f7d84" stroke-width="2"/>
+    <text x="44" y="100" font-size="12.5" font-weight="700" fill="#2b2536">Raw FASTQ</text>
+    <text x="44" y="117" font-size="10.5" fill="#6f6880">BaseSpace · BCLConvert</text>
+    <text x="44" y="131" font-size="10.5" fill="#0f7d84">raw_fastq/ · 6.6 GB</text>
+
+    <rect x="268" y="76" width="210" height="62" rx="5" fill="#eef7f7" stroke="#0f7d84" stroke-width="2"/>
+    <text x="282" y="100" font-size="12.5" font-weight="700" fill="#2b2536">minimap2_*libR1R2.sh</text>
+    <text x="282" y="117" font-size="10.5" fill="#6f6880">cutadapt q20 m60 → minimap2</text>
+    <text x="282" y="131" font-size="10.5" fill="#6f6880">→ samtools → count_fasta</text>
+
+    <rect x="506" y="76" width="210" height="62" rx="5" fill="#ffffff" stroke="#8e3fa8" stroke-width="2"/>
+    <text x="520" y="100" font-size="12.5" font-weight="700" fill="#2b2536">30 × read_id_counts.csv</text>
+    <text x="520" y="117" font-size="10.5" fill="#6f6880">GSAF_data_{7k,30k}/</text>
+    <text x="520" y="131" font-size="10.5" fill="#3f7020">✓ md5 identical 30/30</text>
+
+    <rect x="744" y="76" width="210" height="62" rx="5" fill="#ffffff" stroke="#8e3fa8" stroke-width="2"/>
+    <text x="758" y="100" font-size="12.5" font-weight="700" fill="#2b2536">DESEQ2_pipeline_*.R</text>
+    <text x="758" y="117" font-size="10.5" fill="#6f6880">~replicate+group · poscounts</text>
+    <text x="758" y="131" font-size="10.5" fill="#6f6880">apeglm · 4 contrasts</text>
+
+    <rect x="982" y="76" width="228" height="62" rx="5" fill="#f6eef9" stroke="#8e3fa8" stroke-width="2.5"/>
+    <text x="996" y="100" font-size="12.5" font-weight="700" fill="#2b2536">THE LABELS</text>
+    <text x="996" y="117" font-size="10.5" fill="#6f6880">data/…shrunken_{7k,30k}.csv</text>
+    <text x="996" y="131" font-size="10.5" fill="#3f7020">✓ reproduces 100%</text>
+
+    <line x1="240" y1="107" x2="264" y2="107" stroke="#6f6880" stroke-width="1.7"/>
+    <line x1="478" y1="107" x2="502" y2="107" stroke="#6f6880" stroke-width="1.7"/>
+    <line x1="716" y1="107" x2="740" y2="107" stroke="#6f6880" stroke-width="1.7"/>
+    <line x1="954" y1="107" x2="978" y2="107" stroke="#0f7d84" stroke-width="2"/>
+    <text x="966" y="66" font-size="9.5" font-weight="700" fill="#0f7d84" text-anchor="middle">promote_deseq2_labels.py</text>
+  </g>
+
+  <!-- T0M1 side branch -->
+  <path d="M611,138 V168 H396" fill="none" stroke="#9a93a8" stroke-width="1.3" stroke-dasharray="4 4"/>
+  <text x="620" y="158" font-size="10" fill="#6f6880">merge_counts.py — T0M1 pool only →</text>
+  <rect x="176" y="150" width="216" height="36" rx="5" fill="#ffffff" stroke="#8e3fa8" stroke-width="1.5"/>
+  <text x="188" y="164" font-size="11" font-weight="700" fill="#2b2536">data/merged_*_counts.csv</text>
+  <text x="188" y="178" font-size="10" fill="#6f6880">→ R_scripts/PlotDistribution.R</text>
+
+  <!-- wrap 1 -->
+  <path d="M1096,138 V206 H30 V236" fill="none" stroke="#6f6880" stroke-width="1.7"/>
+
+  <!-- ================= ROW 2 ================= -->
+  <g>
+    <rect x="30" y="240" width="210" height="62" rx="5" fill="#ffffff" stroke="#8e3fa8" stroke-width="2"/>
+    <text x="44" y="264" font-size="12.5" font-weight="700" fill="#2b2536">00_consolidate_data.py</text>
+    <text x="44" y="281" font-size="10.5" fill="#6f6880">+ embed_sequences (ESMC, GPU)</text>
+    <text x="44" y="295" font-size="10.5" fill="#6f6880">← reference{7k,30k}Lib FASTA</text>
+
+    <rect x="268" y="240" width="210" height="62" rx="5" fill="#eef7f7" stroke="#0f7d84" stroke-width="2"/>
+    <text x="282" y="264" font-size="12.5" font-weight="700" fill="#2b2536">df_original_mfix0603.csv</text>
+    <text x="282" y="281" font-size="10.5" fill="#6f6880">437 MB · label +</text>
+    <text x="282" y="295" font-size="10.5" fill="#0f7d84">bundled · 0.44 GB</text>
+
+    <rect x="506" y="240" width="210" height="62" rx="5" fill="#ffffff" stroke="#8e3fa8" stroke-width="2"/>
+    <text x="520" y="264" font-size="12.5" font-weight="700" fill="#2b2536">00_cluster_and_split.py</text>
+    <text x="520" y="281" font-size="10.5" fill="#6f6880">MMseqs2 30% id · sentinels</text>
+    <text x="520" y="295" font-size="10.5" fill="#a8541f">unseeded → not bit-exact</text>
+
+    <rect x="744" y="240" width="210" height="62" rx="5" fill="#eef7f7" stroke="#0f7d84" stroke-width="2"/>
+    <text x="758" y="264" font-size="12.5" font-weight="700" fill="#2b2536">splits_mfix0611_seed×5</text>
+    <text x="758" y="281" font-size="10.5" fill="#0f7d84">bundled · 10 of 13 CSVs · 6.1 GB</text>
+    <text x="758" y="295" font-size="10.5" fill="#3f7020">✓ no train/test leakage</text>
+
+    <line x1="240" y1="271" x2="264" y2="271" stroke="#6f6880" stroke-width="1.7"/>
+    <line x1="478" y1="271" x2="502" y2="271" stroke="#6f6880" stroke-width="1.7"/>
+    <line x1="716" y1="271" x2="740" y2="271" stroke="#6f6880" stroke-width="1.7"/>
+
+    <path d="M818,240 V214 H1004" fill="none" stroke="#9a93a8" stroke-width="1.3" stroke-dasharray="4 4"/>
+    <rect x="1008" y="196" width="202" height="36" rx="5" fill="#ffffff" stroke="#8e3fa8" stroke-width="1.5"/>
+    <text x="1020" y="210" font-size="11" font-weight="700" fill="#2b2536">Fig 2b — two steps</text>
+    <text x="1020" y="224" font-size="10" fill="#6f6880">aux_compute_PCA → plot_Fig2_PCA.R</text>
+  </g>
+
+  <path d="M1004,271 H954" fill="none" stroke="#9a93a8" stroke-width="1.3" stroke-dasharray="4 4"/>
+  <text x="972" y="252" font-size="10" fill="#6f6880">← uniref50 embeddings (623 MB)</text>
+
+  <!-- wrap 2 -->
+  <path d="M849,302 V352 H30 V382" fill="none" stroke="#6f6880" stroke-width="1.7"/>
+
+  <!-- ================= ROW 3 ================= -->
+  <g>
+    <rect x="30" y="386" width="210" height="62" rx="5" fill="#ffffff" stroke="#8e3fa8" stroke-width="2"/>
+    <text x="44" y="410" font-size="12.5" font-weight="700" fill="#2b2536">01_train_toxfilter</text>
+    <text x="44" y="427" font-size="10.5" fill="#6f6880">02_train_natfilter</text>
+    <text x="44" y="441" font-size="10.5" fill="#6f6880">PCA → SVM · OOF grid</text>
+
+    <rect x="268" y="386" width="210" height="62" rx="5" fill="#f6eef9" stroke="#8e3fa8" stroke-width="2.5"/>
+    <text x="282" y="410" font-size="12.5" font-weight="700" fill="#2b2536">models/mfix0611/</text>
+    <text x="282" y="427" font-size="10.5" fill="#6f6880">16 bundles · 5 seeds</text>
+    <text x="282" y="441" font-size="10.5" fill="#6f6880">in the repo</text>
+
+    <rect x="506" y="386" width="210" height="62" rx="5" fill="#ffffff" stroke="#8e3fa8" stroke-width="2"/>
+    <text x="520" y="410" font-size="12.5" font-weight="700" fill="#2b2536">03 · 01b · 04 · 04b · 05</text>
+    <text x="520" y="427" font-size="10.5" fill="#6f6880">nontoxic AND natural = pass</text>
+    <text x="520" y="441" font-size="10.5" fill="#3f7020">✓ reproduces byte-identical</text>
+
+    <rect x="744" y="386" width="210" height="62" rx="5" fill="#ffffff" stroke="#8e3fa8" stroke-width="2"/>
+    <text x="758" y="410" font-size="12.5" font-weight="700" fill="#2b2536">Figures 1–6</text>
+    <text x="758" y="427" font-size="10.5" fill="#6f6880">figures/ · PropertyAnalysis/</text>
+    <text x="758" y="441" font-size="10.5" fill="#6f6880">ToxNatFilterPipeline/</text>
+
+    <rect x="982" y="386" width="228" height="62" rx="5" fill="#ffffff" stroke="#8e3fa8" stroke-width="2"/>
+    <text x="996" y="410" font-size="12.5" font-weight="700" fill="#2b2536">bindcraft_rescue_pipeline/</text>
+    <text x="996" y="427" font-size="10.5" fill="#6f6880">SolubleMPNN → double filter</text>
+    <text x="996" y="441" font-size="10.5" fill="#6f6880">→ AF2 → Fig 6</text>
+
+    <line x1="240" y1="417" x2="264" y2="417" stroke="#6f6880" stroke-width="1.7"/>
+    <line x1="478" y1="417" x2="502" y2="417" stroke="#6f6880" stroke-width="1.7"/>
+    <line x1="716" y1="417" x2="740" y2="417" stroke="#6f6880" stroke-width="1.7"/>
+    <line x1="954" y1="417" x2="978" y2="417" stroke="#6f6880" stroke-width="1.7"/>
+  </g>
+
+  <!-- footer notes -->
+  <rect x="30" y="478" width="1180" height="112" rx="6" fill="#eef7f7" stroke="#bcdedf" stroke-width="1"/>
+  <text x="46" y="500" font-size="11.5" font-weight="700" fill="#2b2536">The Box bundle — 13.5 GB uncompressed, 129 files</text>
+  <text x="46" y="520" font-size="11" fill="#4a4458">raw_fastq 6.6 GB  ·  splits ×5 seeds 6.1 GB  ·  UniRef + joint + CAR-T embeddings 1.3 GB  ·  NGS refs &amp; scripts 12 MB</text>
+  <text x="46" y="540" font-size="11" fill="#4a4458">Unpack, then:  export TOXFILTER_DATA_ROOT=&lt;bundle&gt;/ToxFilter_data   and   BITS_TO_BINDERS_DATA=&lt;bundle&gt;/bits_to_binders_data</text>
+  <text x="46" y="562" font-size="11" fill="#4a4458">Left out on purpose: train.csv / test.csv / Test_uniref.csv (written by stage 00, read by nothing — 5.7 GB), embeddings_PCA_UMAP_mfix</text>
+  <text x="58" y="578" font-size="11" fill="#4a4458">(concatenation of the splits — 1.1 GB), every Trimmed_data/ byproduct (~24 GB) and outputs_model_training_0611 (18 GB). All regenerable.</text>
+</svg>
