@@ -68,8 +68,10 @@ Fig 6 depends on a selection step that is easy to miss:
   -> combined UMAP cache            -> 07c_plot_temp_panels_umap_grouped.py  (Fig 6a)
 ```
 
-Note `bindcraft_rescue_pipeline/configs/rescue_default.yaml` points at a path that does
-not exist in this repo; the scripts read CLI args, not that YAML.
+`bindcraft_rescue_pipeline/configs/rescue_default.yaml` documents the canonical run but is
+**not read by any script** — they take CLI args. Its `out_dir` and `toxic_csv` were corrected
+on 2026-08-04 (they pointed at `bindcraft_rescue/` and a `removed_unanimous_toxic_filtered.csv`
+that exists in neither repo); they now match `02_select_parent_designs.py:35`.
 
 ---
 

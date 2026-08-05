@@ -5,8 +5,8 @@
 paths:
   workbook:        "/stor/work/Ellington/DougC/DARPA-RIDDL/03 Anti-CRISPRs/BindCraft/bindcraft_designs_as_of_2025-08-10.xlsx"
   bindcraft_roots: ["/stor/work/Ellington/DougC/DARPA-RIDDL/03 Anti-CRISPRs/BindCraft"]
-  out_dir:         "/stor/home/dhc837/ToxFilter_data/bindcraft_rescue"   # large data lives outside the repo
-  toxic_csv:       "ToxNatFilterPipeline/outputs_unanimous_toxic_bindcraft/removed_unanimous_toxic_filtered.csv"   # repo-relative
+  out_dir:         "/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix"   # large data lives outside the repo
+  toxic_csv:       "ToxNatFilterPipeline/outputs_unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv"   # repo-relative; matches 02_select_parent_designs.py:35 DEFAULT_TOXIC
 
 envs:                                  # conda envs under /stor/work/Ellington/drg3433/Global_Conda
   ligandmpnn: "ligandmpnn_env"

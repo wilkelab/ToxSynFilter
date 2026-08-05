@@ -5,8 +5,10 @@ Computationally "rescue" BindCraft binder designs that are **both predicted toxi
 SolubleMPNN, re-screen on sequence, and AF2-revalidate the survivors.
 
 Modular stages — run them in order; each writes to a shared `--out-dir`
-(default `/stor/home/dhc837/ToxFilter_data/bindcraft_rescue/`, kept out of the repo
+(default `/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/`, kept out of the repo
 because the tables are large). Defaults are documented in `configs/rescue_default.yaml`.
+The pre-M-fix run that used `bindcraft_rescue/` was archived on 2026-08-04 to
+`ToxicityFilter_archive/ToxFilter_data_archive/`.
 
 ## Compute & safety
 

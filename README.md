@@ -60,7 +60,7 @@ python 03_combined_inference.py           # combined-filter results on test set
 - **Embeddings**: 960-dim ESMC mean-pool, columns `column_0` … `column_959`
 - **Toxicity label**: `0` = nontoxic, `1` = toxic
 - **ID prefixes**: `T0*` → bindcraft, `UniRef50_*` → uniref, else metagenomic
-- **Splits**: live outside the repo at `/stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513/`
+- **Splits**: live outside the repo at `/stor/home/dhc837/ToxFilter_data/splits_mfix0611_seed<S>/`, one per canonical seed (5132026–5132030)
 - **Models**: canonical five-seed bundles in `models/mfix0611/seed_*/`
 - **Outputs**: `outputs_*/` directories (gitignored)
 
