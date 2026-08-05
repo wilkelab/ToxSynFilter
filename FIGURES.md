@@ -108,7 +108,7 @@ that exists in neither repo); they now match `02_select_parent_designs.py:35`.
 | Untested-design panels (BindCraft / BoltzGen / RFdiffusion3) | `05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` (+ `_nontoxic` variant) | repo root |
 | 5-class NatFilter CM | `ToxNatFilterPipeline/02_train_natfilter_5class.py` | `ToxNatFilterPipeline/` |
 | 3-class NatFilter on generated designs | `ToxNatFilterPipeline/eval_natfilter_3class_on_generated.py` | **`ToxNatFilterPipeline/`** — its `OUTPUT_DIR` is cwd-relative, but `render_confusion_matrices.py:80` reads a `__file__`-anchored path. Run from the repo root it writes where nothing reads. |
-| SHAP PC↔property analysis | `PropertyAnalysis/09_shap_pc_property_analysis.py`; `09b_shap_nat_decisionfunction.py`; heatmap re-render `09c_regenerate_heatmaps.py` | repo root |
+| SHAP PC↔property analysis | `PropertyAnalysis/09_shap_pc_property_analysis.py` (NatFilter needs `--filters NAT --svm-decision-function`); heatmap re-render `09c_regenerate_heatmaps.py` | repo root |
 | UMAP neighbours sweep + lookalikes | `ToxNatFilterPipeline/umap_neighbors_sweep.py` → `analyze_lookalike_toxicity.py` → `summarize_overlap_report.py` | `ToxNatFilterPipeline/` |
 | UMAP before/after clustering | `ToxNatFilterPipeline/umap_before_after_clustering.py` | `ToxNatFilterPipeline/` |
 | log2FC densities, read-count distributions | `R_scripts/log2fold-toxic-nontoxic.R`, `PlotDistribution.R`, `plot_tox_score_dist.R` | `R_scripts/` |

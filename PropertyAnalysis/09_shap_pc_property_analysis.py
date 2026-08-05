@@ -62,30 +62,41 @@ from PropertyAnalysis._metrics_lib import METRIC_COLS, compute_metrics
 # ---------------------------------------------------------------------------
 
 DEFAULT_SEED      = 5132030   # representative (median) seed for the mfix0611 run
-SEED_OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline" / "outputs_mfix0611"
+SEED_OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline" / "outputs_model_training_0611"
 MODELS_ROOT       = _REPO / "models" / "mfix0611"
 OUTPUT_DIR        = Path(__file__).resolve().parent / "outputs_shap_pc_property_0611"
 
 # bundle values are GLOB patterns — the PCA winner varies per seed (e.g. BC pca200 on
 # seed 5132026, META pca200 on seed 5132029), so the actual filename is resolved at load.
+# decision_label      — axis/title text when the SHAP target is predict_proba
+# decision_label_df   — ...and when it is decision_function (--svm-decision-function).
+#                       These are DIFFERENT quantities: decision_function returns a raw
+#                       SVM margin, not a probability, so reusing the "P(...)" label
+#                       mislabels the panel. make_decision_fn() returns the matching
+#                       label alongside the function so the two cannot drift apart.
 FILTER_CONFIG = {
     "BC":   {
         "bundle":  "AP-based_BC/toxfilter_bc_pca*_oof.pkl",
         "src_class_subset": ["bindcraft"],
         "decision": "binary",                # binary toxicity
         "decision_label": "P(toxic)",
+        "decision_label_df": "decision_function (toxic margin)",
     },
     "META": {
         "bundle":  "AP-based_META/toxfilter_meta_pca*_oof.pkl",
         "src_class_subset": ["metagenomic"],
         "decision": "binary",
         "decision_label": "P(toxic)",
+        "decision_label_df": "decision_function (toxic margin)",
     },
     "NAT":  {
         "bundle":  "natfilter_pca20.pkl",
         "src_class_subset": ["bindcraft", "metagenomic"],   # uniref excluded
         "decision": "multiclass_bindcraft",  # P(bindcraft) via bc_idx
         "decision_label": "P(bindcraft)",
+        # Wording kept identical to the retired 09b so the NAT panel regenerates
+        # byte-comparably against outputs_shap_pc_property_0611/*/NAT_dscore/.
+        "decision_label_df": "decision_function[bindcraft]",
     },
 }
 
@@ -139,28 +150,36 @@ def load_test(seed: int, src_class_subset: list[str]) -> pd.DataFrame:
 # Decision function adapters
 # ---------------------------------------------------------------------------
 
-def make_decision_fn(clf, decision: str, extras: dict, use_decision_function: bool = False):
-    """Return a function pc_scores -> 1D array of decision values (for SHAP).
+def make_decision_fn(clf, cfg: dict, extras: dict, use_decision_function: bool = False):
+    """Return (fn, label): fn maps pc_scores -> 1D decision values for SHAP, and
+    label is the axis text describing exactly what fn returns.
+
+    They are returned together on purpose. The label is not cosmetic: predict_proba
+    yields a probability and decision_function yields a raw SVM margin, so a single
+    hardcoded "P(...)" label silently mislabels every panel produced on the fast path.
 
     use_decision_function: for SVM heads, use clf.decision_function (raw margin)
     instead of predict_proba. Avoids the internal Platt 5-fold CV that makes
     predict_proba on a probability=True SVC ~10-50x slower. PC rankings and
     Spearman correlations are unchanged (only SHAP x-axis units differ: margin
     vs probability). Falls back to predict_proba if clf has no decision_function
-    (e.g. MLP), so the flag is a no-op for non-SVM heads.
+    (e.g. MLP), so the flag is a no-op for non-SVM heads — and the label falls back
+    with it.
     """
+    decision = cfg["decision"]
     can_df = use_decision_function and hasattr(clf, "decision_function")
+    label = cfg["decision_label_df"] if can_df else cfg["decision_label"]
     if decision == "binary":
         if can_df:
             # binary SVC.decision_function returns a 1D (n,) margin
-            return lambda X: np.asarray(clf.decision_function(X)).ravel()
-        return lambda X: clf.predict_proba(X)[:, 1]
+            return (lambda X: np.asarray(clf.decision_function(X)).ravel()), label
+        return (lambda X: clf.predict_proba(X)[:, 1]), label
     elif decision == "multiclass_bindcraft":
         idx = extras["bc_idx"]
         if can_df:
             # ovr decision_function returns (n, n_classes); take the bindcraft column
-            return lambda X: clf.decision_function(X)[:, idx]
-        return lambda X: clf.predict_proba(X)[:, idx]
+            return (lambda X: clf.decision_function(X)[:, idx]), label
+        return (lambda X: clf.predict_proba(X)[:, idx]), label
     raise ValueError(decision)
 
 
@@ -237,7 +256,7 @@ def analyze_filter(filter_name: str, seed: int, out_root: Path,
                    max_test: int | None = None,
                    use_decision_function: bool = False):
     cfg = FILTER_CONFIG[filter_name]
-    print(f"\n{'='*60}\nFilter: {filter_name}   ({cfg['decision_label']})\n{'='*60}")
+    print(f"\n{'='*60}\nFilter: {filter_name}\n{'='*60}")
 
     out_dir = out_root / f"seed_{seed}" / filter_name
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -260,10 +279,11 @@ def analyze_filter(filter_name: str, seed: int, out_root: Path,
     print(f"  PC scores shape: {X_pc.shape}")
 
     # 4. Run KernelSHAP
-    decision_fn = make_decision_fn(clf, cfg["decision"], extras,
-                                   use_decision_function=use_decision_function)
+    decision_fn, decision_label = make_decision_fn(
+        clf, cfg, extras, use_decision_function=use_decision_function)
     if use_decision_function and hasattr(clf, "decision_function"):
         print(f"  Using decision_function (margin) instead of predict_proba — fast path")
+    print(f"  SHAP target: {decision_label}")
     print(f"  Building KernelSHAP background (kmeans, k={bg_k}) ...")
     bg = shap.kmeans(X_pc, bg_k)
     print(f"  Running KernelSHAP (nsamples={shap_nsamples}) ...")
@@ -291,10 +311,10 @@ def analyze_filter(filter_name: str, seed: int, out_root: Path,
 
     # 6. SHAP beeswarm for top-N PCs
     plot_shap_beeswarm(
-        shap_values, X_pc, list(top_idx), cfg["decision_label"],
+        shap_values, X_pc, list(top_idx), decision_label,
         title=f"{filter_name} ToxFilter — top {top_n} PCs by mean |SHAP|"
               if filter_name != "NAT" else
-              f"NatFilter — P(bindcraft) — top {top_n} PCs by mean |SHAP|",
+              f"NatFilter — {decision_label} — top {top_n} PCs by mean |SHAP|",
         out_path=out_dir / "shap_beeswarm_top10_PCs.png",
     )
 

@@ -404,7 +404,15 @@ re-deriving them from scratch needs only the UniRef FASTA plus the normal consol
    count CSV, and the DESeq2 script parses group/replicate out of those filenames.
 7. **Rescue Fig 6a cannot be rebuilt from the repo** — `combine_final_umap.sh` and the AF2 sharding
    scripts are untracked files inside the data tree.
-8. **No orchestration and no tests** — `orchestrate_seed_sensitivity.py` covers the middle only;
+8. **KernelSHAP is not deterministic run-to-run**, despite `RNG_SEED = 0` being defined in
+   `PropertyAnalysis/09_shap_pc_property_analysis.py`. **[V]** Two identical invocations of the
+   same script on the same 60-sequence subsample gave Pearson 0.999 on `mean_abs_shap` but a
+   **different top-10 PC ordering**. The leading PCs are stable (top-6 agreed to within 1.6%);
+   the churn is confined to PCs in the noise floor (≈0.01–0.03 against a leading value of 0.52).
+   The randomness is inside `shap.KernelExplainer` / `shap.kmeans`, which the script does not
+   seed. Production runs use `--shap-nsamples 100` (vs 60 here) so the noise is smaller, but it
+   is not zero — treat the *tail* of any published top-10 PC list as unordered.
+9. **No orchestration and no tests** — `orchestrate_seed_sensitivity.py` covers the middle only;
    nothing wires NGS → DESeq2 → consolidate, and there is no CI at any level. **[V]**
 
 ---
