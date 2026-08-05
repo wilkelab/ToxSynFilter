@@ -94,6 +94,45 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
     add(BITS_TO_BINDERS_DATA / "12k_all_results.csv",
         "bits_to_binders_data/12k_all_results.csv")
 
+    # ---- rescue arm ---------------------------------------------------------
+    # Small (~23 MB) but it is the ONLY route into bindcraft_rescue_pipeline/: stages 00-02
+    # read BindCraft design stats and the parent Accepted complexes, none of which are in
+    # the repo. Without these, a recipient can run the training pipeline but not the rescue.
+    # The parent PDBs are the two designs 02_select_parent_designs.py picks (T01A1279 /
+    # T01A1470 -> spcas9_l73_s252275_mpnn3, spcas9_l77_s337118_mpnn1).
+    rescue = DATA_ROOT / "bindcraft_rescue_mfix"
+    for f in ("selected_parent_designs.csv", "bindcraft_accepted_design_index.csv",
+              "mega_metadata_final_design_stats.csv"):
+        add(rescue / f, f"rescue_inputs/{f}")
+
+    bc_root = Path("/stor/work/Ellington/DougC/DARPA-RIDDL/03_Anti-CRISPRs/BindCraft/SpCas9")
+    for sub, pdb in (("spcas9_07_026", "spcas9_l73_s252275_mpnn3_model2.pdb"),
+                     ("spcas9_07_032", "spcas9_l77_s337118_mpnn1_model1.pdb")):
+        add(bc_root / sub / "Accepted" / pdb,
+            f"rescue_inputs/parent_structures/{sub}/Accepted/{pdb}")
+
+    # Figure 6a reads this cache. Its producer (combine_final_umap.sh) is untracked and
+    # lives in the data tree, so without the cache the panel cannot be rebuilt at all.
+    add(DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz",
+        "rescue_inputs/T10_combined_final/umap_cache.npz")
+
+    # ---- UMAP class files ---------------------------------------------------
+    # embeddings_PCA_UMAP_mfix/ has four consumers: PlotEmbeddingsPCA_UMAP.py (Fig 4a),
+    # 07_plot_rescue_umap.py (Fig 6a), 02_train_natfilter_5class.py and
+    # umap_neighbors_sweep.py. Four of its six entries are symlinks to files already in the
+    # bundle, so only these two are new; setup_bundle.sh recreates the links on unpack.
+    for f in ("GSAF_bindcraft.csv", "GSAF_metagenomic.csv"):
+        add(DATA_ROOT / "embeddings_PCA_UMAP_mfix" / f,
+            f"ToxFilter_data/embeddings_PCA_UMAP_mfix/{f}")
+
+    # ---- supplemental tox-score distribution --------------------------------
+    # plot_tox_score_dist.R reads these two from the archive; 74 KB, and without them that
+    # supplemental panel has no input.
+    arch = Path("/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804")
+    for sub in ("bhcas12b_predictions", "lbcas12a_predictions"):
+        add(arch / sub / "predictions_per_seed.csv",
+            f"supplemental/{sub}/predictions_per_seed.csv")
+
     # ---- NGS stage ----------------------------------------------------------
     for f in ("References/reference7kLib.fa", "References/reference30kLib.fna",
               "scripts/adapter_list_pristine.fa", "scripts/merge_counts.py",
@@ -164,9 +203,27 @@ def main() -> int:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.symlink_to(src)
 
-    readme = REPO / "docs" / "BUNDLE.md"
-    if readme.exists():
-        shutil.copy2(readme, stage / "README_BUNDLE.md")
+    for src_doc, dst_doc in (("BUNDLE.md", "README_BUNDLE.md"),
+                             ("VERIFY_BUNDLE.md", "VERIFY_BUNDLE.md")):
+        p = REPO / "docs" / src_doc
+        if p.exists():
+            shutil.copy2(p, stage / dst_doc)
+
+    # embeddings_PCA_UMAP_mfix/ needs four symlinks back into files the bundle already
+    # carries once. Writing them at unpack time keeps the archive from storing 1.1 GB of
+    # duplicate content, and keeps the directory looking exactly as the scripts expect.
+    (stage / "setup_bundle.sh").write_text(
+        "#!/usr/bin/env bash\n"
+        "# Run once after unpacking, from the bundle root.\n"
+        "set -euo pipefail\n"
+        'cd "$(dirname "$0")"\n'
+        'E=ToxFilter_data/embeddings_PCA_UMAP_mfix\n'
+        'ln -sf ../joint_untested_csvs_BC_BG_RF3/bindcraft_joint_embeddings.csv    "$E/"\n'
+        'ln -sf ../joint_untested_csvs_BC_BG_RF3/boltzgen_joint_embeddings.csv     "$E/"\n'
+        'ln -sf ../joint_untested_csvs_BC_BG_RF3/rfdiffusion3_joint_embeddings.csv "$E/"\n'
+        'ln -sf ../Naturalness_classification/embeddings/uniref50_sample_embeddings.csv "$E/"\n'
+        'echo "embeddings_PCA_UMAP_mfix/ linked:"; ls -1 "$E"\n')
+    (stage / "setup_bundle.sh").chmod(0o755)
 
     tarball = args.out_dir / f"{args.name}.tar.gz"
     compressor = "pigz" if shutil.which("pigz") else "gzip"
