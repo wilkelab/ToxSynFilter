@@ -151,9 +151,14 @@ def panel(col, order, colors, alpha):
             axis_title=pln.element_text(size=FS["axis"] + FONT_BUMP),
             axis_text=pln.element_text(size=FS["tick"] + FONT_BUMP),
             legend_text=pln.element_text(size=FS["legend"] + FONT_BUMP),
-            # Each half of the composition otherwise carries a wide default margin, which
-            # reads as a big gap between the two panels. Trim it.
-            plot_margin=0.005,
+            # Per-side margins, not a single plot_margin. Each half of the composition
+            # carries its own margin box: the LEFT one must clear the y-axis label (a flat
+            # 0.005 left the "PC2 (12.8%)" label 21 px from the canvas edge, which reads as
+            # clipping), while the RIGHT one is what shows up as the gap between panels.
+            plot_margin_left=0.030,
+            plot_margin_right=0.005,
+            plot_margin_top=0.010,
+            plot_margin_bottom=0.010,
             legend_box_margin=0,
         )
         + pln.guides(color=pln.guide_legend(override_aes={"size": 3, "alpha": 1}))
