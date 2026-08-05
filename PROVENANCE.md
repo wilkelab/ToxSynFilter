@@ -1,0 +1,384 @@
+# PROVENANCE.md — the complete input → output record
+
+What `FIGURES.md` does for *figures*, this file does for the *whole pipeline*: every stage from
+raw Illumina FASTQ to the trained models, manuscript panels and wet-lab order list, with the
+exact file that goes in and the exact file that comes out.
+
+**Scope note.** `FIGURES.md` answers "what made this plot". This file answers "what would I have
+to possess, and run, in what order, to rebuild everything from the sequencer".
+
+Compiled 2026-08-04 by reading every script in the repo plus the out-of-repo upstream. Claims
+marked **[V]** were verified by running or checksumming during compilation; claims marked **[R]**
+are read from source but not executed. Nothing here is inferred from documentation alone.
+
+---
+
+## Part 1 — The chain
+
+```mermaid
+flowchart TD
+    subgraph EXT["STAGE 0 · NGS — OUTSIDE THE REPO (BaseSpace)"]
+        FQ["Raw FASTQ (Illumina BCLConvert)<br/>JA26147-499729338/BCLConvert_05_01_2026.../<br/>Doug_{7k,30k}_T#M#R#-ds.&lt;hash&gt;/*_R{1,2}_*.fastq.gz"]
+        REF["References/<br/>reference7kLib.fa (BindCraft)<br/>reference30kLib.fna (metagenomic)<br/>+ .mmi indexes"]
+        ADP["scripts/adapter_list_pristine.fa"]
+        MM["scripts/DualReadScripts/<br/><b>minimap2_7klibR1R2.sh</b><br/><b>minimap2_30klibR1R2.sh</b><br/>cutadapt → minimap2 -ax sr → samtools → count_fasta_occurences.py"]
+        CNT["&lt;SAMPLE&gt;_R1R2_read_id_counts.csv<br/>(ID, Sequence, Count) × 15 samples per library"]
+        FQ --> MM
+        REF --> MM
+        ADP --> MM
+        MM --> CNT
+    end
+
+    CNT -->|"plain copy, md5-identical"| GS["R_scripts/Deseq2_pipeline/<br/>GSAF_data_7k/ · GSAF_data_30k/<br/>15 CSVs each"]
+    CNT -->|"merge_counts.py over T0M1 only"| MG["data/merged_7k_BindCraft_counts.csv<br/>data/merged_30k_metagenomic_counts.csv"]
+
+    GS --> DS["<b>DESEQ2_pipeline_080426_7k.R</b><br/><b>DESEQ2_pipeline_080426_30k.R</b><br/>DESeq2, ~replicate+group, poscounts, apeglm"]
+    DS --> DSO["deseq2_results_GSAF_{7k,30k}/&lt;stamp&gt;/<br/>T2_M1_vs_M2_DESeq2_shrunken.csv + 3 more contrasts"]
+    DSO -->|"manual copy + rename"| LAB["data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv<br/>data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv<br/><b>THE LABELS</b>"]
+
+    MG --> PD["R_scripts/PlotDistribution.R<br/>(read-count distribution panels)"]
+
+    LAB --> C0["ToxNatFilterPipeline/00_consolidate_data.py<br/>+ reference FASTAs → translate → label"]
+    C0 --> EMB["embed_sequences.py (ESMC, GPU)"]
+    EMB --> DFO["ToxFilter_data/MMseqs2_output/<br/>df_original_mfix0603.csv (437 MB)<br/>ID, Protein_Sequence, label, column_0..959"]
+
+    UNI["uniref50_sample_embeddings.csv (623 MB)<br/><b>NO PRODUCER IN ANY REPO</b>"] --> C1
+    DFO --> C1["00_cluster_and_split.py<br/>MMseqs2 cluster + sentinel holdout + 80/20"]
+    C1 --> SPL["ToxFilter_data/splits_mfix0611_seed&lt;S&gt;/<br/>13 CSVs × 5 seeds (5132026–5132030)"]
+
+    SPL --> T1["01_train_toxfilter.py<br/>PCA → SVM, precision sweep"]
+    SPL --> T2["02_train_natfilter.py<br/>PCA20 → 3-class"]
+    T1 --> M1["models/mfix0611/seed_&lt;S&gt;/<br/>AP-based_BC/toxfilter_bc_pca&lt;N&gt;_oof.pkl<br/>AP-based_META/toxfilter_meta_pca300_oof.pkl"]
+    T2 --> M2["models/mfix0611/seed_&lt;S&gt;/natfilter_pca20.pkl"]
+
+    M1 --> INF["03_combined_inference.py · 01b_crosscheck · 04/04b (CAR-T) · 05 (untested)"]
+    M2 --> INF
+    INF --> OUT["ToxNatFilterPipeline/outputs_mfix0611/ (18 GB)<br/>outputs_untested_* · outputs_unanimous_tox_BC_GSAF"]
+
+    SPL --> P2C["aux_compute_PCA_embeddings.py<br/>(compute only → pca_coords.csv)"]
+    P2C --> P2R["R_scripts/plot_Fig2_PCA.R<br/>(ggplot2 + patchwork → Fig 2b)"]
+
+    OUT --> F["figures/ · NaturalnessClassification/ · PropertyAnalysis/<br/>manuscript panels"]
+    OUT --> R6["06_filter_unanimous_toxic_bindcraft.py<br/>→ removed_unanimous_toxic.csv"]
+    R6 --> RES["bindcraft_rescue_pipeline/ 00→09<br/>SolubleMPNN → double filter → AF2 → Fig 6"]
+    OUT --> ORD["validation/order_list/<br/>collated_order_list_draft_0710_26_NT_v3.xlsx"]
+
+    style UNI fill:#fdd,stroke:#c00
+    style LAB fill:#dfd,stroke:#0a0
+    style MM fill:#eef,stroke:#66c
+```
+
+**Driver for the middle of the chain:** `ToxNatFilterPipeline/orchestrate_seed_sensitivity.py`
+runs 00_cluster_and_split → 01 → 02 → 01b → 03 → 04 → 04b per seed. There is **no** orchestration
+above or below it — no Makefile, no Snakefile, no `run_pipeline.sh` (the old repo had one; mfix
+does not), and no notebooks anywhere. **[V]**
+
+---
+
+## Part 2 — Stage-by-stage record
+
+### Stage 0 · NGS → read counts (external, `/stor/work/Ellington/DougC/BaseSpace/`)
+
+| | |
+|---|---|
+| **Producer** | `FirstToxGSAFrun/scripts/DualReadScripts/minimap2_7klibR1R2.sh` and `minimap2_30klibR1R2.sh` |
+| **Raw input** | `JA26147-499729338/BCLConvert_05_01_2026_12_33_19Z-921177266/Doug_{7k,30k}_T#M#R#-ds.<hash>/*_R{1,2}_*.fastq.gz` |
+| **Sample list** | `FirstToxGSAFrun/fastqc_input_{7k,30k}.txt` (one absolute sample dir per line) |
+| **Reference** | `References/reference7kLib.fa` / `reference30kLib.fna` (+ `.mmi`, built once by `minimap2 -d`) |
+| **Adapters** | `scripts/adapter_list_pristine.fa` |
+| **Output** | `<sample>/Trimmed_data/<sample>_R1R2_read_id_counts.csv` |
+
+Exact steps **[R]**, from `minimap2_7klibR1R2.sh:88–150`:
+
+```bash
+cutadapt -a file:$ADAPTOR_LIST -A file:$ADAPTOR_LIST \
+         -G "CGAATTCATTAAAGAGGAGAAAGGCTGCAGGAGAGAAAATT;max_errors=2" \
+         -g "TCGGGCTTTGTTAGCAGCCGGATCAAGTTTTCCTCAGCGGCCGCTTA;max_errors=2" \
+         --minimum-length 60 --quality-cutoff 20,20 --discard-untrimmed \
+         -o R1_trimmed.fastq.gz -p R2_trimmed.fastq.gz <(zcat R1...) <(zcat R2...)
+minimap2 -ax sr --MD -t $THREADS ref.mmi R1_trimmed R2_trimmed \
+  | samtools view -b -F 0x800 - | samtools sort -o aligned_sorted.bam
+samtools view -b -F 0x900 aligned_sorted.bam > primary.bam       # drop secondary+supplementary
+samtools view primary.bam | awk '{print ">"$3"\n"$10}' > R1R2.fa # reference ID becomes FASTA header
+python /stor/work/Ellington/DougC/6klib/scripts/count_fasta_occurences.py R1R2.fa out.csv
+```
+
+**Filename decoding [R]:** `Doug_7k_T0M1R1-ds.b88c0c74…` is `basename` of the BaseSpace sample
+directory — `<GSAF sample name>-ds.<32-hex BaseSpace dataset id>`. The hash is assigned by
+Illumina BaseSpace, is **not** a content hash and is **not** reproducible; re-downloading the run
+yields different filenames. `_R1R2` is a literal string at line 124 marking that both mates were
+used; the four scripts directly in `scripts/` hardcode `_R2` or `_R1` instead and did **not**
+produce the repo's CSVs. Sample name = `Doug_{library}_T{timepoint}M{condition}R{replicate}`,
+M1 = uninduced control, M2 = induced.
+
+**[V] The repo's 30 count CSVs are byte-identical copies of the BaseSpace outputs** — all 30
+md5-checked, 0 mismatches. Spot check: `Doug_7k_T0M1R1-ds.b88c0c74…_R1R2_read_id_counts.csv` =
+`5d9a5d8e1f53c7247a3a597ed785db32` in both trees.
+
+**Second branch out of this stage [V]:** `scripts/merge_counts.py` sums `Count` per ID over a
+recursive glob and drops the `*` unmapped row, producing `data/merged_{7k,30k}_counts.csv`. These
+are **T0M1 (input pool) only**, not the whole run — verified by recomputation:
+
+| File | IDs | Reads | Matches |
+|---|---|---|---|
+| `merged_7k_BindCraft_counts.csv` | 7,286 | 3,030,132 | **T0M1 exactly** (T1M1 7,321/5,380,458; T2M2 6,537/3,882,694 — no other group matches) |
+| `merged_30k_metagenomic_counts.csv` | 28,812 | 10,185,318 | **T0M1 exactly** |
+
+Only consumer: `R_scripts/PlotDistribution.R:18-21`. They are *not* the DESeq2 input.
+
+### Stage 1 · read counts → DESeq2 → the labels
+
+| | |
+|---|---|
+| **Producer** | `R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426_7k.R` / `_30k.R` |
+| **cwd** | **must be `R_scripts/Deseq2_pipeline/`** — `dir_path` is the literal relative string `"GSAF_data_7k"` |
+| **Input** | `GSAF_data_{7k,30k}/*_read_id_counts.csv` (15 each, parsed by the `T(\d+)M(\d+)R(\d+)` regex in the filename) |
+| **Output** | `deseq2_results_GSAF_{7k,30k}/<YYYYMMDD_HHMMSS>/` |
+
+Settings **[R]**: `DESeqDataSetFromMatrix(design = ~ replicate + group)`, `DESeq(sfType="poscounts")`,
+`lfcShrink(type="apeglm")`, `min_row_sum=0`. Four contrasts, all `ref` → `treat`:
+
+| Name | ref | treat | Meaning |
+|---|---|---|---|
+| `T1_M1_vs_M2` | T1M1 | T1M2 | induction effect, mid timepoint |
+| `T2_M1_vs_M2` | T2M1 | T2M2 | **induction effect, final timepoint — this is the label source** |
+| `M1_T0_vs_T2` | T0M1 | T2M1 | uninduced drift control |
+| `M2_T1_vs_T2` | T1M2 | T2M2 | induced drift |
+
+Per contrast the current scripts write 5 files: `_DESeq2_shrunken.csv`, `_PCA.png`,
+`_dispersion.png`, `_scatter.png`, `_volcano.png` (20 per run).
+
+**→ The labels.** `T2_M1_vs_M2_DESeq2_shrunken.csv` becomes `data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv`
+and `_30k.csv` **by an undocumented manual copy + rename.** No script performs this step; it is the
+single hand-operation in the otherwise mechanical chain, and it is where the timestamped run
+directory gets flattened into a stable filename.
+
+**[V] Reproduction verified 2026-08-04.** Re-running both libraries from the count CSVs reproduces
+the committed label files exactly:
+
+| | 7k | 30k |
+|---|---|---|
+| IDs | 7,330 / 7,330 shared | 29,957 / 29,957 shared |
+| Toxic calls (`padj<0.05 & log2FC<-1`) | 2,032 both | 2,200 both |
+| Label agreement | **100.000%** | **100.000%** |
+| max abs Δ log2FoldChange | 2.68e-07 | 3.26e-07 |
+| max abs Δ padj | 3.73e-09 | 3.45e-08 |
+
+**[V] Induction-dependence control holds.** The uninduced-only contrast `M1_T0_vs_T2` shows
+0/935 (7k) and 2/25,154 (30k) depleted, against 2,032/7,316 (27.8%) and 2,200/28,659 (7.7%) for
+`T2_M1_vs_M2`. Uninduced populations are stable over ~14 generations while induced populations
+deplete — which is exactly the precondition the toxic label requires.
+
+### Stage 2 · labels → embedded table
+
+`ToxNatFilterPipeline/00_consolidate_data.py` — **cwd must be `ToxNatFilterPipeline/`** (its DESeq2
+paths are the CWD-relative literals `../data/…`).
+
+Reads the two label CSVs + both reference FASTAs; translates DNA→protein (**7k: `force_prepend_m=True`,
+i.e. `"ATG"+dna`; 30k: no prepend, native start**); assigns `label`; then shells out to
+`embed_sequences.py` (ESMC, `DEVICE="cuda:1"` hardcoded) for the 960-d embeddings.
+
+Writes `ToxFilter_data/MMseqs2_output/combined_labeled_<YYYYMMDD>.csv` then
+`df_original_<YYYYMMDD>.csv` (437 MB; `ID, Protein_Sequence, label, column_0..column_959`).
+The canonical `df_original_mfix0603.csv` is **a manual rename** of `df_original_20260603.csv` —
+re-running today produces `df_original_20260804.csv` and nothing downstream picks it up.
+
+`source_class` is written into `combined_labeled` but **dropped** from `df_original`; the next stage
+re-derives it from the ID prefix `T0`.
+
+### Stage 3 · embedded table → splits
+
+`00_cluster_and_split.py` — cwd-independent (all constants absolute). Needs the `mmseqs` binary.
+Clusters `df_original` + the UniRef sample, holds out 4 sentinel clusters, splits 80/20 at cluster
+level. Writes `ToxFilter_data/splits_mfix0611_seed<S>/` — 13 CSVs × 5 seeds.
+
+**MMseqs2 is run without a fixed seed**, so splits are not bit-reproducible; ~4.6% of IDs change
+cluster representative between runs.
+
+### Stage 4 · splits → models
+
+`01_train_toxfilter.py` (both heads) and `02_train_natfilter.py`, per seed, via
+`orchestrate_seed_sensitivity.py`. **[V]** 16 bundles on disk:
+
+```
+models/mfix0611/seed_{5132026,5132027,5132028,5132029,5132030}/
+  natfilter_pca20.pkl                             (1.17–1.19 MB)
+  AP-based_BC/toxfilter_bc_pca{125,300,300,200,300}_oof.pkl   ← PCA differs per seed
+  AP-based_META/toxfilter_meta_pca300_oof.pkl     (2.3 MB, except seed 5132030 = 40.8 MB)
+models/5class_run_mfix/natfilter_5class_pca20.pkl
+```
+
+The *write* defaults in `01`/`02` still say `models/0513_run/`, deliberately, so a standalone
+training run cannot overwrite the canonical bundles.
+
+### Stage 4b · splits → Figure 2b (a two-language step, added 2026-08-04)
+
+Figure 2b does **not** come off the model outputs — it branches directly from the split CSVs, and
+since commit `f2e750e` it is a two-step Python→R chain. `aux_plot_PCA_embeddings.py` no longer
+exists.
+
+| Step | Script | Reads | Writes |
+|---|---|---|---|
+| 1 · compute | `ToxNatFilterPipeline/aux_compute_PCA_embeddings.py` | `splits_mfix0611_seed5132026/*` (drops uniref + unlabeled), `ToxNatFilterPipeline/sentinel_ids.csv` | `outputs_Fig2_PCA_embeddings/pca_coords.csv` + `pca_meta.csv` |
+| 2 · render | `Rscript R_scripts/plot_Fig2_PCA.R` | those two CSVs | `outputs_Fig2_PCA_embeddings/pca_combined.{png,pdf}` |
+
+**Both steps anchor `outputs_Fig2_PCA_embeddings/` to the repo root**, not to cwd — Python via
+`_REPO = Path(__file__).resolve().parents[1]`, R via `normalizePath(file.path(dirname(--file=), ".."))`.
+That is deliberate: a cwd-relative default previously put the two halves in different directories.
+So this pair is **cwd-independent**, unlike most of the figure code.
+
+Why the split: PCA stays in Python so the published coordinates are unchanged (re-running `prcomp`
+in R risks component sign flips and LAPACK differences), and R reads a ~2 MB coordinate table
+instead of ~380 MB of 960-column embeddings. The rendering moved off plotly because plotly's static
+export needs kaleido, and kaleido ≥1 drives a real headless Chrome that hung indefinitely at 0% CPU
+on this host; a brief plotnine version preceded the R port. `requirements.txt` deliberately does
+**not** list kaleido — plotly remains only for interactive HTML.
+
+### Stage 5 · models → predictions → figures
+
+See `FIGURES.md` for the panel-by-panel map. The bulk output is
+`ToxNatFilterPipeline/outputs_mfix0611/` — **18 GB**, larger than everything else in the repo
+combined by ~350×, and gitignored.
+
+---
+
+## Part 3 — External roots (none of these come with a `git clone`)
+
+| Root | Holds | Size |
+|---|---|---|
+| `/stor/work/Ellington/DougC/BaseSpace/` | raw FASTQ, NGS scripts, reference FASTAs | large |
+| `/stor/home/dhc837/ToxFilter_data/` | splits, embeddings, `df_original`, rescue trees | ~100s GB |
+| `/stor/work/Ellington/DougC/BindCraft/` | BindCraft design outputs (rescue parents) | large |
+| `/stor/work/Ellington/DougC/ToxicityFilter_archive/` | retired outputs + archived data | 5.9 GB+ |
+| `/stor/work/Ellington/DougC/EEB384K-workshops-main/` | **recovered upstream producers** (see Part 4) | — |
+| `/stor/home/dhc837/bits-to-binders/data/` | Leah / CAR-T source tables | — |
+| `/stor/work/Ellington/DougC/6klib/scripts/` | `count_fasta_occurences.py` (NGS counter) | — |
+| `/stor/work/Ellington/drg3433/` | LigandMPNN + BindCraft conda envs | — |
+
+---
+
+## Part 4 — Recovered upstream producers
+
+These are the "missing scripts" — inputs that no repo script produces, traced to a real producer
+by following references. **This is the section that did not exist before.**
+
+| Dangling input | Producer — RECOVERED | Where |
+|---|---|---|
+| `bindcraft_joint.csv`, `boltzgen_joint.csv`, `rfdiffusion3_joint.csv` → Fig 4b, 4c, 30 order rows | `build_method_joint_csvs.py` **[V exists]** | `EEB384K-workshops-main/weeks8-10/milestone2_2_1/` |
+| `embeddingsNaturalness.csv` | `embedNaturalness.sh` (a *join*, not an embedder) **[V exists]** | `EEB384K-workshops-main/weeks8-10/outputs_naturalness/` |
+| `12k_esmc_embeddings_mpnn.csv` → Fig 5a/5b | 2-script chain: `extract_esmc_embeddings.py` → `add_mpnn_split.py` **[V exists]** — **not** `prepare_leah_embeddings.py` | `ToxicityFilter_archive/holdoutDoubleFilter_paper/` |
+| `12k_mpnn_global_id_sequence_embeddings.csv` → Fig 5c | `embed_sequences.py` invocation recovered verbatim from `.bash_history:1520`; its 2-column source survives in the archive | archive + bash history |
+| `data/merged_{7k,30k}_counts.csv` | `merge_counts.py` over **T0M1 only** **[V by recomputation]** | `BaseSpace/FirstToxGSAFrun/scripts/` |
+| `combine_final_umap.sh` (07b/07c error out demanding it) + the whole AF2 sharding layer | untracked scripts living **inside the data tree** **[V exists]** | `ToxFilter_data/bindcraft_rescue_mfix_T10/`, `…_T01A1011/af2_parallel/`, `…/followon/` |
+| `aux_collate_BindCraft_metrics.csv` (10 MB, git-tracked) | `aux_collate_BindCraft_metrics.py` **[V exists]** — only in the repo named `DELETEME` | `ToxicityFilter_DELETEME_20260804/PropertyAnalysis/` |
+
+### The `embeddings_PCA_UMAP_mfix/` class files — RESOLVED, they are trivially regenerable
+
+An earlier pass reported `uniref50_sample_embeddings.csv` and `GSAF_metagenomic.csv` as having
+no producer. **That was wrong, and the files were never missing.** Both are present:
+
+```
+/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP_mfix/uniref50_sample_embeddings.csv  623 MB
+/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP_mfix/GSAF_metagenomic.csv            354 MB
+```
+
+**[V] They are `Train_<source>.csv` + `Test_<source>.csv` concatenated from a splits directory.**
+Column lists are identical (`ID, sequence, label, source_class, compound_label, Name, cluster_rep,
+split` + `column_0..column_959`) and the row counts match exactly:
+
+| Class file | Rows | Train + Test (`splits_mfix0611_seed5132026`) |
+|---|---|---|
+| `GSAF_metagenomic.csv` | 28,183 | 22,466 + 5,717 ✔ |
+| `GSAF_bindcraft.csv` | 6,751 | 5,386 + 1,365 ✔ |
+| `uniref50_sample_embeddings.csv` | 50,000 | 40,007 + 9,993 ✔ |
+
+The BindCraft count discriminates the source: the pre-M-fix `holdoutDoubleFilter_splits_GSAF_0501`
+gives 6,759, so the on-disk file came from an **M-fixed** split. `aux_build_5class_embeddings_mfix.py`
+is the assembler for this directory and documents the recipe.
+
+**Deeper origin (for the record).** The oldest copies live in
+`EEB384K-workshops-main/weeks8-10/NaturalnessClassification/embeddings/`
+(`uniref50_sample_embeddings.csv` 2026-04-09, `GSAF_metagenomic.csv` 2026-05-19). The UniRef arm
+was first embedded by that tree's `embedAnything.py`, whose output convention
+`embeddings/<fasta_stem>_embeddings.csv` reproduces the filename exactly. Its hardcoded input
+`/stor/home/dhc837/EEB384K-workshops-main/…/natural_seqs/uniref50_sample.fasta` is gone (that whole
+home-directory tree no longer exists), **but a `uniref50_sample.fasta` with exactly 50,000 records
+survives** at `/stor/home/dhc837/ToxFilter_data/Property_analysis/raw/uniref50_sample.fasta` — the
+same count as the embeddings table. The UniRef FASTA itself is bootstrapped by
+`tools/download_Uniref50_filter.py` (streams UniRef50, filters to 70–140 AA).
+
+So: nothing here blocks reproduction. Regenerating the class files is a concat over split CSVs;
+re-deriving them from scratch needs only the UniRef FASTA plus the normal consolidate→split chain.
+
+### Genuinely without a producer (by nature)
+
+| Input | Status |
+|---|---|
+| `sentinel_ids.csv`, `data_refs/12k_mpnn_used_map.csv`, 9 `validation/monoculture/` panel files | Hand-curated. No producer, by design. `sentinel_ids.csv`'s 4 IDs are additionally hardcoded at `00_cluster_and_split.py:31` — two sources of truth, nothing keeping them in sync. |
+
+---
+
+## Part 5 — Reproduction blockers (as of 2026-08-04)
+
+1. ~~`biopython` absent from `requirements.txt`~~ — **FIXED 2026-08-04.** It is required by
+   `00_consolidate_data.py:53-54` (`from Bio import SeqIO`), the pipeline's first step.
+2. ~~`outputs_eval_natfilter_3class_on_generated/` missing → Figure 4c unbuildable~~ —
+   **REGENERATED 2026-08-04, and it reproduced the published panel exactly** (all 9 counts and all
+   9 recall ± SD values identical to the prior render). **[V]** Two things this exposed:
+
+   - **`FIGURES.md:88` gives the wrong cwd.** It says run `eval_natfilter_3class_on_generated.py`
+     from the repo root, but its `OUTPUT_DIR = "outputs_eval_natfilter_3class_on_generated"` is
+     **cwd-relative** (line 40) while the consumer reads a `__file__`-anchored
+     `REPO/ToxNatFilterPipeline/outputs_eval_natfilter_3class_on_generated/`
+     (`render_confusion_matrices.py:80`). Run from the repo root it writes to a directory nothing
+     reads. **Correct cwd is `ToxNatFilterPipeline/`.**
+   - **Clone survival — FIXED.** `**/outputs_*/` was swallowing both of the directories
+     `FIGURES.md` declares to be *inputs*, and everything upstream of them lives outside the repo,
+     so a fresh clone could not build **Figure 4c or Figure 6 at all** — not even by re-running the
+     code. `.gitignore` now re-includes the small tables and keeps ignoring the bulk dumps and
+     rendered panels, which *are* regenerable from them:
+
+     | Now tracked | Size | Unblocks |
+     |---|---|---|
+     | `outputs_eval_natfilter_3class_on_generated/{confusion_matrix_summary,confusion_matrix_counts_per_seed,nonbindcraft_pct_by_class}.csv` | 2.4 KB | Figure 4c |
+     | `outputs_unanimous_tox_BC_GSAF/{removed_unanimous_toxic.csv,summary.csv,run_args.json}` | 38 KB | Figure 6 (the rescue parents T01A1279 / T01A1470) |
+
+     Still ignored, deliberately: `confusion_matrix.{png,pdf}`, `figures/cm_playground_*`, the two
+     ~3 MB per-sequence prediction dumps, and all of `outputs_mfix0611/` (18 GB).
+
+     **[V] Verified by actually cloning**: a fresh `git clone` (172 MB) contains both input sets,
+     omits `outputs_mfix0611/`, and renders Figure 4c correctly with no access to `ToxFilter_data`.
+
+     Rebuild from scratch (needs `ToxFilter_data`); rendering alone needs only the clone:
+     ```bash
+     cd ToxNatFilterPipeline && python eval_natfilter_3class_on_generated.py   # cwd matters
+     cd .. && python figures/render_confusion_matrices.py
+     ```
+
+   **Version-robustness note [V]:** the seed bundles were pickled under scikit-learn 1.8.0 and this
+   run used 1.9.0. sklearn raised `InconsistentVersionWarning` for every PCA and SVC, but every
+   predicted count was identical — so the NatFilter argmax predictions are stable across that
+   version step. `requirements.txt` is unpinned, so this is worth re-checking after any sklearn
+   upgrade; it is not guaranteed in general.
+3. **The label copy+rename is manual and unrecorded** — the one hand-step in the chain.
+4. **`df_original` / `combined_labeled` filenames are datestamped**, and the canonical `mfix0603`
+   names are manual renames. Re-running produces files nothing consumes.
+5. **MMseqs2 runs unseeded** — splits are not bit-reproducible (~4.6% cluster-rep churn).
+6. **The BaseSpace `-ds.<hash>` filenames are not reproducible** — a fresh download renames every
+   count CSV, and the DESeq2 script parses group/replicate out of those filenames.
+7. **Rescue Fig 6a cannot be rebuilt from the repo** — `combine_final_umap.sh` and the AF2 sharding
+   scripts are untracked files inside the data tree.
+8. **No orchestration and no tests** — `orchestrate_seed_sensitivity.py` covers the middle only;
+   nothing wires NGS → DESeq2 → consolidate, and there is no CI at any level. **[V]**
+
+---
+
+## Part 6 — What was executed during compilation
+
+Both DESeq2 libraries were re-run end-to-end from the count CSVs and checked against the committed
+labels; results in Part 2, Stage 1. That run's output directories (`20260804_200333`) were
+superseded by a concurrent session's re-run with the split `_7k.R`/`_30k.R` scripts
+(`20260804_204748`, `20260804_205446`). The split is **statistically identical** — same `sfType`,
+shrinkage, design formula, contrasts and thresholds — and drops only `filter_results()`,
+`plot_barplot()` and `plot_pvalue_hist()`, so the verification above still describes the current
+scripts. **[V]**

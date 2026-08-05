@@ -215,6 +215,29 @@ ToxicityFilterWorkspace.code-workspace
 **/outputs_*/
 KE_classifier_toxfilter/
 **/deseq2_results_GSAF_*/
+
+# --- EXCEPTIONS: the two outputs_* dirs FIGURES.md declares to be INPUTS, not outputs. ---
+# Everything upstream of them lives outside the repo (the joint embeddings and the GSAF
+# splits are in ToxFilter_data), so without these small tables a fresh clone cannot build
+# Figure 4c or Figure 6 AT ALL — not even by re-running the code. The bulky per-sequence
+# dumps and the rendered panels stay ignored: those ARE regenerable from the files below
+# using code in this repo. Re-include the directory first, then re-ignore the bulk.
+# NOTE git cannot un-ignore a file inside an ignored directory, so the `!<dir>/` line is
+# load-bearing and must come after `**/outputs_*/`.
+
+# Figure 4c — NatFilter 3-class CM on generated designs
+#   producer: cd ToxNatFilterPipeline && python eval_natfilter_3class_on_generated.py
+#   consumer: figures/render_confusion_matrices.py:80  (key `natgen`)
+!ToxNatFilterPipeline/outputs_eval_natfilter_3class_on_generated/
+ToxNatFilterPipeline/outputs_eval_natfilter_3class_on_generated/*.png
+ToxNatFilterPipeline/outputs_eval_natfilter_3class_on_generated/*.pdf
+
+# Figure 6 — rescue parents. removed_unanimous_toxic.csv IS the hardcoded DEFAULT_TOXIC of
+#   bindcraft_rescue_pipeline/02_select_parent_designs.py:35 (→ T01A1279, T01A1470).
+#   producer: ToxNatFilterPipeline/06_filter_unanimous_toxic_bindcraft.py
+!ToxNatFilterPipeline/outputs_unanimous_tox_BC_GSAF/
+ToxNatFilterPipeline/outputs_unanimous_tox_BC_GSAF/predictions_all_bindcraft.csv
+ToxNatFilterPipeline/outputs_unanimous_tox_BC_GSAF/remaining_bindcraft.csv
 # Per-seed model bundles from seed-sensitivity sweep (regenerable from script + seed)
 models/0513_run/seed_*/
 

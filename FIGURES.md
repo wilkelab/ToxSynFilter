@@ -4,6 +4,11 @@ The map from every manuscript panel, supplemental output, trained model and wet-
 order-list row back to the code that produced it. If you are looking for "what made
 this plot", this file is the answer; you should not need to grep.
 
+**For the pipeline *upstream* of the figures, see [`PROVENANCE.md`](PROVENANCE.md)** — the
+full input → output record from raw Illumina FASTQ through NGS trimming, DESeq2, the
+toxicity labels, embeddings, splits and models. This file answers "what made this plot";
+that one answers "what would I have to possess, and run, to rebuild everything".
+
 **Read the `cwd` column.** Several scripts use *relative* output paths, so they write
 wherever you launch them. Two figures in this paper were generated into a different
 checkout of the repo that way. When a row says `cwd = repo root`, that is load-bearing.
@@ -102,7 +107,7 @@ that exists in neither repo); they now match `02_select_parent_designs.py:35`.
 | 5-seed test-set overlap Venn | `ToxNatFilterPipeline/05c_venn_testset_overlap.py` | repo root |
 | Untested-design panels (BindCraft / BoltzGen / RFdiffusion3) | `05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` (+ `_nontoxic` variant) | repo root |
 | 5-class NatFilter CM | `ToxNatFilterPipeline/02_train_natfilter_5class.py` | `ToxNatFilterPipeline/` |
-| 3-class NatFilter on generated designs | `ToxNatFilterPipeline/eval_natfilter_3class_on_generated.py` | repo root |
+| 3-class NatFilter on generated designs | `ToxNatFilterPipeline/eval_natfilter_3class_on_generated.py` | **`ToxNatFilterPipeline/`** — its `OUTPUT_DIR` is cwd-relative, but `render_confusion_matrices.py:80` reads a `__file__`-anchored path. Run from the repo root it writes where nothing reads. |
 | SHAP PC↔property analysis | `PropertyAnalysis/09_shap_pc_property_analysis.py`; `09b_shap_nat_decisionfunction.py`; heatmap re-render `09c_regenerate_heatmaps.py` | repo root |
 | UMAP neighbours sweep + lookalikes | `NaturalnessClassification/umap_neighbors_sweep.py` → `analyze_lookalike_toxicity.py` → `summarize_overlap_report.py` | `NaturalnessClassification/` |
 | UMAP before/after clustering | `NaturalnessClassification/umap_before_after_clustering.py` | `NaturalnessClassification/` |

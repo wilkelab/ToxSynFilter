@@ -49,7 +49,12 @@ matplotlib-venn
 venn
 shap
 dnachisel
+biopython
 
+# biopython -> 00_consolidate_data.py:53-54 (`from Bio import SeqIO`, `from Bio.Seq import Seq`),
+#              which translates the reference FASTAs and is the FIRST step of the pipeline.
+#              Without it a clean install cannot build df_original at all.
+#
 # matplotlib-venn and venn are DIFFERENT packages and both are needed:
 #   matplotlib_venn -> 04b_predict_leah_double_filter.py (2-set Venns)
 #   venn            -> 05b_venn_unanimous_per_seed.py, 05c_venn_testset_overlap.py (5-set Venns)

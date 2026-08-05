@@ -1,0 +1,5 @@
+actual_class,n_sequences,mean_pct_nonbindcraft,std_pct_nonbindcraft,pct_seed_5132026,pct_seed_5132027,pct_seed_5132028,pct_seed_5132029,pct_seed_5132030
+BindCraft,3008,1.789,0.151,1.961,1.762,1.662,1.928,1.629
+RFdiffusion3,2418,9.801,0.393,10.339,9.305,9.884,9.926,9.553
+BoltzGen,3995,10.783,0.289,10.513,10.463,10.814,11.089,11.039
+All_generated,9421,7.659,0.175,7.738,7.388,7.653,7.865,7.653
