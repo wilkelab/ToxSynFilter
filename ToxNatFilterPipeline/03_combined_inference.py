@@ -29,6 +29,24 @@ import sys as _sys                                        # noqa: E402
 _sys.path.insert(0, str(_REPO))
 from data_paths import CANONICAL_SPLITS                    # noqa: E402
 SPLITS_DIR = str(CANONICAL_SPLITS)   # was holdoutDoubleFilter_splits_revamped_OOF_0513 (did not exist)
+
+
+def _no_embed(df):
+    """Drop the 960 ESMC embedding columns before writing a per-sequence CSV.
+
+    Every row here is ~12,500 bytes, of which ~12,300 is the embedding re-serialised as
+    ASCII floats. The script writes several overlapping subsets of the same table, so the
+    embeddings were being written out four times per run, six threshold variants per seed,
+    five seeds -- 26 GB where the actual predictions are ~0.5 GB.
+
+    Nothing reads them back: the five external consumers of these files
+    (panel_toxicity_funnel_5seed.py, aux_perseed_filter_2x2.py, collate_seed_predictions.py,
+    09_shap_pc_property_analysis.py) all use the prediction columns, and 09 re-derives PC
+    scores from the split CSVs rather than from here. The embeddings remain available in
+    the splits and in df_original.
+    """
+    cols = [c for c in df.columns if not c.startswith("column_")]
+    return df.select(cols) if len(cols) != len(df.columns) else df
 # Defaults point at the canonical mfix0611 bundle, representative seed 5132030.
 # The orchestrator overrides these per seed; they matter only for a standalone run.
 BC_TOX_MODEL = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
@@ -427,7 +445,7 @@ def _natfilter_misclassification_report(results, out_dir, tag):
 
     print(f"\n  Pred-metagenomic / Actually-BindCraft: {len(pred_meta_act_bc):,}")
     if len(pred_meta_act_bc) > 0:
-        pred_meta_act_bc.write_csv(os.path.join(out_dir, "natfilter_pred_meta_actual_bindcraft.csv"))
+        _no_embed(pred_meta_act_bc).write_csv(os.path.join(out_dir, "natfilter_pred_meta_actual_bindcraft.csv"))
         print(f"    Focused BC-ToxFilter predictions:\n{pred_meta_act_bc['pred_tox_bc_label'].value_counts()}")
         labeled = pred_meta_act_bc.filter(pl.col("label").is_not_null())
         if len(labeled):
@@ -443,7 +461,7 @@ def _natfilter_misclassification_report(results, out_dir, tag):
 
     print(f"\n  Pred-BindCraft / Actually-metagenomic: {len(pred_bc_act_meta):,}")
     if len(pred_bc_act_meta) > 0:
-        pred_bc_act_meta.write_csv(os.path.join(out_dir, "natfilter_pred_bindcraft_actual_meta.csv"))
+        _no_embed(pred_bc_act_meta).write_csv(os.path.join(out_dir, "natfilter_pred_bindcraft_actual_meta.csv"))
         print(f"    Focused BC-ToxFilter predictions:\n{pred_bc_act_meta['pred_tox_bc_label'].value_counts()}")
         labeled = pred_bc_act_meta.filter(pl.col("label").is_not_null())
         if len(labeled):
@@ -471,7 +489,7 @@ def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, 
         pl.Series("natfilter_pass_strict", pred_nat_pass_strict.tolist()),
         pl.Series("natfilter_pass_lenient", pred_nat_pass_lenient.tolist()),
     ])
-    results.write_csv(os.path.join(out_dir, "test_combined_all_predictions.csv"))
+    _no_embed(results).write_csv(os.path.join(out_dir, "test_combined_all_predictions.csv"))
 
     nat_acc = accuracy_score(y_nat_true_all, pred_nat)
     nat_prec = precision_score(y_nat_true_all, pred_nat, average="macro", zero_division=0)
@@ -498,12 +516,12 @@ def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, 
         if len(labeled):
             print("  Actual toxicity among labeled rows:")
             print(labeled["label"].value_counts())
-        grp.write_csv(os.path.join(out_dir, fname))
+        _no_embed(grp).write_csv(os.path.join(out_dir, fname))
         print(f"  Saved: {fname}")
 
-    group_strict.write_csv(os.path.join(out_dir, "nontoxic_metagenomic_like_focused_bc.csv"))
-    group_lenient.write_csv(os.path.join(out_dir, "nontoxic_metagenomic_or_uniref_like_focused_bc.csv"))
-    nontox_bc_but_bc_nat.write_csv(os.path.join(out_dir, "nontoxic_bindcraft_like_focused_bc.csv"))
+    _no_embed(group_strict).write_csv(os.path.join(out_dir, "nontoxic_metagenomic_like_focused_bc.csv"))
+    _no_embed(group_lenient).write_csv(os.path.join(out_dir, "nontoxic_metagenomic_or_uniref_like_focused_bc.csv"))
+    _no_embed(nontox_bc_but_bc_nat).write_csv(os.path.join(out_dir, "nontoxic_bindcraft_like_focused_bc.csv"))
     print("\n  Focused BC candidate inspection files:")
     print("  Saved: nontoxic_metagenomic_like_focused_bc.csv")
     print("  Saved: nontoxic_metagenomic_or_uniref_like_focused_bc.csv")
@@ -550,7 +568,7 @@ def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, 
     if t2_data is not None and len(group_strict) > 0:
         joined = group_strict.join(t2_data, on="ID", how="inner")
         if len(joined):
-            joined.write_csv(os.path.join(out_dir, "double_filter_focused_bc_strict_t2_data.csv"))
+            _no_embed(joined).write_csv(os.path.join(out_dir, "double_filter_focused_bc_strict_t2_data.csv"))
             print(f"\n  Strict double-filter T2 overlap: {len(joined):,}")
             stat_cols = [c for c in ["source_class", "ID", "baseMean", "log2FoldChange", "padj"]
                          if c in joined.columns]
