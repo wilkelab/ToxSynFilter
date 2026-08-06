@@ -30,10 +30,20 @@ Pipeline:
   2. Join mpnn_used from data_refs/12k_mpnn_used_map.csv on global_id.
   3. Split by mpnn_used → _mpnn.csv (True) / _no_mpnn.csv (False).
 
-Outputs (default --out-dir /stor/home/dhc837/ToxFilter_data):
-  12k_esmc_embeddings_mfix.csv          — all 12,000
-  12k_esmc_embeddings_mfix_mpnn.csv     — mpnn_used == True
-  12k_esmc_embeddings_mfix_no_mpnn.csv  — mpnn_used == False
+Outputs (default --out-dir = DATA_ROOT). Basenames are derived from
+data_paths.LEAH_MPNN_EMBEDDINGS, so they always match what 04_predict_leah.py reads:
+  12k_esmc_embeddings.csv          — all 12,000
+  12k_esmc_embeddings_mpnn.csv     — mpnn_used == True   <- LEAH_MPNN_EMBEDDINGS, Fig 5a/5b
+  12k_esmc_embeddings_no_mpnn.csv  — mpnn_used == False
+
+WARNING — re-running this OVERWRITES the file Fig 5a/5b is built on. The current
+12k_esmc_embeddings_mpnn.csv dates from 2026-04-27 and was verified consistent with
+--prepend-m never (9,156 rows; 1,441 M-initial, only 21 MM — an always-prepend run would
+show ~9,156 M-initial and ~1,441 MM). Re-embedding needs the GPU env and will not be
+bit-identical to it. Only run this if you intend to replace those inputs.
+
+Note: 12k_mpnn_global_id_sequence_embeddings.csv (LEAH_GLOBALID_EMBEDDINGS, Fig 5c) is
+NOT produced here — it has no generator in this repo.
 
 GPU note: embedding runs via .venv_cuda (ESMC on GPU). The split is CPU/polars.
 
@@ -51,8 +61,21 @@ import polars as pl
 
 HERE          = Path(__file__).resolve().parent
 EMBED_SCRIPT  = HERE / "embed_sequences.py"
-SOURCE_CSV    = Path("/home/dhc837/bits-to-binders/data/12k_all_results.csv")
 MPNN_MAP_CSV  = HERE / "data_refs" / "12k_mpnn_used_map.csv"
+
+sys.path.insert(0, str(HERE.parent))
+from data_paths import DATA_ROOT, LEAH_MPNN_EMBEDDINGS, LEAH_RESULTS  # noqa: E402
+
+SOURCE_CSV = LEAH_RESULTS
+
+# Output basenames are DERIVED from data_paths so this generator and the scripts that read
+# its output cannot drift apart. They had: this script wrote
+# 12k_esmc_embeddings_mfix{,_mpnn,_no_mpnn}.csv, which NOTHING reads, while
+# 04_predict_leah.py reads LEAH_MPNN_EMBEDDINGS (12k_esmc_embeddings_mpnn.csv). Re-running
+# it therefore refreshed nothing — silently, because both names look equally plausible.
+MPNN_NAME     = LEAH_MPNN_EMBEDDINGS.name                       # 12k_esmc_embeddings_mpnn.csv
+COMBINED_NAME = MPNN_NAME.replace("_mpnn.csv", ".csv")          # 12k_esmc_embeddings.csv
+NO_MPNN_NAME  = MPNN_NAME.replace("_mpnn.csv", "_no_mpnn.csv")  # ..._no_mpnn.csv
 
 ID_COL    = "global_id"
 SEQ_COL   = "sequence"
@@ -64,7 +87,7 @@ def parse_args():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--source", type=Path, default=SOURCE_CSV)
-    p.add_argument("--out-dir", type=Path, default=Path("/stor/home/dhc837/ToxFilter_data"))
+    p.add_argument("--out-dir", type=Path, default=DATA_ROOT)
     p.add_argument("--device", default="cuda:1", help="cuda:N or cpu")
     p.add_argument("--prepend-m", default="never", choices=["auto", "always", "never"],
                    help="M-prepend policy (default never — see docstring rationale)")
@@ -75,7 +98,7 @@ def main():
     args = parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
-    combined = args.out_dir / "12k_esmc_embeddings_mfix.csv"
+    combined = args.out_dir / COMBINED_NAME
 
     # ── Step 1: embed all 12k via embed_sequences.py (carry mpnn_used through) ──
     cmd = [
@@ -106,8 +129,8 @@ def main():
     mpnn    = df.filter(pl.col(SPLIT_COL) == True)   # noqa: E712
     no_mpnn = df.filter(pl.col(SPLIT_COL) == False)  # noqa: E712
 
-    mpnn_path    = args.out_dir / "12k_esmc_embeddings_mfix_mpnn.csv"
-    no_mpnn_path = args.out_dir / "12k_esmc_embeddings_mfix_no_mpnn.csv"
+    mpnn_path    = args.out_dir / MPNN_NAME
+    no_mpnn_path = args.out_dir / NO_MPNN_NAME
     mpnn.write_csv(mpnn_path)
     no_mpnn.write_csv(no_mpnn_path)
 
