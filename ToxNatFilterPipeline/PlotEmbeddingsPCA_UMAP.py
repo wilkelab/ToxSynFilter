@@ -194,17 +194,25 @@ if umap_raw:
         umap_df.write_csv(UMAP_COORDS_CACHE)
         print(f"Saved UMAP coordinates cache: {UMAP_COORDS_CACHE}")
 
-    group_sizes = umap_df.group_by('Dataset').agg(pl.len().alias('n'))
-    umap_df = (
-        umap_df
-        .join(group_sizes, on='Dataset')
-        .sort('n', descending=True)
-        .drop('n')
-    )
-
     umap_df = umap_df.with_columns(
         pl.col('Dataset').replace(DATASET_LABELS).alias('Dataset')
     )
+
+    # Draw order: first row drawn first = bottom layer. Uniref at the bottom,
+    # BindCraft on top. Datasets not listed here fall to the bottom (rank -1).
+    draw_order = ["Uniref50 (control)", "Metagenomically mined",
+                "RFDiffusion3", "Boltzgen", "BindCraft"]
+    umap_df = (
+        umap_df
+        .with_columns(
+            pl.col('Dataset')
+            .replace_strict(draw_order, list(range(len(draw_order))), default=-1)
+            .alias('_draw_rank')
+        )
+        .sort('_draw_rank')
+        .drop('_draw_rank')
+    )
+
 
     # Colors: identical assignment to 07_plot_rescue_umap.py (friendly labels sorted
     # alphabetically -> tab10), so this palette matches the rescue-pipeline UMAP.
@@ -212,8 +220,8 @@ if umap_raw:
     palette = plt.cm.tab10.colors
     shared_colors = {
         "BindCraft":              "#8b5a9d",
-        "Boltzgen":               "#ae4d65",
-        "RFDiffusion3":           "#6f65a3",
+        "Boltzgen":               "#AE7FC0",
+        "RFDiffusion3":           "#C99ADB",
         "Metagenomically mined":  "#A0D6AD",
         "Uniref50 (control)":     "#dfc69d",
     }
@@ -227,12 +235,12 @@ if umap_raw:
 
     (
         pln.ggplot(umap_df, pln.aes(x='UMAP1', y='UMAP2', color='Dataset'))
-        + pln.geom_point(size=0.3, alpha=0.5)
+        + pln.geom_point(size=0.2, alpha=0.2)
         + pln.scale_color_manual(values=shared_colors, limits=legend_order)
         + pln.theme_bw()
         + pln.theme(figure_size=(5.25, 5.25), aspect_ratio=1)
         + pln.guides(color=pln.guide_legend(override_aes={'size': 4, 'alpha': 1}))
-    ).save(os.path.join(OUT_DIR, "umap_all.png"), dpi=150, bbox_inches="tight")
+    ).save(os.path.join(OUT_DIR, "umap_all.png"), dpi=300, bbox_inches="tight")
 
     umap_pd = umap_df.to_pandas()
     """
