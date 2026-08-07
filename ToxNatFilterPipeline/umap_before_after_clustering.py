@@ -40,10 +40,11 @@ from umap import UMAP
 sys.path.insert(0, str(_REPO))
 from figures.figure_style import apply_style, FS, save_figure
 from colors import GENERATED, NATURAL
+from data_paths import DF_ORIGINAL, UNIREF_EMBEDDINGS  # noqa: E402
 
 # ── config ────────────────────────────────────────────────────────────────────
-INPUT_CSV        = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output/df_original_mfix0603.csv"  # mfix-corrected (BC MM fix)
-UNIREF_CSV       = "/stor/home/dhc837/ToxFilter_data/Naturalness_classification/embeddings/uniref50_sample_embeddings.csv"
+INPUT_CSV        = str(DF_ORIGINAL)  # mfix-corrected (BC MM fix)
+UNIREF_CSV       = str(UNIREF_EMBEDDINGS)
 OUT_DIR          = _REPO / "ToxNatFilterPipeline/outputs/PCA_UMAP"
 COORDS_CACHE     = OUT_DIR / "umap_coords_before_after_clustering.csv"
 FIG_STEM         = OUT_DIR / "umap_before_after_clustering"

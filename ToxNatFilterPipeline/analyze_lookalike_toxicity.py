@@ -18,7 +18,7 @@ Caveats:
   * Split source breakdown (Train/Test/missing) is printed for transparency.
 
 Sources joined:
-  /stor/home/dhc837/ToxFilter_data/holdoutDoubleFilter_splits_revamped_OOF_0513_seed5132027/
+  $TOXFILTER_DATA_ROOT/splits_mfix0611_seed5132026/
     sentinel.csv, Test_bindcraft.csv, Train_bindcraft.csv  (BC analysis)
     Test_metagenomic.csv, Train_metagenomic.csv            (meta analysis)
 
@@ -40,6 +40,7 @@ _repo_root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_repo_root))
 from colors import NONTOXIC, TOXIC  # noqa: E402
 from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
+from data_paths import splits_dir  # noqa: E402
 
 apply_style()
 
@@ -47,9 +48,7 @@ OUT_DIR              = Path(__file__).resolve().parent / "outputs" / "neighbors_
 LOOKALIKES_BC        = OUT_DIR / "synthetic_natural_lookalikes.csv"
 LOOKALIKES_META      = OUT_DIR / "natural_synthetic_lookalikes.csv"
 
-SPLITS_DIR = Path(
-    "/stor/home/dhc837/ToxFilter_data/splits_mfix0611_seed5132026"
-)
+SPLITS_DIR = splits_dir(5132026)
 BC_SPLIT_FILES = {
     "sentinel":        SPLITS_DIR / "sentinel.csv",
     "Test_bindcraft":  SPLITS_DIR / "Test_bindcraft.csv",

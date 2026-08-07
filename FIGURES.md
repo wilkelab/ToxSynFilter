@@ -53,7 +53,7 @@ Models used by the inference/figure scripts: `models/mfix0611/seed_*/` (5 seeds,
 | **5b** | K+E, predicted toxic vs non-toxic | `ToxNatFilterPipeline/04_predict_leah.py` | repo root | `prepare_leah_embeddings.py` | cheap |
 | **5c** | Double-filter recovery, CAR-T | `figures/fig5_cart/cart_doublefilter_recovery.py` | repo root | `04b_predict_leah_double_filter.py` | cheap |
 | **6a** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07c_plot_temp_panels_umap_grouped.py --cmap plasma` | its own dir | `07_plot_rescue_umap.py` (writes `umap_cache.npz`) | cheap |
-| **6b** | Rescue survival bars | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel all` | its own dir | `06_summarize_rescue_funnel.py` | cheap |
+| **6b** | Rescue survival bars | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel all` | its own dir | `06_summarize_rescue_funnel.py` | cheap, but reads 6 hardcoded paths across the `bindcraft_rescue_mfix*` run dirs — **not reproducible outside a full rescue run** |
 
 **Figure 2 moved to the M-fixed splits on 2026-08-04.** Both panels previously read
 `holdoutDoubleFilter_splits_GSAF_0501`, which predates the start-codon fix (0 MM-starting

@@ -40,15 +40,15 @@ sys.path.insert(0, str(_REPO))
 
 from colors import TOXIC, NONTOXIC, GENERATED, NATURAL       # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
+from data_paths import GSAF_REF_7K, GSAF_REF_30K  # noqa: E402
 
 # ==================== CONFIGURATION ====================
 
 SHEET_CSV = str(_REPO / "validation/kaci_ivtt/Kaci_ivtt_tox.csv")
 DESEQ_BC = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv")
 DESEQ_META = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv")
-REFS = Path("/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun/References")
-FASTA_BC = str(REFS / "reference7kLib.fa")
-FASTA_META = str(REFS / "reference30kLib.fna")
+FASTA_BC = str(GSAF_REF_7K)
+FASTA_META = str(GSAF_REF_30K)
 OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04d_KACI_IVTT_vs_NGS")
 
 # label thresholds — keep in sync with 00_consolidate_data.py

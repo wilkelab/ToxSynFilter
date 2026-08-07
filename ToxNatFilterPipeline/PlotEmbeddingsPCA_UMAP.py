@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import TOXIC, NONTOXIC, GENERATED, NATURAL
+from data_paths import EMBEDDINGS_PCA_UMAP  # noqa: E402
 
 import numpy as np
 import polars as pl
@@ -38,7 +39,7 @@ np.random.seed(seed)
 random.seed(seed)
 
 # ==================== LOAD EMBEDDINGS ====================
-embed_dir = "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP_mfix"
+embed_dir = str(EMBEDDINGS_PCA_UMAP)
 feature_cols = [f'column_{i}' for i in range(960)]
 
 skip_files = {"bindcraft_joint_embeddings.csv"}

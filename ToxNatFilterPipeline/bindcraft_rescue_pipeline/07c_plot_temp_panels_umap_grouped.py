@@ -40,9 +40,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 from colors import GENERATED, NATURAL                       # working-tree palette (edit colors.py)
 from figures.figure_style import apply_style, FS, save_figure  # shared manuscript convention
+from data_paths import RESCUE_UMAP_CACHE  # noqa: E402
 
 # ---- data locations (same combined cache 07b uses) --------------------------------------
-CACHE = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz")
+CACHE = RESCUE_UMAP_CACHE
 
 # ---- background regrouping: which datasets fall in each group (edit COLORS in CONFIG below) ----
 GROUP_MEMBERS = [
@@ -69,7 +70,7 @@ PARENT_LABEL_ONE = "Parent Sequence"     # used when a single parent is plotted 
 # =========================================================================================
 CONFIG = {
     # --- output ---
-    "out_dir":  "/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix_T10/combined_final/temp_panels_grouped",
+    "out_dir":  str(RESCUE_UMAP_CACHE.parent / "temp_panels_grouped"),
     "out_stem": "umap_temp_grid_grouped",
     "sweep":    [],            # e.g. ["plasma","viridis","cividis"] -> one figure per cmap; [] = single
 

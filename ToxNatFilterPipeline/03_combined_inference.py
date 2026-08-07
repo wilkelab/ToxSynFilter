@@ -52,8 +52,8 @@ def _no_embed(df):
 BC_TOX_MODEL = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
 NAT_MODEL = str(_REPO / "models/mfix0611/seed_5132030/natfilter_pca20.pkl")
 
-OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_0513/0513_run/combined_inference_BC_just_AP")
-OUTPUT_DIR_THRESH = str(_REPO / "ToxNatFilterPipeline/outputs_0513/0513_run/combined_inference_thresh_BC_just_AP")
+OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_03_DoubleFilter_inference_p75")
+OUTPUT_DIR_THRESH = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_03_thresh_p75")
 
 T2_BINDCRAFT_CSV = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv")
 T2_META_CSV = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv")

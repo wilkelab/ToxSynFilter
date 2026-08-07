@@ -34,9 +34,10 @@ from umap import UMAP
 
 _repo_root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_repo_root))
+from data_paths import EMBEDDINGS_PCA_UMAP  # noqa: E402
 
 # ── config (mirrors PlotEmbeddingsPCA_UMAP.py) ────────────────────────────────
-EMBED_DIR = "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP_mfix"
+EMBED_DIR = str(EMBEDDINGS_PCA_UMAP)
 OUT_DIR   = str(Path(__file__).resolve().parent / "outputs" / "neighbors_sweep")
 
 N_NEIGHBORS_LIST = [4, 5, 6, 8, 10, 12, 16, 20]

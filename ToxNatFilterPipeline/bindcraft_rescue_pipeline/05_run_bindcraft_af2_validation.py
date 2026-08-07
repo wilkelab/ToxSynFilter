@@ -38,9 +38,13 @@ from pathlib import Path
 
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from data_paths import RESCUE_PARENTS_CSV, RESCUE_OUT  # noqa: E402
+from rescue_lib import resolve_parent_pdb  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
-DEFAULT_PRED = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/doublefilter_predictions.csv")
-DEFAULT_OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/af2_validation")
+DEFAULT_PRED = RESCUE_OUT / "doublefilter_predictions.csv"
+DEFAULT_OUT = RESCUE_OUT / "af2_validation"
 DEFAULT_DRIVER = HERE / "_bindcraft_af2_driver.py"
 # `conda run -n BindCraft` mis-resolves to the repo .venv when it's active, so invoke the
 # env python by absolute path with LD_LIBRARY_PATH set (as DougC/BindCraft/bindcraft.slurm does).
@@ -61,7 +65,7 @@ def parse_args():
     p = argparse.ArgumentParser(description="AF2/BindCraft revalidation of double-filter survivors (Stage 6, GPU).")
     p.add_argument("--pred-csv", type=Path, default=DEFAULT_PRED)
     p.add_argument("--parents-csv", type=Path,
-                   default=Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/selected_parent_designs.csv"))
+                   default=RESCUE_PARENTS_CSV)
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
     p.add_argument("--af2-budget", type=int, default=30,
                    help="Default sequences per parent submitted to AF2.")
@@ -156,13 +160,31 @@ def main():
     manifests = []
     with open(cmd_log, "w") as log:
         for pid, grp in sel.groupby(args.parent_col):
-            pdb = None
+            # Both sources must go through resolve_parent_pdb(): the recorded paths are
+            # absolute DARPA-RIDDL locations that do not exist in a delivered bundle, and
+            # the mirror under RESCUE_PARENT_STRUCTURES is the only copy there.
+            # 03_generate_mpnn_variants.py fills parent_pdb_path straight from
+            # accepted_pdb_path, so the fallback needs the same mapping as the primary.
+            # pd.notna, not 'is not None': a missing cell is NaN, and NaN reaches
+            # Path(nan) as a TypeError instead of the guarded FileNotFoundError.
+            cand = None
             if parents is not None:
                 row = parents[parents.get("ID", parents.get("identifier")) == pid]
                 if len(row):
-                    pdb = row.iloc[0].get("accepted_pdb_path")
-            if pdb is None and "parent_pdb_path" in grp.columns:
-                pdb = grp["parent_pdb_path"].iloc[0]
+                    cand = row.iloc[0].get("accepted_pdb_path")
+            if not pd.notna(cand) and "parent_pdb_path" in grp.columns:
+                cand = grp["parent_pdb_path"].iloc[0]
+            if not pd.notna(cand):
+                print(f"  WARNING: parent {pid} has no accepted_pdb_path in "
+                      f"{args.parents_csv.name} or in the predictions table — skipping "
+                      f"({len(grp)} sequences not validated).")
+                continue
+            try:
+                pdb = resolve_parent_pdb(cand)
+            except FileNotFoundError as e:
+                print(f"  WARNING: parent {pid} PDB unresolvable — skipping "
+                      f"({len(grp)} sequences not validated).\n    {e}")
+                continue
             man = args.out_dir / f"jobs_{pid}.csv"
             grp[[args.id_col, args.parent_col, args.seq_col]].assign(accepted_pdb_path=pdb).to_csv(man, index=False)
             manifests.append((pid, man, pdb))

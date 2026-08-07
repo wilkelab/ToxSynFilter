@@ -23,6 +23,9 @@ import numpy as np
 
 # ---- model locations / constants (mirror 05) ----
 REPO_ROOT = Path(__file__).resolve().parents[2]          # .../ToxicityFilter
+sys.path.insert(0, str(REPO_ROOT))
+from data_paths import RESCUE_PARENT_STRUCTURES  # noqa: E402
+
 MODELS_ROOT_DEFAULT = REPO_ROOT / "models" / "mfix0611"
 N_EMBED_DIMS = 960
 NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]
@@ -83,6 +86,25 @@ def safe_design_name(seq_id):
 
 
 # ==================== PDB parsing ====================
+
+def resolve_parent_pdb(pdb_path):
+    """Locate a parent Accepted complex named by selected_parent_designs.csv.
+
+    That CSV stores absolute paths into the DARPA-RIDDL campaign tree, which is not
+    part of the release; the two parents it selects are mirrored in the bundle at
+    rescue_inputs/parent_structures/<run_dir>/Accepted/<file>. Prefer the recorded
+    path when it exists (unchanged behaviour where the campaign tree is present),
+    otherwise fall back to the shipped mirror.
+    """
+    p = Path(pdb_path)
+    if p.exists():
+        return p
+    mirror = RESCUE_PARENT_STRUCTURES / p.parent.parent.name / p.parent.name / p.name
+    if mirror.exists():
+        return mirror
+    raise FileNotFoundError(
+        f"parent PDB not found: {p}\n  and no bundle mirror at: {mirror}")
+
 
 def parse_pdb_chains(pdb_path):
     """Return {chain_id: (sequence, [resnum_strings])} from CA atoms, in file order.

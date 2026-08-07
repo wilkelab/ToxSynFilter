@@ -32,10 +32,12 @@ import sys
 
 import pandas as pd
 
+sys.path.insert(0, str(_REPO))
+from data_paths import RESCUE_DESIGN_INDEX, RESCUE_OUT  # noqa: E402
+
 DEFAULT_TOXIC = Path(str(_REPO / "ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv"))
-DEFAULT_INDEX = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/"
-                     "bindcraft_accepted_design_index.csv")
-DEFAULT_OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/selected_parent_designs.csv")
+DEFAULT_INDEX = RESCUE_DESIGN_INDEX
+DEFAULT_OUT = RESCUE_OUT / "selected_parent_designs.csv"
 
 PREDICTED_CANDIDATES = ["removed_unanimous_toxic", "unanimous_toxic", "doublefilter_toxic"]
 ACTUAL_LABEL_CANDIDATES = ["label", "actually_toxic", "toxic"]

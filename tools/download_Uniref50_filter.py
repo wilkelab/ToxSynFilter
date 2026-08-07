@@ -26,7 +26,10 @@ from pathlib import Path
 # ── Configure ──────────────────────────────────────────────────────────────────
 MIN_LEN = 70
 MAX_LEN = 140
-OUT_DIR = Path("/stor/home/dhc837/ToxFilter_data/Property_analysis/raw")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from data_paths import DATA_ROOT  # noqa: E402
+
+OUT_DIR = DATA_ROOT / "Property_analysis/raw"
 
 SOURCES = {
     "uniref50": {

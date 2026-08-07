@@ -29,9 +29,10 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(_REPO))
 from figures.figure_style import apply_style, FS, save_figure
+from data_paths import LEAH_RESULTS  # noqa: E402
 
 DEF_IN = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter"
-DEF_RESULTS = "/home/dhc837/bits-to-binders/data/12k_all_results.csv"
+DEF_RESULTS = str(LEAH_RESULTS)
 DEF_OUT = _REPO / "figures/fig5_cart/panels"
 
 # uniref + metagenomic (both natural sources) are merged into one "natural" group,

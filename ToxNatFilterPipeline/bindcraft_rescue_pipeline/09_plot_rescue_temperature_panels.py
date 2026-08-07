@@ -61,7 +61,10 @@ import colors as C  # noqa: E402
 from figures.figure_style import std_stem, emit_audit  # noqa: E402
 
 # ----------------------------------------------------------------------------- paths
-DATA = Path("/stor/home/dhc837/ToxFilter_data")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from data_paths import DATA_ROOT  # noqa: E402
+
+DATA = DATA_ROOT
 COMBINED_PRED = DATA / "bindcraft_rescue_mfix_T10" / "combined_final" / "doublefilter_predictions.csv"
 COMBINED_EMB = DATA / "bindcraft_rescue_mfix_T10" / "combined_final" / "combined_embeddings.csv"
 NOFIX_EMB = DATA / "bindcraft_rescue_mfix_T100_nofix" / "mpnn_variants" / "mpnn_variants_embeddings.csv"

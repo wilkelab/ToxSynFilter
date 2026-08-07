@@ -30,7 +30,10 @@ from pathlib import Path
 
 import pandas as pd
 
-BASE = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from data_paths import RESCUE_OUT  # noqa: E402
+
+BASE = RESCUE_OUT
 DEFAULT_INPUT_CSV = BASE / "af2_validation/rescue_final_design_stats.csv"
 DEFAULT_OUT_DIR = BASE / "summary"
 AF2_ROOT = BASE / "af2_validation"

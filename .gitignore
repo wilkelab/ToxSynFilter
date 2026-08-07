@@ -316,3 +316,6 @@ models/layer_sweep/
 # Unused variant of the IVTT embeddings; 04c reads Kaci_ivtt_tox_embeddings.csv
 validation/kaci_ivtt/Kaci_ivtt_tox_clean_embeddings.csv
 validation/kaci_ivtt/*.orig
+
+# ggsave output of R_scripts/plot_tox_score_dist.R (regenerated, not an input)
+R_scripts/tox_score_dist_comparison.png

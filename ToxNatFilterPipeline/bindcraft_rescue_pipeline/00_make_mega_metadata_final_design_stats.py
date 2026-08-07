@@ -40,13 +40,17 @@ from pathlib import Path
 
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from data_paths import RESCUE_OUT  # noqa: E402
+
 # ==================== CONFIGURATION ====================
 DEFAULT_WORKBOOK = Path(
     "/stor/work/Ellington/DougC/DARPA-RIDDL/03_Anti-CRISPRs/BindCraft/"
     "bindcraft_designs_as_of_2025-08-10.xlsx"
 )
-# Large working data lives outside the repo (see AGENTS.md).
-DEFAULT_OUT_DIR = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix")
+# Large working data lives outside the repo; the paths are named in data_paths.py
+# (DATA_ROOT / RESCUE_OUT / RESCUE_INPUTS).
+DEFAULT_OUT_DIR = RESCUE_OUT
 
 JOIN_KEY = "Design"          # unique in workbook AND in each final_design_stats.csv
 STATS_GLOB = "final_design_stats.csv"

@@ -38,9 +38,10 @@ import polars as pl
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
+from data_paths import EMBEDDINGS_PCA_UMAP, RESCUE_OUT  # noqa: E402
 FEATURE_COLS = [f"column_{i}" for i in range(960)]
-BASE = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix")
-DEFAULT_EMBED_DIR = Path("/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP_mfix")
+BASE = RESCUE_OUT
+DEFAULT_EMBED_DIR = EMBEDDINGS_PCA_UMAP
 DEFAULT_MPNN_EMB = BASE / "mpnn_variants/mpnn_variants_embeddings.csv"
 
 # same friendly labels as PlotEmbeddingsPCA_UMAP.py

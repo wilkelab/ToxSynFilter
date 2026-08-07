@@ -31,10 +31,12 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 from colors import GENERATED, NATURAL  # salmon / teal
 from figures.figure_style import apply_style, FS, save_figure  # shared manuscript convention
+from data_paths import RESCUE_UMAP_CACHE  # noqa: E402
 
 # EXACT same UMAP coordinates as the combined figure (07 output) -> true deconstruction.
-COMBINED_CACHE = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz")
-OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix_T10/combined_final/temp_panels")
+COMBINED_CACHE = RESCUE_UMAP_CACHE
+# Panels land beside the cache they deconstruct, not inside the source tree.
+OUT = RESCUE_UMAP_CACHE.parent / "temp_panels"
 OUT.mkdir(parents=True, exist_ok=True)
 
 # background dataset name (as labeled by 07's DATASET_LABELS) -> group

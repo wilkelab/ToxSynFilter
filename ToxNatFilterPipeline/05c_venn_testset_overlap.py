@@ -5,7 +5,7 @@ Plots a 5-set Venn diagram showing overlap of sequence IDs in each seed's
 Test_bindcraft.csv across the 5 splits_mfix0611_seed* splits.
 
 Inputs:
-  /stor/home/dhc837/ToxFilter_data/splits_mfix0611_seed{SEED}/Test_bindcraft.csv
+  $TOXFILTER_DATA_ROOT/splits_mfix0611_seed{SEED}/Test_bindcraft.csv
   (one per seed, 5 total)
 
 Outputs:
@@ -24,11 +24,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
+from data_paths import DATA_ROOT  # noqa: E402
 
 apply_style()
 
 SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
-SPLITS_BASE = Path("/stor/home/dhc837/ToxFilter_data")
+SPLITS_BASE = DATA_ROOT
 OUT_DIR = Path(__file__).resolve().parent / "outputs/testset_overlap"
 
 

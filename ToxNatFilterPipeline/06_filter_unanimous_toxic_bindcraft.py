@@ -40,6 +40,9 @@ import sys
 import numpy as np
 import pandas as pd
 
+sys.path.insert(0, str(_REPO))
+from data_paths import splits_dir  # noqa: E402
+
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
@@ -50,7 +53,7 @@ NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]
 BC_IDX = 0  # NatFilter index for "looks like bindcraft"
 BC_PRECISION_TARGET_DEFAULT = 0.75
 
-SPLITS_DIR_DEFAULT = Path("/stor/home/dhc837/ToxFilter_data/splits_mfix0611_seed5132026")
+SPLITS_DIR_DEFAULT = splits_dir(5132026)
 TRAIN_BC_DEFAULT = SPLITS_DIR_DEFAULT / "Train_bindcraft.csv"
 TEST_BC_DEFAULT = SPLITS_DIR_DEFAULT / "Test_bindcraft.csv"
 DESEQ_DEFAULT = REPO_ROOT / "data" / "T2_M1_vs_M2_DESeq2_shrunken_7k.csv"

@@ -48,6 +48,9 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from data_paths import GSAF_REF_7K  # noqa: E402
+
 # --------------------------------------------------------------------------- #
 # Genetic code (standard table 1), built from the classic TCAG-ordered string. #
 # --------------------------------------------------------------------------- #
@@ -81,7 +84,7 @@ DEFAULT = {
 # BsaI (GGTCTC) + AarI (CACCTGC) recognition sites and their reverse complements.
 BAD_SITES = ["GGTCTC", "GAGACC", "CACCTGC", "GCAGGTG"]
 
-DEFAULT_REF = "/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun/References/reference7kLib.fa"
+DEFAULT_REF = str(GSAF_REF_7K)
 
 
 # --------------------------------------------------------------------------- #

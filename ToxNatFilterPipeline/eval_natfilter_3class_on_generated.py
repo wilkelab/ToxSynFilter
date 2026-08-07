@@ -33,10 +33,14 @@ Usage
 from pathlib import Path
 _REPO = Path(__file__).resolve().parents[1]
 
+import sys as _sys
+_sys.path.insert(0, str(_REPO))
+from data_paths import JOINT_UNTESTED  # noqa: E402
+
 # ==================== CONFIGURATION ====================
 MODELS_ROOT    = str(_REPO / "models/mfix0611")
 NATFILTER_PKL  = "natfilter_pca20.pkl"
-EMBEDDINGS_DIR = "/stor/home/dhc837/ToxFilter_data/joint_untested_csvs_BC_BG_RF3"
+EMBEDDINGS_DIR = str(JOINT_UNTESTED)
 OUTPUT_DIR     = "outputs/eval_natfilter_3class_on_generated"
 N_EMBED_DIMS   = 960
 

@@ -38,7 +38,7 @@ here <- tryCatch(
 if (is.na(here) || !nzchar(here)) here <- getwd()
 
 DEFAULT_OD    <- file.path(here, "entire_monoculture_dataset.csv")
-DEFAULT_DESEQ <- "/home/dhc837/ToxicityFilter_mfix/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
+DEFAULT_DESEQ <- file.path(dirname(dirname(dirname(here))), "data", "T2_M1_vs_M2_DESeq2_shrunken_7k.csv")
 
 LOG_FLOOR <- 1e-3  # OD floor before log, so blank-corrected <=0 does not blow up
 MU_WINDOW <- 5     # points per rolling ln(OD) slope fit (5 x 15 min = 1 h)

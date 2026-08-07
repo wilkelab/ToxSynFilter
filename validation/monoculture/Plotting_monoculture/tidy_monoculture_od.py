@@ -36,7 +36,7 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_OD = HERE / "entire_monoculture_dataset_trial2.csv"
-DEFAULT_DESEQ = Path("/home/dhc837/ToxicityFilter_mfix/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv")
+DEFAULT_DESEQ = HERE.parents[2] / "data" / "T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
 
 # --- plate map -------------------------------------------------------------
 # Row -> construct, per 6-column block. "BLANK" = media only, "GFP" = control.

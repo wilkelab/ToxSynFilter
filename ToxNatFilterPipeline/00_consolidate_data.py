@@ -23,18 +23,23 @@ Usage:
         --metagenomic-fasta /path/to/meta_reference.fa
 """
 
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
+from data_paths import GSAF_REF_7K, GSAF_REF_30K, DATA_ROOT  # noqa: E402
+
 # ==================== CONFIGURATION ====================
 BINDCRAFT_DESEQ_CSV   = "../data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"   # fill in or pass via --bindcraft-deseq
 METAGENOMIC_DESEQ_CSV = "../data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv"   # fill in or pass via --metagenomic-deseq
-BINDCRAFT_REF_FASTA   = "/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun/References/reference7kLib.fa"   # fill in or pass via --bindcraft-fasta
-METAGENOMIC_REF_FASTA = "/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun/References/reference30kLib.fna"   # fill in or pass via --metagenomic-fasta (can be same as above)
+BINDCRAFT_REF_FASTA   = str(GSAF_REF_7K)   # fill in or pass via --bindcraft-fasta
+METAGENOMIC_REF_FASTA = str(GSAF_REF_30K)   # fill in or pass via --metagenomic-fasta (can be same as above)
 
 # Output paths — datestamped by default so each run lives alongside the old files.
 # When you're satisfied with the results, rename to the canonical names:
 #   combined_labeled.csv  →  used as reference / analogous to Round1AcrToxData.csv
 #   df_original.csv       →  fed into 01_prepare_splits.py
 # The _YYYYMMDD suffix is filled in at runtime (see main()).
-DATA_DIR   = "/stor/home/dhc837/ToxFilter_data/MMseqs2_output"
+DATA_DIR   = str(DATA_ROOT / "MMseqs2_output")
 
 BASECOUNT_MIN  = 5      # drop rows with baseMean < this
 PADJ_THRESHOLD = 0.05   # DESeq2 significance threshold

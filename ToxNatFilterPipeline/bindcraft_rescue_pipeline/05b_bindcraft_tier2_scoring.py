@@ -47,7 +47,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import rescue_lib as RL
 
-BASE = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from data_paths import RESCUE_OUT  # noqa: E402
+
+BASE = RESCUE_OUT
 BINDCRAFT_FOLDER = "/stor/work/Ellington/DougC/BindCraft"
 DEFAULT_FILTERS = Path(BINDCRAFT_FOLDER) / "settings_filters/default_filters.json"
 CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"
@@ -535,21 +538,38 @@ def _write_bindcraft_final_stats(all_rows, final_labels, out_csv):
 
 
 def _resolve_accepted_pdb(parent_dir, val_dir):
-    """Look up accepted_pdb from af2_design_index.csv, or fall back to jobs CSV."""
+    """Look up accepted_pdb from af2_design_index.csv, or fall back to jobs CSV.
+
+    Both recorded values are absolute DARPA-RIDDL paths, which do not exist in a
+    delivered bundle — there, the only copy is the mirror under
+    data_paths.RESCUE_PARENT_STRUCTURES. A bare Path(p).exists() therefore returned
+    None on every bundle, and the caller turned that into a printed
+    "cannot resolve - skipping" and exit 0: a whole parent's Tier-2 scoring vanished,
+    indistinguishable from a genuine zero-passers result. RL.resolve_parent_pdb()
+    prefers the recorded path and falls back to the mirror.
+    """
+    def _try(val):
+        if not pd.notna(val):
+            return None
+        try:
+            return str(RL.resolve_parent_pdb(str(val)))
+        except (FileNotFoundError, TypeError):
+            return None
+
     idx = parent_dir / "af2_design_index.csv"
     if idx.exists():
         df = pd.read_csv(idx, nrows=1)
         if "accepted_pdb" in df.columns:
-            p = str(df["accepted_pdb"].iloc[0])
-            if Path(p).exists():
+            p = _try(df["accepted_pdb"].iloc[0])
+            if p:
                 return p
     pid = parent_dir.name
     jobs = val_dir / f"jobs_{pid}.csv"
     if jobs.exists():
         df = pd.read_csv(jobs, nrows=1)
         if "accepted_pdb_path" in df.columns:
-            p = str(df["accepted_pdb_path"].iloc[0])
-            if Path(p).exists():
+            p = _try(df["accepted_pdb_path"].iloc[0])
+            if p:
                 return p
     return None
 

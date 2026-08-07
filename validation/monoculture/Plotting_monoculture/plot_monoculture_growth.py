@@ -41,7 +41,7 @@ import pandas as pd
 import plotnine as p9
 
 HERE = Path(__file__).resolve().parent
-REPO = Path("/home/dhc837/ToxicityFilter_mfix")
+REPO = HERE.parents[2]                   # .../ToxicityFilter_mfix
 sys.path.insert(0, str(REPO))
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 from colors import TOXIC, NONTOXIC  # noqa: E402

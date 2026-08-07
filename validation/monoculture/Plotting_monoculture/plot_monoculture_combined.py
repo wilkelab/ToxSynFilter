@@ -41,7 +41,7 @@ import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-REPO = Path("/home/dhc837/ToxicityFilter_mfix")
+REPO = HERE.parents[2]                   # .../ToxicityFilter_mfix
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO))
 

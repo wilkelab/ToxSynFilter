@@ -37,11 +37,12 @@ import pandas as pd
 
 from rescue_lib import parse_pdb_chains
 
-DEFAULT_MEGA = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/"
-                    "mega_metadata_final_design_stats.csv")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from data_paths import RESCUE_MEGA_METADATA, RESCUE_OUT  # noqa: E402
+
+DEFAULT_MEGA = RESCUE_MEGA_METADATA
 DEFAULT_ROOTS = [Path("/stor/work/Ellington/DougC/DARPA-RIDDL/03_Anti-CRISPRs/BindCraft")]
-DEFAULT_OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/"
-                   "bindcraft_accepted_design_index.csv")
+DEFAULT_OUT = RESCUE_OUT / "bindcraft_accepted_design_index.csv"
 
 MODEL_RE = re.compile(r"(.+)_model\d+\.pdb$")
 LS_RE = re.compile(r"l(\d+)_s(\d+)")

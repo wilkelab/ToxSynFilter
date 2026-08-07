@@ -41,8 +41,12 @@ from pathlib import Path
 
 import pandas as pd
 
-DEFAULT_PARENTS = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/selected_parent_designs.csv")
-DEFAULT_OUT = Path("/stor/home/dhc837/ToxFilter_data/bindcraft_rescue_mfix/mpnn_variants")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from data_paths import RESCUE_PARENTS_CSV, RESCUE_OUT  # noqa: E402
+from rescue_lib import resolve_parent_pdb  # noqa: E402
+
+DEFAULT_PARENTS = RESCUE_PARENTS_CSV
+DEFAULT_OUT = RESCUE_OUT / "mpnn_variants"
 LIGANDMPNN_RUN = Path("/stor/work/Ellington/drg3433/LigandMPNN/run.py")
 # Invoke the env python by abs path (conda run mis-resolves to the repo .venv when it's active).
 CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"
@@ -76,7 +80,7 @@ def build_cmd(args, parent, temp, out_folder):
     nb = max(1, math.ceil(args.n_per_temp / args.batch_size))
     cmd = [args.ligandmpnn_python, str(args.ligandmpnn_run),
            "--model_type", "soluble_mpnn",
-           "--pdb_path", str(parent["accepted_pdb_path"]),
+           "--pdb_path", str(resolve_parent_pdb(parent["accepted_pdb_path"])),
            "--out_folder", str(out_folder) + "/",
            "--chains_to_design", args.binder_chain,
            "--temperature", str(temp),

@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import TOXIC, NONTOXIC
+from data_paths import splits_dir  # noqa: E402
 
 import numpy as np
 import polars as pl
@@ -14,7 +15,7 @@ from figures.figure_style import apply_style, FS, save_figure
 apply_style()
 
 # ==================== CONFIGURATION ====================
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/splits_mfix0611_seed5132026"
+SPLITS_DIR = str(splits_dir(5132026))
 OUTPUT_DIR = "outputs"
 # =======================================================
 

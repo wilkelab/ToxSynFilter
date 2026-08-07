@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 
 import sys
+# EXTERNAL DEPENDENCY, not shipped and not present on the ToxFilter hosts:
+# the CodonOptimize module from the Forsberg lab's ForsbergLabScripts repo. Point this
+# at your own checkout (or set PYTHONPATH) before running; this script is not part of
+# the reproducible pipeline.
 sys.path.append('/home2/s224567/Github/ForsbergLabScripts/Siri/CodonOptimize')
 
 import csv

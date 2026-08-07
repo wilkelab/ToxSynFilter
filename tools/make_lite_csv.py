@@ -13,11 +13,15 @@ Usage:
 
 import argparse
 import random
+import sys
 from pathlib import Path
 
 import pandas as pd
 
-DIR = Path("/stor/home/dhc837/ToxFilter_data/Property_analysis/processed")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from data_paths import DATA_ROOT  # noqa: E402
+
+DIR = DATA_ROOT / "Property_analysis/processed"
 
 DATASETS = ["uniref50", "mgnify"]
 

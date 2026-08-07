@@ -18,11 +18,15 @@ Usage:
 from pathlib import Path
 _REPO = Path(__file__).resolve().parents[1]
 
+import sys as _sys
+_sys.path.insert(0, str(_REPO))
+from data_paths import EMBEDDINGS_PCA_UMAP  # noqa: E402
+
 # ==================== CONFIGURATION ====================
 # M-fixed inputs: BindCraft rebuilt from the M-fixed splits, boltzgen/rfdiffusion3
 # from the m_conditional re-embeds. Assemble with aux_build_5class_embeddings_mfix.py.
 # Pre-M-fix dir was embeddings_PCA_UMAP (kept for comparison; models/5class_run/).
-EMBEDDINGS_DIR = "/stor/home/dhc837/ToxFilter_data/embeddings_PCA_UMAP_mfix"
+EMBEDDINGS_DIR = str(EMBEDDINGS_PCA_UMAP)
 SKIP_FILE      = "bindcraft_joint_embeddings.csv"
 OUTPUT_DIR     = "outputs/5class/outputs_natfilter_5class_mfix"
 MODELS_DIR     = str(_REPO / "models/5class_run_mfix/")

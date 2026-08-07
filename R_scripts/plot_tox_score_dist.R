@@ -1,10 +1,33 @@
 library(tidyverse)
 library(cowplot)
 
-bhcas12b <- read_csv("/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804/bhcas12b_predictions/predictions_per_seed.csv") |>
+# Repo- and bundle-relative paths (this script lives in R_scripts/, one level under the
+# repo root). Mirrors data_paths.EXTERNAL_DATA on the Python side.
+.args <- commandArgs(trailingOnly = FALSE)
+.file <- sub("^--file=", "", .args[grep("^--file=", .args)])
+.here <- if (length(.file)) dirname(.file) else getwd()
+REPO  <- normalizePath(file.path(.here, ".."))
+
+# Keyed off whether the external_data/ sibling EXISTS, never off whether
+# TOXFILTER_DATA_ROOT is exported — exporting that variable to the value it already
+# defaults to must stay a no-op here, exactly as it is for data_paths.DATA_ROOT.
+EXTERNAL_DATA <- Sys.getenv("TOXFILTER_EXTERNAL_DATA", unset = "")
+if (!nzchar(EXTERNAL_DATA)) {
+  .sibling <- file.path(dirname(REPO), "external_data")
+  .droot   <- Sys.getenv("TOXFILTER_DATA_ROOT", unset = "/stor/home/dhc837/ToxFilter_data")
+  EXTERNAL_DATA <- if (dir.exists(.sibling)) .sibling else dirname(.droot)
+}
+
+# LAYOUT TOGGLE — see the matching section in data_paths.py. BUNDLE spelling is
+# LAB spelling is active; comment it and uncomment the BUNDLE line when cutting an
+# external release, where the tables ship under external_data/supplemental/.
+# BUNDLE: SUPPLEMENTAL <- file.path(EXTERNAL_DATA, "supplemental")
+SUPPLEMENTAL <- "/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804"
+
+bhcas12b <- read_csv(file.path(SUPPLEMENTAL, "bhcas12b_predictions", "predictions_per_seed.csv")) |>
   mutate(library = "BhCas12b")
 
-lbcas12a <- read_csv("/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804/lbcas12a_predictions/predictions_per_seed.csv") |>
+lbcas12a <- read_csv(file.path(SUPPLEMENTAL, "lbcas12a_predictions", "predictions_per_seed.csv")) |>
   mutate(library = "LbCas12a")
 
 data <- bind_rows(bhcas12b, lbcas12a)
@@ -39,6 +62,6 @@ p <- data |>
 p
 
 ggsave(
-  "/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804/tox_score_dist_comparison.png",
+  file.path(REPO, "R_scripts", "tox_score_dist_comparison.png"),
   p, width = 5, height = 4, bg = "white"
 )

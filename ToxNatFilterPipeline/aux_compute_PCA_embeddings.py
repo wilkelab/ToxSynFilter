@@ -25,8 +25,11 @@ from pathlib import Path
 
 # ==================== CONFIGURATION ====================
 _REPO = Path(__file__).resolve().parents[1]
+import sys as _sys
+_sys.path.insert(0, str(_REPO))
+from data_paths import splits_dir  # noqa: E402
 
-SPLITS_DIR = "/stor/home/dhc837/ToxFilter_data/splits_mfix0611_seed5132026"
+SPLITS_DIR = str(splits_dir(5132026))
 # Anchored to the repo root on purpose, NOT relative to cwd: R_scripts/plot_Fig2_PCA.R has
 # to find this directory too, and a cwd-relative default silently put the two steps in
 # different places (which is also how earlier figures ended up in the wrong checkout).

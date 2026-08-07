@@ -40,7 +40,10 @@ from pathlib import Path
 import polars as pl
 
 # ==================== CONFIGURATION ====================
-DATA        = Path("/stor/home/dhc837/ToxFilter_data")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from data_paths import DATA_ROOT  # noqa: E402
+
+DATA        = DATA_ROOT
 SEED        = 5132026  # any mfix0611 seed: Train+Test union is the same BindCraft set
 SPLITS      = DATA / f"splits_mfix0611_seed{SEED}"
 # Pre-M-fix source dir, ARCHIVED 2026-08-04 (see module docstring). Restore it from the
