@@ -235,8 +235,8 @@ if umap_raw:
     palette = plt.cm.tab10.colors
     shared_colors = {
         "BindCraft":              "#8b5a9d",
-        "Boltzgen":               "#6468a4",
-        "RFDiffusion3":           "#287497",
+        "Boltzgen":               "#BB76D2",
+        "RFDiffusion3":           "#DB8DF6",
         "Metagenomically mined":  "#A0D6AD",
         "Uniref50 (control)":     "#dfc69d",
     }
