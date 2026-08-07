@@ -54,8 +54,8 @@ DATASET_LABELS <- c(
 
 PALETTE <- c(
   "BindCraft"             = "#8b5a9d",
-  "Boltzgen"              = "#BB76D2",
-  "RFDiffusion3"          = "#DB8DF6",
+  "Boltzgen"              = "#6468a4",
+  "RFDiffusion3"          = "#287497",
   "Metagenomically mined" = "#A0D6AD",
   "Uniref50 (control)"    = "#dfc69d"
 )
@@ -68,9 +68,9 @@ LEGEND_ORDER <- c("BindCraft", "Boltzgen", "RFDiffusion3",
 # script skips bindcraft_joint_embeddings the same way.
 DROP <- c("BindCraft (untested)")
 
-POINT_SIZE  <- 0.175  # vector points, so this is a true marker size (not a bin width)
-POINT_ALPHA <- 0.15   # low: 50k uniref points saturate fast at higher alpha
-FIG_IN      <- 5.25   # match the plotnine figure_size
+POINT_SIZE  <- 0.175  
+POINT_ALPHA <- 0.3    
+FIG_IN      <- 5.25   
 DPI         <- 300
 
 # ------------------------------------------------------------------ data ----

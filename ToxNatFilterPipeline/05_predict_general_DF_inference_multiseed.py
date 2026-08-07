@@ -5,7 +5,6 @@ Label-free double-filter inference across multiple seed models.
 Applies BC ToxFilter + NatFilter for each seed and emits:
   - predictions_per_seed.csv  (all input metadata + per-seed prediction columns + final_verdict)
   - summary_per_seed.csv      (counts per seed)
-  - upset_double_pass.png / upset_toxic.png / upset_nontoxic.png
   - bundle_summary.csv
 
 Usage:
@@ -24,10 +23,6 @@ import json
 import os
 import pickle
 import sys
-
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 
 import numpy as np
 import pandas as pd
@@ -222,54 +217,6 @@ def parse_args():
     return args
 
 
-def make_upset(membership_dict, title, outpath):
-    """
-    membership_dict: {seed_label: boolean np.array of length n_sequences}
-    Saves an intersection-count bar chart (UpSet-style) to outpath.
-    Uses plain matplotlib to avoid upsetplot v0.9.0 / pandas CoW incompatibility.
-    """
-    seeds = list(membership_dict.keys())
-    bool_df = pd.DataFrame({s: membership_dict[s].astype(bool) for s in seeds})
-    counts = bool_df.groupby(seeds).size().reset_index(name="count")
-
-    # Build a readable label for each combination, skip the all-False row
-    rows = []
-    for _, row in counts.iterrows():
-        members = [s for s in seeds if row[s]]
-        if not members:
-            continue  # skip "none" intersection — uninteresting in this context
-        rows.append({"label": " & ".join(members), "count": int(row["count"])})
-
-    if not rows:
-        # Nothing passes — write a blank placeholder so downstream doesn't crash
-        fig, ax = plt.subplots(figsize=(6, 3))
-        ax.text(0.5, 0.5, "No sequences in this category", ha="center", va="center",
-                transform=ax.transAxes, fontsize=12, color="gray")
-        ax.axis("off")
-        ax.set_title(title, fontsize=11)
-        plt.tight_layout()
-        plt.savefig(outpath, dpi=200, bbox_inches="tight")
-        plt.close()
-        print(f"  Saved (empty): {outpath}")
-        return
-
-    rows.sort(key=lambda r: r["count"], reverse=True)
-    labels = [r["label"] for r in rows]
-    values = [r["count"] for r in rows]
-
-    fig, ax = plt.subplots(figsize=(max(7, len(rows) * 1.2), 4))
-    bars = ax.bar(range(len(labels)), values, color="#4C72B0", edgecolor="white")
-    ax.bar_label(bars, fontsize=9)
-    ax.set_xticks(range(len(labels)))
-    ax.set_xticklabels(labels, rotation=35, ha="right", fontsize=8)
-    ax.set_ylabel("Count")
-    ax.set_title(title, fontsize=11)
-    plt.tight_layout()
-    plt.savefig(outpath, dpi=200, bbox_inches="tight")
-    plt.close()
-    print(f"  Saved: {outpath}")
-
-
 def main():
     args = parse_args()
 
@@ -299,7 +246,6 @@ def main():
     n_total = len(df)
 
     # Per-seed storage
-    per_seed_membership = {"double_pass": {}, "toxic": {}, "nontoxic": {}}
     summary_rows = []
     bundle_rows = []
 
@@ -348,11 +294,6 @@ def main():
         df_meta[f"pred_nat__{s}"] = pred_nat_str
         df_meta[f"bc_nat_prob__{s}"] = bc_nat_prob
         df_meta[f"double_pass__{s}"] = double_pass
-
-        # Stash for upset
-        per_seed_membership["double_pass"][seed] = double_pass
-        per_seed_membership["toxic"][seed] = pred_tox == 1
-        per_seed_membership["nontoxic"][seed] = pred_tox == 0
 
         summary_rows.append({
             "seed": seed,
@@ -419,24 +360,6 @@ def main():
     bundle_path = os.path.join(args.output_dir, "bundle_summary.csv")
     pd.DataFrame(bundle_rows).to_csv(bundle_path, index=False)
     print(f"Saved: {bundle_path}")
-
-    # UpSet plots
-    print("\nGenerating UpSet plots...")
-    make_upset(
-        per_seed_membership["double_pass"],
-        title=f"Double-filter pass by seed (BC P{int(args.bc_precision_target*100)} + NatFilter meta|uniref)",
-        outpath=os.path.join(args.output_dir, "upset_double_pass.png"),
-    )
-    make_upset(
-        per_seed_membership["toxic"],
-        title=f"Toxic calls by seed (BC ToxFilter @ P{int(args.bc_precision_target*100)})",
-        outpath=os.path.join(args.output_dir, "upset_toxic.png"),
-    )
-    make_upset(
-        per_seed_membership["nontoxic"],
-        title=f"Nontoxic calls by seed (BC ToxFilter @ P{int(args.bc_precision_target*100)})",
-        outpath=os.path.join(args.output_dir, "upset_nontoxic.png"),
-    )
 
     # Unanimous subsets — explicit comparisons so encoding changes can't silently break this
     dp_cols = [f"double_pass__{s}" for s in args.seeds]

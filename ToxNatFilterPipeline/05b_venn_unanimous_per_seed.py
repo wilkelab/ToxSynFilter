@@ -123,19 +123,19 @@ def main():
     print("Saved: venn_unanimous_toxic.pdf / .png")
 
     long = pd.concat([
-        df[df["design_id"].isin(unanimous_pass)].assign(group="Unanimous Passers")[["mean_bc_score", "group"]],
-        df[df["design_id"].isin(unanimous_toxic)].assign(group="Unanimously Toxic")[["mean_bc_score", "group"]],
+        df[df["design_id"].isin(unanimous_pass)].assign(group="Nontoxic + Natural")[["mean_bc_score", "group"]],
+        df[df["design_id"].isin(unanimous_toxic)].assign(group="Toxic")[["mean_bc_score", "group"]],
     ], ignore_index=True)
 
-    palette = {"Unanimous Passers": NATURAL, "Unanimously Toxic": TOXIC}
+    palette = {"Nontoxic + Natural": NATURAL, "Toxic": TOXIC}
     p = (pln.ggplot(long, pln.aes(x="mean_bc_score", fill="group", color="group"))
          + pln.geom_density(alpha=0.42, size=0.8)
          + pln.scale_fill_manual(values=palette)
          + pln.scale_color_manual(values=palette)
          + pln.labs(x="Mean predicted toxicity (over 5 training seeds)",
-                    y="Relative density")
-         + pln.theme_bw() + paper_theme()
-         + pln.theme(legend_title=pln.element_blank()))
+                    y="Relative density",
+                    fill="Groups by prediction", color="Groups by prediction")
+         + pln.theme_bw() + paper_theme())
     # Shrink toward 75% width (0.75 x intermediate = 3.366 in); bbox_inches="tight"
     # stops the fixed-size x-title/legend from clipping when it can't reach full 75%.
     save_plotnine(p, args.out_dir / "mean_bc_score_distribution",

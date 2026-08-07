@@ -105,7 +105,7 @@ that exists in neither repo); they now match `02_select_parent_designs.py:35`.
 | Per-seed 2×2 filter panels | `ToxNatFilterPipeline/aux_perseed_filter_2x2.py` | repo root |
 | Dataset-ablation QC (all seeds) | `ToxNatFilterPipeline/aux_matched_hyperparam_comparison.py --seed <S>` | repo root |
 | 5-seed test-set overlap Venn | `ToxNatFilterPipeline/05c_venn_testset_overlap.py` | repo root |
-| Untested-design panels (BindCraft / BoltzGen / RFdiffusion3) | `05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` (+ `_nontoxic` variant) | repo root |
+| Untested-design panels (BindCraft / BoltzGen / RFdiffusion3) | `05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` | repo root |
 | 5-class NatFilter CM | `ToxNatFilterPipeline/02_train_natfilter_5class.py` | `ToxNatFilterPipeline/` |
 | 3-class NatFilter on generated designs | `ToxNatFilterPipeline/eval_natfilter_3class_on_generated.py` | **`ToxNatFilterPipeline/`** — its `OUTPUT_DIR` is cwd-relative, but `render_confusion_matrices.py:80` reads a `__file__`-anchored path. Run from the repo root it writes where nothing reads. |
 | SHAP PC↔property analysis | `PropertyAnalysis/09_shap_pc_property_analysis.py` (NatFilter needs `--filters NAT --svm-decision-function`); heatmap re-render `09c_regenerate_heatmaps.py` | repo root |
