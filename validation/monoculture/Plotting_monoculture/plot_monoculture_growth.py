@@ -506,7 +506,11 @@ def panel_toxicity(constructs, controls, args, ew, ylim, ylab,
         p += p9.scale_fill_manual(values=values, limits=limits, guide=None)
     if args.logy:
         p += p9.scale_y_log10()
-    p += p9.facet_wrap("~condition", nrow=1)
+    # Facet only when there are two arms to tell apart. On the single (induced) panel
+    # the strip labels the one facet it contains, so it carries no information -- it
+    # just puts a grey "Induced" bar across the top of the figure.
+    if both_conditions:
+        p += p9.facet_wrap("~condition", nrow=1)
     for layer in base_theme(args, ylim, ylab):
         p += layer
     if getattr(args, "match_volcano", True):

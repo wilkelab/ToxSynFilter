@@ -242,6 +242,12 @@ plot_dispersion <- function(dds, comparison_name = "") {
 ############################################################
 # 6.8 Volcano plot
 ############################################################
+# Volcano typography. base_size drives tick labels, legend and annotations; the AXIS
+# TITLES are set independently below because at base_size 18 they dominate the panel.
+# Change VOLCANO_AXIS_TITLE_SIZE alone to retune them without touching anything else.
+VOLCANO_BASE_SIZE       <- 18
+VOLCANO_AXIS_TITLE_SIZE <- 13
+
 plot_volcano <- function(res_df, comparison_name = "",
                          lfc_threshold = 1, padj_threshold = 0.05,
                          highlight_ids = character(0),
@@ -490,8 +496,11 @@ plot_volcano <- function(res_df, comparison_name = "",
         )
       )
     ) +
-    theme_minimal(base_size = 18) +
+    theme_minimal(base_size = VOLCANO_BASE_SIZE) +
     theme(
+      # Axis titles only -- everything else stays at base_size.
+      axis.title = element_text(size = VOLCANO_AXIS_TITLE_SIZE),
+
       # Draw a solid black frame around the plotting panel.
       panel.border = element_rect(
         color = "black",
