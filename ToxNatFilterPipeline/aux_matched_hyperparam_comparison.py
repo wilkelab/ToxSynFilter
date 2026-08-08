@@ -6,13 +6,17 @@ with IDENTICAL fixed hyperparameters and PCA=20 (no GridSearchCV), then scores
 both on the labeled GSAF test set, broken out by BC-source and Meta-source
 test subsets. Produces overlaid AUROC and PR curves so a reviewer can attribute
 performance differences to training data, not hyperparameter selection.
+
+Outputs are the two curve pairs (PNG), scores_long.csv, metrics_summary.csv
+and run_manifest.json. Confusion matrices are NOT plotted here — only their counts
+survive, as the *_at_df0 columns of metrics_summary.csv. The manuscript confusion
+matrices live in figures/render_confusion_matrices.py.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -35,7 +39,9 @@ from sklearn.svm import SVC
 # Allow `from colors import ...` when running from this directory or repo root.
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_REPO_ROOT))
-from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP  # noqa: E402
+from colors import GENERATED, NATURAL  # noqa: E402
+from figures.figure_style import FS  # noqa: E402
+from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
 # ── Default configuration (overridable via CLI) ──────────────────────────────
 N_PCA         = 20
@@ -66,12 +72,9 @@ MODEL_COLORS = {
     "BC-trained":   GENERATED,
     "Meta-trained": NATURAL,
 }
+# Short prefixes for the in-panel metric annotation ("BC AUROC = ...").
+MODEL_SHORT = {"BC-trained": "BC", "Meta-trained": "Meta"}
 
-CLASS_LABELS = ["nontoxic", "toxic"]
-CM_CMAPS = {
-    "BC-trained":   TOX_CM_CMAP,
-    "Meta-trained": META_CM_CMAP,
-}
 
 
 # ── Data helpers ──────────────────────────────────────────────────────────────
@@ -128,96 +131,77 @@ def pr_df(y: np.ndarray, s: np.ndarray, model_name: str) -> pd.DataFrame:
     return pd.DataFrame({"precision": prec, "recall": rec, "model": model_name})
 
 
-# ── Confusion matrices (column-normalized %, style from 01b_crosscheck) ─────
-def make_cm_plot(cm: np.ndarray, title: str, model_name: str):
-    col_sums = cm.sum(axis=0, keepdims=True)
-    cm_pct = np.divide(
-        cm, col_sums,
-        out=np.zeros_like(cm, dtype=float),
-        where=col_sums != 0,
-    ) * 100
-    pcts = [float(cm_pct[0, 0]), float(cm_pct[0, 1]),
-            float(cm_pct[1, 0]), float(cm_pct[1, 1])]
-    cm_df = pl.DataFrame({
-        "actual":     [CLASS_LABELS[i] for i in [0, 0, 1, 1]],
-        "predicted":  [CLASS_LABELS[j] for j in [0, 1, 0, 1]],
-        "count":      [int(cm[0, 0]), int(cm[0, 1]), int(cm[1, 0]), int(cm[1, 1])],
-        "percentage": pcts,
-        "text_color": ["white" if p > 50 else "black" for p in pcts],
-    }).with_columns([
-        pl.col("count").cast(pl.Utf8).alias("count_label"),
-        pl.concat_str([
-            pl.lit("("),
-            pl.col("percentage").round(1).cast(pl.Utf8),
-            pl.lit("%)"),
-        ]).alias("pct_label"),
-    ])
-
-    return (
-        pln.ggplot(cm_df, pln.aes(x="predicted", y="actual", fill="percentage"))
-        + pln.geom_tile(color="white", size=1.5)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=20)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=12, nudge_y=-0.15)
-        + pln.scale_color_identity()
-        + pln.scale_fill_cmap(CM_CMAPS[model_name], limits=(0, 100))
-        + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
-        + pln.scale_y_discrete(limits=["nontoxic", "toxic"])
-        + pln.labs(title=title, x="Predicted", y="Actual", fill="% of predicted")
-        + pln.theme_minimal()
-        + pln.theme(figure_size=(5, 3.5))
-    )
-
-
 # ── Plotting ─────────────────────────────────────────────────────────────────
-def plot_roc(df: pd.DataFrame, aurocs: dict, out_path: Path, subset_name: str) -> None:
-    rnd = pd.DataFrame({"fpr": [0.0, 1.0], "tpr": [0.0, 1.0], "model": ["Random", "Random"]})
-    df_all = pd.concat([df, rnd], ignore_index=True)
-    color_map = dict(MODEL_COLORS, Random="#CCCCCC")
-    linetype_map = {**{k: "solid" for k in MODEL_COLORS}, "Random": "dashed"}
-    title = (
-        f"ROC — test subset: {subset_name}\n"
-        + " | ".join(f"{m} AUROC={aurocs[m]:.3f}" for m in MODEL_COLORS if m in aurocs)
-    )
-    p = (
-        pln.ggplot(df_all, pln.aes(x="fpr", y="tpr", color="model", linetype="model"))
-        + pln.geom_line(size=1)
-        + pln.scale_color_manual(values=color_map)
-        + pln.scale_linetype_manual(values=linetype_map)
+# Panels are titleless and legendless. Each carries its metric as color-coded text
+# inside the panel, which doubles as the color key — so the numbers cost no title line
+# and no legend box. Typography and geometry follow the reference PR panel
+# (01b_crosscheck_toxfilter.py): paper_theme, 2.56 x 2.24 in at 600-dpi PNG.
+#
+# The text is anchored to whichever corner the curve type vacates: PR curves fall away
+# from the upper-right, ROC curves leave the region under the diagonal empty. A legend
+# in either spot occluded the curves at this width, which is why there isn't one.
+ANNOT_STEP = 0.085      # vertical gap between the two model lines, panel-relative
+PR_ANNOT   = dict(x=0.97, ha="right", y0=0.97)    # upper-right
+ROC_ANNOT  = dict(x=0.97, ha="right", y0=0.195)   # lower-right, just above the x axis
+
+
+def metric_annotations(values: dict, metric_label: str, placement: dict) -> list:
+    """Color-coded '<short> <metric> = <value>' lines, stacked downward from y0.
+
+    One layer per model so each line carries its own model color; together they are the
+    panel's color key.
+    """
+    layers = []
+    for i, model_name in enumerate(m for m in MODEL_COLORS if m in values):
+        layers.append(pln.annotate(
+            "text",
+            x=placement["x"],
+            y=placement["y0"] - i * ANNOT_STEP,
+            label=f"{MODEL_SHORT[model_name]} {metric_label} = {values[model_name]:.3f}",
+            color=MODEL_COLORS[model_name],
+            ha=placement["ha"], va="center", size=FS["annot"],
+        ))
+    return layers
+
+
+def _curve_panel(df: pd.DataFrame, x_col: str, y_col: str, baseline: pd.DataFrame,
+                 x_lab: str, y_lab: str, annotations: list):
+    """Shared PR/ROC panel. The baseline is drawn unmapped, matching the curve styling."""
+    return (
+        pln.ggplot(df, pln.aes(x=x_col, y=y_col, color="model"))
+        + pln.geom_line(baseline, pln.aes(x=x_col, y=y_col),
+                        color="#CCCCCC", linetype="dashed", size=1.1, inherit_aes=False)
+        + pln.geom_line(size=1.1)
+        + pln.scale_color_manual(values=MODEL_COLORS)
         + pln.xlim(0, 1) + pln.ylim(0, 1)
-        + pln.labs(title=title, x="False positive rate", y="True positive rate",
-                   color="", linetype="")
+        + annotations
+        + pln.labs(x=x_lab, y=y_lab)
         + pln.theme_bw()
-        + pln.theme(figure_size=(6, 4))
+        + paper_theme()
+        + pln.theme(legend_position="none")
     )
-    p.save(str(out_path), dpi=300, verbose=False)
+
+
+def save_curve(p, out_path: Path) -> None:
+    """Write at the reference panel geometry (2.56 x 2.24 in), 600-dpi PNG."""
+    save_plotnine(p, str(out_path.with_suffix("")), width_in=2.56, aspect=0.875)
+
+
+def plot_roc(df: pd.DataFrame, aurocs: dict, out_path: Path, subset_name: str) -> None:
+    rnd = pd.DataFrame({"fpr": [0.0, 1.0], "tpr": [0.0, 1.0]})
+    p = _curve_panel(df, "fpr", "tpr", rnd,
+                     "False positive rate", "True positive rate",
+                     metric_annotations(aurocs, "AUROC", ROC_ANNOT))
+    save_curve(p, out_path)
 
 
 def plot_pr(df: pd.DataFrame, aps: dict, prevalence: float,
             out_path: Path, subset_name: str) -> None:
-    base = pd.DataFrame({
-        "recall": [0.0, 1.0],
-        "precision": [prevalence, prevalence],
-        "model": ["Random", "Random"],
-    })
-    df_all = pd.concat([df, base], ignore_index=True)
-    color_map = dict(MODEL_COLORS, Random="#CCCCCC")
-    linetype_map = {**{k: "solid" for k in MODEL_COLORS}, "Random": "dashed"}
-    title = (
-        f"PR — test subset: {subset_name} (prevalence={prevalence:.3f})\n"
-        + " | ".join(f"{m} AP={aps[m]:.3f}" for m in MODEL_COLORS if m in aps)
-    )
-    p = (
-        pln.ggplot(df_all, pln.aes(x="recall", y="precision", color="model", linetype="model"))
-        + pln.geom_line(size=1)
-        + pln.scale_color_manual(values=color_map)
-        + pln.scale_linetype_manual(values=linetype_map)
-        + pln.xlim(0, 1) + pln.ylim(0, 1)
-        + pln.labs(title=title, x="Recall", y="Precision",
-                   color="", linetype="")
-        + pln.theme_bw()
-        + pln.theme(figure_size=(6, 4))
-    )
-    p.save(str(out_path), dpi=300, verbose=False)
+    base = pd.DataFrame({"recall": [0.0, 1.0], "precision": [prevalence, prevalence]})
+    p = _curve_panel(df, "recall", "precision", base,
+                     "Recall", "Precision",
+                     metric_annotations(aps, "AP", PR_ANNOT))
+    save_curve(p, out_path)
 
 
 # ── Main ─────────────────────────────────────────────────────────────────────
@@ -274,9 +258,6 @@ def main() -> None:
         ("metagenomic", "test_meta", "auroc_test_metagenomic.png", "pr_test_metagenomic.png"),
     ]
     metrics_rows = []
-    # Stores PNG paths in a 2x2 layout: rows = models, cols = test subsets
-    cm_png_grid = {("BC-trained", "test_bc"): None, ("BC-trained", "test_meta"): None,
-                   ("Meta-trained", "test_bc"): None, ("Meta-trained", "test_meta"): None}
     for source_value, subset_name, roc_png, pr_png in subset_specs:
         mask = (test_df["source_class"].values == source_value)
         y_sub = test_df.loc[mask, "label"].astype(int).values
@@ -298,18 +279,13 @@ def main() -> None:
             roc_frames.append(roc_df(y_sub, s_sub, model_name))
             pr_frames.append(pr_df(y_sub, s_sub, model_name))
 
-            # Confusion matrix at decision_function >= 0 (SVM hyperplane)
+            # Confusion matrix at decision_function >= 0 (SVM hyperplane).
+            # Not plotted — these counts exist only to populate metrics_summary.csv.
             y_pred = (s_sub >= 0).astype(int)
             cm = confusion_matrix(y_sub, y_pred, labels=[0, 1])
             tp = int(cm[1, 1]); fp = int(cm[0, 1]); fn = int(cm[1, 0]); tn = int(cm[0, 0])
             precision_at0 = tp / (tp + fp) if (tp + fp) else float("nan")
             recall_at0    = tp / (tp + fn) if (tp + fn) else float("nan")
-            cm_title = (f"{model_name} → {subset_name}\n"
-                        f"P={precision_at0:.2f}  R={recall_at0:.2f}  "
-                        f"(threshold: decision_function ≥ 0)")
-            cm_png = OUT_DIR / f"confusion_matrix_{model_name.replace('-', '_')}_{subset_name}.png"
-            make_cm_plot(cm, cm_title, model_name).save(cm_png, dpi=300, verbose=False)
-            cm_png_grid[(model_name, subset_name)] = cm_png
 
             metrics_rows.append({
                 "model": model_name,
@@ -334,24 +310,6 @@ def main() -> None:
                                for m in aurocs))
 
     pd.DataFrame(metrics_rows).to_csv(OUT_DIR / "metrics_summary.csv", index=False)
-
-    # Combined 2x2 CM panel (rows=models, cols=test subsets)
-    cm_paths_grid = [
-        [cm_png_grid[("BC-trained",   "test_bc")],   cm_png_grid[("BC-trained",   "test_meta")]],
-        [cm_png_grid[("Meta-trained", "test_bc")],   cm_png_grid[("Meta-trained", "test_meta")]],
-    ]
-    if all(p is not None for row in cm_paths_grid for p in row):
-        from PIL import Image
-        cells = [[Image.open(p) for p in row] for row in cm_paths_grid]
-        cell_w = max(img.width  for row in cells for img in row)
-        cell_h = max(img.height for row in cells for img in row)
-        canvas = Image.new("RGBA", (cell_w * 2, cell_h * 2), (255, 255, 255, 255))
-        for i, row in enumerate(cells):
-            for j, img in enumerate(row):
-                canvas.paste(img, (j * cell_w, i * cell_h))
-        panel_path = OUT_DIR / "confusion_matrix_2x2_panel.png"
-        canvas.save(panel_path)
-        print(f"[plot] combined CM panel: {panel_path}")
 
     manifest = {
         "started_at": started_at,
