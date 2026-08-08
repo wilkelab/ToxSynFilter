@@ -139,7 +139,7 @@ def main() -> None:
     args.outdir.mkdir(parents=True, exist_ok=True)
     w, h = save_plotnine(p, args.outdir / args.stem,
                          width_class=args.width_class, aspect=args.aspect)
-    print(f"wrote {args.outdir / args.stem}.[pdf|png]  ({w} x {h} in)")
+    print(f"wrote {args.outdir / args.stem}.png  ({w} x {h} in)")
 
 
 if __name__ == "__main__":

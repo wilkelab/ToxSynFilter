@@ -298,7 +298,7 @@ def render(data, cfg, cmap_name, suffix=""):
     out = Path(cfg["out_dir"]) / f"{cfg['out_stem']}_{tag}{suffix}"
     save_figure(fig, str(out), width_class=cfg["width_class"])
     plt.close(fig)
-    print(f"  saved {out}.png (+ .pdf)")
+    print(f"  saved {out}.png")
 
 
 def parse_args(cfg):

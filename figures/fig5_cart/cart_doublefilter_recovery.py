@@ -237,7 +237,7 @@ def main():
         print(f"  {g:20s} recovery={rates[g]:.4f}  err=-{err[g][0]:.3f}/+{err[g][1]:.3f}  "
               f"n={n} ({n_rec} rec / {n_nr} not)")
     print(f"  base_rate={base_rate:.4f}")
-    print(f"  saved {out}.pdf/.png at {size} in")
+    print(f"  saved {out}.png at {size} in")
 
 
 if __name__ == "__main__":

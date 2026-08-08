@@ -301,7 +301,7 @@ def main():
 
     w, h = save_figure(fig, FIG_STEM, width_class="two_col")
     plt.close(fig)
-    print(f"\nSaved: {FIG_STEM}.pdf / .png  ({w:.2f} x {h:.2f} in)")
+    print(f"\nSaved: {FIG_STEM}.png  ({w:.2f} x {h:.2f} in)")
 
 
 if __name__ == "__main__":

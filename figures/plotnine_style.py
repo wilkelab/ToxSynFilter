@@ -71,8 +71,11 @@ GEOM_TEXT_NOTE = ("plotnine geom_text size is not points; calibrate visually at 
 
 
 def save_plotnine(p, path_stem, width_class=None, width_in=None, aspect=0.72,
-                  dpi=600, formats=("pdf", "png"), bbox_inches=None):
-    """Save a plotnine figure at an exact physical width (vector PDF + 600-dpi PNG).
+                  dpi=600, formats=("png",), bbox_inches=None):
+    """Save a plotnine figure at an exact physical width (600-dpi PNG).
+
+    PNG only by default. PDF emission was removed repo-wide on request; pass
+    ``formats=("pdf", "png")`` explicitly if a vector copy is needed for a one-off.
 
     Sets width/height explicitly (so plotnine's default/theme figure_size cannot override
     the intended column width). Returns (width_in, height_in).
@@ -112,4 +115,4 @@ if __name__ == "__main__":
     stem = os.path.join(tempfile.gettempdir(), "plotnine_selftest")
     size = save_plotnine(p, stem, width_class="one_col")
     print("saved one_col size (in):", size, "-> expect width ~3.425")
-    print("files:", [os.path.basename(stem) + e for e in (".pdf", ".png")])
+    print("files:", [os.path.basename(stem) + ".png"])

@@ -150,7 +150,7 @@ def regenerate(
     save_figure(fig, out_stem, width_class="one_col")
     plt.close()
 
-    print(f"  Saved: {out_stem}.pdf / .png")
+    print(f"  Saved: {out_stem}.png")
 
 
 def main():

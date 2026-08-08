@@ -8,7 +8,7 @@ embeddings, and writes the first two components plus the two labellings to a sma
 The figure itself is rendered by R:
 
     python ToxNatFilterPipeline/aux_compute_PCA_embeddings.py   # this script -> pca_coords.csv
-    Rscript R_scripts/plot_Fig2_PCA.R                           # -> pca_combined.png/.pdf
+    Rscript R_scripts/plot_Fig2_PCA.R                           # -> pca_combined.png
 
 Why the split: PCA stays in Python so the published coordinates are unchanged (re-running
 prcomp in R risks component sign flips and LAPACK differences), and R only has to read a

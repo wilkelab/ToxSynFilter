@@ -2,7 +2,7 @@
 #
 # Step 2 of 2. Coordinates are computed in Python; this script only renders them:
 #   python ToxNatFilterPipeline/aux_compute_PCA_embeddings.py   -> pca_coords.csv
-#   Rscript R_scripts/plot_Fig2_PCA.R                           -> pca_combined.png/.pdf
+#   Rscript R_scripts/plot_Fig2_PCA.R                           -> pca_combined.png
 
 suppressPackageStartupMessages({
   library(readr)
@@ -81,10 +81,7 @@ H_IN <- 3.8
 
 ggsave(file.path(out_dir, "pca_combined.png"), combined,
        width = W_IN, height = H_IN, dpi = 600, bg = "white")
-ggsave(file.path(out_dir, "pca_combined.pdf"), combined,
-       width = W_IN, height = H_IN, bg = "white")
-
-cat(sprintf("Saved: %s/pca_combined.png / .pdf  at %.3f x %.3f in\n",
+cat(sprintf("Saved: %s/pca_combined.png  at %.3f x %.3f in\n",
             out_dir, W_IN, H_IN))
 cat(sprintf("  %s sequences | %s | %s\n",
             format(meta$n_sequences[1], big.mark = ","), pc1_lab, pc2_lab))

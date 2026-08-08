@@ -584,7 +584,7 @@ def main():
             stem = os.path.join(args.output_dir, f"confusion_matrix_{model_name}")
             save_plotnine(make_cm_plot(cm, model_name),
                           stem, width_in=6.0, aspect=0.82)
-            print(f"  Saved: {os.path.basename(stem)}.pdf / .png")
+            print(f"  Saved: {os.path.basename(stem)}.png")
 
             if model_name == "BC":
                 plot_ke_by_cm_cell(pred_df, args.output_dir)

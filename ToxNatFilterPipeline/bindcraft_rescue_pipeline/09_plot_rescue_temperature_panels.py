@@ -130,11 +130,10 @@ def save_fig(p, stem, bbox_inches=None):
     out = std_stem(OUTDIR / stem)  # non-destructive redirect to FIG_STD_ROOT if set
     out.parent.mkdir(parents=True, exist_ok=True)
     save_kw = {"bbox_inches": bbox_inches} if bbox_inches is not None else {}
-    for ext in ("png", "pdf"):
-        p.save(f"{out}.{ext}", dpi=600, verbose=False, **save_kw)
+    p.save(f"{out}.png", dpi=600, verbose=False, **save_kw)
     if os.environ.get("FIG_AUDIT"):  # shared 6-12 pt + 2 pt-spread self-check
         fig = p.draw(); emit_audit(fig, out); plt.close(fig)
-    print(f"  wrote {out}.png / .pdf")
+    print(f"  wrote {out}.png")
 
 
 # ------------------------------------------------------------ probability recomputation

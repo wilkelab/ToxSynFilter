@@ -19,9 +19,9 @@ theme) is imported from plot_monoculture_growth rather than copied, so the singl
 and combined figures cannot drift apart. Only the input table and the reporting differ.
 
 Writes four figures, same layout as the single-trial script:
-  <stem>.pdf/png            uninduced | induced, continuous NGS log2FC colourbar
-  <stem>_toxicity.pdf/png   induced only, binary NGS toxicity call
-  <stem>_ratio.pdf/png      induced/uninduced OD ratio, error propagated
+  <stem>.png            uninduced | induced, continuous NGS log2FC colourbar
+  <stem>_toxicity.png   induced only, binary NGS toxicity call
+  <stem>_ratio.png      induced/uninduced OD ratio, error propagated
   <stem>_ratio_gfpnorm...   the same ratio divided by the GFP ratio at each timepoint
 
 Usage:
@@ -155,7 +155,7 @@ def panel_induced_slide(g: pd.DataFrame, args, ylim, ylab) -> p9.ggplot:
     slide variants are not mistaken for convention-compliant panels.
     (The automated --strict gate that used to enforce this was retired 2026-08-04;
     the suppression is kept because the intent still holds.)
-    Do not use this variant for the paper; use <stem>.pdf.
+    Do not use this variant for the paper; use <stem>.png.
     """
     constructs, controls = G.split_series(g)
     induced = G.CONDITION_LABEL["M2"]
@@ -388,7 +388,7 @@ def main() -> None:
     p_div, _ = G.make_plots(g, args_div)
 
     # error-bar counterparts of the two 2-panel figures. Same data and scales; only the
-    # uncertainty geom differs, so <stem>.pdf and <stem>_errorbar.pdf are directly
+    # uncertainty geom differs, so <stem>.png and <stem>_errorbar.png are directly
     # comparable. Bars inherit each series' colour from the same ramp as its line.
     args_2eb = copy.copy(args)
     args_2eb.band = False
@@ -486,7 +486,7 @@ def main() -> None:
          args.single_width_class, args.single_aspect),
     ):
         w, h = save_plotnine(p, args.outdir / stem, width_class=wc, aspect=asp)
-        print(f"wrote {args.outdir / stem}.[pdf|png]  ({w} x {h} in)")
+        print(f"wrote {args.outdir / stem}.png  ({w} x {h} in)")
 
     # The slide variants intentionally break the 6-12 pt manuscript band, so they must not
     # emit an audit sidecar claiming otherwise. Suppress FIG_AUDIT for these two saves only
@@ -500,7 +500,7 @@ def main() -> None:
             w, h = save_plotnine(p, args.outdir / stem,
                                  width_class=args.slide_width_class,
                                  aspect=args.slide_aspect)
-            print(f"wrote {args.outdir / stem}.[pdf|png]  ({w} x {h} in)  "
+            print(f"wrote {args.outdir / stem}.png  ({w} x {h} in)  "
                   f"[slide: text x{args.slide_scale:g}, not audit-gated]")
     finally:
         if audit is not None:

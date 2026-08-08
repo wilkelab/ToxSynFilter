@@ -2,7 +2,7 @@
 
 Two standalone CAR-T panels. Both render from already-computed pipeline outputs — no
 re-inference, no GPU — so both are cheap to regenerate. Both use the shared
-`figures.figure_style` typography/width system (vector PDF + 600-dpi PNG).
+`figures.figure_style` typography/width system (600-dpi PNG).
 
 | Script | Output stem | What it shows |
 |---|---|---|

@@ -333,7 +333,7 @@ def plot_strip(per_df, rep_seed, seeds, out_dir):
         + pln.theme(axis_text_x=pln.element_text(angle=0, ha="center", size=7))
     )
     save_plotnine(p, out_dir / "strip_bc_metrics", width_class="two_col", aspect=0.45)
-    print("  Saved: strip_bc_metrics.pdf / .png")
+    print("  Saved: strip_bc_metrics.png")
 
 
 def plot_pr_overlay(seeds, file_maps, rep_seed, out_dir):
@@ -370,7 +370,7 @@ def plot_pr_overlay(seeds, file_maps, rep_seed, out_dir):
         + legend_inside()
     )
     save_plotnine(p, out_dir / "pr_curves_bc_seeds", width_class="intermediate", aspect=0.75)
-    print("  Saved: pr_curves_bc_seeds.pdf / .png")
+    print("  Saved: pr_curves_bc_seeds.png")
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────

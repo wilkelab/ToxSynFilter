@@ -106,7 +106,8 @@ What the shared package guarantees, for reference when placing panels in the man
 - **Absolute range:** nothing outside **6–12 pt** at final size.
 - **Width classes:** `one_col` 8.7 cm (3.42 in), `intermediate` 11.4 cm (4.49 in), `two_col`
   17.8 cm (7.01 in). Each panel is rendered at the width it will be *placed* at.
-- **Output:** editable vector **PDF + 600-dpi PNG**, `pdf.fonttype=42`. `save_figure` scales
+- **Output:** **600-dpi PNG**. PDF emission was removed repo-wide; pass `formats=("pdf", "png")`
+  explicitly for a one-off vector copy. `save_figure` scales
   the figure uniformly to the exact target width rather than relying on `bbox_inches='tight'`,
   which would silently change it.
 

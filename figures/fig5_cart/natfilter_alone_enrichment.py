@@ -166,7 +166,7 @@ def main():
     print(f"  NatFilter-fail               recovery = {fail_rate:.4f}  (n={n_fail})")
     print(f"  --> NatFilter alone lifts recovery {base_rate:.0%} -> {pass_rate:.0%} at pass; "
           f"fail sits below base at {fail_rate:.0%}")
-    print(f"  saved {out}.pdf/.png at {size} in")
+    print(f"  saved {out}.png at {size} in")
 
 
 if __name__ == "__main__":

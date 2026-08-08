@@ -248,7 +248,7 @@ def plot_curve_overlay(curve_df, model_name, curve_type):
             + legend_inside()
         )
     save_plotnine(p, os.path.join(OUTPUT_DIR, fname[:-4]), width_class="one_col")
-    print(f"  Saved: {fname[:-4]}.pdf / .png")
+    print(f"  Saved: {fname[:-4]}.png")
 
 
 def plot_matched_model_overlay(curve_df, curve_type):
@@ -290,9 +290,9 @@ def plot_matched_model_overlay(curve_df, curve_type):
         p.save(os.path.join(OUTPUT_DIR, fname), dpi=300)
         print(f"  Saved: {fname}")
     else:
-        # manuscript-compliant: paper_theme fonts + vector PDF/600-dpi PNG at a fixed 2.56 x 2.24 in
+        # manuscript-compliant: paper_theme fonts + 600-dpi PNG at a fixed 2.56 x 2.24 in
         save_plotnine(p, os.path.join(OUTPUT_DIR, fname[:-4]), width_in=2.56, aspect=0.875)
-        print(f"  Saved: {fname[:-4]}.pdf / .png")
+        print(f"  Saved: {fname[:-4]}.png")
 
 
 def plot_score_distributions(predictions_df):
@@ -434,7 +434,7 @@ for model_name, model_info in models.items():
         # Landscape canvas + coord_equal give square tiles with minimal whitespace;
         # width_in/aspect chosen so the balanced text sits legibly beside the legend.
         save_plotnine(make_cm_plot(cm, model_name), stem, width_in=6.0, aspect=0.82)
-        print(f"  Saved: {os.path.basename(stem)}.pdf / .png")
+        print(f"  Saved: {os.path.basename(stem)}.png")
 
         fpr, tpr, roc_thresholds = roc_curve(y_true, scores, pos_label=1)
         for x, y, t in zip(fpr, tpr, roc_thresholds):

@@ -215,7 +215,7 @@ def main() -> None:
     pie_stem = OUT_DIR / "lookalike_toxicity_pies"
     save_figure(fig, pie_stem, width_class="two_col")
     plt.close()
-    print(f"\nSaved pie chart: {pie_stem}.pdf / .png")
+    print(f"\nSaved pie chart: {pie_stem}.png")
 
     # ------------------------------------------------------------------ #
     # Bar chart                                                            #
@@ -248,7 +248,7 @@ def main() -> None:
     bar_stem = OUT_DIR / "lookalike_toxicity_bars"
     save_figure(fig2, bar_stem, width_class="intermediate")
     plt.close()
-    print(f"Saved bar chart: {bar_stem}.pdf / .png")
+    print(f"Saved bar chart: {bar_stem}.png")
 
 
 if __name__ == "__main__":

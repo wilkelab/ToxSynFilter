@@ -16,10 +16,10 @@ Design choices baked in:
     only discrete legend entries.
 
 Writes four figures:
-  <stem>.pdf/png           uninduced | induced, continuous NGS log2FC colourbar
-  <stem>_toxicity.pdf/png  induced only, coloured by the binary NGS toxicity call
+  <stem>.png           uninduced | induced, continuous NGS log2FC colourbar
+  <stem>_toxicity.png  induced only, coloured by the binary NGS toxicity call
                            (TOXIC / NONTOXIC from the repo colors.py)
-  <stem>_ratio.pdf/png     induced/uninduced OD ratio per timepoint, error propagated;
+  <stem>_ratio.png     induced/uninduced OD ratio per timepoint, error propagated;
                            1.0 = induction is free, below 1 = induction-dependent defect
   <stem>_ratio_gfpnorm...  the same ratio divided by the GFP ratio at each timepoint, so
                            the generic cost of induction is removed and 1.0 means
@@ -582,7 +582,7 @@ def main() -> None:
          args.single_width_class, args.single_aspect),
     ):
         w, h = save_plotnine(p, args.outdir / stem, width_class=wc, aspect=asp)
-        print(f"wrote {args.outdir / stem}.[pdf|png]  ({w} x {h} in)")
+        print(f"wrote {args.outdir / stem}.png  ({w} x {h} in)")
 
 
 if __name__ == "__main__":

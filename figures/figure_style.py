@@ -224,8 +224,11 @@ def audit_pdf_fontsizes(pdf_path):
 # Saving without silently changing physical size
 # --------------------------------------------------------------------------- #
 def save_figure(fig, path_stem, width_class=None, target_w_in=None,
-                formats=("pdf", "png"), dpi=600, tight=False):
-    """Render ``fig`` at an exact physical width and save vector PDF + 600-dpi PNG.
+                formats=("png",), dpi=600, tight=False):
+    """Render ``fig`` at an exact physical width and save a 600-dpi PNG.
+
+    PNG only by default. PDF emission was removed repo-wide on request; pass
+    ``formats=("pdf", "png")`` explicitly if a vector copy is needed for a one-off.
 
     The figure is scaled *uniformly* (aspect preserved) to hit ``target_w_in`` (or the
     width for ``width_class``), so no data/marker distortion. ``tight`` is refused by
@@ -281,4 +284,6 @@ if __name__ == "__main__":
     stem = os.path.join(tempfile.gettempdir(), "figstyle_selftest")
     size = save_figure(fig, stem, width_class="one_col")
     print("saved one_col size (in):", size, "-> expect width ~3.425")
+    # audit_pdf_fontsizes needs a PDF, which save_figure no longer writes by default.
+    save_figure(fig, stem, width_class="one_col", formats=("pdf",))
     print("pdf font sizes:", audit_pdf_fontsizes(stem + ".pdf"))

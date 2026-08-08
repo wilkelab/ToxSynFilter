@@ -178,7 +178,7 @@ def render(data, cmap_name, lo, hi, out_name, backdrop="color", bg_alpha=0.12):
     fig.tight_layout(rect=[0, 0, RIGHT, 1])  # reserve right margin for the side legend
     save_figure(fig, str((OUT / out_name).with_suffix("")), width_class="two_col")
     plt.close(fig)
-    print(f"  saved {OUT / out_name} (+ .pdf)")
+    print(f"  saved {OUT / out_name}")
 
 
 def main():

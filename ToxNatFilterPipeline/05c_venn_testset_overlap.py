@@ -68,7 +68,7 @@ def main():
     out_stem = OUT_DIR / "venn_testset_overlap"
     save_figure(fig, out_stem, width_class="intermediate")
     plt.close(fig)
-    print(f"\nSaved: {out_stem}.pdf / .png")
+    print(f"\nSaved: {out_stem}.png")
 
 
 if __name__ == "__main__":

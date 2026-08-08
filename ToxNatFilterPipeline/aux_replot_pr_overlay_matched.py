@@ -60,4 +60,4 @@ p = (
     + legend_inside()
 )
 save_plotnine(p, str(out_dir / args.stem), width_in=args.width_in, aspect=args.aspect)
-print(f"Saved: {out_dir / args.stem}.pdf / .png  (from {curves_csv})")
+print(f"Saved: {out_dir / args.stem}.png  (from {curves_csv})")

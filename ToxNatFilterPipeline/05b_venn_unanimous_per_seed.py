@@ -114,13 +114,13 @@ def main():
     _style_venn(plt.gca())
     save_figure(plt.gcf(), args.out_dir / "venn_unanimous_pass", width_class="one_col")
     plt.close()
-    print("Saved: venn_unanimous_pass.pdf / .png")
+    print("Saved: venn_unanimous_pass.png")
 
     venn(labeled_toxic, cmap=args.cmap)
     _style_venn(plt.gca())
     save_figure(plt.gcf(), args.out_dir / "venn_unanimous_toxic", width_class="one_col")
     plt.close()
-    print("Saved: venn_unanimous_toxic.pdf / .png")
+    print("Saved: venn_unanimous_toxic.png")
 
     long = pd.concat([
         df[df["design_id"].isin(unanimous_pass)].assign(group="Nontoxic + Natural")[["mean_bc_score", "group"]],
@@ -140,7 +140,7 @@ def main():
     # stops the fixed-size x-title/legend from clipping when it can't reach full 75%.
     save_plotnine(p, args.out_dir / "mean_bc_score_distribution",
                   width_in=3.366, aspect=4.5 / 7, bbox_inches="tight")
-    print("Saved: mean_bc_score_distribution.pdf / .png")
+    print("Saved: mean_bc_score_distribution.png")
 
 
 if __name__ == "__main__":
