@@ -400,27 +400,6 @@ def add_uncertainty(p, d, args, ew, ymin="ymin", ymax="ymax",
     return p
 
 
-# ── Figure 1 panel matching ──────────────────────────────────────────────────
-# Panel 1c is placed beside the 1b volcano, which R renders at 8 x 5 in. Matching the
-# volcano's HEIGHT makes the two read as one figure; the width follows from 1c's own
-# aspect:  width = VOLCANO_HEIGHT_IN / single_aspect = 5.0 / 0.70 = 7.143 in
-#
-# SIZE ONLY. Typography stays on paper_theme (FS 8/9 pt) -- an earlier version also
-# forced 18 pt here to match the volcano's base_size, which made 1c shout. The volcano
-# instead has its axis titles dialled down independently (VOLCANO_AXIS_TITLE_SIZE in
-# the DESeq2 scripts), so the two agree without 1c leaving the repo's type contract.
-#
-# The width is still off the shared classes (3.425 / 4.488 / 7.008 in) on purpose, so
-# do not "restore" it to a width_class without looking at assembled Figure 1 first.
-# Applies to the toxicity panels only; every other output here uses width classes.
-VOLCANO_HEIGHT_IN = 5.0
-
-
-def volcano_matched_size(aspect: float, height_in: float = VOLCANO_HEIGHT_IN):
-    """save_plotnine kwargs for a panel whose height must equal the volcano's."""
-    return {"width_in": height_in / aspect, "aspect": aspect}
-
-
 def base_theme(args, ylim, ylab):
     return [
         p9.coord_cartesian(ylim=ylim),          # shared y across composed panels
@@ -616,9 +595,6 @@ def main() -> None:
                     help="height/width of the single-panel figures; the default makes "
                          "all three the same physical height, and is tall enough that "
                          "the colourbar plus Control legend do not overflow")
-    ap.add_argument("--no-match-volcano", dest="match_volcano", action="store_false",
-                    help="Render the toxicity panels at the shared width class instead "
-                         "of matching the Fig 1b volcano's height.")
     args = ap.parse_args()
 
     if not args.tidy.exists():
@@ -651,22 +627,13 @@ def main() -> None:
     args.outdir.mkdir(parents=True, exist_ok=True)
     for p, stem, wc, asp in (
         (p_lfc, args.stem, args.width_class, args.aspect),
-        (p_tox, f"{args.stem}_toxicity", None,
-         args.single_aspect),
-        (p_tox3, f"{args.stem}_toxicity3", None,
-         args.single_aspect),
+        (p_tox, f"{args.stem}_toxicity", args.single_width_class, args.single_aspect),
+        (p_tox3, f"{args.stem}_toxicity3", args.single_width_class, args.single_aspect),
         (p_ratio, f"{args.stem}_ratio", args.single_width_class, args.single_aspect),
         (p_ratio_gfp, f"{args.stem}_ratio_gfpnorm",
          args.single_width_class, args.single_aspect),
     ):
-        # wc is None for the toxicity panels: they are sized to the Fig 1b volcano's
-        # height rather than to a shared width class (see VOLCANO_HEIGHT_IN). --no-match-
-        # volcano puts them back on the single-panel width class.
-        if wc is None and getattr(args, "match_volcano", True):
-            kw = volcano_matched_size(asp)
-        else:
-            kw = {"width_class": wc or args.single_width_class, "aspect": asp}
-        w, h = save_plotnine(p, args.outdir / stem, **kw)
+        w, h = save_plotnine(p, args.outdir / stem, width_class=wc, aspect=asp)
         print(f"wrote {args.outdir / stem}.png  ({w} x {h} in)")
 
 

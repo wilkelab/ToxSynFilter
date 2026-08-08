@@ -113,20 +113,14 @@ assay note in `CLAUDE.md`). Internally the volcano factor levels are still `Down
 and the monoculture panel still reads `NGS_toxic_label`; only the display labels changed,
 so no downstream filter, count or label file is affected.
 
-**1c is sized to match 1b, but keeps its own typography.** The volcano is rendered by R at
-8 × 5 in, so the toxicity panels save at **7.143 × 5.0 in** — same height, width following
-from their own 0.70 aspect (`VOLCANO_HEIGHT_IN` in `plot_monoculture_growth.py`).
+**1c uses the shared width class**, like every other single-panel output here:
+`intermediate`, 4.488 × 3.142 in, type from `paper_theme` (FS 8/9 pt).
 
-**Size only.** Type stays on `paper_theme` (FS 8/9 pt). An earlier version also forced
-18 pt here to match the volcano's `base_size`, which made 1c shout; the volcano instead
-has its axis titles dialled down independently (`VOLCANO_AXIS_TITLE_SIZE = 13` in the
-DESeq2 scripts, with `VOLCANO_BASE_SIZE = 18` still driving ticks, legend and
-annotations). The two panels agree without 1c leaving the repo's type contract.
-
-The *width* is still off the shared classes (3.425/4.488/7.008 in) on purpose, so don't
-"restore" it to a `width_class` without looking at assembled Figure 1 first.
-`--no-match-volcano` reverts to the shared class. Every other output from these scripts
-uses width classes.
+A version that matched the volcano's 5 in height and 18 pt `base_size` was tried and
+**reverted** — it pushed 1c outside the repo's type and width contracts to chase a figure
+that does not use them. The volcano was fixed at its own end instead: its axis titles come
+from `VOLCANO_AXIS_TITLE_SIZE = 13` while `VOLCANO_BASE_SIZE = 18` still drives ticks,
+legend and annotations. Do not reintroduce the size match; dial the R side.
 
 **No facet strip on the single-arm panel.** The grey "Induced" bar came from
 `facet_wrap("~condition")`; on a one-facet panel it labelled the only facet it contained,
