@@ -9,10 +9,17 @@ data_dir <- file.path(REPO, "data")
 out_dir  <- file.path(REPO, "R_scripts")
 id_col   <- "ID"
 
-# Colors from colors.py: GENERATED = BindCraft, NATURAL = metagenomic
+# Hand-synced with colors.py: GENERATED = BindCraft, NATURAL = metagenomic.
+# There is no shared source of truth across Python/R -- if colors.py changes,
+# update these too or this figure will silently disagree with the Python panels.
+#
+# These are LIGHTENED tints of the colors.py values (each channel moved 40% of
+# the way to white: #9a4cb2 -> #C294D1, #547D31 -> #98B183). The full-strength
+# colors are too dark and too close in luminance to read as separate densities
+# once the alpha = 0.35 fills overlap.
 lib_colors <- c(
-  "BindCraft library"            = "#F8766D",
-  "Metagenomically mined library" = "#00BFC4"
+  "BindCraft library"             = "#C294D1",
+  "Metagenomically mined library" = "#98B183"
 )
 
 metagenomic <- read_csv(file.path(data_dir, "merged_30k_metagenomic_counts.csv")) %>%
@@ -72,32 +79,8 @@ p_density <- data_plot %>%
     legend.position = "bottom"
   )
 
-p_unique <- coverage_summary %>%
-  ggplot(aes(x = library, y = unique_ids, fill = library)) +
-  geom_col(width = 0.65) +
-  scale_fill_manual(values = lib_colors) +
-  geom_text(
-    aes(label = scales::comma(unique_ids)),
-    vjust = -0.4,
-    size  = 5
-  ) +
-  scale_y_continuous(
-    "detected unique IDs",
-    labels = scales::label_comma(),
-    expand = expansion(mult = c(0, 0.12))
-  ) +
-  scale_x_discrete(name = NULL) +
-  theme_bw(base_size = 9) +   # manuscript hierarchy: axis-title 9, tick ~7 (0.8x)
-  theme(
-    legend.position = "none"
-  )
-
 print(p_density)
-print(p_unique)
 
 # Standardized manuscript widths (two_col = 17.8 cm = 7.008 in; intermediate = 11.4 cm = 4.488 in),
-# vector PDF + 600-dpi PNG so text stays editable and consistent with the Python figures.
-ggsave(file.path(out_dir, "plot_read_count_distribution.pdf"), p_density, width = 7.008, height = 4.38, device = cairo_pdf)
+# 600-dpi PNG, consistent with the Python figures (PDF output removed repo-wide).
 ggsave(file.path(out_dir, "plot_read_count_distribution.png"), p_density, width = 7.008, height = 4.38, dpi = 600)
-ggsave(file.path(out_dir, "plot_unique_ids.pdf"),              p_unique,  width = 4.488, height = 4.488, device = cairo_pdf)
-ggsave(file.path(out_dir, "plot_unique_ids.png"),              p_unique,  width = 4.488, height = 4.488, dpi = 600)
