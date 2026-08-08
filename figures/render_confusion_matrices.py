@@ -151,8 +151,8 @@ def build_tox(spec, fill_limits):
     p = (
         pln.ggplot(df, pln.aes(x="predicted", y="actual", fill="percentage"))
         + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=CM_COUNT_SIZE)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=CM_PCT_SIZE, nudge_y=-0.15)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.15)
         + pln.scale_color_identity()
         + fill_scale(cmap, fill_limits)
         + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
@@ -161,8 +161,10 @@ def build_tox(spec, fill_limits):
         + pln.labs(x="Predicted", y="Actual", fill="% of predicted")
         + pln.theme_minimal()
         + cm_style("one_col")
+        + pln.theme(axis_title=pln.element_text(size=15), axis_text=pln.element_text(size=13),
+                    legend_title=pln.element_text(size=12), legend_text=pln.element_text(size=11))
     )
-    return p, dict(width_class="one_col", aspect=0.82)
+    return p, dict(width_in=6.0, aspect=0.82)
 
 
 # ---------------------------------------------------------------- leah 2x2
@@ -190,8 +192,8 @@ def build_leah(spec, fill_limits):
     p = (
         pln.ggplot(df, pln.aes(x="predicted", y="actual", fill="percentage"))
         + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=CM_COUNT_SIZE)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=CM_PCT_SIZE, nudge_y=-0.15)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.15)
         + pln.scale_color_identity()
         + fill_scale(cmap, fill_limits)
         + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
@@ -200,13 +202,15 @@ def build_leah(spec, fill_limits):
         + pln.labs(x="Predicted", y="Actual", fill="% of predicted")
         + pln.theme_minimal()
         + cm_style("one_col")
+        + pln.theme(axis_title=pln.element_text(size=15), axis_text=pln.element_text(size=13),
+                    legend_title=pln.element_text(size=12), legend_text=pln.element_text(size=11))
     )
-    return p, dict(width_class="one_col", aspect=0.82)
+    return p, dict(width_in=6.0, aspect=0.82)
 
 
 # ------------------------------------------------- shared 3x3 nat renderer
 def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
-               fill_col, pct_labels, y_lab, fill_lab, width_class="one_col"):
+               fill_col, pct_labels, y_lab, fill_lab, width_in=5.625):
     cmap = make_cmap(spec)
     pct = col_normalize(cm_counts)              # every nat CM is column-normalized
     n_r, n_c = cm_counts.shape
@@ -227,8 +231,8 @@ def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
     p = (
         pln.ggplot(df, pln.aes(x="predicted", y="actual", fill=fill_col))
         + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=CM_COUNT_SIZE)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=CM_PCT_SIZE, nudge_y=-0.18)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.18)
         + pln.scale_color_identity()
         + fill_scale(cmap, fill_limits)
         + pln.scale_x_discrete(limits=pred_order)
@@ -237,9 +241,11 @@ def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
         + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
         + cm_style("one_col")
-        + pln.theme(axis_text_x=pln.element_text(angle=35, hjust=1))
+        + pln.theme(axis_title=pln.element_text(size=15), axis_text=pln.element_text(size=13),
+                    axis_text_x=pln.element_text(angle=35, hjust=1, size=13),
+                    legend_title=pln.element_text(size=12), legend_text=pln.element_text(size=11))
     )
-    return p, dict(width_class=width_class, aspect=0.95)
+    return p, dict(width_in=width_in, aspect=0.95)
 
 
 # ---------------- nattest : NatFilter test-set CM (Precision %) ----------
@@ -284,8 +290,8 @@ def build_natgen(spec, fill_limits):
     p = (
         pln.ggplot(df, pln.aes(x="predicted", y="actual", fill="recall"))
         + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=CM_COUNT_SIZE, nudge_y=0.15)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=CM_PCT_SIZE, nudge_y=-0.18)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15, nudge_y=0.15)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=10, nudge_y=-0.18)
         + pln.scale_color_identity()
         + fill_scale(cmap, fill_limits)
         + pln.scale_x_discrete(limits=pred_order)
@@ -294,12 +300,12 @@ def build_natgen(spec, fill_limits):
         + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
         + cm_style("one_col")
-        + pln.theme(axis_text_x=pln.element_text(angle=35, hjust=1),
+        + pln.theme(axis_title=pln.element_text(size=15), axis_text=pln.element_text(size=13),
+                    axis_text_x=pln.element_text(angle=35, hjust=1, size=13),
+                    legend_title=pln.element_text(size=12), legend_text=pln.element_text(size=11),
                     legend_background=pln.element_blank())
     )
-    # "98.2% ± 0.1" is 11 chars; at one_col the 3 cells are ~0.57 in wide and the
-    # label overruns its tile. This panel needs the intermediate column width.
-    return p, dict(width_class="intermediate", aspect=0.95)
+    return p, dict(width_in=5.625, aspect=0.95)
 
 
 # ---------------- nat5 : 5-class NatFilter CM, replotted from saved counts ----
@@ -318,7 +324,7 @@ def build_nat5(spec, fill_limits):
     pct_labels = {(i, j): f"({pct[i, j]:.1f}%)" for i in range(n) for j in range(len(pred_order))}
     return build_nat3(spec, fill_limits, counts, actual_order, pred_order,
                       "precision", pct_labels, "Actual (generation method)",
-                      "Precision\n(%)", width_class="two_col")
+                      "Precision\n(%)", width_in=9.0)
 
 
 BUILDERS = {

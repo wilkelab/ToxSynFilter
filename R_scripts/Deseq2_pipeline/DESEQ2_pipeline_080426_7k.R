@@ -618,7 +618,6 @@ plot_volcano_panel <- function(all_results, panel_order, lfc_threshold = 1,
                    padj_threshold = padj_threshold,
                    highlight_ids = character(0),
                    y_cap = NULL) +
-      ggtitle(nm) +
       theme(legend.position = "none")
   }
   if (length(plots) == 0) return(NULL)

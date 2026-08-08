@@ -80,7 +80,6 @@ def main():
                   handlelength=1.4, handleheight=0.9, columnspacing=1.4,
                   borderaxespad=0.0)
     fig.subplots_adjust(left=0.01, right=0.99, top=0.94, bottom=0.10)
-    ax.set_title("Test set overlap across 5 seeds (Test_bindcraft.csv)", fontsize=FS["subtitle"])
     out_stem = OUT_DIR / "venn_testset_overlap"
     save_figure(fig, out_stem, width_class="intermediate")
     plt.close(fig)

@@ -205,13 +205,12 @@ def make_cm_plot(cm, model_name):
 
     return (
         pln.ggplot(cm_df, pln.aes(x="predicted", y="actual", fill="percentage"))
-        + pln.geom_tile(color="#888888", size=1.0)
+        + pln.geom_tile(color="white", size=1.5)
         # Cell text from the shared CM constants (FS-derived). geom_text `size` is 1:1
         # with points in plotnine 0.15, so these are plain point values and the panel is
         # authored at its final width -- no compensating theme() block needed.
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=CM_COUNT_SIZE)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=CM_PCT_SIZE,
-                        nudge_y=-0.15)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.15)
         + pln.scale_color_identity()
         + pln.scale_fill_cmap(CM_CMAPS[model_name], limits=(0, 100))
         + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
@@ -220,6 +219,12 @@ def make_cm_plot(cm, model_name):
         + pln.labs(x="Predicted", y="Actual", fill="% of predicted")
         + pln.theme_minimal()
         + cm_style("one_col")
+        + pln.theme(
+            axis_title=pln.element_text(size=15),
+            axis_text=pln.element_text(size=13),
+            legend_title=pln.element_text(size=12),
+            legend_text=pln.element_text(size=11),
+        )
     )
 
 
@@ -239,7 +244,7 @@ def plot_curve_overlay(curve_df, model_name, curve_type):
             + pln.geom_line(size=1.1)
             + pln.scale_color_manual(values=color_map)
             + pln.scale_linetype_manual(values=linetype_map)
-            + pln.labs(title=title, x=x_lab, y=y_lab, color="Test split", linetype="Test split")
+            + pln.labs(x=x_lab, y=y_lab, color="Test split", linetype="Test split")
             + pln.theme_bw()
             + paper_theme()
         )
@@ -252,7 +257,7 @@ def plot_curve_overlay(curve_df, model_name, curve_type):
             pln.ggplot(curve_df, pln.aes(x=x_col, y=y_col, color="split_label"))
             + pln.geom_line(size=1.1)
             + pln.scale_color_manual(values=SPLIT_COLORS)
-            + pln.labs(title=title, x=x_lab, y=y_lab, color="Test split")
+            + pln.labs(x=x_lab, y=y_lab, color="Test split")
             + pln.theme_bw()
             + paper_theme()
             + legend_inside()
@@ -280,7 +285,7 @@ def plot_matched_model_overlay(curve_df, curve_type):
             + pln.geom_line(size=1.1)
             + pln.scale_color_manual(values=color_map, labels=_roc_labels)
             + pln.scale_linetype_manual(values=linetype_map, labels=_roc_labels)
-            + pln.xlim(0, 1) + pln.ylim(0, 1)
+            + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
             + pln.labs(x=x_lab, y=y_lab, color="Toxicity Classifier Model",
                        linetype="Toxicity Classifier Model")
             + pln.theme_bw()
@@ -444,7 +449,7 @@ for model_name, model_info in models.items():
         stem = os.path.join(OUTPUT_DIR, f"confusion_matrix_{model_name}_{split_name}")
         # Landscape canvas + coord_equal give square tiles with minimal whitespace;
         # width_in/aspect chosen so the balanced text sits legibly beside the legend.
-        save_plotnine(make_cm_plot(cm, model_name), stem, width_class="one_col", aspect=0.82)
+        save_plotnine(make_cm_plot(cm, model_name), stem, width_in=6.0, aspect=0.82)
         print(f"  Saved: {os.path.basename(stem)}.png")
 
         fpr, tpr, roc_thresholds = roc_curve(y_true, scores, pos_label=1)

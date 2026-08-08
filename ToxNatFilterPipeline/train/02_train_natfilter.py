@@ -340,9 +340,8 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train, out_
     p = (
         pln.ggplot(pl.DataFrame(cm_rows), pln.aes(x='predicted', y='actual', fill='percentage'))
         + pln.geom_tile(color='#888888', size=1.0)
-        + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=CM_COUNT_SIZE)
-        + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=CM_PCT_SIZE,
-                        nudge_y=-0.18)
+        + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=15)
+        + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=13, nudge_y=-0.18)
         + pln.scale_color_identity()
         + pln.scale_fill_gradientn(colors=naturalness_cm_colors())
         + pln.scale_x_discrete(limits=DISPLAY_LABELS)
@@ -351,13 +350,17 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train, out_
         + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
         + cm_style("one_col")
-        + pln.theme(axis_text_x=pln.element_text(angle=35, hjust=1),
+        + pln.theme(axis_title=pln.element_text(size=15),
+                    axis_text=pln.element_text(size=13),
+                    axis_text_x=pln.element_text(angle=35, hjust=1, size=13),
+                    legend_title=pln.element_text(size=12),
+                    legend_text=pln.element_text(size=11),
                     legend_background=pln.element_rect(color='#888888', size=0.8))
     )
     # Class names here are the long DISPLAY_LABELS ("Metagenomically mined"), so this 3x3
     # needs the intermediate column -- same reason natgen does in render_confusion_matrices.
     save_plotnine(p, os.path.join(out_dir, "confusion_matrix"),
-                  width_class="intermediate", aspect=0.95)
+                  width_in=6.0, aspect=0.95)
     print(f"  Outputs saved to: {out_dir}")
 
 
@@ -410,7 +413,7 @@ _p_auroc = (
     + pln.geom_line(size=1.1)
     + pln.scale_color_manual(values={"Test": GENERATED, "Random classifier": "#CCCCCC"})
     + pln.scale_linetype_manual(values={"Test": "solid", "Random classifier": "dashed"})
-    + pln.xlim(0, 1) + pln.ylim(0, 1)
+    + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
     # AUC moves from the title into an in-panel annotation, matching the convention in
     # aux_matched_hyperparam_comparison (metric text inside, no title).
     + pln.annotate("text", x=0.97, y=0.06, ha="right", size=FS["annot"],

@@ -356,7 +356,6 @@ def plot_panel2():
          + scale_y_continuous(labels=lambda l: [f"{v*100:.0f}%" for v in l],
                               expand=(0, 0, 0.05, 0))   # bars flush on the x axis
          + labs(x="amino acid", y="mean fraction of residues (+/-SD)",
-                title="MPNN-redesign amino-acid composition by temperature (both parents pooled)",
                 caption=_aa_caption(n_per))
          + theme_bw() + paper_theme((7.0, 3.0)))
     save_fig(p, "panel2_aa_composition")
@@ -383,7 +382,6 @@ def plot_panel2_grouped():
          + scale_y_continuous(labels=lambda l: [f"{v*100:.0f}%" for v in l],
                               expand=(0, 0, 0.05, 0))   # bars flush on the x axis
          + labs(x="amino acid", y="mean fraction of residues (+/-SD)",
-                title="MPNN-redesign amino-acid composition by temperature (both parents pooled)",
                 caption=_aa_caption(n_per))
          + theme_bw() + paper_theme((7.6, 3.6)) + theme(legend_position="bottom"))
     save_fig(p, "panel2b_aa_composition_grouped")

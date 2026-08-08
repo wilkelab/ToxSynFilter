@@ -162,6 +162,7 @@ that exists in neither repo); they now match `02_select_parent_designs.py:35`.
 | Output | Script | cwd |
 |---|---|---|
 | Per-seed PR curves, seed-sensitivity report | `ToxNatFilterPipeline/qc/aux_seed_sensitivity_report.py` | repo root |
+| Step-01 PR / AUROC curves (per head, per seed) | `figures/replot_01_curves.py` — **re-render only, no retraining**; reads `OOF_CV/{pr_curves,auroc_curves,auroc_summary,thresholds_summary}_<head>.csv` | repo root |
 | Dataset-ablation QC (all seeds) | `ToxNatFilterPipeline/qc/aux_matched_hyperparam_comparison.py --seed <S>` | repo root |
 | 5-seed test-set overlap Venn | `ToxNatFilterPipeline/inference/05c_venn_testset_overlap.py` | repo root |
 | Untested-design panels (BindCraft / BoltzGen / RFdiffusion3) | `05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` | repo root |

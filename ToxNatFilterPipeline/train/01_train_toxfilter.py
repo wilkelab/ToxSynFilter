@@ -750,21 +750,21 @@ def save_cm_plot(cm, title, fname, cmap=TOX_CM_CMAP, norm="col"):
     cm_df = pl.DataFrame(cm_data).with_columns(pl.col("Count").cast(pl.Utf8).alias("count_label"))
     p = (
         pln.ggplot(cm_df, pln.aes(x="Predicted", y="Actual", fill="Percentage"))
-        + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=CM_COUNT_SIZE)
-        + pln.geom_text(pln.aes(label="Pct", color="text_color"), size=CM_PCT_SIZE, nudge_y=-0.2)
+        + pln.geom_tile(color="white", size=1)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=14)
+        + pln.geom_text(pln.aes(label="Pct", color="text_color"), size=9, nudge_y=-0.2)
         + pln.scale_color_identity()
         + pln.scale_fill_cmap(cmap, limits=(0, 100))
         + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
         + pln.scale_y_discrete(limits=["nontoxic", "toxic"])
-        + pln.labs(title=title, x="Predicted", y="Actual", fill=fill_label)
+        + pln.labs(x="Predicted", y="Actual", fill=fill_label)
         + pln.theme_minimal()
         + cm_style("one_col")
     )
     # Diagnostic CM: keeps a long title ("OOF confusion matrix - BC @ 75% prec
     # (thr=0.832)"), which will not fit a one_col panel, so it gets the wider column.
     save_plotnine(p, str(fname).removesuffix(".png"),
-                  width_class="intermediate", aspect=0.82)
+                  width_in=5.0, aspect=0.70)
 
 
 # ── Per-head training ─────────────────────────────────────────────────────────
@@ -1075,7 +1075,7 @@ def train_head(head_name, splits_dir):
         + pln.geom_line(size=1.1)
         + pln.scale_color_manual(values={"OOF (train)": _main_color, "Test": _test_color})
         + pln.scale_linetype_manual(values={"OOF (train)": "solid", "Test": "solid"})
-        + pln.xlim(0, 1) + pln.ylim(0, 1)
+        + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
         + pln.labs(x="Recall", y="Precision", color="", linetype="")
         + pln.theme_bw()
         + paper_theme()
@@ -1112,7 +1112,7 @@ def train_head(head_name, splits_dir):
             "Test": "solid",
             "Random classifier": "dashed",
         })
-        + pln.xlim(0, 1) + pln.ylim(0, 1)
+        + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
         + pln.annotate("text", x=0.97, y=0.12, ha="right", size=FS["annot"],
                        label=f"OOF AUC = {auc_oof_f:.3f}")
         + pln.annotate("text", x=0.97, y=0.04, ha="right", size=FS["annot"],

@@ -224,10 +224,9 @@ def make_cm_plot(cm, model_name):
 
     return (
         pln.ggplot(cm_plot_df, pln.aes(x="predicted", y="actual", fill="percentage"))
-        + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=CM_COUNT_SIZE)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=CM_PCT_SIZE,
-                        nudge_y=-0.15)
+        + pln.geom_tile(color="white", size=1.5)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.15)
         + pln.scale_color_identity()
         + pln.scale_fill_cmap(MODEL_COLORS[model_name], limits=(0, 100))
         + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
@@ -236,6 +235,12 @@ def make_cm_plot(cm, model_name):
         + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
         + cm_style("one_col")
+        + pln.theme(
+            axis_title=pln.element_text(size=15),
+            axis_text=pln.element_text(size=13),
+            legend_title=pln.element_text(size=12),
+            legend_text=pln.element_text(size=11),
+        )
     )
 
 
@@ -415,7 +420,7 @@ def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
 def plot_curves(curve_df, curve_type, output_dir):
     # Same spec as the matched overlays in 01b / aux_replot_pr_overlay_matched:
     # theme_bw + paper_theme, no title, geom_line 1.1, dashed #CCCCCC baseline,
-    # xlim/ylim(0,1), legend inside, 600-dpi PNG at 2.56 x 2.24 in.
+    # xlim(0,1) with y free, legend inside, 600-dpi PNG at 2.56 x 2.24 in.
     if curve_type == "roc":
         x_col, y_col = "fpr", "tpr"
         fname = "roc_overlay_leah"
@@ -431,7 +436,7 @@ def plot_curves(curve_df, curve_type, output_dir):
             + pln.geom_line(size=1.1)
             + pln.scale_color_manual(values=color_map, labels=labels)
             + pln.scale_linetype_manual(values=linetype_map, labels=labels)
-            + pln.xlim(0, 1) + pln.ylim(0, 1)
+            + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
             + pln.labs(x=x_lab, y=y_lab, color="Toxicity Classifier Model",
                        linetype="Toxicity Classifier Model")
             + pln.theme_bw()
@@ -446,7 +451,7 @@ def plot_curves(curve_df, curve_type, output_dir):
             pln.ggplot(curve_df, pln.aes(x=x_col, y=y_col, color="model"))
             + pln.geom_line(size=1.1)
             + pln.scale_color_manual(values=LINE_COLORS, labels=MODEL_DISPLAY)
-            + pln.xlim(0, 1) + pln.ylim(0, 1)
+            + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
             + pln.labs(x=x_lab, y=y_lab, color="Toxicity Classifier Model")
             + pln.theme_bw()
             + paper_theme()
@@ -573,7 +578,7 @@ def main():
             cm = confusion_matrix(y_true, preds)
             stem = os.path.join(args.output_dir, f"confusion_matrix_{model_name}")
             save_plotnine(make_cm_plot(cm, model_name),
-                          stem, width_class="one_col", aspect=0.82)
+                          stem, width_in=6.0, aspect=0.82)
             print(f"  Saved: {os.path.basename(stem)}.png")
 
             if model_name == "BC":

@@ -341,8 +341,7 @@ def plot_strip(per_df, rep_seed, seeds, out_dir):
         + pln.scale_shape_manual(values={True: "D", False: "o"},
                                  labels={True: f"Rep ({rep_seed})", False: "Other"})
         + pln.guides(shape=pln.guide_legend(title=None))
-        + pln.labs(title="Metric stability across 5 cluster-aware seeds",
-                   subtitle=f"Black bar = median  |  diamond = representative seed ({rep_seed})",
+        + pln.labs(
                    x=None, y="Value", color="Seed")
         + pln.theme_bw()
         + paper_theme()
@@ -379,7 +378,7 @@ def plot_pr_overlay(seeds, file_maps, rep_seed, out_dir):
         + pln.scale_size_manual(values={True: 1.6, False: 0.7},
                                 labels={True: f"Rep ({rep_seed})", False: "Other"})
         + pln.guides(size=pln.guide_legend(title=None))
-        + pln.labs(title="BC ToxFilter — Test PR curves across 5 seeds",
+        + pln.labs(
                    x="Recall", y="Precision", color="Seed")
         + pln.theme_bw()
         + paper_theme()

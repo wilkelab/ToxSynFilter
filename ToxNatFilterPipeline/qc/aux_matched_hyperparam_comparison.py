@@ -189,7 +189,7 @@ def _curve_panel(df: pd.DataFrame, x_col: str, y_col: str, baseline: pd.DataFram
                         color="#CCCCCC", linetype="dashed", size=1.1, inherit_aes=False)
         + pln.geom_line(size=1.1)
         + pln.scale_color_manual(values=MODEL_COLORS)
-        + pln.xlim(0, 1) + pln.ylim(0, 1)
+        + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
         + annotations
         + pln.labs(x=x_lab, y=y_lab)
         + pln.theme_bw()
