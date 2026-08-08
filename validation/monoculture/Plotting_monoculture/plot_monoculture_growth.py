@@ -401,30 +401,19 @@ def add_uncertainty(p, d, args, ew, ymin="ymin", ymax="ymax",
 
 
 # ── Figure 1 panel matching ──────────────────────────────────────────────────
-# Panel 1c is placed beside the 1b volcano, which R renders at 8 x 5 in with
-# theme_minimal(base_size = 18). Matching the volcano's HEIGHT and font size makes
-# the two panels read as one figure; the width then follows from 1c's own aspect:
-#     width = VOLCANO_HEIGHT_IN / single_aspect = 5.0 / 0.70 = 7.143 in
+# Panel 1c is placed beside the 1b volcano, which R renders at 8 x 5 in. Matching the
+# volcano's HEIGHT makes the two read as one figure; the width follows from 1c's own
+# aspect:  width = VOLCANO_HEIGHT_IN / single_aspect = 5.0 / 0.70 = 7.143 in
 #
-# This deliberately steps outside the figures/ typography contract (FS 8/9 pt, width
-# classes 3.425 / 4.488 / 7.008 in). That contract exists to keep panels consistent
-# with each other -- here consistency with the R volcano IS the requirement, and R
-# does not use the contract. Do not "restore" these to width_class/FS without
-# looking at assembled Figure 1 first. Applies to the toxicity panels only; every
-# other output in these scripts still uses the shared width classes.
+# SIZE ONLY. Typography stays on paper_theme (FS 8/9 pt) -- an earlier version also
+# forced 18 pt here to match the volcano's base_size, which made 1c shout. The volcano
+# instead has its axis titles dialled down independently (VOLCANO_AXIS_TITLE_SIZE in
+# the DESeq2 scripts), so the two agree without 1c leaving the repo's type contract.
+#
+# The width is still off the shared classes (3.425 / 4.488 / 7.008 in) on purpose, so
+# do not "restore" it to a width_class without looking at assembled Figure 1 first.
+# Applies to the toxicity panels only; every other output here uses width classes.
 VOLCANO_HEIGHT_IN = 5.0
-VOLCANO_BASE_SIZE = 18
-
-
-def volcano_matched_theme(base: float = VOLCANO_BASE_SIZE):
-    """Re-assert every text element at the volcano's base size.
-
-    paper_theme() sets each element explicitly from FS, so a bare theme(text=...)
-    would lose to it -- each element has to be restated by name.
-    """
-    e = p9.element_text(size=base)
-    return p9.theme(text=e, axis_title=e, axis_text=e, axis_text_x=e, axis_text_y=e,
-                    legend_title=e, legend_text=e, strip_text=e, plot_title=e)
 
 
 def volcano_matched_size(aspect: float, height_in: float = VOLCANO_HEIGHT_IN):
@@ -513,8 +502,6 @@ def panel_toxicity(constructs, controls, args, ew, ylim, ylab,
         p += p9.facet_wrap("~condition", nrow=1)
     for layer in base_theme(args, ylim, ylab):
         p += layer
-    if getattr(args, "match_volcano", True):
-        p += volcano_matched_theme(getattr(args, "single_base_size", VOLCANO_BASE_SIZE))
     return p
 
 
@@ -629,12 +616,9 @@ def main() -> None:
                     help="height/width of the single-panel figures; the default makes "
                          "all three the same physical height, and is tall enough that "
                          "the colourbar plus Control legend do not overflow")
-    ap.add_argument("--single-base-size", type=float, default=VOLCANO_BASE_SIZE,
-                    help="Font size for the toxicity panels, matched to the Fig 1b "
-                         "volcano's theme_minimal(base_size=18).")
     ap.add_argument("--no-match-volcano", dest="match_volcano", action="store_false",
-                    help="Render the toxicity panels at the shared width class and FS "
-                         "fonts instead of matching the volcano's height and font.")
+                    help="Render the toxicity panels at the shared width class instead "
+                         "of matching the Fig 1b volcano's height.")
     args = ap.parse_args()
 
     if not args.tidy.exists():

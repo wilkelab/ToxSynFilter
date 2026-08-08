@@ -294,12 +294,9 @@ def main() -> None:
                          "this, where dividing by near-background is meaningless")
     ap.add_argument("--aspect", type=float, default=0.45)
     ap.add_argument("--single-aspect", type=float, default=0.70)
-    ap.add_argument("--single-base-size", type=float, default=G.VOLCANO_BASE_SIZE,
-                    help="Font size for the toxicity panels, matched to the Fig 1b "
-                         "volcano's theme_minimal(base_size=18).")
     ap.add_argument("--no-match-volcano", dest="match_volcano", action="store_false",
-                    help="Render the toxicity panels at the shared width class and FS "
-                         "fonts instead of matching the volcano's height and font.")
+                    help="Render the toxicity panels at the shared width class instead "
+                         "of matching the Fig 1b volcano's height.")
     ap.add_argument("--slide-scale", type=float, default=1.75,
                     help="text size multiplier for the induced-only slide figures; "
                          "these deliberately exceed the manuscript 6-12 pt band and are "
