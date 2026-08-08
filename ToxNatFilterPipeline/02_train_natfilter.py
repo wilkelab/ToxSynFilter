@@ -54,6 +54,9 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import NATURAL, GENERATED, naturalness_cm_colors
+from figures.figure_style import FS                                          # noqa: E402
+from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # noqa: E402
+from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE          # noqa: E402
 
 import numpy as np
 import pandas as pd
@@ -171,14 +174,16 @@ pca_df = pl.DataFrame({
     'PC2':          X_pca_train_all[:, 1],
     'source_class': embed_df_train['source_class'],
 }).sort('source_class', descending=True)
-(
+_p_pca_unbal = (
     pln.ggplot(pca_df, pln.aes(x='PC1', y='PC2', color='source_class'))
     + pln.geom_point(size=1.5, alpha=0.5)
     + pln.labs(title='PCA: Train Set (Unbalanced)', color='Class')
     + pln.scale_color_manual(values=CLASS_COLORS)
     + pln.theme_bw()
-    + pln.theme(figure_size=(5, 3.5))
-).save(os.path.join(OUTPUT_DIR, "pca_unbalanced.png"), dpi=300)
+    + paper_theme()
+)
+save_plotnine(_p_pca_unbal, os.path.join(OUTPUT_DIR, "pca_unbalanced"),
+              width_class="one_col", aspect=0.75)
 
 # ── Downsample all classes to minority size (train only) ─────────────────────
 print(f"\n{'='*60}\nDOWNSAMPLING TO MINORITY CLASS SIZE (train set only)\n{'='*60}")
@@ -220,14 +225,16 @@ pca_bal_df = pl.DataFrame({
     'PC2':          X_pca_balanced[:, 1],
     'source_class': embed_df_balanced['source_class'],
 }).sort('source_class', descending=True)
-(
+_p_pca_bal = (
     pln.ggplot(pca_bal_df, pln.aes(x='PC1', y='PC2', color='source_class'))
     + pln.geom_point(size=1.5, alpha=0.5)
     + pln.scale_color_manual(values=CLASS_COLORS)
     + pln.labs(title='PCA: Train Set (Balanced)', color='Class')
     + pln.theme_bw()
-    + pln.theme(figure_size=(5, 3.5))
-).save(os.path.join(OUTPUT_DIR, "pca_balanced.png"), dpi=300)
+    + paper_theme()
+)
+save_plotnine(_p_pca_bal, os.path.join(OUTPUT_DIR, "pca_balanced"),
+              width_class="one_col", aspect=0.75)
 
 # ── Train classifier ──────────────────────────────────────────────────────────
 y_test = to_label(test_df)
@@ -314,11 +321,12 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train, out_
                 'pct_label':   f'({pct:.1f}%)',
             })
 
-    (
+    p = (
         pln.ggplot(pl.DataFrame(cm_rows), pln.aes(x='predicted', y='actual', fill='percentage'))
         + pln.geom_tile(color='#888888', size=1.0)
-        + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=15)
-        + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=13, nudge_y=-0.18)
+        + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=CM_COUNT_SIZE)
+        + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=CM_PCT_SIZE,
+                        nudge_y=-0.18)
         + pln.scale_color_identity()
         + pln.scale_fill_gradientn(colors=naturalness_cm_colors())
         + pln.scale_x_discrete(limits=DISPLAY_LABELS)
@@ -326,14 +334,14 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train, out_
         + pln.labs(x='Predicted', y='Actual', fill='Precision\n(%)')
         + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
-        + pln.theme(figure_size=(6, 5),
-                    axis_title=pln.element_text(size=15),
-                    axis_text=pln.element_text(size=13),
-                    axis_text_x=pln.element_text(angle=35, hjust=1, size=13),
-                    legend_title=pln.element_text(size=12),
-                    legend_text=pln.element_text(size=11),
+        + cm_style("one_col")
+        + pln.theme(axis_text_x=pln.element_text(angle=35, hjust=1),
                     legend_background=pln.element_rect(color='#888888', size=0.8))
-    ).save(os.path.join(out_dir, "confusion_matrix.png"), dpi=300)
+    )
+    # Class names here are the long DISPLAY_LABELS ("Metagenomically mined"), so this 3x3
+    # needs the intermediate column -- same reason natgen does in render_confusion_matrices.
+    save_plotnine(p, os.path.join(out_dir, "confusion_matrix"),
+                  width_class="intermediate", aspect=0.95)
     print(f"  Outputs saved to: {out_dir}")
 
 
@@ -381,17 +389,24 @@ _rnd = _pd.DataFrame({"fpr": [0.0,1.0], "tpr": [0.0,1.0],
                        "threshold": [float("nan"), float("nan")],
                        "roc_auc": [0.5,0.5], "curve": ["Random classifier","Random classifier"]})
 _plot_df = pl.from_pandas(_pd.concat([_roc_df, _rnd], ignore_index=True))
-(
+_p_auroc = (
     pln.ggplot(_plot_df, pln.aes(x="fpr", y="tpr", color="curve", linetype="curve"))
-    + pln.geom_line(size=1)
+    + pln.geom_line(size=1.1)
     + pln.scale_color_manual(values={"Test": GENERATED, "Random classifier": "#CCCCCC"})
     + pln.scale_linetype_manual(values={"Test": "solid", "Random classifier": "dashed"})
     + pln.xlim(0, 1) + pln.ylim(0, 1)
-    + pln.labs(title=f"NatFilter AUROC — bindcraft vs metagenomic\nTest AUC={_auc_bvm:.3f}",
-               x="False positive rate  (metagenomic predicted as bindcraft)",
+    # AUC moves from the title into an in-panel annotation, matching the convention in
+    # aux_matched_hyperparam_comparison (metric text inside, no title).
+    + pln.annotate("text", x=0.97, y=0.06, ha="right", size=FS["annot"],
+                   label=f"AUC = {_auc_bvm:.3f}")
+    + pln.labs(x="False positive rate  (metagenomic predicted as bindcraft)",
                y="True positive rate  (bindcraft correctly identified)",
                color="", linetype="")
     + pln.theme_bw()
-    + pln.theme(figure_size=(6, 4))
-).save(os.path.join(OUTPUT_DIR, "natfilter_bc_vs_meta_auroc.png"), dpi=300)
+    + paper_theme()
+    + legend_inside(x=.98, y=.02, xj=1, yj=0)
+)
+# Long axis labels ("metagenomic predicted as bindcraft"), so intermediate not one_col.
+save_plotnine(_p_auroc, os.path.join(OUTPUT_DIR, "natfilter_bc_vs_meta_auroc"),
+              width_class="intermediate", aspect=0.75)
 print(f"  Saved: natfilter_bc_vs_meta_auroc.csv/.png → {OUTPUT_DIR}")
