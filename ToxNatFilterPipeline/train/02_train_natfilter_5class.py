@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/02_train_natfilter_5class.py
+ToxNatFilterPipeline/train/02_train_natfilter_5class.py
 
 Trains a 5-class NatFilter (bindcraft / metagenomic / uniref / boltzgen / rfdiffusion3):
   1. Load all embedding CSVs from EMBEDDINGS_DIR (except SKIP_FILE)

@@ -1,7 +1,7 @@
 # Figure 2b — PCA of ESMC embeddings, two panels (toxicity | library origin)
 #
 # Step 2 of 2. Coordinates are computed in Python; this script only renders them:
-#   python ToxNatFilterPipeline/aux_compute_PCA_embeddings.py   -> pca_coords.csv
+#   python ToxNatFilterPipeline/explore/aux_compute_PCA_embeddings.py   -> pca_coords.csv
 #   Rscript R_scripts/plot_Fig2_PCA.R                           -> pca_combined.png
 
 suppressPackageStartupMessages({
@@ -26,7 +26,7 @@ coords_path <- file.path(in_dir, "pca_coords.csv")
 meta_path   <- file.path(in_dir, "pca_meta.csv")
 if (!file.exists(coords_path)) {
   stop("Missing ", coords_path,
-       "\nRun first:  python ToxNatFilterPipeline/aux_compute_PCA_embeddings.py")
+       "\nRun first:  python ToxNatFilterPipeline/explore/aux_compute_PCA_embeddings.py")
 }
 
 coords <- read_csv(coords_path, show_col_types = FALSE)

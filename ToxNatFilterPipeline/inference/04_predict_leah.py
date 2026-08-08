@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/04_predict_leah.py
+ToxNatFilterPipeline/inference/04_predict_leah.py
 
 Applies the current OOF-trained BindCraft and metagenomic ToxFilter bundles to
 the Leah 12k embeddings. The bundles contain fitted sklearn Pipelines, including

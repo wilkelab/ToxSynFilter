@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/06_filter_unanimous_toxic_bindcraft.py
+ToxNatFilterPipeline/inference/06_filter_unanimous_toxic_bindcraft.py
 
 Filter the full GSAF BindCraft library (train + test) down to the set of designs
 that are confidently AND ground-truth toxic AND look synthetic, using the 5 seed

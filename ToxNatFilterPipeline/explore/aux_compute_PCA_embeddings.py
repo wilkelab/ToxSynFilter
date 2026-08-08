@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/aux_compute_PCA_embeddings.py
+ToxNatFilterPipeline/explore/aux_compute_PCA_embeddings.py
 
 Figure 2b, step 1 of 2 — COMPUTE ONLY.
 
@@ -7,7 +7,7 @@ Loads the split CSVs, drops uniref and unlabeled rows, fits PCA over the 960-d E
 embeddings, and writes the first two components plus the two labellings to a small CSV.
 The figure itself is rendered by R:
 
-    python ToxNatFilterPipeline/aux_compute_PCA_embeddings.py   # this script -> pca_coords.csv
+    python ToxNatFilterPipeline/explore/aux_compute_PCA_embeddings.py   # this script -> pca_coords.csv
     Rscript R_scripts/plot_Fig2_PCA.R                           # -> pca_combined.png
 
 Why the split: PCA stays in Python so the published coordinates are unchanged (re-running
@@ -49,7 +49,7 @@ SPLITS_DIR = str(splits_dir(5132026))
 # Anchored to the repo root on purpose, NOT relative to cwd: R_scripts/plot_Fig2_PCA.R has
 # to find this directory too, and a cwd-relative default silently put the two steps in
 # different places (which is also how earlier figures ended up in the wrong checkout).
-OUTPUT_DIR = str(Path(__file__).resolve().parent / "outputs/Fig2_PCA_embeddings")
+OUTPUT_DIR = str(_find_repo_root() / "ToxNatFilterPipeline" / "outputs/Fig2_PCA_embeddings")
 SEED       = 5022026
 N_PCA      = 20
 N_EMBED_DIMS = 960
@@ -72,7 +72,7 @@ np.random.seed(SEED)
 
 feature_cols = [f'column_{i}' for i in range(N_EMBED_DIMS)]
 
-_sentinel_csv = Path(__file__).resolve().parent / "sentinel_ids.csv"
+_sentinel_csv = _find_repo_root() / "ToxNatFilterPipeline" / "sentinel_ids.csv"
 HIT_IDS = set(pl.read_csv(_sentinel_csv)['ID'].to_list())
 
 DISPLAY_NAMES = {

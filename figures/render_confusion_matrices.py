@@ -303,7 +303,7 @@ def build_natgen(spec, fill_limits):
 
 # ---------------- nat5 : 5-class NatFilter CM, replotted from saved counts ----
 # Render-only path for the 5-class matrix. Its generator
-# (ToxNatFilterPipeline/02_train_natfilter_5class.py) is a TRAINING script: running it to
+# (ToxNatFilterPipeline/train/02_train_natfilter_5class.py) is a TRAINING script: running it to
 # refresh the panel would refit the SVM and rewrite models/5class_run_mfix/. The counts are
 # already on disk, so rebuild from those instead -- same rule as every other CM here.
 def build_nat5(spec, fill_limits):

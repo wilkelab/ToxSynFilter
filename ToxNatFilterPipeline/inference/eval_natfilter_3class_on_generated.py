@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/eval_natfilter_3class_on_generated.py
+ToxNatFilterPipeline/inference/eval_natfilter_3class_on_generated.py
 
 Apply the trained 3-class NatFilter (bindcraft / metagenomic / uniref) to held-out
 GENERATED binder designs from three methods (BindCraft, RFdiffusion3, BoltzGen) and

@@ -1,6 +1,6 @@
 """Embed one fixed sequence with ESMC and save the 960-d vector.
 
-Mirrors ToxNatFilterPipeline/embed_sequences.py:embed_sequences() exactly:
+Mirrors ToxNatFilterPipeline/data_prep/embed_sequences.py:embed_sequences() exactly:
   ESMC.from_pretrained(...).to(float32).to(device), tokenize without padding,
   drop BOS/EOS, mean-pool over residues.
 

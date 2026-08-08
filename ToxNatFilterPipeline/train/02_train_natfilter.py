@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/02_train_natfilter.py
+ToxNatFilterPipeline/train/02_train_natfilter.py
 
 Trains a 3-class NatFilter (metagenomic vs bindcraft vs uniref) classifier:
   1. Loading Train_metagenomic.csv + Train_bindcraft.csv + Train_uniref.csv

@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/01b_crosscheck_toxfilter.py
+ToxNatFilterPipeline/train/01b_crosscheck_toxfilter.py
 
 Cross-applies the current OOF-trained BindCraft and metagenomic ToxFilter
 bundles to both revamped test splits.

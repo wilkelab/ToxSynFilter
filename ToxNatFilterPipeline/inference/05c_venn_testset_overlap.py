@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/05c_venn_testset_overlap.py
+ToxNatFilterPipeline/inference/05c_venn_testset_overlap.py
 
 Plots a 5-set Venn diagram showing overlap of sequence IDs in each seed's
 Test_bindcraft.csv across the 5 splits_mfix0611_seed* splits.
@@ -46,7 +46,7 @@ apply_style()
 
 SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
 SPLITS_BASE = DATA_ROOT
-OUT_DIR = Path(__file__).resolve().parent / "outputs/testset_overlap"
+OUT_DIR = _find_repo_root() / "ToxNatFilterPipeline" / "outputs/testset_overlap"
 
 
 def main():

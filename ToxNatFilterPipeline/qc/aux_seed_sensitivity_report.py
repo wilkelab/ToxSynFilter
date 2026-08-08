@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/aux_seed_sensitivity_report.py
+ToxNatFilterPipeline/qc/aux_seed_sensitivity_report.py
 
 Aggregates per-seed metrics across the 5-seed sweep and produces:
   seed_metrics_per_seed.csv   — one row per seed, all metrics

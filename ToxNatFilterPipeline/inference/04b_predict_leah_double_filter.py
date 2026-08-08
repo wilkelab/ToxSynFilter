@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/04b_predict_leah_double_filter.py
+ToxNatFilterPipeline/inference/04b_predict_leah_double_filter.py
 
 Double-filter (focused BC ToxFilter + NatFilter, standard argmax) applied to the
 Leah-12k MPNN embedding set.  Produces Venn diagram and companion barplot showing

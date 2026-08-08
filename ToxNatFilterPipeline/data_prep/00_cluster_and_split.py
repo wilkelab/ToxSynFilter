@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/00_cluster_and_split.py
+ToxNatFilterPipeline/data_prep/00_cluster_and_split.py
 
 Homology-aware 80/20 train/test split with sentinel cluster holdout.
 Sentinel clusters are held out before any splitting and used only as a qualitative
@@ -26,14 +26,14 @@ def _find_repo_root():
     levels -- the old `parents[1]` form silently retargeted every path it built, with no
     error, which is exactly the failure the repo's depth contract warns about.
     """
-    here = Path(__file__).resolve()
+    here = _Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
             return parent
     raise RuntimeError(f"repo root not found above {here}")
 
 
-_sys.path.insert(0, str(__find_repo_root()))
+_sys.path.insert(0, str(_find_repo_root()))
 from data_paths import DF_ORIGINAL, UNIREF_EMBEDDINGS, STANDALONE_SPLITS_SINK
 
 # ==================== CONFIGURATION ====================

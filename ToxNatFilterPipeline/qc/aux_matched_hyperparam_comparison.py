@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/aux_matched_hyperparam_comparison.py
+ToxNatFilterPipeline/qc/aux_matched_hyperparam_comparison.py
 
 Matched-hyperparameter ablation: trains BC- and Metagenomic-domain ToxFilters
 with IDENTICAL fixed hyperparameters and PCA=20 (no GridSearchCV), then scores
@@ -70,7 +70,7 @@ N_EMBED_DIMS  = 960
 
 from data_paths import CANONICAL_SPLITS  # noqa: E402
 SPLITS_DIR_DEFAULT = CANONICAL_SPLITS   # was holdoutDoubleFilter_splits_revamped_OOF_0513 (did not exist)
-OUT_DIR_DEFAULT    = Path(__file__).resolve().parent / "outputs_0513/outputs_matched_hyperparam_pca20"
+OUT_DIR_DEFAULT    = _find_repo_root() / "ToxNatFilterPipeline" / "outputs_0513/outputs_matched_hyperparam_pca20"
 
 _parser = argparse.ArgumentParser(description=__doc__)
 _parser.add_argument("--seed",        type=int, default=SEED_DEFAULT)

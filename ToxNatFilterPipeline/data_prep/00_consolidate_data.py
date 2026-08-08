@@ -34,14 +34,14 @@ def _find_repo_root():
     levels -- the old `parents[1]` form silently retargeted every path it built, with no
     error, which is exactly the failure the repo's depth contract warns about.
     """
-    here = Path(__file__).resolve()
+    here = _Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
             return parent
     raise RuntimeError(f"repo root not found above {here}")
 
 
-_sys.path.insert(0, str(__find_repo_root()))
+_sys.path.insert(0, str(_find_repo_root()))
 from data_paths import GSAF_REF_7K, GSAF_REF_30K, DATA_ROOT  # noqa: E402
 
 # ==================== CONFIGURATION ====================
@@ -164,7 +164,7 @@ def run_embeddings(labels_csv, output_csv, id_col, seq_col, model, device):
     """Run embed_sequences.py via subprocess (GPU work isolated).
     Uses --prepend-m never because find_and_translate already applied the correct
     M-prepend to all sequences before writing labels_csv."""
-    extractor = Path(__file__).resolve().parent / "embed_sequences.py"
+    extractor = _find_repo_root() / "ToxNatFilterPipeline" / "data_prep" / "embed_sequences.py"
     if Path(output_csv).exists():
         Path(output_csv).unlink()
         print(f"  Removed existing file at {output_csv} to force fresh extraction.")

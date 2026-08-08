@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/umap_before_after_clustering.py
+ToxNatFilterPipeline/explore/umap_before_after_clustering.py
 
 Shows how MMseqs2 clustering reduces redundancy:
   BEFORE: UMAP of all sequences in INPUT_CSV + UNIREF_CSV
@@ -9,7 +9,7 @@ Both panels are colored by library origin (bindcraft / metagenomic / uniref).
 
 Revived from the archived holdoutDoubleFilter_paper/ copy. Two changes vs. that
 version: the default input is the mfix-corrected df_original (matching
-ToxNatFilterPipeline/00_cluster_and_split.py), and typography/saving go through
+ToxNatFilterPipeline/data_prep/00_cluster_and_split.py), and typography/saving go through
 figures.figure_style instead of hard-coded fontsize= values.
 
 Usage:

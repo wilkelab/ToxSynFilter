@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/analyze_lookalike_toxicity.py
+ToxNatFilterPipeline/explore/analyze_lookalike_toxicity.py
 
 Two analyses:
 
@@ -60,7 +60,7 @@ from data_paths import splits_dir  # noqa: E402
 
 apply_style()
 
-OUT_DIR              = Path(__file__).resolve().parent / "outputs" / "neighbors_sweep"
+OUT_DIR              = _find_repo_root() / "ToxNatFilterPipeline" / "outputs" / "neighbors_sweep"
 LOOKALIKES_BC        = OUT_DIR / "synthetic_natural_lookalikes.csv"
 LOOKALIKES_META      = OUT_DIR / "natural_synthetic_lookalikes.csv"
 

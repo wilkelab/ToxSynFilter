@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/05_predict_general_DF_inference_multiseed.py
+ToxNatFilterPipeline/inference/05_predict_general_DF_inference_multiseed.py
 
 Label-free double-filter inference across multiple seed models.
 Applies BC ToxFilter + NatFilter for each seed and emits:

@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/prepare_leah_embeddings.py
+ToxNatFilterPipeline/data_prep/prepare_leah_embeddings.py
 
 Reproduces the Leah 12k ESMC embedding CSVs consumed by 04_predict_leah.py
 (no_mpnn) and 04b_predict_leah_double_filter.py (mpnn).
@@ -76,8 +76,8 @@ def _find_repo_root():
 import polars as pl
 
 HERE          = Path(__file__).resolve().parent
-EMBED_SCRIPT  = HERE / "embed_sequences.py"
-MPNN_MAP_CSV  = HERE / "data_refs" / "12k_mpnn_used_map.csv"
+EMBED_SCRIPT  = _find_repo_root() / "ToxNatFilterPipeline" / "data_prep" / "embed_sequences.py"
+MPNN_MAP_CSV  = _find_repo_root() / "ToxNatFilterPipeline" / "data_refs" / "12k_mpnn_used_map.csv"
 
 sys.path.insert(0, str(_find_repo_root()))
 from data_paths import DATA_ROOT, LEAH_MPNN_EMBEDDINGS, LEAH_RESULTS  # noqa: E402

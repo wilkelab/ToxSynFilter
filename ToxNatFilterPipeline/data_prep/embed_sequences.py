@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/embed_sequences.py
+ToxNatFilterPipeline/data_prep/embed_sequences.py
 
 Unified ESMC mean-pool embedding script. Replaces:
   extract_esmc_embeddings.py (CSV)

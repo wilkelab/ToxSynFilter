@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/aux_select_for_testing.py
+ToxNatFilterPipeline/qc/aux_select_for_testing.py
 
 Cluster-aware selection of candidate sequences for wet-lab testing.
 

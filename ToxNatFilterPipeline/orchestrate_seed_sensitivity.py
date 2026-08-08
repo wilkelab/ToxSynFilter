@@ -232,6 +232,8 @@ def run(step_name: str, script: str, args: list, log_path: Path, sentinels: list
         print(f"  [skip] {step_name} — sentinels present (use --force or --force-downstream to override)", flush=True)
         return
 
+    # `script` carries its subdirectory (e.g. "train/01_train_toxfilter.py") since the
+    # 2026-08-08 reorg; SCRIPT_DIR is still the pipeline root, so the join is unchanged.
     cmd = [sys.executable, str(SCRIPT_DIR / script), *[str(a) for a in args]]
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -275,7 +277,7 @@ def run_seed(seed: int) -> None:
     # to its pre-mfix default. The built-in --min-bc-mm guard then aborts if the BC
     # start-codon fix is somehow absent.
     step_00_force_arg = ["--force"] if ARGS.force else []
-    run("00_cluster_and_split", "00_cluster_and_split.py",
+    run("00_cluster_and_split", "data_prep/00_cluster_and_split.py",
         ["--seed", seed, "--input", DF_ORIGINAL, "--uniref", UNIREF_EMBEDDINGS,
          "--output-dir", splits_dir, *step_00_force_arg],
         log_dir / "00_cluster_and_split.log",
@@ -288,7 +290,7 @@ def run_seed(seed: int) -> None:
 
     # aux_matched_hyperparam — dataset ablation QC (run_manifest.json is final)
     qc_dir = out_root / "outputs_dataset_ablation_QC"
-    run("aux_matched_hyperparam", "aux_matched_hyperparam_comparison.py",
+    run("aux_matched_hyperparam", "qc/aux_matched_hyperparam_comparison.py",
         ["--seed", seed, "--splits-dir", splits_dir, "--output-dir", qc_dir],
         log_dir / "aux_matched_hyperparam.log",
         sentinels=[
@@ -300,7 +302,7 @@ def run_seed(seed: int) -> None:
     bc_out = out_root / "outputs_01_AP_BC_Training_OOF"
     if ARGS.force and "01_train_toxfilter_bc" not in ARGS.skip_step:
         clear_dir(bc_models, "BC models dir")  # avoid glob_one stale-match
-    run("01_train_toxfilter_bc", "01_train_toxfilter.py",
+    run("01_train_toxfilter_bc", "train/01_train_toxfilter.py",
         [
             "--head", "bc", "--seed", seed,
             "--splits-dir", splits_dir,
@@ -324,7 +326,7 @@ def run_seed(seed: int) -> None:
     meta_out = out_root / "outputs_01_AP_META_Training_OOF"
     if ARGS.force and "01_train_toxfilter_meta" not in ARGS.skip_step:
         clear_dir(meta_models, "META models dir")
-    run("01_train_toxfilter_meta", "01_train_toxfilter.py",
+    run("01_train_toxfilter_meta", "train/01_train_toxfilter.py",
         [
             "--head", "meta", "--seed", seed,
             "--splits-dir", splits_dir,
@@ -385,7 +387,7 @@ def run_seed(seed: int) -> None:
 
     # Step 01b — crosscheck (uses effective bundles: Platt where available)
     cc_out = out_root / "outputs_01b_crosscheck_toxfilters"
-    run("01b_crosscheck", "01b_crosscheck_toxfilter.py",
+    run("01b_crosscheck", "train/01b_crosscheck_toxfilter.py",
         [
             "--bc-bundle",      bc_tox_pkl_effective,
             "--meta-bundle",    meta_tox_pkl_effective,
@@ -401,7 +403,7 @@ def run_seed(seed: int) -> None:
     # Step 02 — NatFilter (standard mode only; thresh dir routed to per-seed sink)
     nat_out        = out_root / "outputs_02_natfilter_OOF"
     nat_out_thresh = out_root / "outputs_02_natfilter_thresh_unused"
-    run("02_train_natfilter", "02_train_natfilter.py",
+    run("02_train_natfilter", "train/02_train_natfilter.py",
         [
             "--seed", seed,
             "--splits-dir",        splits_dir,
@@ -425,7 +427,7 @@ def run_seed(seed: int) -> None:
     #                                       Fig 3d and the seed report read.
     inf_out        = out_root / "outputs_03_DoubleFilter_inference_p75"
     inf_out_thresh = out_root / "outputs_03_thresh_p75"
-    run("03_combined_inference", "03_combined_inference.py",
+    run("03_combined_inference", "inference/03_combined_inference.py",
         [
             "--splits-dir",        splits_dir,
             "--bc-tox-model",      bc_tox_pkl_effective,
@@ -441,7 +443,7 @@ def run_seed(seed: int) -> None:
 
     # Step 04 — Leah MPNN tox-comparison (uses effective bundles)
     leah_out = out_root / "outputs_04_LEAH_mpnn"
-    run("04_predict_leah", "04_predict_leah.py",
+    run("04_predict_leah", "inference/04_predict_leah.py",
         [
             "--bc-bundle",      bc_tox_pkl_effective,
             "--meta-bundle",    meta_tox_pkl_effective,
@@ -458,7 +460,7 @@ def run_seed(seed: int) -> None:
 
     # Step 04b — Leah double filter (uses effective BC bundle)
     leah_df_out = out_root / "outputs_04b_LEAH_mpnn_DoubleFilter"
-    run("04b_predict_leah_double_filter", "04b_predict_leah_double_filter.py",
+    run("04b_predict_leah_double_filter", "inference/04b_predict_leah_double_filter.py",
         [
             "--bc-bundle",   bc_tox_pkl_effective,
             "--nat-bundle",  natfilter_pkl,

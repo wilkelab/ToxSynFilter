@@ -38,7 +38,7 @@ flowchart TD
 
     MG --> PD["R_scripts/PlotDistribution.R<br/>(read-count distribution panels)"]
 
-    LAB --> C0["ToxNatFilterPipeline/00_consolidate_data.py<br/>+ reference FASTAs → translate → label"]
+    LAB --> C0["ToxNatFilterPipeline/data_prep/00_consolidate_data.py<br/>+ reference FASTAs → translate → label"]
     C0 --> EMB["embed_sequences.py (ESMC, GPU)"]
     EMB --> DFO["ToxFilter_data/MMseqs2_output/<br/>df_original_mfix0603.csv (437 MB)<br/>ID, Protein_Sequence, label, column_0..959"]
 
@@ -182,7 +182,7 @@ deplete — which is exactly the precondition the toxic label requires.
 
 ### Stage 2 · labels → embedded table
 
-`ToxNatFilterPipeline/00_consolidate_data.py` — **cwd must be `ToxNatFilterPipeline/`** (its DESeq2
+`ToxNatFilterPipeline/data_prep/00_consolidate_data.py` — **cwd must be `ToxNatFilterPipeline/`** (its DESeq2
 paths are the CWD-relative literals `../data/…`).
 
 Reads the two label CSVs + both reference FASTAs; translates DNA→protein (**7k: `force_prepend_m=True`,
@@ -230,7 +230,7 @@ exists.
 
 | Step | Script | Reads | Writes |
 |---|---|---|---|
-| 1 · compute | `ToxNatFilterPipeline/aux_compute_PCA_embeddings.py` | `splits_mfix0611_seed5132026/*` (drops uniref + unlabeled), `ToxNatFilterPipeline/sentinel_ids.csv` | `outputs/Fig2_PCA_embeddings/pca_coords.csv` + `pca_meta.csv` |
+| 1 · compute | `ToxNatFilterPipeline/explore/aux_compute_PCA_embeddings.py` | `splits_mfix0611_seed5132026/*` (drops uniref + unlabeled), `ToxNatFilterPipeline/sentinel_ids.csv` | `outputs/Fig2_PCA_embeddings/pca_coords.csv` + `pca_meta.csv` |
 | 2 · render | `Rscript R_scripts/plot_Fig2_PCA.R` | those two CSVs | `outputs/Fig2_PCA_embeddings/pca_combined.{png,pdf}` |
 
 **Both steps anchor `outputs/Fig2_PCA_embeddings/` to the repo root**, not to cwd — Python via

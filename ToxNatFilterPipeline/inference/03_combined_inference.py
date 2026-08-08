@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/03_combined_inference.py
+ToxNatFilterPipeline/inference/03_combined_inference.py
 
 Combined inference using:
   - one focused BindCraft-trained ToxFilter bundle
