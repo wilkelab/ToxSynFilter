@@ -9,7 +9,6 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(ggplot2)
   library(patchwork)
-  library(ggblend)
 })
 
 # Repo-relative paths (this script lives in R_scripts/, one level under the repo root).
@@ -60,64 +59,30 @@ base_theme <- theme_minimal(base_size = FONT_PT) +
     plot.margin      = margin(t = 2, r = 2, b = 2, l = 2)
   )
 
-panel <- function(col, order, colors, alpha, blended = FALSE) {
+panel <- function(col, order, colors, alpha) {
   d <- coords
   d[[col]] <- factor(d[[col]], levels = order)
   d <- d[order(d[[col]]), ]        # last level ends up drawn on top
-
-  if (blended) {
-    # ggblend: `partition` splits the single point layer into one sub-layer per
-    # group and composites them with order-independent blend modes, so neither
-    # group can bury the other the way plain draw-order alpha does. Matches
-    # R_scripts/plot_umap_blended.R. NOTE: this requires a compositing-capable
-    # (Cairo) device -- see the explicit png()/cairo_pdf() calls below. ggsave()
-    # would silently emit an UNBLENDED figure.
-    pts <- geom_point(size = PT_SIZE, alpha = alpha, stroke = 0) *
-      (blend("lighten") + blend("multiply", alpha = 0.5))
-    mapping <- aes(x = PC1, y = PC2, colour = .data[[col]], partition = .data[[col]])
-  } else {
-    pts <- geom_point(size = PT_SIZE, alpha = alpha, stroke = 0)
-    mapping <- aes(x = PC1, y = PC2, colour = .data[[col]])
-  }
-
-  ggplot(d, mapping) +
-    pts +
+  ggplot(d, aes(x = PC1, y = PC2, colour = .data[[col]])) +
+    geom_point(size = PT_SIZE, alpha = alpha, stroke = 0) +
     scale_colour_manual(values = colors, limits = order) +
     labs(x = pc1_lab, y = pc2_lab) +
     guides(colour = guide_legend(override.aes = list(size = 2.5, alpha = 1))) +
     base_theme
 }
 
-# Left panel unchanged. Right panel gets the blended treatment at alpha 0.3,
-# keeping PT_SIZE as-is.
 p_tox <- panel("Toxicity", TOX_ORDER, tox_colors, alpha = 0.5)
-p_lib <- panel("Library",  LIB_ORDER, lib_colors, alpha = 0.3, blended = TRUE)
+p_lib <- panel("Library",  LIB_ORDER, lib_colors, alpha = 0.8)
 
 combined <- p_tox | p_lib
 
 W_IN <- 17.8 / 2.54
 H_IN <- 3.8
 
-# Explicit Cairo devices, NOT ggsave(): the blended right panel needs a device
-# with compositing support, and ggsave() would pick a default that renders the
-# figure unblended without any error.
-cap <- local({
-  f <- tempfile(fileext = ".png"); png(f, type = "cairo"); on.exit(dev.off())
-  dev.capabilities()$compositing
-})
-if (!"multiply" %in% cap) {
-  warning("Device reports no 'multiply' compositing -- right panel will NOT be blended.")
-}
-
-png(file.path(out_dir, "pca_combined.png"), type = "cairo",
-    width = W_IN, height = H_IN, units = "in", res = 600, bg = "white")
-print(combined)
-dev.off()
-
-cairo_pdf(file.path(out_dir, "pca_combined.pdf"),
-          width = W_IN, height = H_IN, bg = "white")
-print(combined)
-dev.off()
+ggsave(file.path(out_dir, "pca_combined.png"), combined,
+       width = W_IN, height = H_IN, dpi = 600, bg = "white")
+ggsave(file.path(out_dir, "pca_combined.pdf"), combined,
+       width = W_IN, height = H_IN, bg = "white")
 
 cat(sprintf("Saved: %s/pca_combined.png / .pdf  at %.3f x %.3f in\n",
             out_dir, W_IN, H_IN))
