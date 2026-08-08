@@ -47,7 +47,7 @@ earlier draft: `1→1c`, `3a→3c`, `3c→3d`, `3d→3e`, `4a→4b`, `4b→4d`, 
 |---|---|---|---|---|---|
 | **1a** | Schematic — assay / study design | **none — drawn outside the repo** | — | — | — |
 | **1b** | Volcano, T2 M1 vs M2 (7k), gold tested-in-monoculture points | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426_7k.R` → `deseq2_results_GSAF_7k/<stamp>/T2_M1_vs_M2_volcano.png` | `R_scripts/Deseq2_pipeline/` | `GSAF_data_7k/` (15 count CSVs) | ~1 min |
-| **1c** | Monoculture growth, induced arm, binary NGS toxicity call | `validation/monoculture/Plotting_monoculture/plot_monoculture_combined.py --trials 2 --stem trial2 --outdir results_trial2` → `results_trial2/trial2_toxicity_errorbar.png` | its own dir | `tidy_monoculture_od.py` → `combine_trials.py` | cheap |
+| **1c** | Monoculture growth, induced arm, NGS toxicity call | `validation/monoculture/Plotting_monoculture/plot_monoculture_combined.py --trials 2 --stem trial2 --outdir results_trial2` → `results_trial2/trial2_toxicity_errorbar.png` (2-class) **or** `trial2_toxicity3_errorbar.png` (3-class) | its own dir | `tidy_monoculture_od.py` → `combine_trials.py` | cheap |
 | **2a** | Toxicity by library origin (pies) | `ToxNatFilterPipeline/explore/makePieChart.py` | `ToxNatFilterPipeline/` | `splits_mfix0611_seed5132026` | cheap |
 | **2b** | PCA, toxicity + library origin | **two steps**: `ToxNatFilterPipeline/explore/aux_compute_PCA_embeddings.py` → `Rscript R_scripts/plot_Fig2_PCA.R` | any (both repo-anchored) | `splits_mfix0611_seed5132026` | cheap |
 | **3a** | Schematic — ToxFilter / NatFilter design | **none — drawn outside the repo** | — | — | — |
@@ -66,6 +66,34 @@ earlier draft: `1→1c`, `3a→3c`, `3c→3d`, `3d→3e`, `4a→4b`, `4b→4d`, 
 | **6a** | Schematic — rescue workflow | **none — drawn outside the repo** | — | — | — |
 | **6b** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07c_plot_temp_panels_umap_grouped.py --cmap plasma` | its own dir | `07_plot_rescue_umap.py` (writes `umap_cache.npz`) | cheap |
 | **6c** | Rescue survival bars | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel all` | its own dir | `06_summarize_rescue_funnel.py` | cheap, but reads 6 hardcoded paths across the `bindcraft_rescue_mfix*` run dirs — **not reproducible outside a full rescue run** |
+
+**1c comes in a 2-class and a 3-class variant; pick one.** Both are written by the same
+command, from the same data, and differ only in how the non-depleted constructs are
+coloured:
+
+| Stem | Legend | Classes | Rule | Counts (trial 2) |
+|---|---|---|---|---|
+| `trial2_toxicity_errorbar` | "NGS toxicity" | Toxic / Nontoxic | `padj<0.05 & log2FC < -1` vs everything else | 6 / 7 |
+| `trial2_toxicity3_errorbar` | "NGS read change" | Depleted / Not significant / **Enriched** | adds the mirror rule `padj<0.05 & log2FC > +1` | 6 / 4 / **3** |
+
+The 3-class variant splits the grey: 3 of the 13 constructs are *significantly enriched*
+after induction and were previously indistinguishable from "no detected change". Enriched
+is drawn in `colors.ENRICHED` `#349470`, the same green the DESeq2 volcanoes use, so the
+class reads identically in **1b** and **1c**. Note `ENRICHED` is deliberately not `NATURAL`
+(`#547D31`) — the palette carries both, for different meanings.
+
+**Class names describe the observation, not the inference.** The 3-class panel and every
+volcano now say *Depleted / Enriched* — what the read counts did after induction — rather
+than *Toxic / Nontoxic*, which is the interpretation drawn from it. This matters because
+the assay is asymmetric: depletion is strong evidence of host-fitness burden, but the
+middle class is an *absence* of detected change, not evidence of good behaviour (see the
+assay note in `CLAUDE.md`). Internally the volcano factor levels are still `Down/NS/Up`
+and the monoculture panel still reads `NGS_toxic_label`; only the display labels changed,
+so no downstream filter, count or label file is affected.
+
+The volcano legend (`Status`) uses **"Non significant"**; the monoculture legend
+(`NGS read change`) uses **"Not significant"** — as specified. If they should match, it is
+a one-word change in `plot_monoculture_growth.py` and the three R scripts.
 
 **1b is a by-product of the label run.** `T2_M1_vs_M2_volcano.png` comes out of the same
 DESeq2 script that writes `T2_M1_vs_M2_DESeq2_shrunken.csv` — the toxicity labels — into a

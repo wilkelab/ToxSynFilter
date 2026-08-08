@@ -453,7 +453,9 @@ plot_volcano <- function(res_df, comparison_name = "",
     highlight_key_layer +
 
     scale_color_manual(
-      values = c(Down = "#FC434F", NS = "#ADADADAB", Up = "#349470")
+      values = c(Down = "#FC434F", NS = "#ADADADAB", Up = "#349470"),
+      labels = c(Down = "Depleted", NS = "Non significant", Up = "Enriched"),
+      name   = "Status"
     ) +
     scale_fill_manual(
       name = NULL,

@@ -44,7 +44,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]                   # .../ToxicityFilter_mfix
 sys.path.insert(0, str(REPO))
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
-from colors import TOXIC, NONTOXIC  # noqa: E402
+from colors import TOXIC, NONTOXIC, ENRICHED  # noqa: E402
 
 DEFAULT_TIDY = HERE / "monoculture_odtrial2_tidy.csv"
 
@@ -70,13 +70,30 @@ CTRL_ORDER = ["GFP", "Blank (media)"]
 # Binary NGS toxicity call (padj < 0.05 & log2FC < -1), palette from the repo colors.py
 TOX_ORDER = ["Toxic", "Nontoxic"]
 
+# Three-class variant. Same depletion rule, plus its mirror on the enrichment side:
+#   Toxic     padj < 0.05 AND log2FC < -1     (depleted after induction)
+#   Enriched  padj < 0.05 AND log2FC > +1     (enriched after induction)
+#   Nontoxic  everything else -- NOT evidence of good behaviour, just no detected
+#             induction-dependent change (see the assay note in CLAUDE.md)
+# The 2-class panel folds Enriched into Nontoxic; on the trial-2 set that hides 3 of
+# 15 constructs inside the grey.
+# Ordered negative -> neutral -> positive so the legend reads in the direction of the
+# effect. Named after what the NGS assay actually measures (read-count change after
+# induction), not after an interpretation: "Depleted" is the observation, "toxic" is the
+# inference drawn from it.
+TOX3_ORDER = ["Depleted", "Not significant", "Enriched"]
+TOX3_COLORS = {"Depleted": TOXIC, "Not significant": NONTOXIC, "Enriched": ENRICHED}
+TOX3_LEGEND_TITLE = "NGS read change"
+ENRICH_LFC_THRESHOLD = 1.0
+PADJ_THRESHOLD = 0.05
+
 
 def build_means(tidy: pd.DataFrame, value: str, error: str) -> pd.DataFrame:
     """Average replicates per construct x condition x timepoint."""
     g = (
         tidy.groupby(["condition", "construct_id", "sample_type", "time_h"], observed=True)
         .agg(od=(value, "mean"), sd=(value, "std"), n=(value, "size"),
-             NGS_lfc=("NGS_lfc", "first"),
+             NGS_lfc=("NGS_lfc", "first"), NGS_padj=("NGS_padj", "first"),
              NGS_toxic_label=("NGS_toxic_label", "first"))
         .reset_index()
     )
@@ -105,7 +122,8 @@ def build_ratio(tidy: pd.DataFrame, error: str, min_od: float) -> pd.DataFrame:
     g = (
         d.groupby(["construct_id", "sample_type", "treatment", "time_h"], observed=True)
         .agg(m=("OD600_corr", "mean"), sd=("OD600_corr", "std"), n=("OD600_corr", "size"),
-             NGS_lfc=("NGS_lfc", "first"), NGS_toxic_label=("NGS_toxic_label", "first"))
+             NGS_lfc=("NGS_lfc", "first"), NGS_padj=("NGS_padj", "first"),
+             NGS_toxic_label=("NGS_toxic_label", "first"))
         .reset_index()
     )
     g["e"] = g["sd"] if error == "sd" else g["sd"] / np.sqrt(g["n"])
@@ -164,7 +182,25 @@ def split_series(g: pd.DataFrame):
     constructs["tox"] = pd.Categorical(
         constructs["NGS_toxic_label"].map({1.0: "Toxic", 0.0: "Nontoxic"}),
         TOX_ORDER, ordered=True)
+    constructs["tox3"] = pd.Categorical(
+        classify_three(constructs), TOX3_ORDER, ordered=True)
     return constructs, controls
+
+
+def classify_three(df: pd.DataFrame) -> np.ndarray:
+    """Toxic / Enriched / Nontoxic from the DESeq2 columns.
+
+    Toxic reuses NGS_toxic_label so the two panels can never disagree about which
+    constructs are depleted. Enriched is computed here as the mirror rule; it needs
+    NGS_padj, which is why both aggregations above carry it through.
+    """
+    if "NGS_padj" not in df.columns:
+        raise KeyError(
+            "classify_three needs NGS_padj; the groupby that built this frame dropped it")
+    enriched = ((df["NGS_padj"] < PADJ_THRESHOLD)
+                & (df["NGS_lfc"] > ENRICH_LFC_THRESHOLD))
+    return np.where(df["NGS_toxic_label"] == 1.0, "Depleted",
+                    np.where(enriched, "Enriched", "Not significant"))
 
 
 def add_controls(p, controls, args, ew, legend: bool, yvar="od"):
@@ -400,13 +436,18 @@ def panel_lfc(constructs, controls, args, ew, ylim, ylab) -> p9.ggplot:
 
 
 def panel_toxicity(constructs, controls, args, ew, ylim, ylab,
-                   both_conditions: bool = False) -> p9.ggplot:
-    """Coloured by the binary NGS toxicity call.
+                   both_conditions: bool = False,
+                   three_class: bool = False) -> p9.ggplot:
+    """Coloured by the NGS toxicity call.
 
     Default is the induced arm alone, since that is where the depletion phenotype shows.
     both_conditions=True keeps the uninduced arm too and lets facet_wrap lay them out
     side by side -- useful as a control panel, because a construct that already differs
     from GFP WITHOUT induction is not showing an induction-dependent burden at all.
+
+    three_class=True splits the grey class, colouring significantly ENRICHED constructs
+    (padj < 0.05 & log2FC > +1) separately instead of folding them in with everything
+    that simply showed no detected change.
     """
     if both_conditions:
         con, ctl = constructs, controls
@@ -415,20 +456,21 @@ def panel_toxicity(constructs, controls, args, ew, ylim, ylab,
         con = constructs[constructs["condition"] == induced]
         ctl = controls[controls["condition"] == induced]
 
+    var    = "tox3" if three_class else "tox"
+    values = TOX3_COLORS if three_class else {"Toxic": TOXIC, "Nontoxic": NONTOXIC}
+    limits = TOX3_ORDER if three_class else TOX_ORDER
+
     p = p9.ggplot()
-    p = add_uncertainty(p, con, args, ew, map_to="tox", group="construct_id")
+    p = add_uncertainty(p, con, args, ew, map_to=var, group="construct_id")
     p += p9.geom_line(
-        con, p9.aes("time_h", "od", color="tox", group="construct_id"),
+        con, p9.aes("time_h", "od", color=var, group="construct_id"),
         size=args.line_size,
     )
     p = add_controls(p, ctl, args, ew, legend=True)
-    p += p9.scale_color_manual(
-        values={"Toxic": TOXIC, "Nontoxic": NONTOXIC},
-        limits=TOX_ORDER, name="NGS toxicity",
-    )
+    p += p9.scale_color_manual(values=values, limits=limits,
+                               name=TOX3_LEGEND_TITLE if three_class else "NGS toxicity")
     if getattr(args, "band", False):
-        p += p9.scale_fill_manual(values={"Toxic": TOXIC, "Nontoxic": NONTOXIC},
-                                  limits=TOX_ORDER, guide=None)
+        p += p9.scale_fill_manual(values=values, limits=limits, guide=None)
     if args.logy:
         p += p9.scale_y_log10()
     p += p9.facet_wrap("~condition", nrow=1)
@@ -501,9 +543,13 @@ def make_plots(g: pd.DataFrame, args):
     n_tox = constructs.query("tox == 'Toxic'")["construct_id"].nunique()
     n_non = constructs.query("tox == 'Nontoxic'")["construct_id"].nunique()
     print(f"toxicity figure: {n_tox} toxic / {n_non} nontoxic (padj<0.05 & log2FC<-1)")
+    n3 = {k: constructs.query("tox3 == @k")["construct_id"].nunique() for k in TOX3_ORDER}
+    print(f"toxicity3 figure: {n3['Depleted']} depleted / {n3['Enriched']} enriched / "
+          f"{n3['Not significant']} not significant (|log2FC|>1 & padj<0.05)")
 
     return (panel_lfc(constructs, controls, args, ew, ylim, ylab),
-            panel_toxicity(constructs, controls, args, ew, ylim, ylab))
+            panel_toxicity(constructs, controls, args, ew, ylim, ylab),
+            panel_toxicity(constructs, controls, args, ew, ylim, ylab, three_class=True))
 
 
 def main() -> None:
@@ -568,7 +614,7 @@ def main() -> None:
     print(f"{n_con} constructs + {g.query('sample_type != \"construct\"')['construct_id'].nunique()} controls, "
           f"{g['time_h'].nunique()} timepoints, error = {args.error}")
 
-    p_lfc, p_tox = make_plots(g, args)
+    p_lfc, p_tox, p_tox3 = make_plots(g, args)
     r = build_ratio(tidy, args.error, args.ratio_min_od)
     p_ratio = panel_ratio(r, args)
     p_ratio_gfp = panel_ratio(r, args, normalized=True)
@@ -577,6 +623,7 @@ def main() -> None:
     for p, stem, wc, asp in (
         (p_lfc, args.stem, args.width_class, args.aspect),
         (p_tox, f"{args.stem}_toxicity", args.single_width_class, args.single_aspect),
+        (p_tox3, f"{args.stem}_toxicity3", args.single_width_class, args.single_aspect),
         (p_ratio, f"{args.stem}_ratio", args.single_width_class, args.single_aspect),
         (p_ratio_gfp, f"{args.stem}_ratio_gfpnorm",
          args.single_width_class, args.single_aspect),

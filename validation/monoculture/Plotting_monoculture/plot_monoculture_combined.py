@@ -98,7 +98,8 @@ def build_ratio_bytrial(tidy: pd.DataFrame, error: str, min_od: float) -> pd.Dat
         d.groupby(["construct_id", "sample_type", "treatment", "trial", "time_h"],
                   observed=True)
         .agg(m=("OD600_corr", "mean"), sd=("OD600_corr", "std"), n=("OD600_corr", "size"),
-             NGS_lfc=("NGS_lfc", "first"), NGS_toxic_label=("NGS_toxic_label", "first"))
+             NGS_lfc=("NGS_lfc", "first"), NGS_padj=("NGS_padj", "first"),
+             NGS_toxic_label=("NGS_toxic_label", "first"))
         .reset_index()
     )
     g["e"] = g["sd"] if error == "sd" else g["sd"] / np.sqrt(g["n"])
@@ -123,6 +124,7 @@ def build_ratio_bytrial(tidy: pd.DataFrame, error: str, min_od: float) -> pd.Dat
            .agg(ratio=("R", "mean"), within_var=("Rvar", "mean"),
                 between_var=("R", lambda s: s.var(ddof=1) if len(s) > 1 else 0.0),
                 n_trials=("R", "size"), NGS_lfc=("NGS_lfc", "first"),
+                NGS_padj=("NGS_padj", "first"),
                 NGS_toxic_label=("NGS_toxic_label", "first"))
            .reset_index())
     agg["ratio_err"] = np.sqrt(agg["within_var"] + agg["between_var"])
@@ -374,7 +376,7 @@ def main() -> None:
     print(f"{n_con} constructs + {n_ctl} controls, {g['time_h'].nunique()} timepoints, "
           f"error = {args.error}, replicates per mean = {[int(x) for x in obs]}")
 
-    p_lfc, p_tox = G.make_plots(g, args)
+    p_lfc, p_tox, p_tox3 = G.make_plots(g, args)
 
     # second copy of the 2-panel figure on a diverging ramp pinned to --cmap-center.
     # Centring on -1 makes the neutral colour fall exactly on the DESeq2 toxicity
@@ -385,7 +387,7 @@ def main() -> None:
     args_div.cmap_colors = args.diverging_colors
     args_div.cmap_center = args.diverging_center
     args_div.cmap_label = "NGS log$_2$FC"
-    p_div, _ = G.make_plots(g, args_div)
+    p_div, _, _ = G.make_plots(g, args_div)
 
     # error-bar counterparts of the two 2-panel figures. Same data and scales; only the
     # uncertainty geom differs, so <stem>.png and <stem>_errorbar.png are directly
@@ -398,8 +400,8 @@ def main() -> None:
     args_2eb_div.band = False
     args_2eb_div.errorbar_width_frac = args.panel_errorbar_frac
     args_2eb_div.errorbar_alpha = args.panel_errorbar_alpha
-    p_lfc_eb, p_tox_eb = G.make_plots(g, args_2eb)
-    p_div_eb, _ = G.make_plots(g, args_2eb_div)
+    p_lfc_eb, p_tox_eb, p_tox3_eb = G.make_plots(g, args_2eb)
+    p_div_eb, _, _ = G.make_plots(g, args_2eb_div)
 
     # toxicity colouring across BOTH arms, so the uninduced panel acts as the control:
     # a construct that already separates from GFP without induction is not showing an
@@ -414,14 +416,15 @@ def main() -> None:
     p_tox_both_eb = G.panel_toxicity(constructs_all, controls_all, args_2eb, ew_all,
                                      ylim_all, ylab_all, both_conditions=True)
 
+
     # symmetric variant: limits widened to +/- the larger deviation from the centre, so a
     # given |log2FC| is the same colour intensity whether depleted or enriched.
     args_sym = copy.copy(args_div)
     args_sym.cmap_symmetric = True
     args_sym_eb = copy.copy(args_2eb_div)
     args_sym_eb.cmap_symmetric = True
-    p_sym, _ = G.make_plots(g, args_sym)
-    p_sym_eb, _ = G.make_plots(g, args_sym_eb)
+    p_sym, _, _ = G.make_plots(g, args_sym)
+    p_sym_eb, _, _ = G.make_plots(g, args_sym_eb)
 
     # dead-zone variant: symmetric limits PLUS a flat neutral band of +/-N around the
     # centre, so |log2FC| below N is uniformly grey and the two gradients are spent on
@@ -430,8 +433,8 @@ def main() -> None:
     args_dz.cmap_deadzone = args.diverging_deadzone
     args_dz_eb = copy.copy(args_sym_eb)
     args_dz_eb.cmap_deadzone = args.diverging_deadzone
-    p_dz, _ = G.make_plots(g, args_dz)
-    p_dz_eb, _ = G.make_plots(g, args_dz_eb)
+    p_dz, _, _ = G.make_plots(g, args_dz)
+    p_dz_eb, _, _ = G.make_plots(g, args_dz_eb)
 
     # slide variant: induced only, no facet strip, enlarged text. Emitted on both ramps
     # so either can be dropped into a deck without another run.
@@ -481,6 +484,11 @@ def main() -> None:
         (p_tox_both_eb, f"{args.stem}_toxicity_both_errorbar",
          args.width_class, args.aspect),
         (p_tox, f"{args.stem}_toxicity", args.single_width_class, args.single_aspect),
+        # 3-class variant: significantly ENRICHED constructs (padj<0.05 & log2FC>+1)
+        # coloured separately instead of folded into the grey Nontoxic class.
+        (p_tox3, f"{args.stem}_toxicity3", args.single_width_class, args.single_aspect),
+        (p_tox3_eb, f"{args.stem}_toxicity3_errorbar",
+         args.single_width_class, args.single_aspect),
         (p_ratio, f"{args.stem}_ratio", args.single_width_class, args.single_aspect),
         (p_ratio_gfp, f"{args.stem}_ratio_gfpnorm",
          args.single_width_class, args.single_aspect),

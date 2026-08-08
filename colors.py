@@ -8,6 +8,14 @@ NONTOXIC  = "#ADADADAB"   # dark gray
 GENERATED = '#9a4cb2'   # (BindCraft / synthetic) #9a4cb2
 NATURAL   = '#547D31'   # (metagenomic / natural) #547D31
 
+# Significantly ENRICHED in the induced arm: the mirror of the TOXIC call,
+# padj < 0.05 & log2FoldChange > +1. Distinct from NATURAL on purpose --
+# this is the "Up" green already used by the DESeq2 volcanoes
+# (DESEQ2_pipeline_080426_{7k,30k}.R, T2_M1_vs_M2_volcano_only.R), so the
+# enriched class reads the same in Fig 1b and Fig 1c. Declared here rather
+# than left as a literal in four files.
+ENRICHED  = '#349470'   # (significantly enriched / depleted-inverse)
+
 # Confusion-matrix colormaps
 # BuPu is the palette used by the manuscript ToxFilter confusion matrices
 # (Fig 3 BC/Bindcraft, Fig 5 Leah) — see figures/render_confusion_matrices.py.
