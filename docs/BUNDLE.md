@@ -16,7 +16,7 @@ This delivery is **two folders**, not an archive:
 
 ```bash
 cd external_data
-./setup_links.sh                        # recreates 4 symlinks; needed for Figs 4a and 6a
+./setup_links.sh                        # recreates 4 symlinks; needed for Figs 4b and 6a
 export TOXFILTER_DATA_ROOT=$PWD/ToxFilter_data
 export BITS_TO_BINDERS_DATA=$PWD/bits_to_binders_data
 
@@ -47,12 +47,12 @@ here; the scripts and references are included for reference under `BaseSpace/`.
 | `ToxFilter_data/splits_mfix0611_seed*/` | 6.1 GB | the homology-aware train/test splits, 5 seeds. Each row carries its 960-d ESMC embedding inline, which is where the size goes. |
 | `ToxFilter_data/MMseqs2_output/` | 0.4 GB | `df_original_mfix0603.csv` — every sequence with label + embedding. The input to the splitter. |
 | `ToxFilter_data/Naturalness_classification/embeddings/` | 0.6 GB | `uniref50_sample_embeddings.csv`, the 50,000 UniRef sequences that form the NatFilter's "natural" class. |
-| `ToxFilter_data/joint_untested_csvs_BC_BG_RF3/` | 0.4 GB | BindCraft / BoltzGen / RFdiffusion3 designs, embedded (Figures 4b, 4c). |
+| `ToxFilter_data/joint_untested_csvs_BC_BG_RF3/` | 0.4 GB | BindCraft / BoltzGen / RFdiffusion3 designs, embedded (Figures 4d, 4c). |
 | `ToxFilter_data/12k_*.csv` | 0.3 GB | the CAR-T / Leah cross-kingdom transfer set (Figure 5). |
 | `ToxFilter_data/Property_analysis/raw/` | 8 MB | `uniref50_sample.fasta`, the source the UniRef embeddings were made from. |
 | `bits_to_binders_data/` | 5 MB | `12k_all_results.csv`, the label table 04/04b join against. |
 | `BaseSpace/FirstToxGSAFrun/` | 12 MB | the NGS stage: reference FASTAs, the two producing shell scripts, adapters, sample lists. |
-| `ToxFilter_data/embeddings_PCA_UMAP_mfix/` | 0.3 GB | UMAP class files (Figs 4a, 6a, 5-class CM, neighbours sweep). Run `./setup_links.sh` once to complete it. |
+| `ToxFilter_data/embeddings_PCA_UMAP_mfix/` | 0.3 GB | UMAP class files (Figs 4b, 6a, 5-class CM, neighbours sweep). Run `./setup_links.sh` once to complete it. |
 | `rescue_inputs/` | 47 MB | the two parent Accepted complexes, design index, mega-metadata and `umap_cache.npz` — the only route into the rescue pipeline. |
 | `supplemental/` | 103 KB | prediction tables for `plot_tox_score_dist.R`. |
 

@@ -75,7 +75,7 @@ geometry terms that need a scored structure:
 `pass_all_filters == True`. Tier-1 passers are an intermediate: 601 became 27, so Tier 2 is
 about 20× stricter.
 
-> **Read the axis before comparing numbers.** The survival figure (Fig 6b,
+> **Read the axis before comparing numbers.** The survival figure (Fig 6c,
 > `09_plot_rescue_temperature_panels.py:400`) plots `n_af2_pass / n_generated` — its
 > `Tox+Nat+AF2` bar is **Tier 1 only**, the AF2 confidence gate. The exported candidate list is
 > Tier 2. The two differ by roughly 20×, so the bar height is not the rescue yield.
@@ -207,8 +207,8 @@ subprocesses, deliberately. Wrapping them in joblib or multiprocessing will hang
 - **`_bindcraft_af2_driver.py` mirrors BindCraft's validation path but was written against one
   revision of it.** Confirm the `mk_afdesign_model` / `predict_binder_complex` signatures and the
   AF2 weights directory against your BindCraft checkout before trusting a large run.
-- **The Fig 6a UMAP needs a script that is not in this repo** (`combine_final_umap.sh`, which lives
-  in the data tree). The funnel table and Fig 6b do not.
+- **The Fig 6b UMAP needs a script that is not in this repo** (`combine_final_umap.sh`, which lives
+  in the data tree). The funnel table and Fig 6c do not.
 - Non-toxic here means "no detected induction-dependent fitness defect in the pooled assay". It
   says nothing about expression, folding *in vivo*, solubility or binding. See the assay semantics
   in the repo root `CLAUDE.md`.
@@ -227,7 +227,7 @@ subprocesses, deliberately. Wrapping them in joblib or multiprocessing will hang
 | 06 | `06_summarize_rescue_funnel.py` | CPU |
 | 07 | `07_plot_rescue_umap.py`, `07b/07c_plot_temp_panels_umap*.py` | CPU |
 | 08 | `08_export_rescue_candidates.py` | CPU |
-| 09 | `09_plot_rescue_temperature_panels.py` | CPU (Fig 6b) |
+| 09 | `09_plot_rescue_temperature_panels.py` | CPU (Fig 6c) |
 
 `rescue_lib.py` holds shared helpers: PDB chain parsing, model-bundle loading, and `esmc_embed`.
 

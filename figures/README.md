@@ -24,13 +24,13 @@ figures/
   render_confusion_matrices.py     the four manuscript CM panels (see below)
   cm_playground_{tox,natgen,nattest,leah}.{pdf,png}    <- its output, written HERE
 
-  fig5_cart/                 CAR-T transfer panels (Fig 5c + a supplementary panel)
+  fig5_cart/                 CAR-T transfer panels (Fig 5d + a supplementary panel)
     cart_doublefilter_recovery.py
     natfilter_alone_enrichment.py
     README.md                per-figure notes: error bars, embedding convention, provenance
     panels/                  rendered output (gitignored)
 
-  fig_doublefilter/          double-filter toxicity funnel (Fig 3d)
+  fig_doublefilter/          double-filter toxicity funnel (Fig 3e)
     panel_toxicity_funnel_5seed.py
     panels/                  rendered output (gitignored)
 

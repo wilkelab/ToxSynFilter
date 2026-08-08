@@ -424,7 +424,7 @@ def run_seed(seed: int) -> None:
     # nothing the figures use, with no error.
     #   inf_out        = tag "standard"  -> argmax NatFilter
     #   inf_out_thresh = tag "thresh"    -> Option-B ratio override; THIS is what
-    #                                       Fig 3d and the seed report read.
+    #                                       Fig 3e and the seed report read.
     inf_out        = out_root / "outputs_03_DoubleFilter_inference_p75"
     inf_out_thresh = out_root / "outputs_03_thresh_p75"
     run("03_combined_inference", "inference/03_combined_inference.py",

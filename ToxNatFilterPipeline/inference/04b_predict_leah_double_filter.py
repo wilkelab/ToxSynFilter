@@ -49,7 +49,7 @@ from colors import GENERATED, NATURAL, NONTOXIC, TOXIC  # noqa: E402
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-# Fig 5c was produced from LEAH_MPNN_EMBEDDINGS (12k_esmc_embeddings_mpnn.csv) -- the same
+# Fig 5d was produced from LEAH_MPNN_EMBEDDINGS (12k_esmc_embeddings_mpnn.csv) -- the same
 # file 04_predict_leah.py uses and the one orchestrate_seed_sensitivity.py:441 passes.
 # The default here used to be LEAH_GLOBALID_EMBEDDINGS, so a bare `python 04b_...py` scored
 # a different embedding set than the shipped figure. Confirmed against the recorded CMD in
@@ -65,7 +65,7 @@ NAT_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/natfilter_pca20.pkl"
 # No "_addM" suffix: that directory has never existed on disk, while
 # figures/fig5_cart/cart_doublefilter_recovery.py:53 and natfilter_alone_enrichment.py:34
 # both read the un-suffixed dir. With the old default a bare run produced a fresh tree that
-# Fig 5c would never look at, and left the real Fig 5c input untouched.
+# Fig 5d would never look at, and left the real Fig 5d input untouched.
 OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter")
 ID_COL = "global_id"
 LABEL_COL = "leah_12k_detected"

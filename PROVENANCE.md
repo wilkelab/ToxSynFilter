@@ -311,10 +311,10 @@ by following references. **This is the section that did not exist before.**
 
 | Dangling input | Producer — RECOVERED | Where |
 |---|---|---|
-| `bindcraft_joint.csv`, `boltzgen_joint.csv`, `rfdiffusion3_joint.csv` → Fig 4b, 4c, 30 order rows | `build_method_joint_csvs.py` **[V exists]** | `EEB384K-workshops-main/weeks8-10/milestone2_2_1/` |
+| `bindcraft_joint.csv`, `boltzgen_joint.csv`, `rfdiffusion3_joint.csv` → Fig 4d, 4c, 30 order rows | `build_method_joint_csvs.py` **[V exists]** | `EEB384K-workshops-main/weeks8-10/milestone2_2_1/` |
 | `embeddingsNaturalness.csv` | `embedNaturalness.sh` (a *join*, not an embedder) **[V exists]** | `EEB384K-workshops-main/weeks8-10/outputs_naturalness/` |
-| `12k_esmc_embeddings_mpnn.csv` → Fig 5a/5b | 2-script chain: `extract_esmc_embeddings.py` → `add_mpnn_split.py` **[V exists]** — **not** `prepare_leah_embeddings.py` | `ToxicityFilter_archive/holdoutDoubleFilter_paper/` |
-| `12k_mpnn_global_id_sequence_embeddings.csv` → Fig 5c | `embed_sequences.py` invocation recovered verbatim from `.bash_history:1520`; its 2-column source survives in the archive | archive + bash history |
+| `12k_esmc_embeddings_mpnn.csv` → Fig 5b/5b | 2-script chain: `extract_esmc_embeddings.py` → `add_mpnn_split.py` **[V exists]** — **not** `prepare_leah_embeddings.py` | `ToxicityFilter_archive/holdoutDoubleFilter_paper/` |
+| `12k_mpnn_global_id_sequence_embeddings.csv` → Fig 5d | `embed_sequences.py` invocation recovered verbatim from `.bash_history:1520`; its 2-column source survives in the archive | archive + bash history |
 | `data/merged_{7k,30k}_counts.csv` | `merge_counts.py` over **T0M1 only** **[V by recomputation]** | `BaseSpace/FirstToxGSAFrun/scripts/` |
 | `combine_final_umap.sh` (07b/07c error out demanding it) + the whole AF2 sharding layer | untracked scripts living **inside the data tree** **[V exists]** | `ToxFilter_data/bindcraft_rescue_mfix_T10/`, `…_T01A1011/af2_parallel/`, `…/followon/` |
 | `aux_collate_BindCraft_metrics.csv` (10 MB, git-tracked) | `aux_collate_BindCraft_metrics.py` **[V exists]** — only in the repo named `DELETEME` | `ToxicityFilter_DELETEME_20260804/PropertyAnalysis/` |
@@ -413,7 +413,7 @@ re-deriving them from scratch needs only the UniRef FASTA plus the normal consol
 5. **MMseqs2 runs unseeded** — splits are not bit-reproducible (~4.6% cluster-rep churn).
 6. **The BaseSpace `-ds.<hash>` filenames are not reproducible** — a fresh download renames every
    count CSV, and the DESeq2 script parses group/replicate out of those filenames.
-7. **Rescue Fig 6a cannot be rebuilt from the repo** — `combine_final_umap.sh` and the AF2 sharding
+7. **Rescue Fig 6b cannot be rebuilt from the repo** — `combine_final_umap.sh` and the AF2 sharding
    scripts are untracked files inside the data tree.
 8. **KernelSHAP is not deterministic run-to-run**, despite `RNG_SEED = 0` being defined in
    `PropertyAnalysis/09_shap_pc_property_analysis.py`. **[V]** Two identical invocations of the

@@ -33,16 +33,16 @@ Pipeline:
 Outputs (default --out-dir = DATA_ROOT). Basenames are derived from
 data_paths.LEAH_MPNN_EMBEDDINGS, so they always match what 04_predict_leah.py reads:
   12k_esmc_embeddings.csv          — all 12,000
-  12k_esmc_embeddings_mpnn.csv     — mpnn_used == True   <- LEAH_MPNN_EMBEDDINGS, Fig 5a/5b
+  12k_esmc_embeddings_mpnn.csv     — mpnn_used == True   <- LEAH_MPNN_EMBEDDINGS, Fig 5b/5b
   12k_esmc_embeddings_no_mpnn.csv  — mpnn_used == False
 
-WARNING — re-running this OVERWRITES the file Fig 5a/5b is built on. The current
+WARNING — re-running this OVERWRITES the file Fig 5b/5b is built on. The current
 12k_esmc_embeddings_mpnn.csv dates from 2026-04-27 and was verified consistent with
 --prepend-m never (9,156 rows; 1,441 M-initial, only 21 MM — an always-prepend run would
 show ~9,156 M-initial and ~1,441 MM). Re-embedding needs the GPU env and will not be
 bit-identical to it. Only run this if you intend to replace those inputs.
 
-Note: 12k_mpnn_global_id_sequence_embeddings.csv (LEAH_GLOBALID_EMBEDDINGS, Fig 5c) is
+Note: 12k_mpnn_global_id_sequence_embeddings.csv (LEAH_GLOBALID_EMBEDDINGS, Fig 5d) is
 NOT produced here — it has no generator in this repo.
 
 GPU note: embedding runs via .venv_cuda (ESMC on GPU). The split is CPU/polars.

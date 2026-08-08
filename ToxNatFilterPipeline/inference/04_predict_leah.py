@@ -405,7 +405,7 @@ def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
         + pln.theme_bw()
         + paper_theme()
     )
-    # Figure 5b. bbox_inches='tight' dropped -- figures/CLAUDE.md forbids it because it
+    # Figure 5c. bbox_inches='tight' dropped -- figures/CLAUDE.md forbids it because it
     # silently changes the physical width, which is the whole point of a width class.
     save_plotnine(p, os.path.join(output_dir, "ke_predicted_toxic_vs_nontoxic_BC"),
                   width_class="one_col", aspect=1.0)

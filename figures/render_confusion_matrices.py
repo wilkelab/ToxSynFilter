@@ -1,17 +1,18 @@
 #!/usr/bin/env python
 """
-MANUSCRIPT CONFUSION MATRICES  (4 matrices, each independently colored)
+MANUSCRIPT CONFUSION MATRICES  (5 matrices, each independently colored)
 ======================================================================
-Renders the four confusion-matrix panels used in the paper, each with its own
+Renders the five confusion-matrix panels used in the paper, each with its own
 seaborn palette. Nothing is re-computed from models — each CM is rebuilt from
 already-saved numbers, so this is fast and safe to run repeatedly.
 
-The four matrices  (see FIGURES.md for where each one lands)
+The five matrices  (see FIGURES.md for where each one lands)
 -----------------
-  tox      2x2 ToxFilter, BC head on the Bindcraft split      -> Figure 3
-  natgen   3x3 NatFilter on generated designs (Recall %)      -> Figure 4
-  nattest  3x3 NatFilter on the held-out test set (Precision %)-> Figure 3
-  leah     2x2 ToxFilter (BC) on the Leah cross-kingdom set   -> Figure 5
+  tox      2x2 ToxFilter, BC head on the Bindcraft split       -> Figure 3c
+  natgen   3x3 NatFilter on generated designs (Recall %)       -> Figure 4c
+  nattest  3x3 NatFilter on the held-out test set (Precision %)-> Figure 3d
+  leah     2x2 ToxFilter (BC) on the Leah cross-kingdom set    -> Figure 5b
+  nat5     5x5 NatFilter, 5-class (Precision %)                -> supplemental
 
 The CONFIG block below holds the palettes as published; it doubles as the place
 to re-tune them. Was scratch/cm_palette_playground.py; kept at figures/ top level

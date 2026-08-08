@@ -297,7 +297,7 @@ def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, 
     (double_filter_focused_bc_strict.csv == nontoxic_metagenomic_like_focused_bc.csv, and
     the lenient twin), about 5 MB of the 12.6 MB per seed. What remains:
 
-      test_combined_all_predictions.csv  -> Fig 3d (panel_toxicity_funnel_5seed.py:74),
+      test_combined_all_predictions.csv  -> Fig 3e (panel_toxicity_funnel_5seed.py:74),
                                             collate_seed_predictions.py:32
       confusion_matrix_natfilter.png     -> the NatFilter CM panel
       summary_counts.csv                 -> aux_seed_sensitivity_report.py:77

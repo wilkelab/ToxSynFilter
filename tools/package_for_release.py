@@ -111,14 +111,14 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
         add(bc_root / sub / "Accepted" / pdb,
             f"rescue_inputs/parent_structures/{sub}/Accepted/{pdb}")
 
-    # Figure 6a reads this cache. Its producer (combine_final_umap.sh) is untracked and
+    # Figure 6b reads this cache. Its producer (combine_final_umap.sh) is untracked and
     # lives in the data tree, so without the cache the panel cannot be rebuilt at all.
     add(DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz",
         "rescue_inputs/T10_combined_final/umap_cache.npz")
 
     # ---- UMAP class files ---------------------------------------------------
-    # embeddings_PCA_UMAP_mfix/ has four consumers: PlotEmbeddingsPCA_UMAP.py (Fig 4a),
-    # 07_plot_rescue_umap.py (Fig 6a), 02_train_natfilter_5class.py and
+    # embeddings_PCA_UMAP_mfix/ has four consumers: PlotEmbeddingsPCA_UMAP.py (Fig 4b),
+    # 07_plot_rescue_umap.py (Fig 6b), 02_train_natfilter_5class.py and
     # umap_neighbors_sweep.py. Four of its six entries are symlinks to files already in the
     # bundle, so only these two are new; setup_bundle.sh recreates the links on unpack.
     for f in ("GSAF_bindcraft.csv", "GSAF_metagenomic.csv"):

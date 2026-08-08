@@ -12,7 +12,7 @@ traps that have already cost debugging time.
 | `pass_all_filters` | `05b_bindcraft_tier2_scoring.py:481-483` via BindCraft `check_filters` | Full 54-threshold set including PyRosetta `dG`, `ShapeComplementarity`, `dSASA`, hbonds, RMSDs. |
 
 `06_summarize_rescue_funnel.py` surfaces both as `n_af2_pass` and `n_tier2_allfilters_pass`.
-**Figure 6b (`09_plot_rescue_temperature_panels.py:400`) uses `n_af2_pass` — Tier 1.**
+**Figure 6c (`09_plot_rescue_temperature_panels.py:400`) uses `n_af2_pass` — Tier 1.**
 **`08_export_rescue_candidates.py` uses `pass_all_filters` — Tier 2.** They differ ~20×
 (601 → 27). Any statement of the form "N variants were rescued" must say which gate it means.
 
@@ -66,9 +66,9 @@ absent `--embeddings-csv`, so CPU-only nodes can execute every other stage.
   but 05b never read them back. Fixed at `05b:223-235`, which seeds `per_model[n]` from
   `final_design_stats.csv`. Old CSVs can be backfilled without re-running PyRosetta.
 - **The workbook `file` column is unreliable** (paths reorganised). Join on `Design`.
-- **Fig 6a needs `combine_final_umap.sh`**, which lives untracked in
+- **Fig 6b needs `combine_final_umap.sh`**, which lives untracked in
   `ToxFilter_data/bindcraft_rescue_mfix_T10/` — not in this repo. `07b`/`07c` error out demanding
-  it. Fig 6b and the funnel do not depend on it.
+  it. Fig 6c and the funnel do not depend on it.
 - **Only 5 of 137 toxic designs (all SpCas9) have Accepted PDBs**; the other nucleases' BindCraft
   outputs were cleaned from the tree. Parent selection is limited by structure availability, not
   by toxicity ranking.

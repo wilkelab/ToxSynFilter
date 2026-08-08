@@ -37,23 +37,43 @@ Models used by the inference/figure scripts: `models/mfix0611/seed_*/` (5 seeds,
 
 ## Main figures
 
+**Panel letters were renumbered on 2026-08-08** to make room for a schematic as the first
+panel of Figures 1, 3, 4, 5 and 6. The five `*a` rows below are **drawn outside this repo**
+and have no producing script — do not go looking for one. Old → new, for anyone holding an
+earlier draft: `1→1c`, `3a→3c`, `3c→3d`, `3d→3e`, `4a→4b`, `4b→4d`, `5a→5b`, `5b→5c`,
+`5c→5d`, `6a→6b`, `6b→6c`. `2a`, `2b`, `3b` and `4c` are unchanged.
+
 | Panel | What it shows | Script | cwd | Upstream | Cost |
 |---|---|---|---|---|---|
-| **1** | Monoculture toxicity, error bars | `validation/monoculture/Plotting_monoculture/plot_monoculture_combined.py --trials 2 --stem trial2 --outdir results_trial2` | its own dir | `tidy_monoculture_od.py` → `combine_trials.py` | cheap |
+| **1a** | Schematic — assay / study design | **none — drawn outside the repo** | — | — | — |
+| **1b** | Volcano, T2 M1 vs M2 (7k), gold tested-in-monoculture points | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426_7k.R` → `deseq2_results_GSAF_7k/<stamp>/T2_M1_vs_M2_volcano.png` | `R_scripts/Deseq2_pipeline/` | `GSAF_data_7k/` (15 count CSVs) | ~1 min |
+| **1c** | Monoculture growth, induced arm, binary NGS toxicity call | `validation/monoculture/Plotting_monoculture/plot_monoculture_combined.py --trials 2 --stem trial2 --outdir results_trial2` → `results_trial2/trial2_toxicity_errorbar.png` | its own dir | `tidy_monoculture_od.py` → `combine_trials.py` | cheap |
 | **2a** | Toxicity by library origin (pies) | `ToxNatFilterPipeline/explore/makePieChart.py` | `ToxNatFilterPipeline/` | `splits_mfix0611_seed5132026` | cheap |
 | **2b** | PCA, toxicity + library origin | **two steps**: `ToxNatFilterPipeline/explore/aux_compute_PCA_embeddings.py` → `Rscript R_scripts/plot_Fig2_PCA.R` | any (both repo-anchored) | `splits_mfix0611_seed5132026` | cheap |
-| **3a** | ToxFilter CM, BC head / BindCraft split (BuPu) | `figures/render_confusion_matrices.py` → key `tox` | repo root | `01b_crosscheck_toxfilter.py` | cheap |
+| **3a** | Schematic — ToxFilter / NatFilter design | **none — drawn outside the repo** | — | — | — |
 | **3b** | PR overlay, matched tests | `ToxNatFilterPipeline/train/01b_crosscheck_toxfilter.py`, restyled by `figures/aux_replot_pr_overlay_matched.py` | repo root | `orchestrate_seed_sensitivity.py` | cheap (replot) |
-| **3c** | NatFilter CM, held-out test set | `figures/render_confusion_matrices.py` → key `nattest` | repo root | `02_train_natfilter.py` | cheap |
-| **3d** | % toxic funnel, 5 seeds, grey bars | `figures/fig_doublefilter/panel_toxicity_funnel_5seed.py` | repo root | per-seed predictions under `outputs_model_training_0611/` | cheap |
-| **4a** | UMAP, all 5 datasets | `ToxNatFilterPipeline/explore/PlotEmbeddingsPCA_UMAP.py` | **repo root** | `embeddings_PCA_UMAP*`; caches coords | heavy first run |
-| **4b** | Mean BC score distribution (BoltzGen) | `ToxNatFilterPipeline/inference/05b_venn_unanimous_per_seed.py --out-dir …/outputs/untested_BoltzGen` | repo root | `05_predict_general_DF_inference_multiseed.py` | cheap |
+| **3c** | ToxFilter CM, BC head / BindCraft split (BuPu) | `figures/render_confusion_matrices.py` → key `tox` | repo root | `01b_crosscheck_toxfilter.py` | cheap |
+| **3d** | NatFilter CM, held-out test set | `figures/render_confusion_matrices.py` → key `nattest` | repo root | `02_train_natfilter.py` | cheap |
+| **3e** | % toxic funnel, 5 seeds, grey bars | `figures/fig_doublefilter/panel_toxicity_funnel_5seed.py` | repo root | per-seed predictions under `outputs_model_training_0611/` | cheap |
+| **4a** | Schematic — generated-design evaluation | **none — drawn outside the repo** | — | — | — |
+| **4b** | UMAP, all 5 datasets | `ToxNatFilterPipeline/explore/PlotEmbeddingsPCA_UMAP.py` | **repo root** | `embeddings_PCA_UMAP*`; caches coords | heavy first run |
 | **4c** | NatFilter CM on generated designs | `figures/render_confusion_matrices.py` → key `natgen` | repo root | `eval_natfilter_3class_on_generated.py` | cheap |
-| **5a** | ToxFilter CM on Leah CAR-T set | `figures/render_confusion_matrices.py` → key `leah` | repo root | `04_predict_leah.py` | cheap |
-| **5b** | K+E, predicted toxic vs non-toxic | `ToxNatFilterPipeline/inference/04_predict_leah.py` | repo root | `prepare_leah_embeddings.py` | cheap |
-| **5c** | Double-filter recovery, CAR-T | `figures/fig5_cart/cart_doublefilter_recovery.py` | repo root | `04b_predict_leah_double_filter.py` | cheap |
-| **6a** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07c_plot_temp_panels_umap_grouped.py --cmap plasma` | its own dir | `07_plot_rescue_umap.py` (writes `umap_cache.npz`) | cheap |
-| **6b** | Rescue survival bars | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel all` | its own dir | `06_summarize_rescue_funnel.py` | cheap, but reads 6 hardcoded paths across the `bindcraft_rescue_mfix*` run dirs — **not reproducible outside a full rescue run** |
+| **4d** | Mean BC score distribution (BoltzGen) | `ToxNatFilterPipeline/inference/05b_venn_unanimous_per_seed.py --out-dir …/outputs/untested_BoltzGen` | repo root | `05_predict_general_DF_inference_multiseed.py` | cheap |
+| **5a** | Schematic — CAR-T / cross-kingdom transfer | **none — drawn outside the repo** | — | — | — |
+| **5b** | ToxFilter CM on Leah CAR-T set | `figures/render_confusion_matrices.py` → key `leah` | repo root | `04_predict_leah.py` | cheap |
+| **5c** | K+E, predicted toxic vs non-toxic | `ToxNatFilterPipeline/inference/04_predict_leah.py` | repo root | `prepare_leah_embeddings.py` | cheap |
+| **5d** | Double-filter recovery, CAR-T | `figures/fig5_cart/cart_doublefilter_recovery.py` | repo root | `04b_predict_leah_double_filter.py` | cheap |
+| **6a** | Schematic — rescue workflow | **none — drawn outside the repo** | — | — | — |
+| **6b** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07c_plot_temp_panels_umap_grouped.py --cmap plasma` | its own dir | `07_plot_rescue_umap.py` (writes `umap_cache.npz`) | cheap |
+| **6c** | Rescue survival bars | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel all` | its own dir | `06_summarize_rescue_funnel.py` | cheap, but reads 6 hardcoded paths across the `bindcraft_rescue_mfix*` run dirs — **not reproducible outside a full rescue run** |
+
+**1b is a by-product of the label run.** `T2_M1_vs_M2_volcano.png` comes out of the same
+DESeq2 script that writes `T2_M1_vs_M2_DESeq2_shrunken.csv` — the toxicity labels — into a
+**timestamped** directory, so the panel and the labels always agree by construction. Take
+the volcano from whichever run you promoted the labels from (`promote_deseq2_labels.py`
+names it). This is the **capped, highlighted** volcano: `y_cap = 70`, off-scale points as
+triangles, gold points for the sequences tested in monoculture. Do not confuse it with
+`volcano_panel_3.png` from the same run, which is the uncapped, unhighlighted 1×3 overview.
 
 **Figure 2 moved to the M-fixed splits on 2026-08-04.** Both panels previously read
 `holdoutDoubleFilter_splits_GSAF_0501`, which predates the start-codon fix (0 MM-starting
@@ -72,10 +92,10 @@ LAPACK differences. R reads the ~2 MB coordinate table rather than 380 MB of 960
 embeddings. **Both steps anchor their paths to the repo root**, so unlike every other row here
 neither depends on the working directory.
 
-`render_confusion_matrices.py` renders all four CM panels from already-saved numbers —
+`render_confusion_matrices.py` renders all five CM panels from already-saved numbers —
 no model inference. Its palettes are locked in the CONFIG block at the top of the file
 (`TOX_PALETTE = "BuPu"`, shared by `tox` and `leah`; a cubehelix dict for `natgen`/
-`nattest`). Edit that block to re-tune, then re-run. It writes into `figures/`.
+`nattest`/`nat5`). Edit that block to re-tune, then re-run. It writes into `figures/`.
 
 ### Figure 6 provenance — the rescue parents
 
@@ -86,8 +106,8 @@ Fig 6 depends on a selection step that is easy to miss:
   -> bindcraft_rescue_pipeline/02_select_parent_designs.py   (its hardcoded DEFAULT_TOXIC)
   -> selected_parent_designs.csv                  (T01A1279, T01A1470)
   -> 03_generate_mpnn_variants.py -> 05_run_bindcraft_af2_validation.py
-  -> 06_summarize_rescue_funnel.py -> 09_plot_rescue_temperature_panels.py   (Fig 6b)
-  -> combined UMAP cache            -> 07c_plot_temp_panels_umap_grouped.py  (Fig 6a)
+  -> 06_summarize_rescue_funnel.py -> 09_plot_rescue_temperature_panels.py   (Fig 6c)
+  -> combined UMAP cache            -> 07c_plot_temp_panels_umap_grouped.py  (Fig 6b)
 ```
 
 `bindcraft_rescue_pipeline/configs/rescue_default.yaml` documents the canonical run but is
