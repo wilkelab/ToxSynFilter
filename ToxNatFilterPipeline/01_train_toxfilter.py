@@ -70,6 +70,9 @@ from datetime import datetime
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP
+from figures.figure_style import FS                                          # noqa: E402
+from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # noqa: E402
+from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE          # noqa: E402
 
 import numpy as np
 import pandas as pd
@@ -729,19 +732,23 @@ def save_cm_plot(cm, title, fname, cmap=TOX_CM_CMAP, norm="col"):
     for r in cm_data:
         r["text_color"] = "white" if r["Percentage"] > 50 else "black"
     cm_df = pl.DataFrame(cm_data).with_columns(pl.col("Count").cast(pl.Utf8).alias("count_label"))
-    (
+    p = (
         pln.ggplot(cm_df, pln.aes(x="Predicted", y="Actual", fill="Percentage"))
-        + pln.geom_tile(color="white", size=1)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=14)
-        + pln.geom_text(pln.aes(label="Pct", color="text_color"), size=9, nudge_y=-0.2)
+        + pln.geom_tile(color="#888888", size=1.0)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=CM_COUNT_SIZE)
+        + pln.geom_text(pln.aes(label="Pct", color="text_color"), size=CM_PCT_SIZE, nudge_y=-0.2)
         + pln.scale_color_identity()
         + pln.scale_fill_cmap(cmap, limits=(0, 100))
         + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
         + pln.scale_y_discrete(limits=["nontoxic", "toxic"])
         + pln.labs(title=title, x="Predicted", y="Actual", fill=fill_label)
         + pln.theme_minimal()
-        + pln.theme(figure_size=(5, 3.5))
-    ).save(fname, dpi=300)
+        + cm_style("one_col")
+    )
+    # Diagnostic CM: keeps a long title ("OOF confusion matrix - BC @ 75% prec
+    # (thr=0.832)"), which will not fit a one_col panel, so it gets the wider column.
+    save_plotnine(p, str(fname).removesuffix(".png"),
+                  width_class="intermediate", aspect=0.82)
 
 
 # ── Per-head training ─────────────────────────────────────────────────────────
@@ -1049,14 +1056,14 @@ def train_head(head_name, splits_dir):
     annot_pl  = pl.from_pandas(pd.DataFrame(point_annots)) if point_annots else None
     pr_plot = (
         pln.ggplot(pr_pl_f, pln.aes(x="recall", y="precision", color="curve", linetype="curve"))
-        + pln.geom_line(size=1)
+        + pln.geom_line(size=1.1)
         + pln.scale_color_manual(values={"OOF (train)": _main_color, "Test": _test_color})
         + pln.scale_linetype_manual(values={"OOF (train)": "solid", "Test": "solid"})
         + pln.xlim(0, 1) + pln.ylim(0, 1)
-        + pln.labs(title=f"PR Curves — {head_name} ToxFilter",
-                   x="Recall", y="Precision", color="", linetype="")
+        + pln.labs(x="Recall", y="Precision", color="", linetype="")
         + pln.theme_bw()
-        + pln.theme(figure_size=(6, 4))
+        + paper_theme()
+        + legend_inside()
     )
     if annot_pl is not None:
         pr_plot = (
@@ -1064,9 +1071,10 @@ def train_head(head_name, splits_dir):
             + pln.geom_point(pln.aes(x="recall", y="precision", color="curve"),
                              data=annot_pl, size=3, shape="o")
             + pln.geom_text(pln.aes(x="recall", y="precision", label="label"),
-                            data=annot_pl, size=7, nudge_y=0.03)
+                            data=annot_pl, size=FS["annot"], nudge_y=0.03)
         )
-    pr_plot.save(os.path.join(OOF_CV_DIR, f"pr_curves_{short}.png"), dpi=300)
+    save_plotnine(pr_plot, os.path.join(OOF_CV_DIR, f"pr_curves_{short}"),
+                  width_in=2.56, aspect=0.875)
 
     _rnd_f = pd.DataFrame({
         "fpr": [0.0, 1.0], "tpr": [0.0, 1.0],
@@ -1077,7 +1085,7 @@ def train_head(head_name, splits_dir):
     roc_pl_f = pl.from_pandas(pd.concat([roc_df_f, _rnd_f], ignore_index=True))
     roc_plot = (
         pln.ggplot(roc_pl_f, pln.aes(x="fpr", y="tpr", color="curve", linetype="curve"))
-        + pln.geom_line(size=1)
+        + pln.geom_line(size=1.1)
         + pln.scale_color_manual(values={
             "OOF (train)": _main_color,
             "Test": _test_color,
@@ -1089,13 +1097,17 @@ def train_head(head_name, splits_dir):
             "Random classifier": "dashed",
         })
         + pln.xlim(0, 1) + pln.ylim(0, 1)
-        + pln.labs(title=f"AUROC Curves — {head_name} ToxFilter\n"
-                         f"OOF AUC={auc_oof_f:.3f} | Test AUC={auc_tst_f:.3f}",
-                   x="False positive rate", y="True positive rate", color="", linetype="")
+        + pln.annotate("text", x=0.97, y=0.12, ha="right", size=FS["annot"],
+                       label=f"OOF AUC = {auc_oof_f:.3f}")
+        + pln.annotate("text", x=0.97, y=0.04, ha="right", size=FS["annot"],
+                       label=f"Test AUC = {auc_tst_f:.3f}")
+        + pln.labs(x="False positive rate", y="True positive rate", color="", linetype="")
         + pln.theme_bw()
-        + pln.theme(figure_size=(6, 4))
+        + paper_theme()
+        + legend_inside(x=.98, y=.30, xj=1, yj=0)
     )
-    roc_plot.save(os.path.join(OOF_CV_DIR, f"auroc_curves_{short}.png"), dpi=300)
+    save_plotnine(roc_plot, os.path.join(OOF_CV_DIR, f"auroc_curves_{short}"),
+                  width_in=2.56, aspect=0.875)
 
     # Sentinel scoring (BC head only) — uses finalized pipeline_final
     if head_name == "bindcraft" and sent_path.exists():
