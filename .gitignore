@@ -245,8 +245,8 @@ CODEBASE_VALIDITY_AUDIT.md
 MFIX_RETRAIN_README.md
 
 # Generated manuscript-figure outputs. Track figure CODE (scripts, style package,
-# README); ignore rendered artifacts -- EXCEPT figures/standardized/, which is the
-# published panel gallery and IS tracked (see the block at the end of this file).
+# README); ignore rendered artifacts -- EXCEPT figures/main/, the published panel
+# gallery, which IS tracked (see the block at the end of this file).
 figures/standardized_heavy/
 figures/*/panels/
 figures/audit/*.csv
@@ -325,32 +325,26 @@ validation/kaci_ivtt/*.orig
 R_scripts/tox_score_dist_comparison.png
 
 # ============================================================================
-# figures/standardized/ -- the published panel gallery. TRACKED ON PURPOSE.
+# figures/main/ -- the published panel gallery. TRACKED ON PURPOSE.
 #
-# Produced by running any panel script with FIG_STD_ROOT=figures/standardized;
-# std_stem() (figures/figure_style.py:60-75) mirrors each output under this root
-# at its repo-relative path. This is the one place a reader can browse every
-# manuscript panel, so unlike every other render tree it is version-controlled.
+# Written by figures/collect_figures.py, which copies each main-figure panel out of
+# its producer's own output tree and gives it a paper-facing name (fig3c_*.png).
+# This is the one place a reader can browse the paper's figures, so unlike every
+# other render tree it is version-controlled. ~7 MB for 16 panels.
 #
-# THREE ORDERING RULES, all load-bearing -- do not move this block:
-#   1. It must sit AFTER `**/outputs_*/` and `**/outputs/`. Git is last-match-wins,
-#      and BOTH of those float-match at ANY depth. Because std_stem mirrors
-#      repo-relative paths, almost every panel lands inside a path containing
-#      `outputs_*/` or `outputs/` -- e.g.
-#         figures/standardized/ToxNatFilterPipeline/outputs_model_training_0611/...
-#      Placed above them, these negations are silently cancelled and the gallery
-#      quietly leaves the repo on the next commit.
-#   2. Both lines are required. Git never descends into an excluded DIRECTORY, so
-#      negating only the files (`!figures/standardized/**`) does nothing while the
-#      intermediate directories are still excluded. The bare directory negation
-#      re-includes them so git will walk in.
-#   3. It must sit after the ToxNatFilterPipeline/outputs/ exception block above,
-#      which re-ignores `ToxNatFilterPipeline/outputs/*`. That rule is anchored and
-#      cannot reach in here, but keeping this last removes the question entirely.
+# Nothing above matches figures/main/ today, so the negations are belt-and-braces --
+# they exist so that stays true. If a broad rule is ever added (another
+# **/outputs*/ pattern, or figures/*/panels/ widened), re-check with:
+#   git check-ignore -v figures/main/fig3c_toxfilter_cm.png
+#     -> must print NOTHING (exit 1). Any output means the gallery is being ignored.
+# Both lines are needed: git never descends into an excluded DIRECTORY, so negating
+# only the files would not help if the parent were ever excluded.
 #
-# Verify after any edit:
-#   git check-ignore -v figures/standardized/ToxNatFilterPipeline/outputs_model_training_0611/x.png
-#   -> must print NOTHING (exit 1). Any output means the gallery is being ignored.
+# figures/standardized/ is deliberately NOT tracked. FIG_STD_ROOT stays available as
+# an audit mirror of everything a run emits, but it cannot be the gallery: it misses
+# the four panels drawn by R or by a local save helper, and it reproduces deep
+# repo-relative paths. See the docstring of figures/collect_figures.py.
 # ============================================================================
-!figures/standardized/
-!figures/standardized/**
+figures/standardized/
+!figures/main/
+!figures/main/**

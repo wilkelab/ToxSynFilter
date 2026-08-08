@@ -35,6 +35,28 @@ Models used by the inference/figure scripts: `models/mfix0611/seed_*/` (5 seeds,
 
 ---
 
+## The assembled gallery — `figures/main/`
+
+**Every main panel below is also copied, tracked, into [`figures/main/`](figures/main/)**
+under a paper-facing name (`fig3c_toxfilter_cm.png`, …). That directory is the answer to
+"show me the paper" without walking the pipeline output tree. Refresh it after
+re-rendering anything:
+
+```bash
+python figures/collect_figures.py            # copy into figures/main/
+python figures/collect_figures.py --check    # report staleness only; exits 1 if stale
+```
+
+It **copies** rather than re-pointing any script, so no cwd contract and no consumer path
+moves. It is producer-agnostic, which matters here: four panels can never be captured by
+`FIG_STD_ROOT` — 1b and 2b are drawn by R, 4b calls plotnine's `.save()` directly, and 6c
+uses a local save helper. `FIG_STD_ROOT` remains available as an audit mirror of an entire
+run, but `figures/standardized/` is **not** tracked; `figures/main/` is.
+
+The five `*a` schematics are drawn outside the repo and are reported as `external`, not as
+missing. 6b is the one panel whose producer writes under `TOXFILTER_DATA_ROOT` rather than
+into the repo, so the collector reaches outside for it.
+
 ## Main figures
 
 **Panel letters were renumbered on 2026-08-08** to make room for a schematic as the first
