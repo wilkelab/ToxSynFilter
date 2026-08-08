@@ -398,36 +398,6 @@ def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
     print(f"  Saved: {fname}")
 
 
-def plot_score_distribution(predictions_df, output_dir):
-    plot_df = predictions_df.copy()
-    plot_df["actual_label"] = np.where(plot_df["label"] == 1, "not recovered", "recovered")
-    threshold_df = plot_df[["model", "threshold"]].drop_duplicates().reset_index(drop=True)
-
-    (
-        pln.ggplot(plot_df, pln.aes(x="score", fill="actual_label"))
-        + pln.geom_density(alpha=0.42, size=0.8)
-        + pln.geom_vline(
-            threshold_df,
-            pln.aes(xintercept="threshold"),
-            linetype="dashed",
-            color="black",
-            size=0.7,
-            inherit_aes=False,
-        )
-        + pln.facet_wrap("~model", ncol=1)
-        + pln.scale_fill_manual(values={"recovered": NATURAL, "not recovered": GENERATED})
-        + pln.labs(
-            title="Leah 12k score distributions",
-            x="Toxic score",
-            y="Density",
-            fill="Actual Leah label",
-        )
-        + pln.theme_bw()
-        + pln.theme(figure_size=(6, 5))
-    ).save(os.path.join(output_dir, "score_distribution_leah.png"), dpi=300)
-    print("  Saved: score_distribution_leah.png")
-
-
 def plot_curves(curve_df, curve_type, output_dir):
     if curve_type == "roc":
         x_col, y_col = "fpr", "tpr"
@@ -644,7 +614,6 @@ def main():
         pd.DataFrame(pr_rows).to_csv(os.path.join(args.output_dir, "pr_curves_leah.csv"), index=False)
         plot_curves(pd.DataFrame(roc_rows), "roc", args.output_dir)
         plot_curves(pd.DataFrame(pr_rows), "pr", args.output_dir)
-        plot_score_distribution(pd.DataFrame(long_prediction_rows), args.output_dir)
         print(f"Saved metrics -> {metrics_path}")
 
     print(f"\nDone. Outputs in {args.output_dir}")

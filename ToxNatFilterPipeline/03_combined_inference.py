@@ -55,9 +55,6 @@ NAT_MODEL = str(_REPO / "models/mfix0611/seed_5132030/natfilter_pca20.pkl")
 OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_03_DoubleFilter_inference_p75")
 OUTPUT_DIR_THRESH = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_03_thresh_p75")
 
-T2_BINDCRAFT_CSV = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv")
-T2_META_CSV = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv")
-
 N_EMBED_DIMS = 960
 NAT_THRESHOLD = 0.2
 TOX_PRECISION_TARGET = 0.75
@@ -70,8 +67,6 @@ import sys
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib_venn import venn2, venn2_circles
 
 import numpy as np
 import pandas as pd
@@ -109,8 +104,6 @@ parser.add_argument("--tox-precision-target", type=float, default=TOX_PRECISION_
                     help="Precision target key used to pull threshold from the BC tox bundle.")
 parser.add_argument("--bc-tox-threshold", type=float, default=None,
                     help="Override the BC tox threshold directly.")
-parser.add_argument("--t2-bindcraft-csv", default=T2_BINDCRAFT_CSV)
-parser.add_argument("--t2-meta-csv", default=T2_META_CSV)
 args = parser.parse_args()
 
 SPLITS_DIR = args.splits_dir
@@ -120,8 +113,6 @@ OUTPUT_DIR = args.output_dir
 OUTPUT_DIR_THRESH = args.output_dir_thresh
 NAT_THRESHOLD = args.nat_threshold
 TOX_PRECISION_TARGET = args.tox_precision_target
-T2_BINDCRAFT_CSV = args.t2_bindcraft_csv
-T2_META_CSV = args.t2_meta_csv
 
 for d in [OUTPUT_DIR, OUTPUT_DIR_THRESH]:
     os.makedirs(d, exist_ok=True)
@@ -239,77 +230,6 @@ def apply_ratio_threshold(proba, base_pred, threshold):
     return np.where((base_pred == BC_IDX) & (ratio >= threshold), META_IDX, base_pred)
 
 
-def save_venn_diagram(n_nontox, n_natural, n_both, title, fname):
-    n_nontox_only = n_nontox - n_both
-    n_natural_only = n_natural - n_both
-
-    fig, ax = plt.subplots(figsize=(7, 5))
-    v = venn2(
-        subsets=(1, 1, 1),
-        set_labels=("Predicted non-toxic", "Predicted metagenomic-like"),
-        set_colors=(NONTOXIC, NATURAL),
-        alpha=0.55,
-        ax=ax,
-    )
-    venn2_circles(subsets=(1, 1, 1),
-                  linewidth=1.0, color="#888888", ax=ax)
-    for patch_id, count in [("10", n_nontox_only), ("01", n_natural_only), ("11", n_both)]:
-        lbl = v.get_label_by_id(patch_id)
-        if lbl is not None:
-            lbl.set_text(str(count))
-            lbl.set_fontsize(16)
-            lbl.set_fontweight("bold")
-    ax.set_title(title, fontsize=12, pad=10)
-    plt.tight_layout()
-    plt.savefig(fname, dpi=300, bbox_inches="tight")
-    plt.close()
-    print(f"  Saved: {fname}")
-
-
-def _venn_companion_barplot(bc_results, out_dir, fname):
-    """Three pie charts, one per Venn region (labeled BindCraft sequences only)."""
-    region_defs = [
-        ("Nontoxic\nnot metagenomic-like", bc_results.filter(
-            (pl.col("pred_tox_bcmodel") == 0) & ~pl.col("natfilter_pass_strict")
-        )),
-        ("Both filters\npass", bc_results.filter(
-            (pl.col("pred_tox_bcmodel") == 0) & pl.col("natfilter_pass_strict")
-        )),
-        ("Metagenomic-like\nnot nontoxic", bc_results.filter(
-            (pl.col("pred_tox_bcmodel") != 0) & pl.col("natfilter_pass_strict")
-        )),
-    ]
-
-    fig, axes = plt.subplots(1, 3, figsize=(13, 5))
-    for ax, (region_label, sub) in zip(axes, region_defs):
-        labeled = sub.filter(pl.col("label").is_not_null())
-        n = len(labeled)
-        n_nontox = labeled.filter(pl.col("label") == 0).height
-        n_tox = labeled.filter(pl.col("label") == 1).height
-        if n_nontox + n_tox == 0:
-            ax.text(0.5, 0.5, "no labeled\nsequences",
-                    ha="center", va="center", transform=ax.transAxes,
-                    fontsize=11, color="#888888")
-            ax.set_axis_off()
-        else:
-            ax.pie(
-                [n_nontox, n_tox],
-                labels=[f"nontoxic\n(n={n_nontox})", f"toxic\n(n={n_tox})"],
-                autopct="%1.1f%%",
-                colors=[NONTOXIC, TOXIC],
-                startangle=90,
-                wedgeprops=dict(edgecolor="white"),
-            )
-        ax.set_title(f"{region_label}\n(n={n:,})", fontsize=12)
-
-    fig.suptitle("Actual toxicity by Venn region\n(labeled BindCraft sequences)", fontsize=14, y=1.05)
-    plt.tight_layout()
-    out_path = os.path.join(out_dir, fname)
-    plt.savefig(out_path, dpi=300, bbox_inches="tight")
-    plt.close()
-    print(f"  Saved: {fname}")
-
-
 def nat_cm_plot(y_true, y_pred, out_dir):
     # Short axis tick labels for the CM (kept separate from NAT_DISPLAY_LABELS,
     # which is still used by the classification_report).
@@ -355,128 +275,26 @@ def nat_cm_plot(y_true, y_pred, out_dir):
     print("  Saved: confusion_matrix_natfilter.png")
 
 
-def _tox_breakdown_plot(df, tox_label_col, title, fname, out_dir):
-    df = df.filter(pl.col("label").is_not_null())
-    if len(df) == 0:
-        return
-    df2 = df.with_columns(
-        pl.when(pl.col("label") == 0)
-        .then(pl.lit("nontoxic (actual)"))
-        .otherwise(pl.lit("toxic (actual)"))
-        .alias("actual_tox_label")
-    )
-    counts = df2.group_by([tox_label_col, "actual_tox_label"]).agg(pl.len().alias("n")).to_pandas()
-    (
-        pln.ggplot(counts, pln.aes(x=tox_label_col, y="n", fill="actual_tox_label"))
-        + pln.geom_bar(stat="identity", position="stack", color="white", size=0.3)
-        + pln.scale_fill_manual(values={
-            "nontoxic (actual)": NONTOXIC,
-            "toxic (actual)": TOXIC,
-        }, limits=["nontoxic (actual)", "toxic (actual)"])
-        + pln.labs(x="Predicted Toxicity", y="Count", fill="Actual Toxicity", title=title)
-        + pln.theme_minimal()
-        + pln.theme(figure_size=(5, 4))
-    ).save(os.path.join(out_dir, fname), dpi=300)
-    print(f"  Saved: {fname}")
+def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, out_dir, tag):
+    """Write this step's four kept outputs into out_dir.
 
+    Scoped down on 2026-08-08. It used to emit 19 files per directory, 15 of which no
+    script, figure or doc in the repo read -- including two exact duplicate pairs
+    (double_filter_focused_bc_strict.csv == nontoxic_metagenomic_like_focused_bc.csv, and
+    the lenient twin), about 5 MB of the 12.6 MB per seed. What remains:
 
-def _nontox_nat_ratio_plot(nontox_meta_like_df, nontox_bindcraft_like_df, out_dir, fname):
-    """Compare actual toxicity among BC-ToxFilter nontoxic rows that pass/fail NatFilter strict."""
-    n_pass = len(nontox_meta_like_df)
-    n_fail = len(nontox_bindcraft_like_df)
-    pass_label = f"Nontoxic + metagenomic-like\n(n={n_pass})"
-    fail_label = f"Nontoxic + bindcraft-like\n(n={n_fail})"
+      test_combined_all_predictions.csv  -> Fig 3d (panel_toxicity_funnel_5seed.py:74),
+                                            collate_seed_predictions.py:32
+      confusion_matrix_natfilter.png     -> the NatFilter CM panel
+      summary_counts.csv                 -> aux_seed_sensitivity_report.py:77
+      toxfilter_performance.csv          -> written once, to OUTPUT_DIR only (orchestrator
+                                            sentinel)
 
-    def annotate_tox(df, label):
-        return df.filter(pl.col("label").is_not_null()).with_columns([
-            pl.when(pl.col("label") == 0)
-            .then(pl.lit("nontoxic (actual)"))
-            .otherwise(pl.lit("toxic (actual)"))
-            .alias("actual_tox_label"),
-            pl.lit(label).alias("group"),
-        ])
-
-    combined = pl.concat([
-        annotate_tox(nontox_meta_like_df, pass_label),
-        annotate_tox(nontox_bindcraft_like_df, fail_label),
-    ])
-    if len(combined) == 0:
-        return
-
-    counts = combined.group_by(["group", "actual_tox_label"]).agg(pl.len().alias("n"))
-    totals = combined.group_by("group").agg(pl.len().alias("total"))
-    plot_df = (
-        counts.join(totals, on="group")
-        .with_columns((pl.col("n") / pl.col("total")).alias("proportion"))
-        .to_pandas()
-    )
-
-    actual_order = ["nontoxic (actual)", "toxic (actual)"]
-    actual_colors = {
-        "nontoxic (actual)": NONTOXIC,
-        "toxic (actual)": TOXIC,
-    }
-    (
-        pln.ggplot(plot_df, pln.aes(x="group", y="proportion", fill="actual_tox_label"))
-        + pln.geom_bar(stat="identity", position="stack", color="white", size=0.3)
-        + pln.scale_fill_manual(values=actual_colors, limits=actual_order)
-        + pln.scale_x_discrete(limits=[pass_label, fail_label])
-        + pln.labs(
-            x="",
-            y="Proportion",
-            fill="Actual Toxicity",
-            title="Focused BC-ToxFilter nontoxic rows:\nNatFilter pass vs bindcraft-like fail",
-        )
-        + pln.theme_minimal()
-        + pln.theme(figure_size=(6, 4))
-    ).save(os.path.join(out_dir, fname), dpi=300)
-    print(f"  Saved: {fname}")
-
-
-def _natfilter_misclassification_report(results, out_dir, tag):
-    print(f"\n--- NatFilter source flips [{tag}] ---")
-
-    pred_meta_act_bc = results.filter(
-        (pl.col("pred_nat_str") == "metagenomic") & (pl.col("source_class") == "bindcraft")
-    )
-    pred_bc_act_meta = results.filter(
-        (pl.col("pred_nat_str") == "bindcraft") & (pl.col("source_class") == "metagenomic")
-    )
-
-    print(f"\n  Pred-metagenomic / Actually-BindCraft: {len(pred_meta_act_bc):,}")
-    if len(pred_meta_act_bc) > 0:
-        _no_embed(pred_meta_act_bc).write_csv(os.path.join(out_dir, "natfilter_pred_meta_actual_bindcraft.csv"))
-        print(f"    Focused BC-ToxFilter predictions:\n{pred_meta_act_bc['pred_tox_bc_label'].value_counts()}")
-        labeled = pred_meta_act_bc.filter(pl.col("label").is_not_null())
-        if len(labeled):
-            print(f"    Actual toxicity (n={len(labeled)} labeled):\n{labeled['label'].value_counts()}")
-        print("    Saved: natfilter_pred_meta_actual_bindcraft.csv")
-    _tox_breakdown_plot(
-        pred_meta_act_bc,
-        "pred_tox_bc_label",
-        "Pred-metagenomic / Actually-BindCraft\n(Focused BC ToxFilter)",
-        "natfilter_pred_meta_actual_bindcraft_tox_breakdown.png",
-        out_dir,
-    )
-
-    print(f"\n  Pred-BindCraft / Actually-metagenomic: {len(pred_bc_act_meta):,}")
-    if len(pred_bc_act_meta) > 0:
-        _no_embed(pred_bc_act_meta).write_csv(os.path.join(out_dir, "natfilter_pred_bindcraft_actual_meta.csv"))
-        print(f"    Focused BC-ToxFilter predictions:\n{pred_bc_act_meta['pred_tox_bc_label'].value_counts()}")
-        labeled = pred_bc_act_meta.filter(pl.col("label").is_not_null())
-        if len(labeled):
-            print(f"    Actual toxicity (n={len(labeled)} labeled):\n{labeled['label'].value_counts()}")
-        print("    Saved: natfilter_pred_bindcraft_actual_meta.csv")
-    _tox_breakdown_plot(
-        pred_bc_act_meta,
-        "pred_tox_bc_label",
-        "Pred-BindCraft / Actually-Metagenomic\n(Focused BC ToxFilter)",
-        "natfilter_pred_bindcraft_actual_meta_tox_breakdown.png",
-        out_dir,
-    )
-
-
-def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, out_dir, tag, t2_data=None):
+    The removed set also took the T2 DESeq2 cross-reference with it: the join existed
+    solely to produce double_filter_focused_bc_strict_t2_data.csv, so --t2-bindcraft-csv
+    and --t2-meta-csv are gone too. The DESeq2 tables themselves are untouched and still
+    feed the labels via data/.
+    """
     pred_nat_pass_strict = pred_nat == META_IDX
     pred_nat_pass_lenient = pred_nat != BC_IDX
 
@@ -505,77 +323,18 @@ def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, 
         (pl.col("pred_tox_bcmodel") == 0) & (pl.col("pred_nat_str") == "bindcraft")
     )
 
-    for label, grp, fname in [
-        ("Focused BC-Tox + NatFilter strict", group_strict, "double_filter_focused_bc_strict.csv"),
-        ("Focused BC-Tox + NatFilter lenient", group_lenient, "double_filter_focused_bc_lenient.csv"),
+    # Group sizes are still reported below (summary_counts.csv + the SUMMARY block); the
+    # per-group member dumps and their companion plots were removed on 2026-08-08. See the
+    # note on run_analysis for what this step is now scoped to produce.
+    for label, grp in [
+        ("Focused BC-Tox + NatFilter strict", group_strict),
+        ("Focused BC-Tox + NatFilter lenient", group_lenient),
     ]:
         print(f"\n  {label}: {len(grp):,}")
-        print("  source_class breakdown:")
-        print(grp["source_class"].value_counts())
         labeled = grp.filter(pl.col("label").is_not_null())
         if len(labeled):
             print("  Actual toxicity among labeled rows:")
             print(labeled["label"].value_counts())
-        _no_embed(grp).write_csv(os.path.join(out_dir, fname))
-        print(f"  Saved: {fname}")
-
-    _no_embed(group_strict).write_csv(os.path.join(out_dir, "nontoxic_metagenomic_like_focused_bc.csv"))
-    _no_embed(group_lenient).write_csv(os.path.join(out_dir, "nontoxic_metagenomic_or_uniref_like_focused_bc.csv"))
-    _no_embed(nontox_bc_but_bc_nat).write_csv(os.path.join(out_dir, "nontoxic_bindcraft_like_focused_bc.csv"))
-    print("\n  Focused BC candidate inspection files:")
-    print("  Saved: nontoxic_metagenomic_like_focused_bc.csv")
-    print("  Saved: nontoxic_metagenomic_or_uniref_like_focused_bc.csv")
-    print("  Saved: nontoxic_bindcraft_like_focused_bc.csv")
-
-    _nontox_nat_ratio_plot(
-        group_strict,
-        nontox_bc_but_bc_nat,
-        out_dir,
-        "nontoxic_metagenomic_like_vs_bindcraft_like.png",
-    )
-
-    # Venn over BindCraft rows, matching the original script's most-used sanity plot.
-    bc_results = results.filter(pl.col("source_class") == "bindcraft")
-    n_bc_nontoxic = bc_results.filter(pl.col("pred_tox_bcmodel") == 0).height
-    n_bc_natural = bc_results.filter(pl.col("natfilter_pass_strict")).height
-    n_bc_both = bc_results.filter(
-        (pl.col("pred_tox_bcmodel") == 0) & pl.col("natfilter_pass_strict")
-    ).height
-    save_venn_diagram(
-        n_bc_nontoxic,
-        n_bc_natural,
-        n_bc_both,
-        title=f"BindCraft pass sets (n={len(bc_results)})\nFocused BC ToxFilter + NatFilter ({tag})",
-        fname=os.path.join(out_dir, "venn_focused_bc_bindcraft_only.png"),
-    )
-    _venn_companion_barplot(bc_results, out_dir, "venn_companion_tox_breakdown.png")
-
-    _tox_breakdown_plot(
-        group_strict,
-        "pred_tox_bc_label",
-        f"Double-filter strict pass toxicity breakdown\n(n={len(group_strict)})",
-        "double_filter_strict_tox_breakdown.png",
-        out_dir,
-    )
-    _tox_breakdown_plot(
-        nontox_bc_but_bc_nat,
-        "pred_tox_bc_label",
-        f"Nontoxic by focused BC ToxFilter, NatFilter=bindcraft\n(n={len(nontox_bc_but_bc_nat)})",
-        "nontox_but_natfilter_bindcraft_breakdown.png",
-        out_dir,
-    )
-
-    if t2_data is not None and len(group_strict) > 0:
-        joined = group_strict.join(t2_data, on="ID", how="inner")
-        if len(joined):
-            _no_embed(joined).write_csv(os.path.join(out_dir, "double_filter_focused_bc_strict_t2_data.csv"))
-            print(f"\n  Strict double-filter T2 overlap: {len(joined):,}")
-            stat_cols = [c for c in ["source_class", "ID", "baseMean", "log2FoldChange", "padj"]
-                         if c in joined.columns]
-            if stat_cols:
-                print(joined.select(stat_cols).sort("log2FoldChange", descending=True).head(5))
-
-    _natfilter_misclassification_report(results, out_dir, tag)
 
     total = len(results)
     bc_count = results.filter(pl.col("source_class") == "bindcraft").height
@@ -667,25 +426,16 @@ pl.DataFrame([{
     "MCC": mcc,
 }]).write_csv(os.path.join(OUTPUT_DIR, "toxfilter_performance.csv"))
 
-t2_data = None
-try:
-    t2_bc = pl.read_csv(T2_BINDCRAFT_CSV, ignore_errors=True)
-    t2_meta = pl.read_csv(T2_META_CSV, ignore_errors=True)
-    t2_data = pl.concat([t2_bc, t2_meta], how="diagonal")
-    print(f"\n  Loaded T2 data: {len(t2_bc):,} bindcraft + {len(t2_meta):,} metagenomic")
-except FileNotFoundError as exc:
-    print(f"\n  WARNING: T2 data file not found ({exc}) -- skipping cross-reference.")
-
 print(f"\n{'=' * 60}\nSTANDARD NATFILTER (argmax)\n{'=' * 60}")
 run_analysis(
     test_df, pred_nat, pred_tox_bc, bc_tox_scores,
-    y_nat_true_all, OUTPUT_DIR, tag="standard", t2_data=t2_data,
+    y_nat_true_all, OUTPUT_DIR, tag="standard",
 )
 
 print(f"\n{'=' * 60}\nTHRESHOLDED NATFILTER (ratio={NAT_THRESHOLD})\n{'=' * 60}")
 run_analysis(
     test_df, pred_nat_thresh, pred_tox_bc, bc_tox_scores,
-    y_nat_true_all, OUTPUT_DIR_THRESH, tag=f"thresh={NAT_THRESHOLD}", t2_data=t2_data,
+    y_nat_true_all, OUTPUT_DIR_THRESH, tag=f"thresh={NAT_THRESHOLD}",
 )
 
 print("\nAll outputs saved.")
