@@ -253,6 +253,10 @@ figures/audit/*.csv
 figures/audit/*.png
 figures/audit/*.pdf
 
+# FIG_AUDIT=1 sidecars. Advisory self-check output, regenerated on demand and
+# never read by anything -- see figures/README.md.
+**/*.audit.json
+
 # Plot/analysis outputs under bare outputs/ dirs (outputs_* already ignored above)
 **/outputs/
 
