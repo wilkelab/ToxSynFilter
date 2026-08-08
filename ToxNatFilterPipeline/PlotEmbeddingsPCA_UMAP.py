@@ -11,8 +11,6 @@ from data_paths import EMBEDDINGS_PCA_UMAP  # noqa: E402
 import numpy as np
 import polars as pl
 import matplotlib.pyplot as plt
-from matplotlib.colors import to_rgb
-from matplotlib.patches import Patch
 from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
 import plotnine as pln
 import plotly.express as px
@@ -21,19 +19,6 @@ from umap import UMAP
 
 # ==================== SETUP ====================
 RUN_PCA = False  # set True to also produce PCA plots
-
-# --- blended-density UMAP (umap_blended.png) ---
-# Grid resolution. Higher = finer detail but sparse groups (RFDiffusion3, n=2418)
-# go grainy; lower = smoother but blocky. Replaces point size/alpha.
-BLEND_BINS = 300
-# Full-colour reference percentile, over each group's OCCUPIED cells. Normalising
-# by the raw max washes the panel out: at 600 bins the median occupied cell holds
-# 1 point while the max is 33-45, so a typical cell renders at ~20% colour. Cells
-# at or above this percentile saturate; the rest scale linearly below it.
-BLEND_NORM_PCT = 95
-# Density is still peaked within that range, so lift the low-density tail.
-# 1.0 = linear, < 1 = progressively more lift.
-BLEND_GAMMA = 0.5
 
 OUT_DIR = "outputs/PCA_UMAP"
 UMAP_COORDS_CACHE = os.path.join(OUT_DIR, "umap_coords_cache.csv")  # fit-once UMAP coords
@@ -216,7 +201,7 @@ if umap_raw:
     # Draw order: first row drawn first = bottom layer. Uniref at the bottom,
     # BindCraft on top. Datasets not listed here fall to the bottom (rank -1).
     draw_order = ["Uniref50 (control)", "Metagenomically mined",
-                  "Boltzgen", "BindCraft","RFDiffusion3"]
+                "RFDiffusion3", "Boltzgen", "BindCraft"]
     umap_df = (
         umap_df
         .with_columns(
@@ -250,69 +235,12 @@ if umap_raw:
 
     (
         pln.ggplot(umap_df, pln.aes(x='UMAP1', y='UMAP2', color='Dataset'))
-        + pln.geom_point(size=0.1, alpha=0.2)
+        + pln.geom_point(size=0.2, alpha=0.2)
         + pln.scale_color_manual(values=shared_colors, limits=legend_order)
         + pln.theme_bw()
         + pln.theme(figure_size=(5.25, 5.25), aspect_ratio=1)
         + pln.guides(color=pln.guide_legend(override_aes={'size': 4, 'alpha': 1}))
     ).save(os.path.join(OUT_DIR, "umap_all.png"), dpi=300, bbox_inches="tight")
-
-    # ==================== BLENDED-DENSITY UMAP ====================
-    # Overplotting fix. Drawing ~91k semi-transparent points makes the result
-    # depend on draw order, and the dense groups bury the sparse ones. Instead:
-    # bin each dataset onto a shared grid and composite the groups with a
-    # MULTIPLY (subtractive) blend on a white canvas. Multiplication commutes, so
-    # no group can hide another -- this panel is order-independent by construction
-    # (verified identical across all 120 group orderings) and the draw_order sort
-    # above does not affect it. Colours come from shared_colors, so this panel
-    # always matches umap_all.png.
-    present = set(umap_df['Dataset'].unique().to_list())
-    blend_groups = [ds for ds in legend_order if ds in present]
-    missing = sorted(present - set(shared_colors))
-    if missing:
-        print(f"  blend: no color for {missing} -- omitted from umap_blended.png")
-
-    if blend_groups:
-        x_all = umap_df['UMAP1'].to_numpy()
-        y_all = umap_df['UMAP2'].to_numpy()
-        # Shared extent so every group's histogram lands on the same grid.
-        rng = [[float(x_all.min()), float(x_all.max())],
-               [float(y_all.min()), float(y_all.max())]]
-
-        canvas = np.ones((BLEND_BINS, BLEND_BINS, 3))
-        for ds in blend_groups:
-            sub = umap_df.filter(pl.col('Dataset') == ds)
-            counts, _, _ = np.histogram2d(
-                sub['UMAP1'].to_numpy(), sub['UMAP2'].to_numpy(),
-                bins=BLEND_BINS, range=rng,
-            )
-            if counts.max() == 0:
-                continue
-            # Per-group normalisation: each dataset is scaled against its OWN
-            # density, so a 2.4k group stays as visible as a 50k one. This
-            # DISCARDS relative abundance on purpose -- the panel answers "where
-            # does each group sit?", not "how much of each is there?".
-            ref = max(float(np.percentile(counts[counts > 0], BLEND_NORM_PCT)), 1.0)
-            inten = np.clip(counts / ref, 0.0, 1.0) ** BLEND_GAMMA
-            color = np.array(to_rgb(shared_colors[ds]))
-            # histogram2d indexes [x, y]; imshow wants [row=y, col=x].
-            canvas *= 1 - inten.T[..., None] * (1 - color)
-
-        canvas = np.clip(canvas, 0.0, 1.0)
-
-        fig_b, ax_b = plt.subplots(figsize=(5.25, 5.25))
-        ax_b.imshow(canvas, origin='lower', aspect='auto', interpolation='nearest',
-                    extent=[rng[0][0], rng[0][1], rng[1][0], rng[1][1]])
-        ax_b.set_xlabel('UMAP1')
-        ax_b.set_ylabel('UMAP2')
-        ax_b.legend(
-            handles=[Patch(facecolor=shared_colors[ds], label=ds) for ds in blend_groups],
-            title='Dataset', loc='center left', bbox_to_anchor=(1.02, 0.5), frameon=False,
-        )
-        fig_b.savefig(os.path.join(OUT_DIR, "umap_blended.png"), dpi=300, bbox_inches="tight")
-        plt.close(fig_b)
-        print(f"Saved blended-density UMAP ({len(blend_groups)} groups, "
-              f"{BLEND_BINS} bins, p{BLEND_NORM_PCT} norm, gamma={BLEND_GAMMA})")
 
     umap_pd = umap_df.to_pandas()
     """
