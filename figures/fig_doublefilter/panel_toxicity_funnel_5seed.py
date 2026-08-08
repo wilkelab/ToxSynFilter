@@ -3,7 +3,10 @@ Double-filter toxicity-enrichment funnel across the 5 seed models.
 
 Same visual format as figures/fig5_cart/panel_D_doublefilter.py (bars + CI +
 dashed base-rate line + n annotations, shared figure_style), but:
-  - y-axis is % TOXIC (ground-truth, labeled BindCraft), not recovery rate;
+  - HORIZONTAL bars, rooted at x=0 on the left and growing rightward; the
+    measured axis is x = % TOXIC (ground-truth, labeled BindCraft), not
+    recovery rate. Stages are stacked top-to-bottom in funnel order, so the
+    bars shorten as you read down;
   - three NESTED filter stages, each a subset of the previous, so % toxic
     should fall as more filters are applied (enrichment of less-toxic designs):
         1. All designs        (no filter)                  -> base rate
@@ -15,7 +18,8 @@ dashed base-rate line + n annotations, shared figure_style), but:
 Per stage: bar = mean % toxic across the 5 seeds, the 5 per-seed values overlaid
 as jittered points, error bar = SD across the 5 seeds by default (seed-to-seed
 spread; --errorbar sem for the uncertainty-of-the-mean alternative). A
-dashed line marks the unfiltered base rate (stage-1 mean). Two brackets carry
+dashed vertical line marks the unfiltered base rate (stage-1 mean). Two
+brackets, drawn to the right of the bars, carry
 one-sided paired Wilcoxon tests vs the unfiltered pool (H1: the filtered group
 has LOWER % toxic than "all"; direction fixed by the filters' design purpose,
 not chosen to minimise p): all -> ToxFilter pass, and all -> double-pass.
@@ -77,9 +81,11 @@ def stars(p: float) -> str:
     return "ns"
 
 
-def draw_bracket(ax, x0, x1, y, h, text):
-    ax.plot([x0, x0, x1, x1], [y, y + h, y + h, y], lw=0.9, color="black", zorder=6)
-    ax.text((x0 + x1) / 2, y + h + 0.4, text, ha="center", va="bottom",
+def draw_bracket(ax, y0, y1, x, w, text):
+    """Bracket spanning rows y0..y1, drawn to the RIGHT of the bars at x, with
+    arms of length w and the significance text just beyond the arm."""
+    ax.plot([x, x + w, x + w, x], [y0, y0, y1, y1], lw=0.9, color="black", zorder=6)
+    ax.text(x + w + 0.6, (y0 + y1) / 2, text, ha="left", va="center",
             fontsize=FS["annot"], color="black")
 
 
@@ -110,7 +116,10 @@ def main():
     ap.add_argument("--seeds", nargs="+", type=int, default=DEF_SEEDS)
     ap.add_argument("--output-dir", default=str(DEF_OUT))
     ap.add_argument("--stem", default="panel_toxicity_funnel_5seed")
-    ap.add_argument("--target-w-in", type=float, default=2.125)
+    # 2.7625 = 1.3 x the original 2.125 in placement width. save_figure scales the
+    # canvas uniformly, and FS point sizes do NOT scale with it — so the type stays
+    # 8/9 pt in the output and simply gets more room around it.
+    ap.add_argument("--target-w-in", type=float, default=2.7625)
     ap.add_argument("--errorbar", choices=["sd", "sem"], default="sd",
                     help="Error-bar meaning across the 5 seeds: sd = seed-to-seed "
                          "spread (default); sem = SD/sqrt(n) uncertainty of the mean.")
@@ -148,45 +157,60 @@ def main():
 
     apply_style()
     # Design canvas; save_figure() rescales this uniformly to --target-w-in.
-    fig, ax = plt.subplots(figsize=(2.5, 2.9), layout="constrained")
-    x = np.arange(len(STAGE_ORDER))
-    yvals = [means[s] for s in STAGE_ORDER]
+    # Canvas width stays at 2.5 in so save_figure's uniform rescale to
+    # --target-w-in (2.125) is the same 0.85x the vertical version used. Widening
+    # the canvas instead would shrink the panel relative to the type, which is how
+    # the text ends up oversized and the x-label clipped. Only the height drops:
+    # three horizontal rows need less of it than three vertical bars did.
+    fig, ax = plt.subplots(figsize=(2.5, 1.95), layout="constrained")
+    # Reverse the row positions so STAGE_ORDER[0] ('all') sits at the TOP and the
+    # funnel reads downward. Done this way rather than invert_yaxis() so every
+    # later text placement stays in normal (upward-increasing) coordinates.
+    ypos = np.arange(len(STAGE_ORDER))[::-1]
+    vals = [means[s] for s in STAGE_ORDER]
     lo = [err[s][0] for s in STAGE_ORDER]
     hi = [err[s][1] for s in STAGE_ORDER]
 
-    ax.bar(x, yvals, width=0.62,
-           color=[STAGE_FILL[s] for s in STAGE_ORDER],
-           edgecolor=[STAGE_EDGE[s] for s in STAGE_ORDER],
-           linewidth=0.6, zorder=2)
-    ax.errorbar(x, yvals, yerr=[lo, hi], fmt="none", ecolor="black",
+    ax.barh(ypos, vals, height=0.62,
+            color=[STAGE_FILL[s] for s in STAGE_ORDER],
+            edgecolor=[STAGE_EDGE[s] for s in STAGE_ORDER],
+            linewidth=0.6, zorder=2)
+    ax.errorbar(vals, ypos, xerr=[lo, hi], fmt="none", ecolor="black",
                 elinewidth=0.8, capsize=2.5, zorder=4)
 
     # overlay the 5 per-seed points
     rng = np.random.default_rng(RNG_SEED)
     for i, s in enumerate(STAGE_ORDER):
         jit = rng.uniform(-0.13, 0.13, size=len(pct[s]))
-        ax.scatter(x[i] + jit, pct[s], s=16, color="white",
+        ax.scatter(pct[s], ypos[i] + jit, s=16, color="white",
                    edgecolor="black", linewidth=0.6, zorder=5)
 
-    y_data_top = max(max(pct[s]) for s in STAGE_ORDER)
-    y_lo = y_data_top + 2.5   # inner bracket: all -> ToxFilter pass
-    y_hi = y_data_top + 6.5   # outer bracket: all -> double-pass
-    ylim_top = y_hi + 2.5     # headroom for the outer bracket + its star
+    x_data_max = max(max(pct[s]) for s in STAGE_ORDER)
+    x_lo = x_data_max + 2.5    # inner bracket: all -> ToxFilter pass
+    x_hi = x_data_max + 6.5    # outer bracket: all -> double-pass
+    xlim_right = x_hi + 5.0    # headroom for the outer bracket arm + its star
 
-    # unfiltered base-rate reference line (== top of the 'All designs' bar)
-    ax.axhline(base_rate, ls="--", lw=0.8, color="#999999", zorder=1)
-    ax.text(len(STAGE_ORDER) - 0.55, base_rate + 0.5, f"base rate {base_rate:.0f}%",
-            ha="right", va="bottom", fontsize=FS["annot"], color="#666666")
+    # unfiltered base-rate reference line (== length of the 'All designs' bar)
+    ax.axvline(base_rate, ls="--", lw=0.8, color="#999999", zorder=1)
+    # Label sits ABOVE the top bar rather than below the bottom one: the bars are
+    # rooted at the left, so the area under the shortest bar is occupied.
+    ax.text(base_rate, len(STAGE_ORDER) - 0.5, f"base rate {base_rate:.0f}%",
+            ha="center", va="bottom", fontsize=FS["annot"], color="#666666")
 
-    # significance brackets (one-sided paired Wilcoxon vs "all"):
-    # inner all -> ToxFilter pass, outer all -> double-pass
-    draw_bracket(ax, 0, 1, y_lo, 0.8, stars(p_all_pass))
-    draw_bracket(ax, 0, 2, y_hi, 0.8, stars(p_all_double))
+    # significance brackets (one-sided paired Wilcoxon vs "all"), drawn to the
+    # RIGHT of the bars: inner all -> ToxFilter pass, outer all -> double-pass
+    row = {s: ypos[i] for i, s in enumerate(STAGE_ORDER)}
+    draw_bracket(ax, row["all"], row["tox_pass"], x_lo, 0.8, stars(p_all_pass))
+    draw_bracket(ax, row["all"], row["double"],   x_hi, 0.8, stars(p_all_double))
 
-    ax.set_xticks(x)
-    ax.set_xticklabels([STAGE_LABEL[s] for s in STAGE_ORDER], rotation=30, ha="right")
-    ax.set_ylim(0, ylim_top)
-    ax.set_ylabel("% toxic (labeled BindCraft)")
+    ax.set_yticks(ypos)
+    ax.set_yticklabels([STAGE_LABEL[s] for s in STAGE_ORDER])
+    ax.set_ylim(-0.55, len(STAGE_ORDER) - 0.05)   # headroom for the base-rate label
+    ax.set_xlim(0, xlim_right)
+    # Wrapped: the two-line stage labels push the axes right, and an x-label is
+    # centred on the AXES, not the figure — a single-line version overflows the
+    # canvas at this width instead of being shrunk to fit.
+    ax.set_xlabel("% toxic\n(labeled BindCraft)")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
@@ -201,7 +225,7 @@ def main():
         print(f"  {s:9s} mean%tox={means[s]:6.2f}  SD={sd[s]:.2f}  "
               f"err=[-{err[s][0]:.2f},+{err[s][1]:.2f}]  "
               f"per-seed={[round(v,1) for v in pct[s]]}  mean_n={mean_n[s]:.0f}")
-    print(f"  saved {out}.pdf/.png at {size} in")
+    print(f"  saved {out}.png at {size} in")
 
 
 if __name__ == "__main__":
