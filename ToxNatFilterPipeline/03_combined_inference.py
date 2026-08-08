@@ -39,8 +39,8 @@ def _no_embed(df):
     embeddings were being written out four times per run, six threshold variants per seed,
     five seeds -- 26 GB where the actual predictions are ~0.5 GB.
 
-    Nothing reads them back: the five external consumers of these files
-    (panel_toxicity_funnel_5seed.py, aux_perseed_filter_2x2.py, collate_seed_predictions.py,
+    Nothing reads them back: the three external consumers of these files
+    (panel_toxicity_funnel_5seed.py, collate_seed_predictions.py,
     09_shap_pc_property_analysis.py) all use the prediction columns, and 09 re-derives PC
     scores from the split CSVs rather than from here. The embeddings remain available in
     the splits and in df_original.

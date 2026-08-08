@@ -13,7 +13,7 @@ dashed base-rate line + n annotations, shared figure_style), but:
         2. ToxFilter pass     (pred_tox_bcmodel == 0)
         3. Double-pass        (ToxFilter pass AND natfilter_pass_strict)
   - computed on ALL 5 seed models (5132026..5132030), each seed treated as one
-    experimental unit (same convention as aux_perseed_filter_2x2.py).
+    experimental unit: one value per seed, then aggregated across seeds.
 
 Per stage: bar = mean % toxic across the 5 seeds, the 5 per-seed values overlaid
 as jittered points, error bar = SD across the 5 seeds by default (seed-to-seed
@@ -24,7 +24,7 @@ one-sided paired Wilcoxon tests vs the unfiltered pool (H1: the filtered group
 has LOWER % toxic than "all"; direction fixed by the filters' design purpose,
 not chosen to minimise p): all -> ToxFilter pass, and all -> double-pass.
 
-Data = the per-seed prediction CSVs used by aux_perseed_filter_2x2.py:
+Data = the per-seed prediction CSVs written by 03_combined_inference.py:
     ToxNatFilterPipeline/outputs_model_training_0611/seed_{seed}/outputs_03_thresh_p75/
         test_combined_all_predictions.csv
 No re-inference.

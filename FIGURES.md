@@ -102,7 +102,6 @@ that exists in neither repo); they now match `02_select_parent_designs.py:35`.
 | Output | Script | cwd |
 |---|---|---|
 | Per-seed PR curves, seed-sensitivity report | `ToxNatFilterPipeline/aux_seed_sensitivity_report.py` | repo root |
-| Per-seed 2×2 filter panels | `ToxNatFilterPipeline/aux_perseed_filter_2x2.py` | repo root |
 | Dataset-ablation QC (all seeds) | `ToxNatFilterPipeline/aux_matched_hyperparam_comparison.py --seed <S>` | repo root |
 | 5-seed test-set overlap Venn | `ToxNatFilterPipeline/05c_venn_testset_overlap.py` | repo root |
 | Untested-design panels (BindCraft / BoltzGen / RFdiffusion3) | `05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` | repo root |
