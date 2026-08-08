@@ -52,7 +52,7 @@ from scipy.stats import spearmanr
 
 _REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO))
-from figures.figure_style import apply_style, FS, format_colorbar, save_figure  # noqa: E402
+from figures.figure_style import apply_style, FS, WIDTHS, format_colorbar, save_figure  # noqa: E402
 from data_paths import splits_dir  # noqa: E402
 
 apply_style()
@@ -226,10 +226,22 @@ def plot_shap_beeswarm(shap_values: np.ndarray, pc_scores: np.ndarray,
     print(f"    Saved: {out_path} (standardized)")
 
 
+# PC-vs-property heatmap is 10 PCs x 47 properties -- far wider than one_col can carry.
+HEATMAP_WIDTH_CLASS = "two_col"
+
+
 def plot_corr_heatmap(corr_df: pd.DataFrame, title: str, out_path: Path):
     """Heatmap of |Spearman rho| (rows = PCs, cols = properties)."""
     n_rows, n_cols = corr_df.shape
-    fig, ax = plt.subplots(figsize=(max(10, n_cols * 0.30), max(3, n_rows * 0.45)))
+    # Author at the FINAL width so save_figure's uniform rescale is ~1x.
+    # save_figure scales the canvas but text point sizes are absolute, so authoring at
+    # max(10, n_cols*0.30) -- 14.1 in for the real 10x47 matrix -- and then rescaling to
+    # one_col (3.425 in) shrank the canvas 4.1x while leaving 8 pt text at 8 pt. The 47
+    # property labels would collide into an unreadable band. (The heatmaps currently on
+    # disk predate save_figure adoption -- 200 dpi, 12.6 in -- so this never fired.)
+    # This matrix is genuinely wide; it belongs at two_col, not one_col.
+    _w_in = WIDTHS[HEATMAP_WIDTH_CLASS]
+    fig, ax = plt.subplots(figsize=(_w_in, max(2.8, n_rows * 0.28 + 1.5)))
     sns.heatmap(
         corr_df.values, ax=ax,
         cmap="viridis", vmin=0, vmax=1,
@@ -249,7 +261,7 @@ def plot_corr_heatmap(corr_df: pd.DataFrame, title: str, out_path: Path):
     format_colorbar(ax.collections[0].colorbar)
     ax.set_title(title, fontsize=FS["subtitle"], pad=10)
     plt.tight_layout()
-    save_figure(fig, Path(str(out_path).rsplit(".", 1)[0]), width_class="one_col")
+    save_figure(fig, Path(str(out_path).rsplit(".", 1)[0]), width_class=HEATMAP_WIDTH_CLASS)
     plt.close()
     print(f"    Saved: {out_path}")
 

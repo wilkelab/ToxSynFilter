@@ -353,7 +353,8 @@ def plot_panel2():
          + geom_col(fill="#4C72B0", color="black", size=0.25, width=0.72)
          + geom_errorbar(aes(ymin="ymin", ymax="ymax"), width=0.35, size=0.3)
          + facet_wrap("~temperature", ncol=3)
-         + scale_y_continuous(labels=lambda l: [f"{v*100:.0f}%" for v in l])
+         + scale_y_continuous(labels=lambda l: [f"{v*100:.0f}%" for v in l],
+                              expand=(0, 0, 0.05, 0))   # bars flush on the x axis
          + labs(x="amino acid", y="mean fraction of residues (+/-SD)",
                 title="MPNN-redesign amino-acid composition by temperature (both parents pooled)",
                 caption=_aa_caption(n_per))
@@ -379,7 +380,8 @@ def plot_panel2_grouped():
          + geom_errorbar(aes(ymin="ymin", ymax="ymax"), position=dodge, width=0.6, size=0.25,
                          color="black")
          + scale_fill_manual(values=colors, name="temperature")
-         + scale_y_continuous(labels=lambda l: [f"{v*100:.0f}%" for v in l])
+         + scale_y_continuous(labels=lambda l: [f"{v*100:.0f}%" for v in l],
+                              expand=(0, 0, 0.05, 0))   # bars flush on the x axis
          + labs(x="amino acid", y="mean fraction of residues (+/-SD)",
                 title="MPNN-redesign amino-acid composition by temperature (both parents pooled)",
                 caption=_aa_caption(n_per))
