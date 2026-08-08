@@ -16,11 +16,27 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+def _find_repo_root():
+    """Repo root, located by marker files rather than a fixed number of parent hops.
+
+    Both markers are tracked at the repo root and both ship in the release bundle. Using
+    them means this script keeps resolving correctly if it is moved between directory
+    levels -- the old `parents[1]` form silently retargeted every path it built, with no
+    error, which is exactly the failure the repo's depth contract warns about.
+    """
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
+            return parent
+    raise RuntimeError(f"repo root not found above {here}")
+
+
+
 import matplotlib.pyplot as plt
 import pandas as pd
 from venn import venn
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = _find_repo_root()
 sys.path.insert(0, str(REPO_ROOT))
 
 from figures.figure_style import apply_style, FS, save_figure  # noqa: E402

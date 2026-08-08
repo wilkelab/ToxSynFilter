@@ -29,7 +29,23 @@ Usage:
     python 06_filter_unanimous_toxic_bindcraft.py --output-dir ... --seeds 05132026 5132027
 """
 from pathlib import Path
-_REPO = Path(__file__).resolve().parents[1]
+
+def _find_repo_root():
+    """Repo root, located by marker files rather than a fixed number of parent hops.
+
+    Both markers are tracked at the repo root and both ship in the release bundle. Using
+    them means this script keeps resolving correctly if it is moved between directory
+    levels -- the old `parents[1]` form silently retargeted every path it built, with no
+    error, which is exactly the failure the repo's depth contract warns about.
+    """
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
+            return parent
+    raise RuntimeError(f"repo root not found above {here}")
+
+
+_REPO = _find_repo_root()
 
 import argparse
 import json
@@ -45,7 +61,7 @@ from data_paths import splits_dir  # noqa: E402
 
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parent
+REPO_ROOT = _find_repo_root()
 MODELS_ROOT_DEFAULT = Path(str(_REPO / "models/mfix0611"))
 
 N_EMBED_DIMS = 960

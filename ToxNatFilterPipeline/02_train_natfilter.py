@@ -17,7 +17,23 @@ Usage:
     python 02_train_natfilter.py --splits-dir /path/to/splits --output-dir outputs/
 """
 from pathlib import Path
-_REPO = Path(__file__).resolve().parents[1]
+
+def _find_repo_root():
+    """Repo root, located by marker files rather than a fixed number of parent hops.
+
+    Both markers are tracked at the repo root and both ship in the release bundle. Using
+    them means this script keeps resolving correctly if it is moved between directory
+    levels -- the old `parents[1]` form silently retargeted every path it built, with no
+    error, which is exactly the failure the repo's depth contract warns about.
+    """
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
+            return parent
+    raise RuntimeError(f"repo root not found above {here}")
+
+
+_REPO = _find_repo_root()
 
 # ==================== CONFIGURATION ====================
 import sys as _sys                                        # noqa: E402
@@ -52,7 +68,7 @@ import random
 import shutil
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(_find_repo_root()))
 from colors import NATURAL, GENERATED, naturalness_cm_colors
 from figures.figure_style import FS                                          # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # noqa: E402
