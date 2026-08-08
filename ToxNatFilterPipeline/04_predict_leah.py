@@ -21,8 +21,9 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import GENERATED, NATURAL, TOXIC, NONTOXIC, TOX_CM_CMAP, META_CM_CMAP
+from figures.figure_style import FS
 from figures.plotnine_style import paper_theme, save_plotnine, legend_inside
-from figures.cm_plotnine import cm_style
+from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE
 
 import numpy as np
 import pandas as pd
@@ -207,9 +208,10 @@ def make_cm_plot(cm, model_name):
 
     return (
         pln.ggplot(cm_plot_df, pln.aes(x="predicted", y="actual", fill="percentage"))
-        + pln.geom_tile(color="white", size=1.5)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.15)
+        + pln.geom_tile(color="#888888", size=1.0)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=CM_COUNT_SIZE)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=CM_PCT_SIZE,
+                        nudge_y=-0.15)
         + pln.scale_color_identity()
         + pln.scale_fill_cmap(MODEL_COLORS[model_name], limits=(0, 100))
         + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
@@ -218,13 +220,6 @@ def make_cm_plot(cm, model_name):
         + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
         + cm_style("one_col")
-        # Cell text sized to match the axis text; axis/tick/legend enlarged to balance.
-        + pln.theme(
-            axis_title=pln.element_text(size=15),
-            axis_text=pln.element_text(size=13),
-            legend_title=pln.element_text(size=12),
-            legend_text=pln.element_text(size=11),
-        )
     )
 
 
@@ -312,11 +307,11 @@ def plot_ke_by_cm_cell(pred_df: pd.DataFrame, output_dir: str):
             fill="Predicted",
         )
         + pln.theme_bw()
-        + pln.theme(figure_size=(8, 5), axis_text_x=pln.element_text(size=8))
+        + paper_theme()
     )
-    fname = os.path.join(output_dir, "ke_by_cm_cell_BC.png")
-    p.save(fname, dpi=300)
-    print(f"  Saved: {fname}")
+    save_plotnine(p, os.path.join(output_dir, "ke_by_cm_cell_BC"),
+                  width_class="intermediate", aspect=0.75)
+    print("  Saved: ke_by_cm_cell_BC.png")
 
 
 def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
@@ -383,7 +378,8 @@ def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
             values={"toxic": _darken(TOXIC), "nontoxic": _darken(NONTOXIC)}, guide=None)
         + pln.geom_segment(pln.aes(x="x", xend="xend", y="y", yend="yend"),
                            data=bracket, inherit_aes=False, size=0.5)
-        + pln.annotate("text", x=1.5, y=bar_y + 0.025, label=_sig_stars(p_val), size=12)
+        + pln.annotate("text", x=1.5, y=bar_y + 0.025, label=_sig_stars(p_val),
+                       size=FS["annot"])
         + pln.expand_limits(y=bar_y + 0.08)
         + pln.labs(
             x="Predicted",
@@ -391,49 +387,57 @@ def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
             fill="Predicted",
         )
         + pln.theme_bw()
-        + pln.theme(figure_size=(3.75, 3.75))
+        + paper_theme()
     )
-    fname = os.path.join(output_dir, "ke_predicted_toxic_vs_nontoxic_BC.png")
-    p.save(fname, dpi=300, bbox_inches="tight")
-    print(f"  Saved: {fname}")
+    # Figure 5b. bbox_inches='tight' dropped -- figures/CLAUDE.md forbids it because it
+    # silently changes the physical width, which is the whole point of a width class.
+    save_plotnine(p, os.path.join(output_dir, "ke_predicted_toxic_vs_nontoxic_BC"),
+                  width_class="one_col", aspect=1.0)
+    print("  Saved: ke_predicted_toxic_vs_nontoxic_BC.png")
 
 
 def plot_curves(curve_df, curve_type, output_dir):
+    # Same spec as the matched overlays in 01b / aux_replot_pr_overlay_matched:
+    # theme_bw + paper_theme, no title, geom_line 1.1, dashed #CCCCCC baseline,
+    # xlim/ylim(0,1), legend inside, 600-dpi PNG at 2.56 x 2.24 in.
     if curve_type == "roc":
         x_col, y_col = "fpr", "tpr"
-        title = "Leah 12k ROC curves"
-        fname = "roc_overlay_leah.png"
+        fname = "roc_overlay_leah"
         x_lab, y_lab = "False positive rate", "True positive rate"
         rnd = pd.DataFrame({"fpr": [0.0, 1.0], "tpr": [0.0, 1.0],
                             "model": ["Random classifier", "Random classifier"]})
         plot_data = pd.concat([curve_df, rnd], ignore_index=True)
         color_map = {**LINE_COLORS, "Random classifier": "#CCCCCC"}
         linetype_map = {**{k: "solid" for k in LINE_COLORS}, "Random classifier": "dashed"}
+        labels = {**MODEL_DISPLAY, "Random classifier": "Random classifier"}
         p = (
             pln.ggplot(plot_data, pln.aes(x=x_col, y=y_col, color="model", linetype="model"))
             + pln.geom_line(size=1.1)
-            + pln.scale_color_manual(values=color_map)
-            + pln.scale_linetype_manual(values=linetype_map)
-            + pln.labs(title=title, x=x_lab, y=y_lab, color="Model", linetype="Model")
+            + pln.scale_color_manual(values=color_map, labels=labels)
+            + pln.scale_linetype_manual(values=linetype_map, labels=labels)
+            + pln.xlim(0, 1) + pln.ylim(0, 1)
+            + pln.labs(x=x_lab, y=y_lab, color="Toxicity Classifier Model",
+                       linetype="Toxicity Classifier Model")
             + pln.theme_bw()
-            + pln.theme(figure_size=(6, 4))
+            + paper_theme()
+            + legend_inside(x=.98, y=.02, xj=1, yj=0)
         )
     else:
         x_col, y_col = "recall", "precision"
-        title = "Leah 12k PR curves"
-        fname = "pr_overlay_leah.png"
+        fname = "pr_overlay_leah"
         x_lab, y_lab = "Recall", "Precision"
         p = (
             pln.ggplot(curve_df, pln.aes(x=x_col, y=y_col, color="model"))
             + pln.geom_line(size=1.1)
             + pln.scale_color_manual(values=LINE_COLORS, labels=MODEL_DISPLAY)
-            + pln.labs(title=title, x=x_lab, y=y_lab, color="Toxicity Classifier Model")
+            + pln.xlim(0, 1) + pln.ylim(0, 1)
+            + pln.labs(x=x_lab, y=y_lab, color="Toxicity Classifier Model")
             + pln.theme_bw()
-            + pln.theme(figure_size=(6, 4))
+            + paper_theme()
             + legend_inside()
         )
-    p.save(os.path.join(output_dir, fname), dpi=300)
-    print(f"  Saved: {fname}")
+    save_plotnine(p, os.path.join(output_dir, fname), width_in=2.56, aspect=0.875)
+    print(f"  Saved: {fname}.png")
 
 
 def main():
@@ -553,7 +557,7 @@ def main():
             cm = confusion_matrix(y_true, preds)
             stem = os.path.join(args.output_dir, f"confusion_matrix_{model_name}")
             save_plotnine(make_cm_plot(cm, model_name),
-                          stem, width_in=6.0, aspect=0.82)
+                          stem, width_class="one_col", aspect=0.82)
             print(f"  Saved: {os.path.basename(stem)}.png")
 
             if model_name == "BC":
