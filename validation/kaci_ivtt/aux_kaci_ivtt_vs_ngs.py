@@ -275,32 +275,6 @@ def make_strip(p, p_val):
     )
 
 
-def make_mosaic(ct):
-    """2x2 count grid of NGS label vs IVTT call."""
-    d = ct.reset_index().melt(id_vars="label", var_name="ivtt", value_name="count")
-    d["NGS label"] = d["label"].map({0: "nontoxic", 1: "toxic"})
-    total = d["count"].sum()
-    d["pct"] = 100 * d["count"] / total
-    d["lab"] = d.apply(lambda r: f"{int(r['count'])}\n({r['pct']:.1f}%)", axis=1)
-    d["text_color"] = np.where(d["pct"] > 50, "white", "black")
-    return (
-        pln.ggplot(d, pln.aes(x="ivtt", y="NGS label", fill="count"))
-        + pln.geom_tile(color="white", size=1.5)
-        + pln.geom_text(pln.aes(label="lab", color="text_color"), size=13)
-        + pln.scale_color_identity()
-        + pln.scale_fill_cmap("YlOrRd")
-        + pln.scale_y_discrete(limits=["nontoxic", "toxic"])
-        + pln.labs(x="IVTT toxicity", y="GSAF NGS depletion label", fill="Count")
-        + pln.coord_fixed(ratio=1)
-        + pln.theme_minimal()
-        + paper_theme()
-        + pln.theme(axis_title=pln.element_text(size=15),
-                    axis_text=pln.element_text(size=13),
-                    legend_title=pln.element_text(size=12),
-                    legend_text=pln.element_text(size=11))
-    )
-
-
 def main():
     args = parse_args()
     out = Path(args.output_dir)
@@ -346,14 +320,10 @@ def main():
         print(f"  {k:32s} {v}")
 
     pd.DataFrame([m]).to_csv(out / "association_stats.csv", index=False)
-    ct.to_csv(out / "contingency_2x2.csv")
 
     save_plotnine(make_scatter(p), str(out / "volcano_by_ivtt"), width_in=6.0, aspect=0.72)
     save_plotnine(make_strip(p, m["mannwhitney_p"]), str(out / "log2FC_by_ivtt"),
                   width_in=4.5, aspect=0.85)
-    # 13 pt cell text calibrated to the 6 in canvas, as in 04_predict_leah.py:568
-    save_plotnine(make_mosaic(ct), str(out / "contingency_ivtt_vs_ngs"),
-                  width_in=6.0, aspect=0.82)
     print(f"\nOutputs -> {out}")
 
 

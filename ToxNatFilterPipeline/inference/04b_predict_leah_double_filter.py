@@ -154,70 +154,6 @@ def threshold_from_bundle(bundle, precision_target):
     raise KeyError(f"No valid threshold for precision target {precision_target}")
 
 
-def save_venn_diagram(n_nontox, n_natural, n_both, title, fname):
-    n_nontox_only = n_nontox - n_both
-    n_natural_only = n_natural - n_both
-    fig, ax = plt.subplots(figsize=(7, 5))
-    v = venn2(
-        subsets=(1, 1, 1),
-        set_labels=("Predicted non-toxic", "Predicted metagenomic-like"),
-        set_colors=(NONTOXIC, NATURAL),
-        alpha=0.55,
-        ax=ax,
-    )
-    venn2_circles(subsets=(1, 1, 1), linewidth=1.0, color="#888888", ax=ax)
-    for patch_id, count in [("10", n_nontox_only), ("01", n_natural_only), ("11", n_both)]:
-        lbl = v.get_label_by_id(patch_id)
-        if lbl is not None:
-            lbl.set_text(str(count))
-            lbl.set_fontsize(16)
-            lbl.set_fontweight("bold")
-    ax.set_title(title, fontsize=12, pad=10)
-    plt.tight_layout()
-    plt.savefig(fname, dpi=300, bbox_inches="tight")
-    plt.close()
-    print(f"  Saved: {fname}")
-
-
-def recovery_piecharts(df, out_dir, fname):
-    """Three pie charts side by side, one per Venn region, showing recovery breakdown."""
-    region_defs = [
-        ("Nontoxic\nnot metagenomic-like",
-         df.filter((pl.col("pred_tox_bcmodel") == 0) & ~pl.col("natfilter_pass_strict"))),
-        ("Both filters\npass",
-         df.filter((pl.col("pred_tox_bcmodel") == 0) & pl.col("natfilter_pass_strict"))),
-        ("Metagenomic-like\nnot nontoxic",
-         df.filter((pl.col("pred_tox_bcmodel") != 0) & pl.col("natfilter_pass_strict"))),
-    ]
-
-    fig, axes = plt.subplots(1, 3, figsize=(13, 5))
-    for ax, (region_label, sub) in zip(axes, region_defs):
-        n = len(sub)
-        n_rec = sub.filter(pl.col("label") == 0).height
-        n_not = sub.filter(pl.col("label") == 1).height
-        if n == 0:
-            ax.text(0.5, 0.5, "no sequences", ha="center", va="center", transform=ax.transAxes)
-            ax.axis("off")
-            ax.set_title(f"{region_label}\n(n=0)", fontsize=12)
-            continue
-        ax.pie(
-            [n_rec, n_not],
-            labels=[f"recovered\n(n={n_rec})", f"not recovered\n(n={n_not})"],
-            autopct="%1.1f%%",
-            colors=[NONTOXIC, TOXIC],
-            startangle=90,
-            wedgeprops=dict(edgecolor="white"),
-        )
-        ax.set_title(f"{region_label}\n(n={n:,})", fontsize=12)
-
-    fig.suptitle("Sequence recovery by Venn region\n(Leah 12k, Twist-detected)", fontsize=14)
-    plt.tight_layout()
-    out_path = os.path.join(out_dir, fname)
-    plt.savefig(out_path, dpi=300, bbox_inches="tight")
-    plt.close()
-    print(f"  Saved: {fname}")
-
-
 def main():
     args = parse_args()
     os.makedirs(args.output_dir, exist_ok=True)
@@ -321,19 +257,6 @@ def main():
             print(f"  {region:20s}: n={n:5,}")
 
     print(f"\nSaving outputs to {args.output_dir}/")
-
-    # Venn diagram
-    save_venn_diagram(
-        n_nontox, n_natural, n_both,
-        title=f"Leah 12k MPNN — double filter\n(focused BC ToxFilter P{int(args.bc_precision_target * 100)} + NatFilter argmax, n={n_total:,})",
-        fname=os.path.join(args.output_dir, "venn_focused_bc_leah.png"),
-    )
-
-    # Recovery barplot
-    if has_label:
-        recovery_piecharts(results, args.output_dir, "venn_companion_recovery_breakdown.png")
-    else:
-        print("  Skipping recovery piecharts (no labels)")
 
     # Predictions CSV
     save_cols = [ID_COL]

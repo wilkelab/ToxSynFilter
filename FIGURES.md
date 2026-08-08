@@ -43,9 +43,28 @@ under a paper-facing name (`fig3c_toxfilter_cm.png`, …). That directory is the
 re-rendering anything:
 
 ```bash
-python figures/collect_figures.py            # copy into figures/main/
-python figures/collect_figures.py --check    # report staleness only; exits 1 if stale
+python figures/collect_figures.py                    # main/ + supplemental/
+python figures/collect_figures.py --only main        # one section
+python figures/collect_figures.py --check            # staleness only; exits 1 if stale
 ```
+
+**Supplementals go to [`figures/supplemental/`](figures/supplemental/) and are deliberately
+unnumbered** — they move between drafts, so the filename describes the content
+(`shap_BC_beeswarm_top10_PCs.png`, `volcano_30k_panel3.png`) and nothing depends on
+ordering. Both directories are tracked.
+
+Three source forms are supported, which is what lets one table cover R output, timestamped
+run directories and whole directories of panels:
+
+| Form | Meaning | Used for |
+|---|---|---|
+| `"path"` | one file | most entries |
+| `("newest", glob)` | newest mtime wins | the timestamped `deseq2_results_GSAF_*/<stamp>/` dirs |
+| `("all", glob)` | every match, source filename appended | `outputs_dataset_ablation_QC/*.png` |
+
+An absolute source is used as-is — that is how the rescue UMAP grids are reached, since
+`07c` anchors its output to `RESCUE_UMAP_CACHE` under `TOXFILTER_DATA_ROOT` rather than
+writing into the repo.
 
 It **copies** rather than re-pointing any script, so no cwd contract and no consumer path
 moves. It is producer-agnostic, which matters here: four panels can never be captured by

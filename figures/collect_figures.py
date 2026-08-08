@@ -98,68 +98,196 @@ PANELS = [
 ]
 
 
-def resolve(src: str):
-    """Absolute source path, taking the newest match when the pattern globs.
+# ── Supplemental ──────────────────────────────────────────────────────────────
+# Supplementals move around freely between drafts, so these are NOT numbered -- the
+# destination name describes the content and nothing depends on the ordering.
+#
+# Three source forms:
+#   "path"          one file
+#   ("newest", g)   glob, newest mtime wins  -- for the timestamped DESeq2 run dirs
+#   ("all", g)      glob, copy every match   -- for whole directories of panels
+#                   (destination gets the source filename appended)
+SUPP_SHAP  = "PropertyAnalysis/outputs_shap_pc_property_0611/seed_5132030"
+SUPP_SEED  = f"{PIPE}/{SEED}"
+SUPP_DESEQ = "R_scripts/Deseq2_pipeline/deseq2_results_GSAF"
 
-    Sources are repo-relative by default; an absolute path is used as-is, which is how
-    the one panel produced under TOXFILTER_DATA_ROOT is reached.
+SUPPLEMENTAL = [
+    # SHAP -- BC head
+    ("shap_BC_beeswarm_top10_PCs",      f"{SUPP_SHAP}/BC/shap_beeswarm_top10_PCs.png", ""),
+    ("shap_BC_pc_property_heatmap",     f"{SUPP_SHAP}/BC/pc_property_heatmap_top10x10.png", ""),
+    # SHAP -- NatFilter decision score
+    ("shap_NAT_beeswarm_top10_PCs",     f"{SUPP_SHAP}/NAT_dscore/shap_beeswarm_top10_PCs.png", ""),
+    ("shap_NAT_pc_property_heatmap",    f"{SUPP_SHAP}/NAT_dscore/pc_property_heatmap_top10x10.png", ""),
+
+    # Read-count and log2FC distributions
+    ("dist_read_counts",                "R_scripts/plot_read_count_distribution.png", ""),
+    ("dist_log2FC_BC",                  "R_scripts/log2fold-toxic-nontoxic_BC_GSAF.png", ""),
+    ("dist_log2FC_meta",                "R_scripts/log2fold-toxic-nontoxic_meta_GSAF.png", ""),
+    ("dist_log2FC_BC_lookalikes",
+     f"{PIPE}/outputs/neighbors_sweep/log2fold-toxic-nontoxic_BC_GSAF_lookalikes.png",
+     "produced by R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R"),
+
+    # Volcanoes, newest run per library. 7k T2_M1_vs_M2 is Fig 1b and is not repeated.
+    ("volcano_7k_M2_T1_vs_T2",   ("newest", f"{SUPP_DESEQ}_7k/*/M2_T1_vs_T2_volcano.png"), ""),
+    ("volcano_7k_panel3",        ("newest", f"{SUPP_DESEQ}_7k/*/volcano_panel_3.png"),
+     "uncapped, unhighlighted 1x3 overview"),
+    ("volcano_30k_T2_M1_vs_M2",  ("newest", f"{SUPP_DESEQ}_30k/*/T2_M1_vs_M2_volcano.png"), ""),
+    ("volcano_30k_M2_T1_vs_T2",  ("newest", f"{SUPP_DESEQ}_30k/*/M2_T1_vs_T2_volcano.png"), ""),
+    ("volcano_30k_panel3",       ("newest", f"{SUPP_DESEQ}_30k/*/volcano_panel_3.png"), ""),
+
+    # Dataset-ablation QC -- the whole directory
+    ("ablationQC",  ("all", f"{SUPP_SEED}/outputs_dataset_ablation_QC/*.png"), ""),
+
+    # UMAP lookalikes
+    ("umap_lookalike_pies",  f"{PIPE}/outputs/neighbors_sweep/lookalike_toxicity_pies.png", ""),
+    ("umap_lookalike_bars",  f"{PIPE}/outputs/neighbors_sweep/lookalike_toxicity_bars.png", ""),
+
+    # Step-01 curves, representative seed
+    ("toxfilter_BC_pr_curves",
+     f"{SUPP_SEED}/outputs_01_AP_BC_Training_OOF/OOF_CV/pr_curves_bc.png", ""),
+    ("toxfilter_BC_auroc_curves",
+     f"{SUPP_SEED}/outputs_01_AP_BC_Training_OOF/OOF_CV/auroc_curves_bc.png", ""),
+
+    # CAR-T / Leah, both arms
+    ("leah_no_mpnn_cm_BC",   f"{SUPP_SEED}/outputs_04_LEAH_no_mpnn/confusion_matrix_BC.png", ""),
+    ("leah_no_mpnn_roc",     f"{SUPP_SEED}/outputs_04_LEAH_no_mpnn/roc_overlay_leah.png", ""),
+    ("leah_mpnn_pr",         f"{SUPP_SEED}/outputs_04_LEAH_mpnn/pr_overlay_leah.png", ""),
+    ("leah_mpnn_roc",        f"{SUPP_SEED}/outputs_04_LEAH_mpnn/roc_overlay_leah.png", ""),
+    ("natfilter_alone_enrichment",
+     "figures/fig5_cart/panels/natfilter_alone_enrichment.png", ""),
+
+    # Seed sensitivity + 5-class + overlap
+    ("seed_sensitivity_pr_curves",
+     f"{PIPE}/outputs_model_training_0611/seed_sensitivity_report/pr_curves_bc_seeds.png", ""),
+    ("natfilter_5class_cm",
+     f"{PIPE}/outputs/5class/outputs_natfilter_5class_mfix/confusion_matrix.png", ""),
+    ("venn_testset_overlap_5seeds",
+     f"{PIPE}/outputs/testset_overlap/venn_testset_overlap.png", ""),
+
+    # IVTT
+    ("ivtt_log2FC_by_ivtt",  f"{PIPE}/outputs/KACI_IVTT_vs_NGS/log2FC_by_ivtt.png", ""),
+
+    # Rescue. The per-parent UMAP grids live under TOXFILTER_DATA_ROOT, same as Fig 6b.
+    ("rescue_umap_T01A1011",
+     str(RESCUE_UMAP_CACHE.parent / "temp_panels_grouped/umap_temp_grid_grouped_plasma_T01A1011.png"),
+     "under TOXFILTER_DATA_ROOT"),
+    ("rescue_umap_T01A1470",
+     str(RESCUE_UMAP_CACHE.parent / "temp_panels_grouped/umap_temp_grid_grouped_plasma_T01A1470.png"),
+     "under TOXFILTER_DATA_ROOT"),
+    ("rescue_aa_composition_grouped", f"{RESCUE}/panel2b_aa_composition_grouped.png", ""),
+    ("rescue_prob_shift_violin",      f"{RESCUE}/panel1_prob_shift_violin.png", ""),
+]
+
+
+def _glob(pattern: str):
+    """Every match for a repo-relative or absolute glob, newest first."""
+    q = Path(pattern)
+    hits = (list(q.parent.glob(q.name)) if q.is_absolute() else list(_REPO.glob(pattern)))
+    return sorted(hits, key=lambda x: x.stat().st_mtime, reverse=True)
+
+
+def resolve(src):
+    """Return [source paths] for one entry.
+
+    src forms:
+      "path"           -> [path]              (repo-relative, or absolute as-is)
+      ("newest", glob) -> [newest match]      timestamped run dirs
+      ("all", glob)    -> [every match]       whole directories of panels
+    Absolute sources are used as-is, which is how the panels produced under
+    TOXFILTER_DATA_ROOT are reached.
     """
-    src_p = Path(src)
+    if isinstance(src, tuple):
+        mode, pattern = src
+        hits = _glob(pattern)
+        if not hits:
+            return []
+        return hits[:1] if mode == "newest" else sorted(hits)
+    # A bare string containing "*" still means "newest match" -- Fig 1b uses that form
+    # for the timestamped DESeq2 run directories.
     if "*" in src:
-        if src_p.is_absolute():
-            hits = sorted(src_p.parent.glob(src_p.name),
-                          key=lambda q: q.stat().st_mtime, reverse=True)
-        else:
-            hits = sorted(_REPO.glob(src), key=lambda q: q.stat().st_mtime, reverse=True)
-        return hits[0] if hits else None
-    p = src_p if src_p.is_absolute() else _REPO / src
-    return p if p.exists() else None
+        return _glob(src)[:1]
+    q = Path(src)
+    p = q if q.is_absolute() else _REPO / src
+    return [p] if p.exists() else []
+
+
+def _process(rows, out_dir, check):
+    """Copy (or report) one section.
+
+    Every row is (label, dest_stem, src, note) -- main figures use the panel letter as
+    the label, supplementals reuse the leading part of their stem.
+    Returns (copied, external, missing, stale).
+    """
+    copied, external, missing, stale = [], [], [], []
+    for label, stem, src, note in rows:
+        panel = label
+        if src == EXTERNAL:
+            external.append(panel)
+            print(f"  {panel:6} {'external':9} (drawn outside the repo: {note})")
+            continue
+        hits = resolve(src)
+        if not hits:
+            missing.append((panel, src))
+            print(f"  {panel:6} {'MISSING':9} no source for {src}")
+            continue
+        for h in hits:
+            # A multi-match entry keeps each source's own filename after the stem.
+            name = stem if len(hits) == 1 else f"{stem}_{h.stem}"
+            dest = out_dir / f"{name}.png"
+            is_stale = dest.exists() and dest.stat().st_mtime < h.stat().st_mtime
+            if check:
+                status = "stale" if is_stale else ("ok" if dest.exists() else "not copied")
+                if is_stale or not dest.exists():
+                    stale.append((panel, str(h)))
+            else:
+                shutil.copy2(h, dest)
+                copied.append(name)
+                status = "copied"
+            print(f"  {panel:6} {status:9} {dest.name}" + (f"   [{note}]" if note else ""))
+    return copied, external, missing, stale
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out-dir", type=Path, default=_REPO / "figures/main")
+    ap.add_argument("--supp-dir", type=Path, default=_REPO / "figures/supplemental")
+    ap.add_argument("--only", choices=["main", "supplemental"],
+                    help="Collect just one section.")
     ap.add_argument("--check", action="store_true",
                     help="Report status only; copy nothing. Exits 1 if any panel is "
                          "missing or the copy is older than its source.")
     args = ap.parse_args()
 
-    if not args.check:
-        args.out_dir.mkdir(parents=True, exist_ok=True)
+    tot_copied, tot_ext, tot_missing, tot_stale = [], [], [], []
 
-    missing, stale, copied, external = [], [], [], []
-    print(f"  {'panel':6} {'status':9} destination")
-    print(f"  {'-----':6} {'------':9} -----------")
-    for panel, stem, src, note in PANELS:
-        if src == EXTERNAL:
-            external.append(panel)
-            print(f"  {panel:6} {'external':9} (drawn outside the repo: {note})")
-            continue
-        s = resolve(src)
-        if s is None:
-            missing.append((panel, src))
-            print(f"  {panel:6} {'MISSING':9} no source at {src}")
-            continue
-        dest = args.out_dir / f"{stem}.png"
-        is_stale = dest.exists() and dest.stat().st_mtime < s.stat().st_mtime
-        if args.check:
-            status = "stale" if is_stale else ("ok" if dest.exists() else "not copied")
-            if is_stale or not dest.exists():
-                stale.append((panel, src))
-        else:
-            shutil.copy2(s, dest)
-            copied.append(panel)
-            status = "copied"
-        print(f"  {panel:6} {status:9} {dest.name}"
-              + (f"   [{note}]" if note else ""))
+    if args.only != "supplemental":
+        if not args.check:
+            args.out_dir.mkdir(parents=True, exist_ok=True)
+        print("MAIN FIGURES")
+        print(f"  {'panel':6} {'status':9} destination")
+        print(f"  {'-----':6} {'------':9} -----------")
+        c, e, m, st = _process(PANELS, args.out_dir, args.check)
+        tot_copied += c; tot_ext += e; tot_missing += m; tot_stale += st
+        print()
 
-    print()
-    print(f"  {len(copied)} copied, {len(external)} external schematics, "
-          f"{len(missing)} missing" + (f", {len(stale)} stale/absent" if args.check else ""))
-    for panel, src in missing:
+    if args.only != "main":
+        if not args.check:
+            args.supp_dir.mkdir(parents=True, exist_ok=True)
+        print("SUPPLEMENTAL  (unnumbered -- supplementals move between drafts)")
+        print(f"  {'':6} {'status':9} destination")
+        print(f"  {'':6} {'------':9} -----------")
+        rows = [(stem[:6], stem, src, note) for stem, src, note in SUPPLEMENTAL]
+        c, e, m, st = _process(rows, args.supp_dir, args.check)
+        tot_copied += c; tot_ext += e; tot_missing += m; tot_stale += st
+        print()
+
+    print(f"  {len(tot_copied)} copied, {len(tot_ext)} external schematics, "
+          f"{len(tot_missing)} missing"
+          + (f", {len(tot_stale)} stale/absent" if args.check else ""))
+    for panel, src in tot_missing:
         print(f"    MISSING {panel}: {src}  -- run its producer (see FIGURES.md)")
-    if missing or (args.check and stale):
+    if tot_missing or (args.check and tot_stale):
         sys.exit(1)
 
 

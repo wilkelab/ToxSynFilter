@@ -1114,17 +1114,20 @@ def train_head(head_name, splits_dir):
             "Random classifier": "dashed",
         })
         + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
-        + pln.annotate("text", x=0.97, y=0.12, ha="right", size=FS["annot"],
+        # AUCs top-LEFT, legend bottom-RIGHT. Both used to sit bottom-right and collided.
+        + pln.annotate("text", x=0.03, y=0.97, ha="left", va="top", size=FS["annot"],
                        label=f"OOF AUC = {auc_oof_f:.3f}")
-        + pln.annotate("text", x=0.97, y=0.04, ha="right", size=FS["annot"],
+        + pln.annotate("text", x=0.03, y=0.89, ha="left", va="top", size=FS["annot"],
                        label=f"Test AUC = {auc_tst_f:.3f}")
         + pln.labs(x="False positive rate", y="True positive rate", color="", linetype="")
         + pln.theme_bw()
         + paper_theme()
-        + legend_inside(x=.98, y=.30, xj=1, yj=0)
+        + legend_inside(x=.98, y=.02, xj=1, yj=0)
     )
+    # Wider than the PR curve: the ROC carries two AUC annotations AND a three-entry
+    # legend, which crowd each other at 2.56 in whatever the anchors.
     save_plotnine(roc_plot, os.path.join(OOF_CV_DIR, f"auroc_curves_{short}"),
-                  width_in=2.56, aspect=0.875)
+                  width_in=3.6, aspect=0.875)
 
     # Sentinel scoring (BC head only) — uses finalized pipeline_final
     if head_name == "bindcraft" and sent_path.exists():

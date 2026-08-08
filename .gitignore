@@ -325,7 +325,9 @@ validation/kaci_ivtt/*.orig
 R_scripts/tox_score_dist_comparison.png
 
 # ============================================================================
-# figures/main/ -- the published panel gallery. TRACKED ON PURPOSE.
+# figures/main/ and figures/supplemental/ -- the published galleries.
+# TRACKED ON PURPOSE. Supplementals are unnumbered: they move between drafts,
+# so the filename describes the content and nothing depends on ordering.
 #
 # Written by figures/collect_figures.py, which copies each main-figure panel out of
 # its producer's own output tree and gives it a paper-facing name (fig3c_*.png).
@@ -348,3 +350,5 @@ R_scripts/tox_score_dist_comparison.png
 figures/standardized/
 !figures/main/
 !figures/main/**
+!figures/supplemental/
+!figures/supplemental/**

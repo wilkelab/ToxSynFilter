@@ -58,6 +58,9 @@ HEAD_COLOR = {"bc": GENERATED, "meta": NATURAL}
 # 2.56 in panel, which is unreadable. Only the deployed point is marked by default.
 DEPLOYED_TARGET = {"bc": 0.75, "meta": 0.20}
 CURVE_W_IN, CURVE_ASPECT = 2.56, 0.875     # the repo's PR/ROC size
+# The ROC carries two AUC annotations AND a three-entry legend, so it needs more
+# room than the PR curve; at 2.56 in they crowd each other whatever the anchors.
+ROC_W_IN = 3.6
 
 
 def _curve_scales(main_color, with_baseline: bool):
@@ -131,17 +134,18 @@ def replot_roc(cv_dir: Path, head: str, out_dir: Path):
         + pln.scale_color_manual(values=colors)
         + pln.scale_linetype_manual(values=lines)
         + pln.xlim(0, 1)              # y left free, matching the PR panel
-        + pln.annotate("text", x=0.97, y=0.12, ha="right", size=FS["annot"],
+        # AUCs top-LEFT, legend bottom-RIGHT. Both used to sit bottom-right and collided.
+        + pln.annotate("text", x=0.03, y=0.97, ha="left", va="top", size=FS["annot"],
                        label=f"OOF AUC = {oof:.3f}")
-        + pln.annotate("text", x=0.97, y=0.04, ha="right", size=FS["annot"],
+        + pln.annotate("text", x=0.03, y=0.89, ha="left", va="top", size=FS["annot"],
                        label=f"Test AUC = {test:.3f}")
         + pln.labs(x="False positive rate", y="True positive rate", color="", linetype="")
         + pln.theme_bw()
         + paper_theme()
-        + legend_inside(x=.98, y=.30, xj=1, yj=0)
+        + legend_inside(x=.98, y=.02, xj=1, yj=0)
     )
     w, h = save_plotnine(p, out_dir / f"auroc_curves_{head}",
-                         width_in=CURVE_W_IN, aspect=CURVE_ASPECT)
+                         width_in=ROC_W_IN, aspect=CURVE_ASPECT)
     print(f"  wrote {out_dir / f'auroc_curves_{head}'}.png  ({w} x {h} in)")
 
 
