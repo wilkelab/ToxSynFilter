@@ -31,6 +31,7 @@ Layout expected under TOXFILTER_DATA_ROOT
     Naturalness_classification/embeddings/uniref50_sample_embeddings.csv
     splits_mfix0611_seed{5132026..5132030}/                       13 CSVs each
     12k_esmc_embeddings_mpnn.csv                                  Leah / CAR-T, Fig 5b-5c
+    12k_esmc_embeddings_no_mpnn.csv                               Leah / CAR-T control arm
     12k_mpnn_global_id_sequence_embeddings.csv                    Leah / CAR-T, unused variant
 """
 import os
@@ -69,6 +70,13 @@ UNIREF_EMBEDDINGS = DATA_ROOT / "Naturalness_classification/embeddings/uniref50_
 
 # Leah / CAR-T cross-kingdom transfer set.
 LEAH_MPNN_EMBEDDINGS     = DATA_ROOT / "12k_esmc_embeddings_mpnn.csv"
+# The mpnn_used == False complement, written by prepare_leah_embeddings.py alongside the
+# _mpnn split. It produces outputs_04_LEAH_no_mpnn, the control arm for Fig 5: the MPNN
+# subset is where ToxFilter transfers (AUROC 0.77); this one is where it does not
+# (AUROC 0.34, n=2835). Restored to DATA_ROOT on 2026-08-08 -- it had been left behind in
+# ToxicityFilter_archive/ToxFilter_data_archive/, so the panel was unreproducible from a
+# clean checkout even though its generator was fine.
+LEAH_NO_MPNN_EMBEDDINGS  = DATA_ROOT / "12k_esmc_embeddings_no_mpnn.csv"
 LEAH_GLOBALID_EMBEDDINGS = DATA_ROOT / "12k_mpnn_global_id_sequence_embeddings.csv"
 LEAH_RESULTS             = BITS_TO_BINDERS_DATA / "12k_all_results.csv"
 
