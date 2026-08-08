@@ -294,6 +294,12 @@ def main() -> None:
                          "this, where dividing by near-background is meaningless")
     ap.add_argument("--aspect", type=float, default=0.45)
     ap.add_argument("--single-aspect", type=float, default=0.70)
+    ap.add_argument("--single-base-size", type=float, default=G.VOLCANO_BASE_SIZE,
+                    help="Font size for the toxicity panels, matched to the Fig 1b "
+                         "volcano's theme_minimal(base_size=18).")
+    ap.add_argument("--no-match-volcano", dest="match_volcano", action="store_false",
+                    help="Render the toxicity panels at the shared width class and FS "
+                         "fonts instead of matching the volcano's height and font.")
     ap.add_argument("--slide-scale", type=float, default=1.75,
                     help="text size multiplier for the induced-only slide figures; "
                          "these deliberately exceed the manuscript 6-12 pt band and are "
@@ -477,23 +483,32 @@ def main() -> None:
         (p_dz, f"{args.stem}_diverging_deadzone", args.width_class, args.aspect),
         (p_dz_eb, f"{args.stem}_diverging_deadzone_errorbar",
          args.width_class, args.aspect),
-        (p_tox_eb, f"{args.stem}_toxicity_errorbar",
-         args.single_width_class, args.single_aspect),
+        (p_tox_eb, f"{args.stem}_toxicity_errorbar", None,
+         args.single_aspect),
         # two panels -> full width, matching the other 2-panel figures
         (p_tox_both, f"{args.stem}_toxicity_both", args.width_class, args.aspect),
         (p_tox_both_eb, f"{args.stem}_toxicity_both_errorbar",
          args.width_class, args.aspect),
-        (p_tox, f"{args.stem}_toxicity", args.single_width_class, args.single_aspect),
+        (p_tox, f"{args.stem}_toxicity", None,
+         args.single_aspect),
         # 3-class variant: significantly ENRICHED constructs (padj<0.05 & log2FC>+1)
         # coloured separately instead of folded into the grey Nontoxic class.
-        (p_tox3, f"{args.stem}_toxicity3", args.single_width_class, args.single_aspect),
-        (p_tox3_eb, f"{args.stem}_toxicity3_errorbar",
-         args.single_width_class, args.single_aspect),
+        (p_tox3, f"{args.stem}_toxicity3", None,
+         args.single_aspect),
+        (p_tox3_eb, f"{args.stem}_toxicity3_errorbar", None,
+         args.single_aspect),
         (p_ratio, f"{args.stem}_ratio", args.single_width_class, args.single_aspect),
         (p_ratio_gfp, f"{args.stem}_ratio_gfpnorm",
          args.single_width_class, args.single_aspect),
     ):
-        w, h = save_plotnine(p, args.outdir / stem, width_class=wc, aspect=asp)
+        # wc is None for the toxicity panels: they are sized to the Fig 1b volcano's
+        # height rather than to a shared width class (see VOLCANO_HEIGHT_IN). --no-match-
+        # volcano puts them back on the single-panel width class.
+        if wc is None and getattr(args, "match_volcano", True):
+            kw = G.volcano_matched_size(asp)
+        else:
+            kw = {"width_class": wc or args.single_width_class, "aspect": asp}
+        w, h = save_plotnine(p, args.outdir / stem, **kw)
         print(f"wrote {args.outdir / stem}.png  ({w} x {h} in)")
 
     # The slide variants intentionally break the 6-12 pt manuscript band, so they must not

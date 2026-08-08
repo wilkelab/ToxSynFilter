@@ -400,6 +400,38 @@ def add_uncertainty(p, d, args, ew, ymin="ymin", ymax="ymax",
     return p
 
 
+# ── Figure 1 panel matching ──────────────────────────────────────────────────
+# Panel 1c is placed beside the 1b volcano, which R renders at 8 x 5 in with
+# theme_minimal(base_size = 18). Matching the volcano's HEIGHT and font size makes
+# the two panels read as one figure; the width then follows from 1c's own aspect:
+#     width = VOLCANO_HEIGHT_IN / single_aspect = 5.0 / 0.70 = 7.143 in
+#
+# This deliberately steps outside the figures/ typography contract (FS 8/9 pt, width
+# classes 3.425 / 4.488 / 7.008 in). That contract exists to keep panels consistent
+# with each other -- here consistency with the R volcano IS the requirement, and R
+# does not use the contract. Do not "restore" these to width_class/FS without
+# looking at assembled Figure 1 first. Applies to the toxicity panels only; every
+# other output in these scripts still uses the shared width classes.
+VOLCANO_HEIGHT_IN = 5.0
+VOLCANO_BASE_SIZE = 18
+
+
+def volcano_matched_theme(base: float = VOLCANO_BASE_SIZE):
+    """Re-assert every text element at the volcano's base size.
+
+    paper_theme() sets each element explicitly from FS, so a bare theme(text=...)
+    would lose to it -- each element has to be restated by name.
+    """
+    e = p9.element_text(size=base)
+    return p9.theme(text=e, axis_title=e, axis_text=e, axis_text_x=e, axis_text_y=e,
+                    legend_title=e, legend_text=e, strip_text=e, plot_title=e)
+
+
+def volcano_matched_size(aspect: float, height_in: float = VOLCANO_HEIGHT_IN):
+    """save_plotnine kwargs for a panel whose height must equal the volcano's."""
+    return {"width_in": height_in / aspect, "aspect": aspect}
+
+
 def base_theme(args, ylim, ylab):
     return [
         p9.coord_cartesian(ylim=ylim),          # shared y across composed panels
@@ -477,6 +509,8 @@ def panel_toxicity(constructs, controls, args, ew, ylim, ylab,
     p += p9.facet_wrap("~condition", nrow=1)
     for layer in base_theme(args, ylim, ylab):
         p += layer
+    if getattr(args, "match_volcano", True):
+        p += volcano_matched_theme(getattr(args, "single_base_size", VOLCANO_BASE_SIZE))
     return p
 
 
@@ -591,6 +625,12 @@ def main() -> None:
                     help="height/width of the single-panel figures; the default makes "
                          "all three the same physical height, and is tall enough that "
                          "the colourbar plus Control legend do not overflow")
+    ap.add_argument("--single-base-size", type=float, default=VOLCANO_BASE_SIZE,
+                    help="Font size for the toxicity panels, matched to the Fig 1b "
+                         "volcano's theme_minimal(base_size=18).")
+    ap.add_argument("--no-match-volcano", dest="match_volcano", action="store_false",
+                    help="Render the toxicity panels at the shared width class and FS "
+                         "fonts instead of matching the volcano's height and font.")
     args = ap.parse_args()
 
     if not args.tidy.exists():
@@ -623,13 +663,22 @@ def main() -> None:
     args.outdir.mkdir(parents=True, exist_ok=True)
     for p, stem, wc, asp in (
         (p_lfc, args.stem, args.width_class, args.aspect),
-        (p_tox, f"{args.stem}_toxicity", args.single_width_class, args.single_aspect),
-        (p_tox3, f"{args.stem}_toxicity3", args.single_width_class, args.single_aspect),
+        (p_tox, f"{args.stem}_toxicity", None,
+         args.single_aspect),
+        (p_tox3, f"{args.stem}_toxicity3", None,
+         args.single_aspect),
         (p_ratio, f"{args.stem}_ratio", args.single_width_class, args.single_aspect),
         (p_ratio_gfp, f"{args.stem}_ratio_gfpnorm",
          args.single_width_class, args.single_aspect),
     ):
-        w, h = save_plotnine(p, args.outdir / stem, width_class=wc, aspect=asp)
+        # wc is None for the toxicity panels: they are sized to the Fig 1b volcano's
+        # height rather than to a shared width class (see VOLCANO_HEIGHT_IN). --no-match-
+        # volcano puts them back on the single-panel width class.
+        if wc is None and getattr(args, "match_volcano", True):
+            kw = volcano_matched_size(asp)
+        else:
+            kw = {"width_class": wc or args.single_width_class, "aspect": asp}
+        w, h = save_plotnine(p, args.outdir / stem, **kw)
         print(f"wrote {args.outdir / stem}.png  ({w} x {h} in)")
 
 

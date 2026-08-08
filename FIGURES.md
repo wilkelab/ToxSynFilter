@@ -91,6 +91,15 @@ assay note in `CLAUDE.md`). Internally the volcano factor levels are still `Down
 and the monoculture panel still reads `NGS_toxic_label`; only the display labels changed,
 so no downstream filter, count or label file is affected.
 
+**1c is sized to match 1b, not to a width class.** The volcano is rendered by R at
+8 × 5 in with `theme_minimal(base_size = 18)`. The toxicity panels therefore save at
+**7.143 × 5.0 in with 18 pt text** — same height, same font, width following from their
+own 0.70 aspect (`VOLCANO_HEIGHT_IN` / `VOLCANO_BASE_SIZE` in `plot_monoculture_growth.py`).
+This **deliberately leaves the `figures/` typography contract** (FS 8/9 pt, width classes
+3.425/4.488/7.008 in): that contract exists to keep panels consistent with one another, and
+here consistency with the R volcano is the requirement. `--no-match-volcano` puts them back
+on the shared width class. Every other output from these scripts still uses width classes.
+
 Both legends say **"Not significant"** — the volcano legend is titled `Status`, the
 monoculture one `NGS read change`. The monoculture control key reads **"Positive control"**
 rather than "GFP"; that is a display label only, set from `CTRL["GFP"]["label"]`. The dict

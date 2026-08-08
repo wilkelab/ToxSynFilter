@@ -545,6 +545,9 @@ plot_volcano <- function(res_df, comparison_name = "",
 # the contrast's own dds keeps the QC panel on the same normalization as the figure it
 # sits beside -- an all-sample DESeqDataSet would use different size factors and the
 # numbers would not match the volcano.
+AXIS_MIN <- 0   # fixed replicate-scatter axis range, shared by 7k and 30k
+AXIS_MAX <- 5
+
 plot_replicate_scatter_panel <- function(dds, groups = c("T2M1", "T2M2")) {
   norm  <- DESeq2::counts(dds, normalized = TRUE)
   cd    <- as.data.frame(SummarizedExperiment::colData(dds))
@@ -578,16 +581,28 @@ plot_replicate_scatter_panel <- function(dds, groups = c("T2M1", "T2M2")) {
 
   df  <- do.call(rbind, rows)
   ann <- do.call(rbind, stats)
-  lim <- range(c(df$x, df$y), finite = TRUE)
-  ann$x <- lim[1]; ann$y <- lim[2]
+
+  # Fixed 0-5 square on both axes, so the 7k and 30k panels are directly comparable
+  # and the identity line always sits at 45 degrees. coord_equal() ZOOMS rather than
+  # filtering, so nothing is dropped from the correlations either way -- but a point
+  # outside the box would be invisible, so say so rather than silently hide it.
+  data_max <- max(c(df$x, df$y), na.rm = TRUE)
+  if (data_max > AXIS_MAX) {
+    warning(sprintf(
+      "replicate scatter: %d point(s) exceed the fixed axis max (max = %.2f > %.1f) and are off-panel",
+      sum(df$x > AXIS_MAX | df$y > AXIS_MAX, na.rm = TRUE), data_max, AXIS_MAX))
+  }
+  ann$x <- AXIS_MIN; ann$y <- AXIS_MAX
 
   ggplot(df, aes(x = x, y = y)) +
     geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray40") +
-    geom_point(alpha = 0.35, color = "steelblue", size = 1) +
+    # alpha halved 0.35 -> 0.175: at 7k-30k points per facet the cloud saturates and
+    # the dense core reads as solid, hiding where the mass actually sits.
+    geom_point(alpha = 0.175, color = "steelblue", size = 1) +
     geom_text(data = ann, aes(x = x, y = y, label = label),
               hjust = 0, vjust = 1, size = 4, inherit.aes = FALSE) +
     facet_grid(group ~ pair) +
-    coord_equal() +
+    coord_equal(xlim = c(AXIS_MIN, AXIS_MAX), ylim = c(AXIS_MIN, AXIS_MAX)) +
     theme_minimal(base_size = 14) +
     labs(x = "log10(norm + 1)", y = "log10(norm + 1)")
 }
