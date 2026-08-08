@@ -30,8 +30,8 @@ Layout expected under TOXFILTER_DATA_ROOT
     MMseqs2_output/df_original_mfix0603.csv                       consolidated + embedded
     Naturalness_classification/embeddings/uniref50_sample_embeddings.csv
     splits_mfix0611_seed{5132026..5132030}/                       13 CSVs each
-    12k_esmc_embeddings_mpnn.csv                                  Leah / CAR-T, Fig 5a-5b
-    12k_mpnn_global_id_sequence_embeddings.csv                    Leah / CAR-T, Fig 5c
+    12k_esmc_embeddings_mpnn.csv                                  Leah / CAR-T, Fig 5a-5c
+    12k_mpnn_global_id_sequence_embeddings.csv                    Leah / CAR-T, unused variant
 """
 import os
 from pathlib import Path

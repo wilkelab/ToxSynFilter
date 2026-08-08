@@ -121,7 +121,38 @@ _parser.add_argument("--svm-probability", action="store_true",
 _parser.add_argument("--scaling", default="none", choices=["none", "after_pca"],
                      help="Feature scaling for scale-sensitive families (LR/SVM/MLP). "
                           "none = PCA->clf (default); after_pca = PCA->StandardScaler->clf.")
+_parser.add_argument("--regenerate-canonical", action="store_true",
+                     help="Retarget seed/--models-dir/--output-dir at the canonical "
+                          "mfix0611 seed 5132030 tree, to reproduce the shipped bundle. "
+                          "OVERWRITES models/mfix0611/seed_5132030/. Any of those three "
+                          "flags passed explicitly still wins.")
 _args, _ = _parser.parse_known_args()
+
+# ── --regenerate-canonical ────────────────────────────────────────────────────
+# The bare defaults above deliberately write to models/0513_run/ so a stray run cannot
+# clobber the canonical bundles. That safety makes `python 01_train_toxfilter.py`
+# non-reproducing, so this flag is the documented way back. It only replaces values the
+# caller left at the module default, so an explicit --seed/--models-dir/--output-dir
+# still wins. The splits are already canonical (data_paths.CANONICAL_SPLITS).
+if _args.regenerate_canonical:
+    _canon_head = "both" if _args.include_metagenomic else _args.head
+    if _canon_head == "both":
+        _parser.error("--regenerate-canonical needs a single head: pass --head bc or "
+                      "--head meta (the canonical tree stores the two heads in "
+                      "separate directories, so they are regenerated one at a time).")
+    _arm = {"bc": ("AP-based_BC", "outputs_01_AP_BC_Training_OOF"),
+            "meta": ("AP-based_META", "outputs_01_AP_META_Training_OOF")}[_canon_head]
+    _seed_dir = "seed_5132030"
+    if _args.seed == SEED:
+        _args.seed = 5132030
+    if _args.models_dir == MODELS_DIR:
+        _args.models_dir = str(_REPO / f"models/mfix0611/{_seed_dir}/{_arm[0]}")
+    if _args.output_dir == OUTPUT_DIR:
+        _args.output_dir = str(
+            _REPO / f"ToxNatFilterPipeline/outputs_model_training_0611/{_seed_dir}/{_arm[1]}")
+    print("[--regenerate-canonical] head=%s seed=%s" % (_canon_head, _args.seed))
+    print("  models -> %s   (OVERWRITES the canonical bundle)" % _args.models_dir)
+    print("  outputs-> %s" % _args.output_dir)
 
 SPLITS_DIR   = _args.splits_dir
 OUTPUT_DIR   = _args.output_dir

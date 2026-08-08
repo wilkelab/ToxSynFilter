@@ -399,8 +399,16 @@ def run_seed(seed: int) -> None:
         ])
 
     # Step 03 — combined inference (uses effective BC bundle: Platt if available)
-    inf_out        = out_root / "outputs_03_DoubleFilter_inference"
-    inf_out_thresh = out_root / "outputs_03_thresh_unused"
+    # Both names must match the defaults in 03_combined_inference.py (:55-56). They did
+    # not until 2026-08-08: this step wrote "outputs_03_DoubleFilter_inference" and
+    # "outputs_03_thresh_unused", neither of which exists under any seed, while every
+    # downstream consumer reads "outputs_03_thresh_p75". A re-run therefore refreshed
+    # nothing the figures use, with no error.
+    #   inf_out        = tag "standard"  -> argmax NatFilter
+    #   inf_out_thresh = tag "thresh"    -> Option-B ratio override; THIS is what
+    #                                       Fig 3d and the seed report read.
+    inf_out        = out_root / "outputs_03_DoubleFilter_inference_p75"
+    inf_out_thresh = out_root / "outputs_03_thresh_p75"
     run("03_combined_inference", "03_combined_inference.py",
         [
             "--splits-dir",        splits_dir,

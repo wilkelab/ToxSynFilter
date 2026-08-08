@@ -75,7 +75,33 @@ _parser.add_argument('--output-dir-thresh', default=OUTPUT_DIR_THRESH)
 _parser.add_argument('--models-dir',        default=MODELS_DIR)
 _parser.add_argument('--threshold',         type=float, default=THRESHOLD)
 _parser.add_argument('--seed',              type=int, default=SEED)
+_parser.add_argument('--regenerate-canonical', action='store_true',
+                     help="Retarget seed/--models-dir/--output-dir(-thresh) at the "
+                          "canonical mfix0611 seed 5132030 tree, to reproduce the shipped "
+                          "bundle. OVERWRITES models/mfix0611/seed_5132030/. Any of those "
+                          "flags passed explicitly still wins.")
 _args, _ = _parser.parse_known_args()
+
+# ── --regenerate-canonical ────────────────────────────────────────────────────
+# See the note on MODELS_DIR above: the bare defaults deliberately write to
+# models/0513_run/ so a stray run cannot clobber the canonical bundles. This flag is the
+# documented way to reproduce them, and only replaces values left at the module default.
+if _args.regenerate_canonical:
+    _seed_dir = "seed_5132030"
+    _canon_out = _REPO / f"ToxNatFilterPipeline/outputs_model_training_0611/{_seed_dir}"
+    if _args.seed == SEED:
+        _args.seed = 5132030
+    if _args.models_dir == MODELS_DIR:
+        _args.models_dir = str(_REPO / f"models/mfix0611/{_seed_dir}")
+    if _args.output_dir == OUTPUT_DIR:
+        _args.output_dir = str(_canon_out / "outputs_02_natfilter_OOF")
+    if _args.output_dir_thresh == OUTPUT_DIR_THRESH:
+        _args.output_dir_thresh = str(_canon_out / "outputs_02_natfilter_thresh_unused")
+    print("[--regenerate-canonical] seed=%s" % _args.seed)
+    print("  models -> %s   (OVERWRITES the canonical bundle)" % _args.models_dir)
+    print("  outputs-> %s" % _args.output_dir)
+    print("  thresh -> %s" % _args.output_dir_thresh)
+
 SPLITS_DIR        = _args.splits_dir
 OUTPUT_DIR        = _args.output_dir
 OUTPUT_DIR_THRESH = _args.output_dir_thresh

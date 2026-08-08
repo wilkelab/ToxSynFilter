@@ -229,6 +229,18 @@ Model bundles: `models/mfix0611/` (canonical, 5 seeds) and `models/5class_run_mf
 `01_train_toxfilter.py` / `02_train_natfilter.py` still say `models/0513_run/` on purpose,
 so a standalone training run cannot overwrite the canonical bundles.
 
+To deliberately reproduce a canonical bundle, pass `--regenerate-canonical`. It retargets
+the seed, `--models-dir` and `--output-dir` at the seed-5132030 tree and prints the three
+paths before training starts. `01` needs a single `--head bc` or `--head meta` (the two
+heads live in separate directories). Anything you pass explicitly still wins over the flag.
+
+```bash
+python ToxNatFilterPipeline/01_train_toxfilter.py --regenerate-canonical --head bc
+python ToxNatFilterPipeline/02_train_natfilter.py --regenerate-canonical
+```
+
+Every other stage already regenerates seed 5132030 from bare defaults.
+
 Retired on 2026-08-04 to
 `/stor/work/Ellington/DougC/ToxicityFilter_archive/outputs_retired_20260804/` (5.9 GB,
 no code references): `outputs_0513` (one superseded PCA render), `outputs_layer_sweep`
