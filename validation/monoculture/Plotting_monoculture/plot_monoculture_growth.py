@@ -62,7 +62,7 @@ EXCLUDE_CONSTRUCTS = []
 
 # Control colours, deliberately outside the viridis ramp (purple->blue->green->yellow)
 CTRL = {
-    "GFP":           {"color": "#000000", "linetype": "dashed",  "label": "GFP"},
+    "GFP":           {"color": "#000000", "linetype": "dashed",  "label": "Positive control"},
     "Blank (media)": {"color": "#7F7F7F", "linetype": "dashed", "label": "Blank (media)"},
 }
 CTRL_ORDER = ["GFP", "Blank (media)"]
@@ -222,6 +222,7 @@ def add_controls(p, controls, args, ew, legend: bool, yvar="od"):
         p += p9.scale_linetype_manual(
             values={k: CTRL[k]["linetype"] for k in present},
             limits=present,             # pins legend key order -> override_aes order
+            labels=[CTRL[k]["label"] for k in present],   # display only; keys match data
             name="Control",
         )
         # legend keys are drawn in the scale's colour, not the layer's, so restate them

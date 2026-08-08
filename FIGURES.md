@@ -91,9 +91,12 @@ assay note in `CLAUDE.md`). Internally the volcano factor levels are still `Down
 and the monoculture panel still reads `NGS_toxic_label`; only the display labels changed,
 so no downstream filter, count or label file is affected.
 
-The volcano legend (`Status`) uses **"Non significant"**; the monoculture legend
-(`NGS read change`) uses **"Not significant"** — as specified. If they should match, it is
-a one-word change in `plot_monoculture_growth.py` and the three R scripts.
+Both legends say **"Not significant"** — the volcano legend is titled `Status`, the
+monoculture one `NGS read change`. The monoculture control key reads **"Positive control"**
+rather than "GFP"; that is a display label only, set from `CTRL["GFP"]["label"]`. The dict
+key and the `sample_type == "GFP"` matching are untouched, because that string is a data
+key in eight places across `plot_monoculture_growth.py`, `plot_monoculture_combined.py`
+and `tidy_monoculture_od.py`.
 
 **1b is a by-product of the label run.** `T2_M1_vs_M2_volcano.png` comes out of the same
 DESeq2 script that writes `T2_M1_vs_M2_DESeq2_shrunken.csv` — the toxicity labels — into a

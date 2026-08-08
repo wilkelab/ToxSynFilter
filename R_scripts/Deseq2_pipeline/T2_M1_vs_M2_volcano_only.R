@@ -170,7 +170,7 @@ p <- ggplot(
   ) +
   scale_color_manual(
     values = c(Down = "#FC434F", NS = "#ADADADAB", Up = "#349470"),
-    labels = c(Down = "Depleted", NS = "Non significant", Up = "Enriched"),
+    labels = c(Down = "Depleted", NS = "Not significant", Up = "Enriched"),
     name   = "Status"
   ) +
   scale_fill_manual(
