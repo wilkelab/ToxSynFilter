@@ -113,7 +113,7 @@ that exists in neither repo); they now match `02_select_parent_designs.py:35`.
 | UMAP before/after clustering | `ToxNatFilterPipeline/umap_before_after_clustering.py` | `ToxNatFilterPipeline/` |
 | log2FC densities, read-count distributions | `R_scripts/log2fold-toxic-nontoxic.R`, `PlotDistribution.R`, `plot_tox_score_dist.R` | `R_scripts/` |
 | log2FC densities for UMAP lookalikes | `R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R` | `R_scripts/supplemental/` |
-| IVTT toxicity vs NGS log2FC (`log2FC_by_ivtt`) | `validation/kaci_ivtt/04d_kaci_ivtt_vs_ngs.py` — reads only `Kaci_ivtt_tox.csv` + the two DESeq2 CSVs + the reference FASTAs; **no model, no ToxFilter prediction** | repo root |
+| IVTT toxicity vs NGS log2FC (`log2FC_by_ivtt`) | `validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py` — reads only `Kaci_ivtt_tox.csv` + the two DESeq2 CSVs + the reference FASTAs; **no model, no ToxFilter prediction**; writes `ToxNatFilterPipeline/outputs/KACI_IVTT_vs_NGS/` | repo root |
 | NatFilter-alone CAR-T enrichment | `figures/fig5_cart/natfilter_alone_enrichment.py` | repo root |
 
 `R_scripts/supplemental/` was previously named `Archived_scripts/`. It was renamed

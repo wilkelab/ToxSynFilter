@@ -1,8 +1,13 @@
 """
-ToxNatFilterPipeline/04d_kaci_ivtt_vs_ngs.py
+validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py
 
 Compares Kaci's IVTT toxicity call against the GSAF NGS depletion phenotype for the
 same protein. Two independent experimental measurements, no model involved.
+
+Named aux_, not 04d_, and writing to ToxNatFilterPipeline/outputs/ rather than to a
+per-seed outputs_model_training_0611/seed_<S>/ directory, because neither is true here:
+this is not a step in the 04 prediction family, and nothing it computes depends on a
+seed or on a trained model. Every number below comes from the two experiments.
 
   IVTT toxicity   : cell-free translation readout, yes/no, from the Kaci sheet
   GSAF NGS        : in-vivo pooled growth-depletion, DESeq2 log2FC + padj
@@ -19,8 +24,8 @@ Kaci sequences are cleaned for matching only (whitespace stripped, truncated at 
 first stop codon). This does NOT touch the embeddings used by 04c.
 
 Usage:
-    python 04d_kaci_ivtt_vs_ngs.py
-    python 04d_kaci_ivtt_vs_ngs.py --keep-conflicts
+    python validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py
+    python validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py --keep-conflicts
 """
 import argparse
 import os
@@ -49,7 +54,7 @@ DESEQ_BC = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv")
 DESEQ_META = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv")
 FASTA_BC = str(GSAF_REF_7K)
 FASTA_META = str(GSAF_REF_30K)
-OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04d_KACI_IVTT_vs_NGS")
+OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs/KACI_IVTT_vs_NGS")
 
 # label thresholds — keep in sync with 00_consolidate_data.py
 BASEMEAN_MIN = 5

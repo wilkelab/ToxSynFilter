@@ -8,8 +8,8 @@ USE 700 nsamples FOR BC!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 For each filter:
   1. Load the trained pkl bundle. Separate PCA + classifier.
-  2. Load test sequences (filtered per-filter; see below). Use the precomputed
-     ESMC embeddings (column_0..959) in test_combined_all_predictions.csv.
+  2. Load test sequences (filtered per-filter; see below) from the seed's
+     Test_combined.csv split. Use its precomputed ESMC embeddings (column_0..959).
   3. Apply the bundle's PCA to obtain PC scores (the classifier's input space).
   4. Run KernelSHAP on classifier.predict_proba (binary for BC/META; P(bindcraft)
      for NatFilter via the bc_idx stored in the bundle).
@@ -53,6 +53,7 @@ from scipy.stats import spearmanr
 _REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO))
 from figures.figure_style import apply_style, FS, format_colorbar, save_figure  # noqa: E402
+from data_paths import splits_dir  # noqa: E402
 
 apply_style()
 from PropertyAnalysis._metrics_lib import METRIC_COLS, compute_metrics
@@ -62,7 +63,6 @@ from PropertyAnalysis._metrics_lib import METRIC_COLS, compute_metrics
 # ---------------------------------------------------------------------------
 
 DEFAULT_SEED      = 5132030   # representative (median) seed for the mfix0611 run
-SEED_OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline" / "outputs_model_training_0611"
 MODELS_ROOT       = _REPO / "models" / "mfix0611"
 OUTPUT_DIR        = Path(__file__).resolve().parent / "outputs_shap_pc_property_0611"
 
@@ -138,9 +138,16 @@ def load_bundle(filter_name: str, seed: int):
 
 
 def load_test(seed: int, src_class_subset: list[str]) -> pd.DataFrame:
-    """Load test sequences (with embeddings, labels, source_class)."""
-    path = (SEED_OUTPUTS_ROOT / f"seed_{seed}" / "outputs_03_DoubleFilter_inference"
-            / "test_combined_all_predictions.csv")
+    """Load test sequences (with embeddings, labels, source_class) from the split.
+
+    Read the split, NOT 03's test_combined_all_predictions.csv. That file is an
+    output of a sibling analysis which happened to forward the embeddings verbatim
+    from this same CSV; 03 stopped emitting them (ce95042) and the implicit
+    dependency broke. Nothing here reads a prediction column — only source_class,
+    the embeddings, ID and sequence — so the split is the correct upstream source,
+    and it is the same file 03 itself reads and the bundles were trained on.
+    """
+    path = splits_dir(seed) / "Test_combined.csv"
     df = pd.read_csv(path)
     df = df[df["source_class"].isin(src_class_subset)].reset_index(drop=True)
     return df
