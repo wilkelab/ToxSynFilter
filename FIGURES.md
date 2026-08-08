@@ -43,7 +43,7 @@ Models used by the inference/figure scripts: `models/mfix0611/seed_*/` (5 seeds,
 | **2a** | Toxicity by library origin (pies) | `ToxNatFilterPipeline/makePieChart.py` | `ToxNatFilterPipeline/` | `splits_mfix0611_seed5132026` | cheap |
 | **2b** | PCA, toxicity + library origin | **two steps**: `ToxNatFilterPipeline/aux_compute_PCA_embeddings.py` → `Rscript R_scripts/plot_Fig2_PCA.R` | any (both repo-anchored) | `splits_mfix0611_seed5132026` | cheap |
 | **3a** | ToxFilter CM, BC head / BindCraft split (BuPu) | `figures/render_confusion_matrices.py` → key `tox` | repo root | `01b_crosscheck_toxfilter.py` | cheap |
-| **3b** | PR overlay, matched tests | `ToxNatFilterPipeline/01b_crosscheck_toxfilter.py`, restyled by `aux_replot_pr_overlay_matched.py` | repo root | `orchestrate_seed_sensitivity.py` | cheap (replot) |
+| **3b** | PR overlay, matched tests | `ToxNatFilterPipeline/01b_crosscheck_toxfilter.py`, restyled by `figures/aux_replot_pr_overlay_matched.py` | repo root | `orchestrate_seed_sensitivity.py` | cheap (replot) |
 | **3c** | NatFilter CM, held-out test set | `figures/render_confusion_matrices.py` → key `nattest` | repo root | `02_train_natfilter.py` | cheap |
 | **3d** | % toxic funnel, 5 seeds, grey bars | `figures/fig_doublefilter/panel_toxicity_funnel_5seed.py` | repo root | per-seed predictions under `outputs_model_training_0611/` | cheap |
 | **4a** | UMAP, all 5 datasets | `ToxNatFilterPipeline/PlotEmbeddingsPCA_UMAP.py` | **repo root** | `embeddings_PCA_UMAP*`; caches coords | heavy first run |

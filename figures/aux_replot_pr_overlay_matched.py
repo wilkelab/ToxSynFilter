@@ -1,11 +1,27 @@
 """
-ToxNatFilterPipeline/aux_replot_pr_overlay_matched.py
+figures/aux_replot_pr_overlay_matched.py
 
 Standalone replot of `pr_overlay_matched_tests` (matched-test PR overlay) from the
 cached `pr_curves_crosscheck.csv` written by 01b_crosscheck_toxfilter.py. No models,
 embeddings, or re-scoring required — the curve points are already on disk.
 
-Plot spec mirrors plot_matched_model_overlay() in 01b_crosscheck_toxfilter.py.
+This is the AUTHORITATIVE render of Figure 3b (see FIGURES.md). Plot spec mirrors
+plot_matched_model_overlay() in 01b_crosscheck_toxfilter.py, and it is also the
+reference implementation for the repo's PR/ROC convention: theme_bw() + paper_theme(),
+no title, geom_line(size=1.1), legend_inside(), save_plotnine(width_in=2.56,
+aspect=0.875).
+
+Moved here from ToxNatFilterPipeline/ on 2026-08-08: it renders a manuscript panel
+from cached numbers, which is what figures/ is for, and it runs no inference. The move
+is depth-neutral — both directories sit one level below the repo root, so the
+`parents[1]` hop below is unchanged, and its default input path is built from _REPO.
+
+KNOWN PALETTE DIVERGENCE (unresolved, deliberate): MODEL_COLORS below overrides the
+repo palette with darker literals (#6D2C81 / #3C611A) instead of colors.py's
+GENERATED / NATURAL (#9a4cb2 / #547D31), which 01b_crosscheck_toxfilter.py:89 uses for
+the same curves. So the shipped Fig 3b is drawn in colours the palette module does not
+declare. Left as-is rather than silently recolouring a published panel — pick one and
+delete the other before submission.
 """
 from pathlib import Path
 _REPO = Path(__file__).resolve().parents[1]
