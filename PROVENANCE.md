@@ -146,7 +146,18 @@ Settings **[R]**: `DESeqDataSetFromMatrix(design = ~ replicate + group)`, `DESeq
 | `M2_T1_vs_T2` | T1M2 | T2M2 | induced drift |
 
 Per contrast the current scripts write 5 files: `_DESeq2_shrunken.csv`, `_PCA.png`,
-`_dispersion.png`, `_scatter.png`, `_volcano.png` (20 per run).
+`_dispersion.png`, `_scatter.png`, `_volcano.png` (20 per run), plus two run-level
+panels added 2026-08-08 — **22 per run**:
+
+| Run-level file | What it is |
+|---|---|
+| `replicate_scatter_T2.png` | 2×3 grid of log10(normalized + 1) replicate scatters. Rows = `T2M1` / `T2M2`, columns = `R1 vs R2` / `R1 vs R3` / `R2 vs R3`, each annotated with Pearson and Spearman r. Normalized counts come from the fitted `dds` of the `T2_M1_vs_M2` contrast, so the QC panel uses the same size factors as the volcano beside it (an all-sample `DESeqDataSet` would not). |
+| `volcano_panel_3.png` | 1×3 volcano overview: `M1_T0_vs_T2`, `T1_M1_vs_M2`, `T2_M1_vs_M2`. **No y cap and no highlighting** — each contrast free-ranges, because a shared hard limit would misrepresent the others (`M1_T0_vs_T2` tops out near 11 while the other two reach ~310). The per-contrast `_volcano.png` files are unchanged: they keep `y_cap = 70`, the off-scale triangles and the gold tested-in-monoculture points. |
+
+`plot_volcano()` now accepts `y_cap = NULL` to mean "no display cap"; the capped path is
+untouched. Neither addition changes any DESeq2 result — verified by re-running the 7k
+pipeline and `promote_deseq2_labels.py`, which reported `7330 rows / 2032 toxic /
+same labels`.
 
 **→ The labels.** `T2_M1_vs_M2_DESeq2_shrunken.csv` becomes `data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv`
 and `_30k.csv` **by an undocumented manual copy + rename.** No script performs this step; it is the

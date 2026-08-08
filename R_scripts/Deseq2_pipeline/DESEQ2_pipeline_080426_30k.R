@@ -13,6 +13,7 @@ library(DESeq2)
 library(ggplot2)
 library(ggrepel)
 library(tibble)
+library(patchwork)
 
 ############################################################
 # 1. Build legend from CSV filenames
@@ -251,8 +252,12 @@ plot_volcano <- function(res_df, comparison_name = "",
                          lfc_threshold = 1, padj_threshold = 0.05,
                          highlight_ids = character(0),
                          y_cap = 70) {
-  if (length(y_cap) != 1 || !is.finite(y_cap) || y_cap <= 0) {
-    stop("y_cap must be one positive, finite number.")
+  # y_cap = NULL  ->  no display cap: plot -log10(padj) as-is, no triangles, no
+  # dotted cap line, and let the y scale free-range. Used by the 3-panel volcano
+  # figure, where a shared hard limit would misrepresent the other contrasts.
+  capped <- !is.null(y_cap)
+  if (capped && (length(y_cap) != 1 || !is.finite(y_cap) || y_cap <= 0)) {
+    stop("y_cap must be NULL, or one positive finite number.")
   }
   
   if (!"ID" %in% colnames(res_df)) res_df <- res_df %>% rownames_to_column("ID")
@@ -273,8 +278,8 @@ plot_volcano <- function(res_df, comparison_name = "",
       # factor levels as the plotted data.
       sig = factor(sig, levels = c("Down", "NS", "Up")),
       # Values above the display cap are drawn at y_cap as upward triangles.
-      off_scale = is.finite(neg_log10_padj) & neg_log10_padj > y_cap,
-      y_plot    = pmin(neg_log10_padj, y_cap)
+      off_scale = if (capped) is.finite(neg_log10_padj) & neg_log10_padj > y_cap else FALSE,
+      y_plot    = if (capped) pmin(neg_log10_padj, y_cap) else neg_log10_padj
     )
   
   highlight_ids <- unique(trimws(as.character(highlight_ids)))
@@ -319,12 +324,17 @@ plot_volcano <- function(res_df, comparison_name = "",
   
   
   # Add a small amount of room above the capped points so triangle tips are visible.
-  y_upper  <- y_cap + max(3, 0.06 * y_cap)
-  y_breaks <- pretty(c(0, y_cap))
-  y_breaks <- sort(unique(c(
-    y_breaks[y_breaks >= 0 & y_breaks <= y_cap],
-    y_cap
-  )))
+  if (capped) {
+    y_upper  <- y_cap + max(3, 0.06 * y_cap)
+    y_breaks <- pretty(c(0, y_cap))
+    y_breaks <- sort(unique(c(
+      y_breaks[y_breaks >= 0 & y_breaks <= y_cap],
+      y_cap
+    )))
+  } else {
+    y_upper  <- NULL
+    y_breaks <- ggplot2::waiver()
+  }
 
   # Each legend is built from its own invisible layer that contributes to only
   # one aesthetic. Letting the real data layers drive the legends draws the
@@ -381,12 +391,12 @@ plot_volcano <- function(res_df, comparison_name = "",
       linetype = "dashed",
       color = "gray50"
     ) +
-    geom_hline(
+    {if (capped) geom_hline(
       yintercept = y_cap,
       linetype = "dotted",
       color = "gray60",
       linewidth = 0.45
-    ) +
+    )} +
     # The real data layers are muted from every legend; the dummy layers below
     # supply the keys instead.
     geom_point(
@@ -460,9 +470,9 @@ plot_volcano <- function(res_df, comparison_name = "",
       name = "Y-axis display"
     ) +
     scale_y_continuous(
-      limits = c(0, y_upper),
+      limits = if (capped) c(0, y_upper) else NULL,
       breaks = y_breaks,
-      expand = expansion(mult = c(0, 0))
+      expand = expansion(mult = c(0, 0.02))
     ) +
     guides(
       color = guide_legend(
@@ -518,6 +528,93 @@ plot_volcano <- function(res_df, comparison_name = "",
       color = "Status"
     )
 }
+############################################################
+# 7b. RUN-LEVEL PANELS  (added 2026-08-08)
+############################################################
+
+# 2x3 replicate-correlation scatter for the T2 contrast.
+#
+# Rows    = group (T2M1, T2M2); columns = replicate pair (R1vR2, R1vR3, R2vR3).
+# Values  = log10(normalized count + 1).
+#
+# Normalized counts come from the FITTED dds of the T2_M1_vs_M2 contrast, which
+# already holds exactly these six columns and whose size factors are the ones behind
+# the T2 volcano. DESeq() estimates them internally with sfType = "poscounts". Using
+# the contrast's own dds keeps the QC panel on the same normalization as the figure it
+# sits beside -- an all-sample DESeqDataSet would use different size factors and the
+# numbers would not match the volcano.
+plot_replicate_scatter_panel <- function(dds, groups = c("T2M1", "T2M2")) {
+  norm  <- DESeq2::counts(dds, normalized = TRUE)
+  cd    <- as.data.frame(SummarizedExperiment::colData(dds))
+  cd$sample <- rownames(cd)
+
+  pairs <- list(c("R1", "R2"), c("R1", "R3"), c("R2", "R3"))
+  rows  <- list()
+  stats <- list()
+
+  for (g in groups) {
+    for (pr in pairs) {
+      sx <- cd$sample[cd$group == g & cd$replicate == pr[1]]
+      sy <- cd$sample[cd$group == g & cd$replicate == pr[2]]
+      if (length(sx) != 1 || length(sy) != 1) next
+      x <- log10(norm[, sx] + 1)
+      y <- log10(norm[, sy] + 1)
+      pair_lab <- paste0(pr[1], " vs ", pr[2])
+      rows[[length(rows) + 1]] <- data.frame(
+        group = g, pair = pair_lab, x = x, y = y, row.names = NULL
+      )
+      stats[[length(stats) + 1]] <- data.frame(
+        group = g, pair = pair_lab,
+        label = sprintf("Pearson r = %.3f | Spearman r = %.3f",
+                        stats::cor(x, y, method = "pearson"),
+                        stats::cor(x, y, method = "spearman")),
+        row.names = NULL
+      )
+    }
+  }
+  if (length(rows) == 0) return(NULL)
+
+  df  <- do.call(rbind, rows)
+  ann <- do.call(rbind, stats)
+  lim <- range(c(df$x, df$y), finite = TRUE)
+  ann$x <- lim[1]; ann$y <- lim[2]
+
+  ggplot(df, aes(x = x, y = y)) +
+    geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray40") +
+    geom_point(alpha = 0.35, color = "steelblue", size = 1) +
+    geom_text(data = ann, aes(x = x, y = y, label = label),
+              hjust = 0, vjust = 1, size = 4, inherit.aes = FALSE) +
+    facet_grid(group ~ pair) +
+    coord_equal() +
+    theme_minimal(base_size = 14) +
+    labs(x = "log10(norm + 1)", y = "log10(norm + 1)")
+}
+
+# 1x3 volcano panel: no y-cap, no highlighting. The per-contrast volcanoes written by
+# run_comparison_pipeline keep their cap and their gold tested-sequence points; this is
+# the companion overview figure, so a shared hard limit and highlights specific to one
+# contrast would both be misleading here.
+plot_volcano_panel <- function(all_results, panel_order, lfc_threshold = 1,
+                               padj_threshold = 0.05) {
+  plots <- list()
+  for (nm in panel_order) {
+    dr <- all_results[[nm]]
+    if (is.null(dr)) next
+    res <- if (!is.null(dr$res_shrink)) dr$res_shrink else dr$res
+    plots[[length(plots) + 1]] <-
+      plot_volcano(res, comparison_name = nm,
+                   lfc_threshold = lfc_threshold,
+                   padj_threshold = padj_threshold,
+                   highlight_ids = character(0),
+                   y_cap = NULL) +
+      ggtitle(nm) +
+      theme(legend.position = "none")
+  }
+  if (length(plots) == 0) return(NULL)
+  patchwork::wrap_plots(plots, nrow = 1)
+}
+
+
 ############################################################
 # 7. Automated pipeline
 ############################################################
@@ -649,3 +746,33 @@ all_results <- run_comparison_pipeline(
   block_on_replicate    = TRUE,
   generate_qc_plots     = TRUE
 )
+
+############################################################
+# 9. RUN-LEVEL PANELS
+############################################################
+
+# (a) replicate-correlation QC for the T2 contrast
+if (!is.null(all_results[["T2_M1_vs_M2"]])) {
+  rep_panel <- plot_replicate_scatter_panel(all_results[["T2_M1_vs_M2"]]$dds)
+  if (!is.null(rep_panel)) {
+    png(file.path(output_dir, "replicate_scatter_T2.png"),
+        width = 12, height = 8, units = "in", res = 300)
+    print(rep_panel)
+    dev.off()
+    message("Wrote replicate_scatter_T2.png")
+  }
+}
+
+# (b) 3-panel volcano overview: uncapped y, no highlighting
+volcano_panel <- plot_volcano_panel(
+  all_results,
+  panel_order = c("M1_T0_vs_T2", "T1_M1_vs_M2", "T2_M1_vs_M2"),
+  lfc_threshold = 1, padj_threshold = 0.05
+)
+if (!is.null(volcano_panel)) {
+  png(file.path(output_dir, "volcano_panel_3.png"),
+      width = 18, height = 6, units = "in", res = 300)
+  print(volcano_panel)
+  dev.off()
+  message("Wrote volcano_panel_3.png")
+}

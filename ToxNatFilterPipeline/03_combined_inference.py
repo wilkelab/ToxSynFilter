@@ -90,7 +90,8 @@ from colors import (  # noqa: E402
     TOXIC,
     naturalness_cm_colors,
 )
-from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
+from figures.plotnine_style import save_plotnine  # noqa: E402
+from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE  # noqa: E402
 
 
 parser = argparse.ArgumentParser(description="Focused BC-ToxFilter + NatFilter combined inference")
@@ -252,8 +253,9 @@ def nat_cm_plot(y_true, y_pred, out_dir):
     p = (
         pln.ggplot(pl.DataFrame(rows), pln.aes(x="predicted", y="actual", fill="percentage"))
         + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.18)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=CM_COUNT_SIZE)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=CM_PCT_SIZE,
+                        nudge_y=-0.18)
         + pln.scale_color_identity()
         + pln.scale_fill_gradientn(colors=naturalness_cm_colors())
         + pln.scale_x_discrete(limits=nat_cm_labels)
@@ -261,17 +263,13 @@ def nat_cm_plot(y_true, y_pred, out_dir):
         + pln.labs(x="Predicted", y="Actual", fill="Precision\n(%)")
         + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
-        + paper_theme()
-        + pln.theme(
-            axis_title=pln.element_text(size=15),
-            axis_text=pln.element_text(size=13),
-            axis_text_x=pln.element_text(angle=35, hjust=1, size=13),
-            legend_title=pln.element_text(size=12),
-            legend_text=pln.element_text(size=11),
-        )
+        + cm_style("one_col")
+        + pln.theme(axis_text_x=pln.element_text(angle=35, hjust=1))
     )
+    # Class names are the long NAT_DISPLAY_LABELS, so this 3x3 needs the wider column
+    # -- same reason natgen and 02's CM do.
     save_plotnine(p, os.path.join(out_dir, "confusion_matrix_natfilter"),
-                  width_in=5.625, aspect=0.95)
+                  width_class="intermediate", aspect=0.95)
     print("  Saved: confusion_matrix_natfilter.png")
 
 
