@@ -91,9 +91,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import (  # noqa: E402
     GENERATED,
     NATURAL,
-    NATURALNESS_CM_PALETTE,
     NONTOXIC,
     TOXIC,
+    naturalness_cm_colors,
 )
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
@@ -335,7 +335,7 @@ def nat_cm_plot(y_true, y_pred, out_dir):
         + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
         + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.18)
         + pln.scale_color_identity()
-        + pln.scale_fill_distiller(type="seq", palette=NATURALNESS_CM_PALETTE, direction=1)
+        + pln.scale_fill_gradientn(colors=naturalness_cm_colors())
         + pln.scale_x_discrete(limits=nat_cm_labels)
         + pln.scale_y_discrete(limits=list(reversed(nat_cm_labels)))
         + pln.labs(x="Predicted", y="Actual", fill="Precision\n(%)")

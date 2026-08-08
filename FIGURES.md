@@ -19,7 +19,7 @@ Every figure script depends on these; they are not repeated per row:
 
 | Module | Role |
 |---|---|
-| `colors.py` | palette. `GENERATED` `#9a4cb2` (purple, designed) / `NATURAL` `#547D31` (green, natural); `TOX_CM_CMAP = 'BuPu'`; `META_CM_CMAP = 'YlGnBu'`; `NATURALNESS_CM_PALETTE = 'BuPu'` |
+| `colors.py` | palette. `GENERATED` `#9a4cb2` (purple, designed) / `NATURAL` `#547D31` (green, natural) — also the PR/ROC line colors; `TOX_CM_CMAP = 'BuPu'`; `META_CM_CMAP = 'YlGnBu'`; `NATURALNESS_CM_PALETTE` = cubehelix kwargs `dict(start=.5, rot=-.75, hue=.5, gamma=.9, light=.95)` + `naturalness_cm_colors()` hex ramp for plotnine |
 | `figures/figure_style.py` | matplotlib path — `apply_style`, `FS`, `save_figure`, width classes (one_col 8.7 cm / intermediate 11.4 cm / two_col 17.8 cm) |
 | `figures/plotnine_style.py` | plotnine path — `paper_theme`, `save_plotnine` |
 | `figures/cm_plotnine.py` | confusion-matrix styling — `cm_style` |

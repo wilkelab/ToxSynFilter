@@ -53,7 +53,7 @@ import shutil
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import NATURAL, GENERATED, NATURALNESS_CM_PALETTE
+from colors import NATURAL, GENERATED, naturalness_cm_colors
 
 import numpy as np
 import pandas as pd
@@ -294,7 +294,7 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train, out_
         + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=15)
         + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=13, nudge_y=-0.18)
         + pln.scale_color_identity()
-        + pln.scale_fill_distiller(type="seq", palette=NATURALNESS_CM_PALETTE, direction=1)
+        + pln.scale_fill_gradientn(colors=naturalness_cm_colors())
         + pln.scale_x_discrete(limits=DISPLAY_LABELS)
         + pln.scale_y_discrete(limits=list(reversed(DISPLAY_LABELS)))
         + pln.labs(x='Predicted', y='Actual', fill='Precision\n(%)')

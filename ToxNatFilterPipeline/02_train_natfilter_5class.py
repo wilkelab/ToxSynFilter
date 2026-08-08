@@ -51,7 +51,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import NATURAL, GENERATED, NATURALNESS_CM_PALETTE
+from colors import NATURAL, GENERATED, naturalness_cm_colors
 from figures.plotnine_style import paper_theme, save_plotnine
 
 import numpy as np
@@ -453,7 +453,7 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train,
         + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=12)
         + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=10, nudge_y=-0.18)
         + pln.scale_color_identity()
-        + pln.scale_fill_distiller(type="seq", palette=NATURALNESS_CM_PALETTE, direction=1)
+        + pln.scale_fill_gradientn(colors=naturalness_cm_colors())
         + pln.scale_x_discrete(limits=display_labels)
         + pln.scale_y_discrete(limits=list(reversed(display_labels)))
         + pln.labs(x='Predicted', y='Actual', fill='Precision\n(%)')

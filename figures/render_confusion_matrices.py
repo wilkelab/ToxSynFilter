@@ -39,13 +39,20 @@ stay readable for any palette or direction.
 # Render only the ones you're tuning (comment out the rest to go faster):
 RENDER = ["tox", "natgen", "nattest", "leah"]
 
+# Palettes come from the repo-root colors.py so the pipeline CMs and these
+# manuscript panels stay in sync — change the ramp there, not here.
+import sys as _sys                                                   # noqa: E402
+from pathlib import Path as _Path                                    # noqa: E402
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from colors import TOX_CM_CMAP, NATURALNESS_CM_PALETTE               # noqa: E402
+
 # ---- tox : 2x2 ToxFilter (BC / Bindcraft) --------------------------------
-TOX_PALETTE     = "BuPu"     # straight ColorBrewer BuPu (also colors leah, which = TOX_PALETTE)
+TOX_PALETTE     = TOX_CM_CMAP   # ColorBrewer BuPu (also colors leah, which = TOX_PALETTE)
 # alt cubehelix BuPu-approx: dict(start=0.8, rot=-0.45, gamma=1.05, hue=1.0, dark=0.15, light=0.98, reverse=False)
 TOX_FILL_LIMITS = (0, 100)      # ToxFilter CM is drawn on a fixed 0-100% scale
 
 # ---- natgen : 3x3 NatFilter on generated designs (Recall %) --------------
-NATGEN_PALETTE     = dict(start=.5, rot=-.75, hue=0.5, gamma=0.9, light=.95)
+NATGEN_PALETTE     = NATURALNESS_CM_PALETTE   # cubehelix kwargs, see colors.py
 NATGEN_FILL_LIMITS = None       # None = auto-range to the data
 
 # ---- nattest : 3x3 NatFilter on the test set (Precision %) ---------------

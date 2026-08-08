@@ -69,7 +69,7 @@ import pandas as pd
 import plotnine as pln
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from colors import NATURALNESS_CM_PALETTE
+from colors import naturalness_cm_colors
 from figures.plotnine_style import paper_theme, save_plotnine
 
 parser = argparse.ArgumentParser(description="Run 3-class NatFilter on generated designs across 5 seeds")
@@ -234,7 +234,7 @@ _cm_plot = (
     + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15, nudge_y=0.15)
     + pln.geom_text(pln.aes(label="pct_label",   color="text_color"), size=10,  nudge_y=-0.18)
     + pln.scale_color_identity()
-    + pln.scale_fill_distiller(type="seq", palette=NATURALNESS_CM_PALETTE, direction=1)
+    + pln.scale_fill_gradientn(colors=naturalness_cm_colors())
     + pln.scale_x_discrete(limits=PRED_ORDER)
     + pln.scale_y_discrete(limits=list(reversed(ACTUAL_ORDER)))
     + pln.labs(x="Predicted naturalness class", y="Actual (generation method)",
