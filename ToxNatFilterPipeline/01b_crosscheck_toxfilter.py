@@ -21,7 +21,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP, NONTOXIC, TOXIC
 from figures.plotnine_style import paper_theme, save_plotnine, legend_inside
-from figures.cm_plotnine import cm_style
+from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE
 
 import numpy as np
 import pandas as pd
@@ -189,11 +189,13 @@ def make_cm_plot(cm, model_name):
 
     return (
         pln.ggplot(cm_df, pln.aes(x="predicted", y="actual", fill="percentage"))
-        + pln.geom_tile(color="white", size=1.5)
-        # Cell text sized to match the axis text (geom_text size ~= points here):
-        # counts at 15 (= axis titles), percentages at 13 (= tick labels).
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.15)
+        + pln.geom_tile(color="#888888", size=1.0)
+        # Cell text from the shared CM constants (FS-derived). geom_text `size` is 1:1
+        # with points in plotnine 0.15, so these are plain point values and the panel is
+        # authored at its final width -- no compensating theme() block needed.
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=CM_COUNT_SIZE)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=CM_PCT_SIZE,
+                        nudge_y=-0.15)
         + pln.scale_color_identity()
         + pln.scale_fill_cmap(CM_CMAPS[model_name], limits=(0, 100))
         + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
@@ -202,14 +204,6 @@ def make_cm_plot(cm, model_name):
         + pln.labs(x="Predicted", y="Actual", fill="% of predicted")
         + pln.theme_minimal()
         + cm_style("one_col")
-        # Balance axis/tick/legend text with the geom_text cell numbers (which render
-        # larger than their point size); sizes chosen so neither dwarfs the other.
-        + pln.theme(
-            axis_title=pln.element_text(size=15),
-            axis_text=pln.element_text(size=13),
-            legend_title=pln.element_text(size=12),
-            legend_text=pln.element_text(size=11),
-        )
     )
 
 
@@ -254,7 +248,6 @@ def plot_curve_overlay(curve_df, model_name, curve_type):
 def plot_matched_model_overlay(curve_df, curve_type):
     if curve_type == "roc":
         x_col, y_col = "fpr", "tpr"
-        title = "Matched test ROC curves"
         fname = "roc_overlay_matched_tests.png"
         x_lab, y_lab = "False positive rate", "True positive rate"
         matched_df = curve_df[curve_df["matched"]]
@@ -264,14 +257,19 @@ def plot_matched_model_overlay(curve_df, curve_type):
         plot_data = pd.concat([matched_df, rnd], ignore_index=True)
         color_map = {**MODEL_COLORS, "Random classifier": "#CCCCCC"}
         linetype_map = {**{k: "solid" for k in MODEL_COLORS}, "Random classifier": "dashed"}
+        # readable legend labels, plus the baseline which has no MODEL_DISPLAY entry
+        _roc_labels = {**MODEL_DISPLAY, "Random classifier": "Random classifier"}
         p = (
             pln.ggplot(plot_data, pln.aes(x=x_col, y=y_col, color="model_label", linetype="model_label"))
             + pln.geom_line(size=1.1)
-            + pln.scale_color_manual(values=color_map)
-            + pln.scale_linetype_manual(values=linetype_map)
-            + pln.labs(title=title, x=x_lab, y=y_lab, color="Model", linetype="Model")
+            + pln.scale_color_manual(values=color_map, labels=_roc_labels)
+            + pln.scale_linetype_manual(values=linetype_map, labels=_roc_labels)
+            + pln.xlim(0, 1) + pln.ylim(0, 1)
+            + pln.labs(x=x_lab, y=y_lab, color="Toxicity Classifier Model",
+                       linetype="Toxicity Classifier Model")
             + pln.theme_bw()
-            + pln.theme(figure_size=(6, 4))
+            + paper_theme()
+            + legend_inside(x=.98, y=.02, xj=1, yj=0)
         )
     else:
         x_col, y_col = "recall", "precision"
@@ -286,13 +284,12 @@ def plot_matched_model_overlay(curve_df, curve_type):
             + paper_theme()
             + legend_inside()
         )
-    if curve_type == "roc":
-        p.save(os.path.join(OUTPUT_DIR, fname), dpi=300)
-        print(f"  Saved: {fname}")
-    else:
-        # manuscript-compliant: paper_theme fonts + 600-dpi PNG at a fixed 2.56 x 2.24 in
-        save_plotnine(p, os.path.join(OUTPUT_DIR, fname[:-4]), width_in=2.56, aspect=0.875)
-        print(f"  Saved: {fname[:-4]}.png")
+    # Both curves are manuscript-compliant: paper_theme fonts + 600-dpi PNG at a fixed
+    # 2.56 x 2.24 in. The ROC branch used to bypass this (theme(figure_size=(6,4)) and a
+    # 300-dpi p.save) while its PR twin did not, so the two panels of the same figure
+    # disagreed on size, dpi and typography.
+    save_plotnine(p, os.path.join(OUTPUT_DIR, fname[:-4]), width_in=2.56, aspect=0.875)
+    print(f"  Saved: {fname[:-4]}.png")
 
 
 def plot_score_distributions(predictions_df):
@@ -309,7 +306,7 @@ def plot_score_distributions(predictions_df):
         .reset_index(drop=True)
     )
 
-    (
+    p = (
         pln.ggplot(plot_df, pln.aes(x="score", fill="actual_label"))
         + pln.geom_density(alpha=0.42, size=0.8)
         + pln.geom_vline(
@@ -322,15 +319,13 @@ def plot_score_distributions(predictions_df):
         )
         + pln.facet_grid("model ~ split")
         + pln.scale_fill_manual(values={"nontoxic": NONTOXIC, "toxic": TOXIC})
-        + pln.labs(
-            title="Test score distributions by model and split",
-            x="Toxic score",
-            y="Density",
-            fill="Actual label",
-        )
+        + pln.labs(x="Toxic score", y="Density", fill="Actual label")
         + pln.theme_bw()
-        + pln.theme(figure_size=(8, 5))
-    ).save(os.path.join(OUTPUT_DIR, "score_distribution_by_model_split.png"), dpi=300)
+        + paper_theme()
+    )
+    # 2x2 facet grid, so it needs the intermediate column rather than one_col.
+    save_plotnine(p, os.path.join(OUTPUT_DIR, "score_distribution_by_model_split"),
+                  width_class="intermediate", aspect=0.75)
     print("  Saved: score_distribution_by_model_split.png")
 
 
@@ -433,7 +428,7 @@ for model_name, model_info in models.items():
         stem = os.path.join(OUTPUT_DIR, f"confusion_matrix_{model_name}_{split_name}")
         # Landscape canvas + coord_equal give square tiles with minimal whitespace;
         # width_in/aspect chosen so the balanced text sits legibly beside the legend.
-        save_plotnine(make_cm_plot(cm, model_name), stem, width_in=6.0, aspect=0.82)
+        save_plotnine(make_cm_plot(cm, model_name), stem, width_class="one_col", aspect=0.82)
         print(f"  Saved: {os.path.basename(stem)}.png")
 
         fpr, tpr, roc_thresholds = roc_curve(y_true, scores, pos_label=1)
