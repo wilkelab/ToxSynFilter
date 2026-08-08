@@ -26,7 +26,7 @@ import numpy as np
 import polars as pl
 import matplotlib.pyplot as plt
 
-from figures.figure_style import apply_style, FS, save_figure
+from figures.figure_style import apply_style, FS, WIDTHS, save_figure
 
 apply_style()
 
@@ -50,7 +50,12 @@ groups = {
     'Metagenomic': df.filter(pl.col('source_class') == 'metagenomic'),
 }
 
-fig, axes = plt.subplots(1, 2, figsize=(10, 5))
+# Author at the FINAL width so save_figure's rescale is 1x. It was figsize=(10, 5)
+# saved at two_col (7.008 in) -- a 0.701x shrink. matplotlib point sizes are absolute,
+# so every FS value survived the shrink and rendered ~43% larger relative to the pies
+# than intended (8 pt reading like 11.4 pt). Same defect as the SHAP heatmap.
+_W = WIDTHS["two_col"]
+fig, axes = plt.subplots(1, 2, figsize=(_W, _W * 0.5))
 
 for ax, (origin, subset) in zip(axes, groups.items()):
     n_toxic    = subset.filter(pl.col('label') == 1).height
@@ -82,7 +87,6 @@ for ax, (origin, subset) in zip(axes, groups.items()):
         t.set_fontsize(FS['annot'])
     ax.set_title(f'{origin}\n(n={subset.height:,})', fontsize=FS['subtitle'])
 
-fig.suptitle('Toxicity by Sequence Origin', fontsize=FS['title'])
 plt.tight_layout()
 out_stem = os.path.join(OUTPUT_DIR, "toxicity_by_origin")
 save_figure(fig, out_stem, width_class="two_col")
