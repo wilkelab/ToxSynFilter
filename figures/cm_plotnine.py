@@ -17,7 +17,7 @@ from .figure_style import FS, WIDTHS
 from .plotnine_style import paper_theme
 
 CM_COUNT_SIZE = FS["cell"]   # 8 pt — count label
-CM_PCT_SIZE = FS["annot"]    # 7 pt — percentage label
+CM_PCT_SIZE = FS["annot"]    # 8 pt — percentage label
 
 
 def cm_figure_size(width_class="one_col"):

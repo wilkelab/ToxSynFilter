@@ -244,9 +244,9 @@ CODEBASE_QUESTIONNAIRE.md
 CODEBASE_VALIDITY_AUDIT.md
 MFIX_RETRAIN_README.md
 
-# Generated manuscript-figure outputs (regenerable via figures/render_all_figures.py)
-# Track figure CODE (scripts, style package, README, hooks); ignore rendered artifacts.
-figures/standardized/
+# Generated manuscript-figure outputs. Track figure CODE (scripts, style package,
+# README); ignore rendered artifacts -- EXCEPT figures/standardized/, which is the
+# published panel gallery and IS tracked (see the block at the end of this file).
 figures/standardized_heavy/
 figures/*/panels/
 figures/audit/*.csv
@@ -319,3 +319,34 @@ validation/kaci_ivtt/*.orig
 
 # ggsave output of R_scripts/plot_tox_score_dist.R (regenerated, not an input)
 R_scripts/tox_score_dist_comparison.png
+
+# ============================================================================
+# figures/standardized/ -- the published panel gallery. TRACKED ON PURPOSE.
+#
+# Produced by running any panel script with FIG_STD_ROOT=figures/standardized;
+# std_stem() (figures/figure_style.py:60-75) mirrors each output under this root
+# at its repo-relative path. This is the one place a reader can browse every
+# manuscript panel, so unlike every other render tree it is version-controlled.
+#
+# THREE ORDERING RULES, all load-bearing -- do not move this block:
+#   1. It must sit AFTER `**/outputs_*/` and `**/outputs/`. Git is last-match-wins,
+#      and BOTH of those float-match at ANY depth. Because std_stem mirrors
+#      repo-relative paths, almost every panel lands inside a path containing
+#      `outputs_*/` or `outputs/` -- e.g.
+#         figures/standardized/ToxNatFilterPipeline/outputs_model_training_0611/...
+#      Placed above them, these negations are silently cancelled and the gallery
+#      quietly leaves the repo on the next commit.
+#   2. Both lines are required. Git never descends into an excluded DIRECTORY, so
+#      negating only the files (`!figures/standardized/**`) does nothing while the
+#      intermediate directories are still excluded. The bare directory negation
+#      re-includes them so git will walk in.
+#   3. It must sit after the ToxNatFilterPipeline/outputs/ exception block above,
+#      which re-ignores `ToxNatFilterPipeline/outputs/*`. That rule is anchored and
+#      cannot reach in here, but keeping this last removes the question entirely.
+#
+# Verify after any edit:
+#   git check-ignore -v figures/standardized/ToxNatFilterPipeline/outputs_model_training_0611/x.png
+#   -> must print NOTHING (exit 1). Any output means the gallery is being ignored.
+# ============================================================================
+!figures/standardized/
+!figures/standardized/**

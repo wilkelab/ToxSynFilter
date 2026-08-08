@@ -64,12 +64,6 @@ def figure_size_for(width_class=None, width_in=None, aspect=0.72):
     return (width_in, width_in * aspect)
 
 
-# plotnine geom_text `size` is NOT in points 1:1 (it is scaled internally). Any centralized
-# confusion-matrix / cell-text renderer added in the script-editing step MUST calibrate this
-# factor by rendering at the final width and measuring, rather than assuming size==pt.
-GEOM_TEXT_NOTE = ("plotnine geom_text size is not points; calibrate visually at final width")
-
-
 def save_plotnine(p, path_stem, width_class=None, width_in=None, aspect=0.72,
                   dpi=600, formats=("png",), bbox_inches=None):
     """Save a plotnine figure at an exact physical width (600-dpi PNG).
