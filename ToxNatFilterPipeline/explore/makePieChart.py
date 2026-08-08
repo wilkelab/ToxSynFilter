@@ -57,6 +57,12 @@ groups = {
 _W = WIDTHS["two_col"]
 fig, axes = plt.subplots(1, 2, figsize=(_W, _W * 0.5))
 
+# Fig 2a deliberately runs larger than the 8/9 pt body standard. Two pies on a two_col
+# canvas leave a lot of white space, and at FS the slice labels get lost against them.
+# These are the single knob -- set PIE_FS = FS to put the panel back on the shared band.
+# Kept at or below FONT_MAX (12) so the figure still sits inside the 6-12 pt range.
+PIE_FS = {"tick": 11, "annot": 11, "subtitle": 12}
+
 for ax, (origin, subset) in zip(axes, groups.items()):
     n_toxic    = subset.filter(pl.col('label') == 1).height
     n_nontoxic = subset.filter(pl.col('label') == 0).height
@@ -69,7 +75,7 @@ for ax, (origin, subset) in zip(axes, groups.items()):
         colors=[TOXIC, NONTOXIC],
         startangle=90,
         wedgeprops=dict(edgecolor='white'),
-        textprops=dict(fontsize=FS['tick']),
+        textprops=dict(fontsize=PIE_FS['tick']),
         pctdistance=0.8,
     )
     # Set per-text pctdistance manually
@@ -84,8 +90,8 @@ for ax, (origin, subset) in zip(axes, groups.items()):
         autotext.set_position((x * 0.4, y * 0.4))
         
     for t in autotexts:
-        t.set_fontsize(FS['annot'])
-    ax.set_title(f'{origin}\n(n={subset.height:,})', fontsize=FS['subtitle'])
+        t.set_fontsize(PIE_FS['annot'])
+    ax.set_title(f'{origin}\n(n={subset.height:,})', fontsize=PIE_FS['subtitle'])
 
 plt.tight_layout()
 out_stem = os.path.join(OUTPUT_DIR, "toxicity_by_origin")
