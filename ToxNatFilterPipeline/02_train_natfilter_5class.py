@@ -53,6 +53,7 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from colors import NATURAL, GENERATED, naturalness_cm_colors
 from figures.plotnine_style import paper_theme, save_plotnine
+from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE
 
 import numpy as np
 import pandas as pd
@@ -450,8 +451,9 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train,
     _cm5 = (
         pln.ggplot(pl.DataFrame(cm_rows), pln.aes(x='predicted', y='actual', fill='percentage'))
         + pln.geom_tile(color='#888888', size=1.0)
-        + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=12)
-        + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=10, nudge_y=-0.18)
+        + pln.geom_text(pln.aes(label='count_label', color='text_color'), size=CM_COUNT_SIZE)
+        + pln.geom_text(pln.aes(label='pct_label',   color='text_color'), size=CM_PCT_SIZE,
+                        nudge_y=-0.18)
         + pln.scale_color_identity()
         + pln.scale_fill_gradientn(colors=naturalness_cm_colors())
         + pln.scale_x_discrete(limits=display_labels)
@@ -459,16 +461,14 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train,
         + pln.labs(x='Predicted', y='Actual', fill='Precision\n(%)')
         + pln.coord_fixed(ratio=1)
         + pln.theme_minimal()
-        + paper_theme()
-        + pln.theme(axis_title=pln.element_text(size=12),
-                    axis_text=pln.element_text(size=10),
-                    axis_text_x=pln.element_text(angle=35, hjust=1, size=10),
-                    legend_title=pln.element_text(size=11),
-                    legend_text=pln.element_text(size=10),
+        + cm_style("one_col")
+        + pln.theme(axis_text_x=pln.element_text(angle=35, hjust=1),
                     legend_background=pln.element_blank())
     )
+    # 5x5 with long class names -> two_col. width_in=7.5 was 19.0 cm, wider than the
+    # two_col page limit (17.8 cm), which is why this panel used to sit outside the spec.
     save_plotnine(_cm5, os.path.join(out_dir, "confusion_matrix"),
-                  width_in=7.5, aspect=0.88)
+                  width_class="two_col", aspect=0.88)
     print(f"  Outputs saved to: {out_dir}")
 
 

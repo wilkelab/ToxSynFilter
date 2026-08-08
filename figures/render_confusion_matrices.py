@@ -37,7 +37,7 @@ stay readable for any palette or direction.
 # ============================  CONFIG  ================================
 # ======================================================================
 # Render only the ones you're tuning (comment out the rest to go faster):
-RENDER = ["tox", "natgen", "nattest", "leah"]
+RENDER = ["tox", "natgen", "nattest", "leah", "nat5"]
 
 # Palettes come from the repo-root colors.py so the pipeline CMs and these
 # manuscript panels stay in sync — change the ramp there, not here.
@@ -58,6 +58,10 @@ NATGEN_FILL_LIMITS = None       # None = auto-range to the data
 # ---- nattest : 3x3 NatFilter on the test set (Precision %) ---------------
 NATTEST_PALETTE     = NATGEN_PALETTE
 NATTEST_FILL_LIMITS = None
+
+# ---- nat5 : 5x5 NatFilter (BindCraft/BoltzGen/RFdiffusion3/Meta/UniRef) ---
+NAT5_PALETTE     = NATGEN_PALETTE
+NAT5_FILL_LIMITS = None
 
 # ---- leah : 2x2 ToxFilter (BC) on the Leah cross-kingdom host-burden set --
 LEAH_PALETTE     = TOX_PALETTE   # shares the ToxFilter palette (per request)
@@ -85,6 +89,7 @@ from figures.plotnine_style import save_plotnine                # noqa: E402
 PIPE = REPO / "ToxNatFilterPipeline"
 TOX_CSV     = PIPE / "outputs_model_training_0611/seed_5132030/outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv"
 NATGEN_CSV  = PIPE / "outputs/eval_natfilter_3class_on_generated/confusion_matrix_summary.csv"
+NAT5_CSV    = PIPE / "outputs/5class/outputs_natfilter_5class_mfix/confusion_matrix.csv"
 
 
 # ---------------------------------------------------------------- helpers
@@ -200,10 +205,11 @@ def build_leah(spec, fill_limits):
 
 # ------------------------------------------------- shared 3x3 nat renderer
 def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
-               fill_col, pct_labels, y_lab, fill_lab):
+               fill_col, pct_labels, y_lab, fill_lab, width_class="one_col"):
     cmap = make_cmap(spec)
-    pct = col_normalize(cm_counts)              # both nat CMs are column-normalized
-    vals = [float(pct[i, j]) for i in range(3) for j in range(3)]
+    pct = col_normalize(cm_counts)              # every nat CM is column-normalized
+    n_r, n_c = cm_counts.shape
+    vals = [float(pct[i, j]) for i in range(n_r) for j in range(n_c)]
     lo, hi = limits_for(vals, fill_limits)
     tcol = text_picker(cmap, lo, hi)
     rows = []
@@ -232,7 +238,7 @@ def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
         + cm_style("one_col")
         + pln.theme(axis_text_x=pln.element_text(angle=35, hjust=1))
     )
-    return p, dict(width_class="one_col", aspect=0.95)
+    return p, dict(width_class=width_class, aspect=0.95)
 
 
 # ---------------- nattest : NatFilter test-set CM (Precision %) ----------
@@ -295,11 +301,31 @@ def build_natgen(spec, fill_limits):
     return p, dict(width_class="intermediate", aspect=0.95)
 
 
+# ---------------- nat5 : 5-class NatFilter CM, replotted from saved counts ----
+# Render-only path for the 5-class matrix. Its generator
+# (ToxNatFilterPipeline/02_train_natfilter_5class.py) is a TRAINING script: running it to
+# refresh the panel would refit the SVM and rewrite models/5class_run_mfix/. The counts are
+# already on disk, so rebuild from those instead -- same rule as every other CM here.
+def build_nat5(spec, fill_limits):
+    raw = pd.read_csv(NAT5_CSV)
+    actual_order = raw["Actual"].tolist()
+    pred_cols = [c for c in raw.columns if c.startswith("Predicted_")]
+    pred_order = [c.removeprefix("Predicted_") for c in pred_cols]
+    counts = raw[pred_cols].to_numpy(dtype=int)
+    pct = col_normalize(counts)
+    n = len(actual_order)
+    pct_labels = {(i, j): f"({pct[i, j]:.1f}%)" for i in range(n) for j in range(len(pred_order))}
+    return build_nat3(spec, fill_limits, counts, actual_order, pred_order,
+                      "precision", pct_labels, "Actual (generation method)",
+                      "Precision\n(%)", width_class="two_col")
+
+
 BUILDERS = {
     "tox":     (build_tox,     TOX_PALETTE,     TOX_FILL_LIMITS),
     "natgen":  (build_natgen,  NATGEN_PALETTE,  NATGEN_FILL_LIMITS),
     "nattest": (build_nattest, NATTEST_PALETTE, NATTEST_FILL_LIMITS),
     "leah":    (build_leah,    LEAH_PALETTE,    LEAH_FILL_LIMITS),
+    "nat5":    (build_nat5,    NAT5_PALETTE,    NAT5_FILL_LIMITS),
 }
 
 
