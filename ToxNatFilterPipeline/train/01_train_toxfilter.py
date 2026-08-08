@@ -1087,7 +1087,8 @@ def train_head(head_name, splits_dir):
             + pln.geom_point(pln.aes(x="recall", y="precision", color="curve"),
                              data=annot_pl, size=3, shape="o")
             + pln.geom_text(pln.aes(x="recall", y="precision", label="label"),
-                            data=annot_pl, size=FS["annot"], nudge_y=0.03)
+                            data=annot_pl, size=FS["annot"], nudge_y=0.03,
+                            show_legend=False)
         )
     save_plotnine(pr_plot, os.path.join(OOF_CV_DIR, f"pr_curves_{short}"),
                   width_in=2.56, aspect=0.875)

@@ -107,7 +107,8 @@ def replot_pr(cv_dir: Path, head: str, out_dir: Path, annotate: str = "deployed"
             p += pln.geom_point(pln.aes(x="recall", y="precision", color="curve"),
                                 data=annot, size=3, shape="o")
             p += pln.geom_text(pln.aes(x="recall", y="precision", label="label"),
-                               data=annot, size=FS["annot"], nudge_y=0.03)
+                               data=annot, size=FS["annot"], nudge_y=0.03,
+                               show_legend=False)
 
     w, h = save_plotnine(p, out_dir / f"pr_curves_{head}",
                          width_in=CURVE_W_IN, aspect=CURVE_ASPECT)
