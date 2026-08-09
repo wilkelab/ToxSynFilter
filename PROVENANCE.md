@@ -405,7 +405,8 @@ re-deriving them from scratch needs only the UniRef FASTA plus the normal consol
    **Version-robustness note [V]:** the seed bundles were pickled under scikit-learn 1.8.0 and this
    run used 1.9.0. sklearn raised `InconsistentVersionWarning` for every PCA and SVC, but every
    predicted count was identical — so the NatFilter argmax predictions are stable across that
-   version step. `requirements.txt` is unpinned, so this is worth re-checking after any sklearn
+   version step. `sklearn` is deliberately left unpinned in `requirements.txt` (only `esm` and
+   `plotnine` are pinned there, both load-bearing), so this is worth re-checking after any sklearn
    upgrade; it is not guaranteed in general.
 3. **The label copy+rename is manual and unrecorded** — the one hand-step in the chain.
 4. **`df_original` / `combined_labeled` filenames are datestamped**, and the canonical `mfix0603`

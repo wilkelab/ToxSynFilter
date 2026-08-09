@@ -25,6 +25,10 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt         # + MMseqs2 on PATH for stage 00
 ```
 
+`requirements.txt` is the direct dependency list and is deliberately loose — only `esm` and
+`plotnine` are pinned, both load-bearing (the header comment in the file says why). Everything
+else floats, and transitive packages resolve on their own.
+
 Those two variables are the whole configuration. `data_paths.py` derives every external
 path from them, so nothing else needs editing for the training pipeline.
 

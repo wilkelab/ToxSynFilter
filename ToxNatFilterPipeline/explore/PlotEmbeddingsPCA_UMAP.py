@@ -36,7 +36,10 @@ from umap import UMAP
 # ==================== SETUP ====================
 RUN_PCA = False  # set True to also produce PCA plots
 
-OUT_DIR = "outputs/PCA_UMAP"
+# Repo-anchored: see the note in makePieChart.py. FIGURES.md used to say this one runs
+# from the repo root, which would have put Fig 4b in <repo>/outputs/PCA_UMAP/ while the
+# real file -- and collect_figures.py -- expect ToxNatFilterPipeline/outputs/PCA_UMAP/.
+OUT_DIR = str(_find_repo_root() / "ToxNatFilterPipeline/outputs/PCA_UMAP")
 UMAP_COORDS_CACHE = os.path.join(OUT_DIR, "umap_coords_cache.csv")  # fit-once UMAP coords
 os.makedirs(OUT_DIR, exist_ok=True)
 

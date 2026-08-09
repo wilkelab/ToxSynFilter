@@ -1,8 +1,4 @@
-# Direct dependencies, pinned to the versions the shipped models and figures were built with.
-# Resolved from .venv (Python 3.13.13) on 2026-08-08.
-# For a byte-exact environment use requirements.lock.txt (full transitive freeze).
-#
-# Two pins are load-bearing and must not be relaxed casually:
+# The two pins below must not be relaxed casually:
 #   esm      — supplies ESM-C, and therefore decides the 960-d embeddings EVERY model was
 #              trained on. A different esm version silently invalidates every bundle in
 #              models/. Re-run tools/embed_probe.py if this ever changes; gate on relative
@@ -11,25 +7,25 @@
 #   plotnine — geom_text(size=) maps 1:1 to points in 0.15.x. Every confusion matrix's
 #              cell typography depends on that mapping.
 
-polars==1.43.2
+polars
 plotnine==0.15.7
-numpy==2.4.6
-pandas==3.0.5
-torch==2.13.0
-tqdm==4.70.0
-scikit-learn==1.9.0
+numpy
+pandas
+torch
+tqdm
+scikit-learn
 esm==3.2.1.post1
-httpx==0.28.1
-pyarrow==25.0.0
-fastexcel==0.20.2
-ipykernel==7.3.0
-seaborn==0.13.2
-umap-learn==0.5.12
-xgboost==3.4.0
-plotly==6.9.0
-matplotlib==3.11.1
-matplotlib-venn==1.1.2
-venn==0.1.3
-shap==0.52.0
-dnachisel==3.2.16
-biopython==1.87
+httpx
+pyarrow
+fastexcel
+ipykernel
+seaborn
+umap-learn
+xgboost
+plotly
+matplotlib
+matplotlib-venn
+venn
+shap
+dnachisel
+biopython

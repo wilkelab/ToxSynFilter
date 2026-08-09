@@ -89,7 +89,7 @@ earlier draft: `1→1c`, `3a→3c`, `3c→3d`, `3d→3e`, `4a→4b`, `4b→4d`, 
 | **1a** | Schematic — assay / study design | **none — drawn outside the repo** | — | — | — |
 | **1b** | Volcano, T2 M1 vs M2 (7k), gold tested-in-monoculture points | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426_7k.R` → `deseq2_results_GSAF_7k/<stamp>/T2_M1_vs_M2_volcano.png` | `R_scripts/Deseq2_pipeline/` | `GSAF_data_7k/` (15 count CSVs) | ~1 min |
 | **1c** | Monoculture growth, induced arm, NGS toxicity call | `validation/monoculture/Plotting_monoculture/plot_monoculture_combined.py --trials 2 --stem trial2 --outdir results_trial2` → `results_trial2/trial2_toxicity_errorbar.png` (2-class) **or** `trial2_toxicity3_errorbar.png` (3-class) | its own dir | `tidy_monoculture_od.py` → `combine_trials.py` | cheap |
-| **2a** | Toxicity by library origin (pies) | `ToxNatFilterPipeline/explore/makePieChart.py` | `ToxNatFilterPipeline/` | `splits_mfix0611_seed5132026` | cheap |
+| **2a** | Toxicity by library origin (pies) | `ToxNatFilterPipeline/explore/makePieChart.py` | any (repo-anchored) | `splits_mfix0611_seed5132026` | cheap |
 | **2b** | PCA, toxicity + library origin | **two steps**: `ToxNatFilterPipeline/explore/aux_compute_PCA_embeddings.py` → `Rscript R_scripts/plot_Fig2_PCA.R` | any (both repo-anchored) | `splits_mfix0611_seed5132026` | cheap |
 | **3a** | Schematic — ToxFilter / NatFilter design | **none — drawn outside the repo** | — | — | — |
 | **3b** | PR overlay, matched tests | `ToxNatFilterPipeline/train/01b_crosscheck_toxfilter.py`, restyled by `figures/scripts/aux_replot_pr_overlay_matched.py` | repo root | `orchestrate_seed_sensitivity.py` | cheap (replot) |
@@ -97,7 +97,7 @@ earlier draft: `1→1c`, `3a→3c`, `3c→3d`, `3d→3e`, `4a→4b`, `4b→4d`, 
 | **3d** | NatFilter CM, held-out test set | `figures/scripts/render_confusion_matrices.py` → key `nattest` | repo root | `02_train_natfilter.py` | cheap |
 | **3e** | % toxic funnel, 5 seeds, grey bars | `figures/scripts/panel_toxicity_funnel_5seed.py` | repo root | per-seed predictions under `outputs_model_training_0611/` | cheap |
 | **4a** | Schematic — generated-design evaluation | **none — drawn outside the repo** | — | — | — |
-| **4b** | UMAP, all 5 datasets | `ToxNatFilterPipeline/explore/PlotEmbeddingsPCA_UMAP.py` | **repo root** | `embeddings_PCA_UMAP*`; caches coords | heavy first run |
+| **4b** | UMAP, all 5 datasets | `ToxNatFilterPipeline/explore/PlotEmbeddingsPCA_UMAP.py` | any (repo-anchored) | `embeddings_PCA_UMAP*`; caches coords | heavy first run |
 | **4c** | NatFilter CM on generated designs | `figures/scripts/render_confusion_matrices.py` → key `natgen` | repo root | `eval_natfilter_3class_on_generated.py` | cheap |
 | **4d** | Mean BC score distribution (BoltzGen) | `ToxNatFilterPipeline/inference/05b_venn_unanimous_per_seed.py --out-dir …/outputs/untested_BoltzGen` | repo root | `05_predict_general_DF_inference_multiseed.py` | cheap |
 | **5a** | Schematic — CAR-T / cross-kingdom transfer | **none — drawn outside the repo** | — | — | — |

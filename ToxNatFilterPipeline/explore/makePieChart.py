@@ -32,7 +32,10 @@ apply_style()
 
 # ==================== CONFIGURATION ====================
 SPLITS_DIR = str(splits_dir(5132026))
-OUTPUT_DIR = "outputs"
+# Repo-anchored, not cwd-relative. As a bare "outputs" this wrote into whatever
+# directory you launched from, so running it from the repo root silently produced a
+# SECOND copy at <repo>/outputs/ that nothing reads and that drifts from the real one.
+OUTPUT_DIR = str(_find_repo_root() / "ToxNatFilterPipeline/outputs")
 # =======================================================
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)

@@ -19,6 +19,11 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+`requirements.txt` pins only `esm` and `plotnine` (both load-bearing — see the header comment
+in the file); everything else installs at whatever pip resolves today. The checks below quote
+exact values, so a mismatch in an unpinned package is a plausible cause if one of them comes
+out close but not identical.
+
 ---
 
 ## 1 · Both folders arrived intact

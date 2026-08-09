@@ -34,6 +34,16 @@ pip install -r requirements.txt
 # system dependency for step 00: MMseqs2  (https://github.com/soedinglab/MMseqs2)
 ```
 
+`requirements.txt` lists **direct dependencies only**, and is mostly unpinned on purpose —
+that is not an oversight. Transitive packages resolve on their own and are not enumerated.
+Two packages *are* pinned, because their versions are load-bearing:
+
+- **`esm`** supplies ESM-C and therefore decides the 960-d embeddings *every* model in
+  `models/` was trained on. A different `esm` silently invalidates every bundle — re-run
+  `tools/embed_probe.py` if it ever changes, and gate on relative L2, never cosine.
+- **`plotnine`** maps `geom_text(size=)` 1:1 to points in 0.15.x; every confusion matrix's
+  cell typography depends on that mapping.
+
 All paths in the pipeline are repo-relative, so the repo is self-contained. The one
 external input is the NGS splits/embeddings directory (see **Conventions → Splits**);
 point the scripts at your copy via their `--splits-dir` argument.
