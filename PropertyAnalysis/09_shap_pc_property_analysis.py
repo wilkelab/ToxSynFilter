@@ -277,12 +277,27 @@ def analyze_filter(filter_name: str, seed: int, out_root: Path,
     cfg = FILTER_CONFIG[filter_name]
     print(f"\n{'='*60}\nFilter: {filter_name}\n{'='*60}")
 
-    out_dir = out_root / f"seed_{seed}" / filter_name
-    out_dir.mkdir(parents=True, exist_ok=True)
-
     # 1. Load model
     pca, clf, extras = load_bundle(filter_name, seed)
     print(f"  Bundle: PCA n_components={pca.n_components_}, clf={type(clf).__name__}")
+
+    # SHAP over decision_function explains a different quantity than SHAP over
+    # predict_proba, so the two runs must not share an output directory -- otherwise a
+    # --svm-decision-function run silently overwrites the predict_proba panels.
+    #
+    # The suffix keys off what ACTUALLY ran, not off the flag: make_decision_fn() ignores
+    # --svm-decision-function for a classifier with no decision_function (:177), and a run
+    # that quietly fell back to predict_proba must not be labelled _dscore.
+    #
+    # This is also what makes the NAT panels regenerable. The retired 09b wrote
+    # NAT_dscore/, which figures/scripts/collect_figures.py:119-120 still reads, but this
+    # script only ever wrote NAT/ -- so the documented command at FIGURES.md:216 updated a
+    # directory nothing collects, leaving the shipped NAT panels stale with no error.
+    used_decision_function = use_decision_function and hasattr(clf, "decision_function")
+    out_name = f"{filter_name}_dscore" if used_decision_function else filter_name
+    out_dir = out_root / f"seed_{seed}" / out_name
+    out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"  Output subdir: {out_name}")
 
     # 2. Load test data
     df_test = load_test(seed, cfg["src_class_subset"])
@@ -300,7 +315,7 @@ def analyze_filter(filter_name: str, seed: int, out_root: Path,
     # 4. Run KernelSHAP
     decision_fn, decision_label = make_decision_fn(
         clf, cfg, extras, use_decision_function=use_decision_function)
-    if use_decision_function and hasattr(clf, "decision_function"):
+    if used_decision_function:
         print(f"  Using decision_function (margin) instead of predict_proba — fast path")
     print(f"  SHAP target: {decision_label}")
     print(f"  Building KernelSHAP background (kmeans, k={bg_k}) ...")
