@@ -125,6 +125,10 @@ def parse_args():
     parser.add_argument("--meta-mcc-json", default=META_MCC_JSON,
                         help="Path to mcc_summary_meta.json. META threshold is the "
                              "'best_oof_threshold' (highest-MCC OOF threshold) from this file.")
+    parser.add_argument("--replot-only", action="store_true",
+                        help="Skip all inference and re-render the PR/ROC panels from the "
+                             "roc_curves_leah.csv / pr_curves_leah.csv already in "
+                             "--output-dir. Use after a styling change; touches no model.")
     parser.add_argument("--meta-threshold", type=float, default=None,
                         help="Direct threshold value for META (overrides --meta-mcc-json). "
                              "Example: --meta-threshold 0.103435")
@@ -417,10 +421,18 @@ def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
     print("  Saved: ke_predicted_toxic_vs_nontoxic_BC.png")
 
 
+# One width for the PR and ROC panels, matching figures/scripts/replot_01_curves.py.
+# The ROC needs 3.6 in because it carries per-model AUC annotations AND a titled legend,
+# which crowd each other at the repo's usual 2.56 in; the PR would fit at 2.56, but the two
+# are read as a pair and a narrower PR beside a wider ROC reads as a rendering mistake.
+# Point sizes are absolute, so identical FS text also looks larger in the narrower panel.
+CURVE_W_IN, CURVE_ASPECT = 3.6, 0.875
+
+
 def plot_curves(curve_df, curve_type, output_dir):
-    # Same spec as the matched overlays in 01b / aux_replot_pr_overlay_matched:
-    # theme_bw + paper_theme, no title, geom_line 1.1, dashed #CCCCCC baseline,
-    # xlim(0,1) with y free, legend inside, 600-dpi PNG at 2.56 x 2.24 in.
+    # Same spec as the matched overlays in 01b / aux_replot_pr_overlay_matched and as
+    # replot_01_curves.py: theme_bw + paper_theme, no title, geom_line 1.1, dashed #CCCCCC
+    # baseline, xlim(0,1) with y free, legend inside, 600-dpi PNG at CURVE_W_IN.
     if curve_type == "roc":
         x_col, y_col = "fpr", "tpr"
         fname = "roc_overlay_leah"
@@ -443,6 +455,14 @@ def plot_curves(curve_df, curve_type, output_dir):
             + paper_theme()
             + legend_inside(x=.98, y=.02, xj=1, yj=0)
         )
+        # AUCs top-LEFT, legend bottom-RIGHT -- as in replot_01_curves.py, where both
+        # anchored bottom-right and collided. roc_auc is constant per model in the CSV.
+        aucs = (curve_df.groupby("model")["roc_auc"].first()
+                if "roc_auc" in curve_df.columns else pd.Series(dtype=float))
+        for i, (model, auc) in enumerate(aucs.items()):
+            p += pln.annotate("text", x=0.03, y=0.97 - 0.08 * i, ha="left", va="top",
+                              size=FS["annot"],
+                              label=f"{MODEL_DISPLAY.get(model, model)} AUC = {auc:.3f}")
     else:
         x_col, y_col = "recall", "precision"
         fname = "pr_overlay_leah"
@@ -457,13 +477,37 @@ def plot_curves(curve_df, curve_type, output_dir):
             + paper_theme()
             + legend_inside()
         )
-    save_plotnine(p, os.path.join(output_dir, fname), width_in=2.56, aspect=0.875)
+    save_plotnine(p, os.path.join(output_dir, fname),
+                  width_in=CURVE_W_IN, aspect=CURVE_ASPECT)
     print(f"  Saved: {fname}.png")
+
+
+def replot_from_csvs(output_dir):
+    """Re-render both curve panels from the CSVs a previous run already wrote.
+
+    Restyling must not require redoing inference: every number these two panels show is
+    in roc_curves_leah.csv / pr_curves_leah.csv next to them. Reuses plot_curves above, so
+    there is exactly one definition of the curve styling -- a separate replot script would
+    drift from it the first time either is touched.
+    """
+    for kind, csv in (("roc", "roc_curves_leah.csv"), ("pr", "pr_curves_leah.csv")):
+        path = os.path.join(output_dir, csv)
+        if not os.path.exists(path):
+            print(f"  SKIP {kind}: {path} not found")
+            continue
+        plot_curves(pd.read_csv(path), kind, output_dir)
 
 
 def main():
     args = parse_args()
     os.makedirs(args.output_dir, exist_ok=True)
+
+    if args.replot_only:
+        # Before any bundle load or embedding read -- this path must stay cheap.
+        print(f"Replot only: re-rendering curves from CSVs in {args.output_dir}")
+        replot_from_csvs(args.output_dir)
+        print("\nDone.")
+        return
 
     feature_cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]
     models = {
