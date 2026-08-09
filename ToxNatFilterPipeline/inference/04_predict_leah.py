@@ -125,10 +125,6 @@ def parse_args():
     parser.add_argument("--meta-mcc-json", default=META_MCC_JSON,
                         help="Path to mcc_summary_meta.json. META threshold is the "
                              "'best_oof_threshold' (highest-MCC OOF threshold) from this file.")
-    parser.add_argument("--replot-only", action="store_true",
-                        help="Skip all inference and re-render the PR/ROC panels from the "
-                             "roc_curves_leah.csv / pr_curves_leah.csv already in "
-                             "--output-dir. Use after a styling change; touches no model.")
     parser.add_argument("--meta-threshold", type=float, default=None,
                         help="Direct threshold value for META (overrides --meta-mcc-json). "
                              "Example: --meta-threshold 0.103435")
@@ -429,6 +425,25 @@ def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
 CURVE_W_IN, CURVE_ASPECT = 3.6, 0.875
 
 
+def _metric_labels(curve_df, metric_col, metric_name, extra=None):
+    """Legend labels with each model's headline metric folded in.
+
+    The number goes in the legend rather than in a corner annotation. A ROC curve hugs the
+    top-left and a PR curve occupies the middle band, so a free-floating text block in any
+    corner collides with the data as soon as the numbers change -- which is exactly what
+    happened when these AUCs were annotated at the top left. The legend is the one box on
+    the panel that is reserved and guaranteed curve-free.
+
+    Both metrics are constant per model in the CSVs, so .first() is the whole value.
+    """
+    if metric_col not in curve_df.columns:
+        return dict(extra or {})
+    labels = {m: f"{MODEL_DISPLAY.get(m, m)} ({metric_name} = {v:.3f})"
+              for m, v in curve_df.groupby("model")[metric_col].first().items()}
+    labels.update(extra or {})
+    return labels
+
+
 def plot_curves(curve_df, curve_type, output_dir):
     # Same spec as the matched overlays in 01b / aux_replot_pr_overlay_matched and as
     # replot_01_curves.py: theme_bw + paper_theme, no title, geom_line 1.1, dashed #CCCCCC
@@ -442,7 +457,8 @@ def plot_curves(curve_df, curve_type, output_dir):
         plot_data = pd.concat([curve_df, rnd], ignore_index=True)
         color_map = {**LINE_COLORS, "Random classifier": "#CCCCCC"}
         linetype_map = {**{k: "solid" for k in LINE_COLORS}, "Random classifier": "dashed"}
-        labels = {**MODEL_DISPLAY, "Random classifier": "Random classifier"}
+        labels = _metric_labels(curve_df, "roc_auc", "AUC",
+                                {"Random classifier": "Random classifier"})
         p = (
             pln.ggplot(plot_data, pln.aes(x=x_col, y=y_col, color="model", linetype="model"))
             + pln.geom_line(size=1.1)
@@ -455,14 +471,6 @@ def plot_curves(curve_df, curve_type, output_dir):
             + paper_theme()
             + legend_inside(x=.98, y=.02, xj=1, yj=0)
         )
-        # AUCs top-LEFT, legend bottom-RIGHT -- as in replot_01_curves.py, where both
-        # anchored bottom-right and collided. roc_auc is constant per model in the CSV.
-        aucs = (curve_df.groupby("model")["roc_auc"].first()
-                if "roc_auc" in curve_df.columns else pd.Series(dtype=float))
-        for i, (model, auc) in enumerate(aucs.items()):
-            p += pln.annotate("text", x=0.03, y=0.97 - 0.08 * i, ha="left", va="top",
-                              size=FS["annot"],
-                              label=f"{MODEL_DISPLAY.get(model, model)} AUC = {auc:.3f}")
     else:
         x_col, y_col = "recall", "precision"
         fname = "pr_overlay_leah"
@@ -470,7 +478,9 @@ def plot_curves(curve_df, curve_type, output_dir):
         p = (
             pln.ggplot(curve_df, pln.aes(x=x_col, y=y_col, color="model"))
             + pln.geom_line(size=1.1)
-            + pln.scale_color_manual(values=LINE_COLORS, labels=MODEL_DISPLAY)
+            + pln.scale_color_manual(
+                values=LINE_COLORS,
+                labels=_metric_labels(curve_df, "avg_precision", "AP"))
             + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
             + pln.labs(x=x_lab, y=y_lab, color="Toxicity Classifier Model")
             + pln.theme_bw()
@@ -482,32 +492,9 @@ def plot_curves(curve_df, curve_type, output_dir):
     print(f"  Saved: {fname}.png")
 
 
-def replot_from_csvs(output_dir):
-    """Re-render both curve panels from the CSVs a previous run already wrote.
-
-    Restyling must not require redoing inference: every number these two panels show is
-    in roc_curves_leah.csv / pr_curves_leah.csv next to them. Reuses plot_curves above, so
-    there is exactly one definition of the curve styling -- a separate replot script would
-    drift from it the first time either is touched.
-    """
-    for kind, csv in (("roc", "roc_curves_leah.csv"), ("pr", "pr_curves_leah.csv")):
-        path = os.path.join(output_dir, csv)
-        if not os.path.exists(path):
-            print(f"  SKIP {kind}: {path} not found")
-            continue
-        plot_curves(pd.read_csv(path), kind, output_dir)
-
-
 def main():
     args = parse_args()
     os.makedirs(args.output_dir, exist_ok=True)
-
-    if args.replot_only:
-        # Before any bundle load or embedding read -- this path must stay cheap.
-        print(f"Replot only: re-rendering curves from CSVs in {args.output_dir}")
-        replot_from_csvs(args.output_dir)
-        print("\nDone.")
-        return
 
     feature_cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]
     models = {
