@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/explore/umap_before_after_clustering.py
+ToxNatFilterPipeline/naturalness_analysis/umap_before_after_clustering.py
 
 Shows how MMseqs2 clustering reduces redundancy:
   BEFORE: UMAP of all sequences in INPUT_CSV + UNIREF_CSV

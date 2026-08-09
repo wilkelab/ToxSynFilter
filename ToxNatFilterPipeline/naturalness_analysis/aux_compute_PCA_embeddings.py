@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/explore/aux_compute_PCA_embeddings.py
+ToxNatFilterPipeline/naturalness_analysis/aux_compute_PCA_embeddings.py
 
 Figure 2b, step 1 of 2 — COMPUTE ONLY.
 
@@ -7,7 +7,7 @@ Loads the split CSVs, drops uniref and unlabeled rows, fits PCA over the 960-d E
 embeddings, and writes the first two components plus the two labellings to a small CSV.
 The figure itself is rendered by R:
 
-    python ToxNatFilterPipeline/explore/aux_compute_PCA_embeddings.py   # this script -> pca_coords.csv
+    python ToxNatFilterPipeline/naturalness_analysis/aux_compute_PCA_embeddings.py   # this script -> pca_coords.csv
     Rscript R_scripts/plot_Fig2_PCA.R                           # -> pca_combined.png
 
 Why the split: PCA stays in Python so the published coordinates are unchanged (re-running

@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/explore/summarize_overlap_report.py
+ToxNatFilterPipeline/naturalness_analysis/summarize_overlap_report.py
 
 Reads umap_overlap_report.csv (produced by umap_neighbors_sweep.py) and:
   1. Prints aggregate summary tables describing how each dataset sits relative
@@ -7,7 +7,7 @@ Reads umap_overlap_report.csv (produced by umap_neighbors_sweep.py) and:
   2. Writes filtered subsets of "boundary-crossing" sequences to CSV.
 
 Usage (from repo root or script directory):
-    python ToxNatFilterPipeline/explore/summarize_overlap_report.py
+    python ToxNatFilterPipeline/naturalness_analysis/summarize_overlap_report.py
 
 Inputs:
     ToxNatFilterPipeline/outputs/neighbors_sweep/umap_overlap_report.csv

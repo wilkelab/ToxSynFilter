@@ -230,7 +230,7 @@ exists.
 
 | Step | Script | Reads | Writes |
 |---|---|---|---|
-| 1 · compute | `ToxNatFilterPipeline/explore/aux_compute_PCA_embeddings.py` | `splits_mfix0611_seed5132026/*` (drops uniref + unlabeled), `ToxNatFilterPipeline/sentinel_ids.csv` | `outputs/Fig2_PCA_embeddings/pca_coords.csv` + `pca_meta.csv` |
+| 1 · compute | `ToxNatFilterPipeline/naturalness_analysis/aux_compute_PCA_embeddings.py` | `splits_mfix0611_seed5132026/*` (drops uniref + unlabeled), `ToxNatFilterPipeline/sentinel_ids.csv` | `outputs/Fig2_PCA_embeddings/pca_coords.csv` + `pca_meta.csv` |
 | 2 · render | `Rscript R_scripts/plot_Fig2_PCA.R` | those two CSVs | `outputs/Fig2_PCA_embeddings/pca_combined.{png,pdf}` |
 
 **Both steps anchor `outputs/Fig2_PCA_embeddings/` to the repo root**, not to cwd — Python via

@@ -1,5 +1,5 @@
 """
-ToxNatFilterPipeline/explore/analyze_lookalike_toxicity.py
+ToxNatFilterPipeline/naturalness_analysis/analyze_lookalike_toxicity.py
 
 Two analyses:
 

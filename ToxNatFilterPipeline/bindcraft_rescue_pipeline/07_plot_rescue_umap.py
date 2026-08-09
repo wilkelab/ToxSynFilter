@@ -3,7 +3,7 @@
 07_plot_rescue_umap.py
 
 Stage 7b — place the MPNN rescue variants in the SAME UMAP space as the datasets
-previously plotted by NaturalnessClassification/PlotEmbeddingsPCA_UMAP.py.
+previously plotted by ToxNatFilterPipeline/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py.
 
 Produces two side-by-side panels saved as a single PNG + interactive HTML:
   Left  — MPNN variants colored by temperature (T=100.0/1.0/0.7/0.5/0.3 + parent control).
