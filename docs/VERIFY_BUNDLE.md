@@ -153,10 +153,10 @@ committed, so it needs no bundle data at all:
 
 ```bash
 cd ..           # repo root
-python figures/render_confusion_matrices.py
+python figures/scripts/render_confusion_matrices.py
 ```
 
-**Expect** `figures/cm_playground_natgen.png`, whose top row reads **2954 / 48 / 6** and
+**Expect** `figures/_renders/cm_playground_natgen.png`, whose top row reads **2954 / 48 / 6** and
 **98.2% ± 0.1 / 1.6% ± 0.1 / 0.2% ± 0.1**.
 
 To regenerate its input from the bundle instead of trusting the committed copy:

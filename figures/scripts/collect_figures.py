@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """
-figures/collect_figures.py
+figures/scripts/collect_figures.py
 
 Gather the manuscript's main-figure panels into ONE tracked directory with
 paper-facing names, so `figures/main/` answers "show me the paper" without a
@@ -29,8 +29,8 @@ here, so they are listed as EXTERNAL and skipped, not reported as missing.
 
 Usage
 -----
-    python figures/collect_figures.py            # copy into figures/main/
-    python figures/collect_figures.py --check    # report only, copy nothing
+    python figures/scripts/collect_figures.py            # copy into figures/main/
+    python figures/scripts/collect_figures.py --check    # report only, copy nothing
 """
 from pathlib import Path
 
@@ -73,21 +73,21 @@ PANELS = [
     ("3a", None,                          EXTERNAL, "schematic - filter design"),
     ("3b", "fig3b_pr_overlay_matched",
      f"{PIPE}/{SEED}/outputs_01b_crosscheck_toxfilters/pr_overlay_matched_tests.png", ""),
-    ("3c", "fig3c_toxfilter_cm",          "figures/cm_playground_tox.png", ""),
-    ("3d", "fig3d_natfilter_cm",          "figures/cm_playground_nattest.png", ""),
+    ("3c", "fig3c_toxfilter_cm",          "figures/_renders/cm_playground_tox.png", ""),
+    ("3d", "fig3d_natfilter_cm",          "figures/_renders/cm_playground_nattest.png", ""),
     ("3e", "fig3e_toxicity_funnel",
-     "figures/fig_doublefilter/panels/panel_toxicity_funnel_5seed.png", ""),
+     "figures/_renders/panel_toxicity_funnel_5seed.png", ""),
     ("4a", None,                          EXTERNAL, "schematic - generated-design eval"),
     ("4b", "fig4b_umap_all5",             f"{PIPE}/outputs/PCA_UMAP/umap_all.png", ""),
-    ("4c", "fig4c_natfilter_generated",   "figures/cm_playground_natgen.png", ""),
+    ("4c", "fig4c_natfilter_generated",   "figures/_renders/cm_playground_natgen.png", ""),
     ("4d", "fig4d_boltzgen_score_dist",
      f"{PIPE}/outputs/untested_BoltzGen/mean_bc_score_distribution.png", ""),
     ("5a", None,                          EXTERNAL, "schematic - CAR-T transfer"),
-    ("5b", "fig5b_leah_cm",               "figures/cm_playground_leah.png", ""),
+    ("5b", "fig5b_leah_cm",               "figures/_renders/cm_playground_leah.png", ""),
     ("5c", "fig5c_ke_toxic_vs_nontoxic",
      f"{PIPE}/{SEED}/outputs_04_LEAH_mpnn/ke_predicted_toxic_vs_nontoxic_BC.png", ""),
     ("5d", "fig5d_doublefilter_recovery",
-     "figures/fig5_cart/panels/cart_doublefilter_recovery.png", ""),
+     "figures/_renders/cart_doublefilter_recovery.png", ""),
     ("6a", None,                          EXTERNAL, "schematic - rescue workflow"),
     # 6b is the one panel whose producer writes OUTSIDE the repo: 07c anchors its
     # out_dir to RESCUE_UMAP_CACHE, which lives under TOXFILTER_DATA_ROOT.
@@ -128,19 +128,13 @@ SUPPLEMENTAL = [
      "produced by R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R"),
 
     # Volcanoes, newest run per library. 7k T2_M1_vs_M2 is Fig 1b and is not repeated.
-    ("volcano_7k_M2_T1_vs_T2",   ("newest", f"{SUPP_DESEQ}_7k/*/M2_T1_vs_T2_volcano.png"), ""),
     ("volcano_7k_panel3",        ("newest", f"{SUPP_DESEQ}_7k/*/volcano_panel_3.png"),
      "uncapped, unhighlighted 1x3 overview"),
     ("volcano_30k_T2_M1_vs_M2",  ("newest", f"{SUPP_DESEQ}_30k/*/T2_M1_vs_M2_volcano.png"), ""),
-    ("volcano_30k_M2_T1_vs_T2",  ("newest", f"{SUPP_DESEQ}_30k/*/M2_T1_vs_T2_volcano.png"), ""),
     ("volcano_30k_panel3",       ("newest", f"{SUPP_DESEQ}_30k/*/volcano_panel_3.png"), ""),
 
     # Dataset-ablation QC -- the whole directory
     ("ablationQC",  ("all", f"{SUPP_SEED}/outputs_dataset_ablation_QC/*.png"), ""),
-
-    # UMAP lookalikes
-    ("umap_lookalike_pies",  f"{PIPE}/outputs/neighbors_sweep/lookalike_toxicity_pies.png", ""),
-    ("umap_lookalike_bars",  f"{PIPE}/outputs/neighbors_sweep/lookalike_toxicity_bars.png", ""),
 
     # Step-01 curves, representative seed
     ("toxfilter_BC_pr_curves",
@@ -154,7 +148,7 @@ SUPPLEMENTAL = [
     ("leah_mpnn_pr",         f"{SUPP_SEED}/outputs_04_LEAH_mpnn/pr_overlay_leah.png", ""),
     ("leah_mpnn_roc",        f"{SUPP_SEED}/outputs_04_LEAH_mpnn/roc_overlay_leah.png", ""),
     ("natfilter_alone_enrichment",
-     "figures/fig5_cart/panels/natfilter_alone_enrichment.png", ""),
+     "figures/_renders/natfilter_alone_enrichment.png", ""),
 
     # Seed sensitivity + 5-class + overlap
     ("seed_sensitivity_pr_curves",

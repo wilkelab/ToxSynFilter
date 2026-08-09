@@ -18,13 +18,13 @@ ENRICHED  = '#349470'   # (significantly enriched / depleted-inverse)
 
 # Confusion-matrix colormaps
 # BuPu is the palette used by the manuscript ToxFilter confusion matrices
-# (Fig 3 BC/Bindcraft, Fig 5 Leah) — see figures/render_confusion_matrices.py.
+# (Fig 3 BC/Bindcraft, Fig 5 Leah) — see figures/scripts/render_confusion_matrices.py.
 TOX_CM_CMAP = 'BuPu'
 META_CM_CMAP = 'YlGnBu'
 
 # Colormap for naturalness filter confusion matrices.
 # Cubehelix kwargs (seaborn), NOT a ColorBrewer name — this is the same spec as
-# NATGEN_PALETTE in figures/render_confusion_matrices.py, so the pipeline CMs and
+# NATGEN_PALETTE in figures/scripts/render_confusion_matrices.py, so the pipeline CMs and
 # the manuscript NatFilter panels share one ramp. Light -> dark, like the BuPu it
 # replaced (luminance 0.96 -> 0.17), so `white if pct > 50` text rules still hold.
 NATURALNESS_CM_PALETTE = dict(start=.5, rot=-.75, hue=0.5, gamma=0.9, light=.95)

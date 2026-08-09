@@ -10,7 +10,7 @@ performance differences to training data, not hyperparameter selection.
 Outputs are the two curve pairs (PNG), scores_long.csv, metrics_summary.csv
 and run_manifest.json. Confusion matrices are NOT plotted here — only their counts
 survive, as the *_at_df0 columns of metrics_summary.csv. The manuscript confusion
-matrices live in figures/render_confusion_matrices.py.
+matrices live in figures/scripts/render_confusion_matrices.py.
 """
 
 from __future__ import annotations

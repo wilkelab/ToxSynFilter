@@ -15,6 +15,21 @@ import os
 import warnings
 from pathlib import Path
 
+
+def _find_repo_root():
+    """Repo root, located by marker files rather than a fixed number of parent hops.
+
+    Both markers are tracked at the repo root and ship in the release bundle, so this
+    keeps resolving correctly if the script moves between directory levels. The old
+    fixed-hop form silently retargeted every path it built, with no error.
+    """
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
+            return parent
+    raise RuntimeError(f"repo root not found above {here}")
+
+
 import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib.text import Text
@@ -54,7 +69,7 @@ FONT_MIN, FONT_MAX = 6, 12  # allowed absolute visible-text range at final size
 MAX_SPREAD_PT = 2           # max within-figure spread among body text (excl. panel letters)
 
 _STYLE_PATH = Path(__file__).with_name("paper.mplstyle")
-_REPO_ROOT = Path(__file__).resolve().parents[1]
+_REPO_ROOT = _find_repo_root()
 
 
 def std_stem(path_stem):

@@ -12,10 +12,10 @@ re-inference, no GPU — so both are cheap to regenerate. Both use the shared
 ## Run
 ```bash
 cd /home/dhc837/ToxicityFilter_mfix
-python figures/fig5_cart/cart_doublefilter_recovery.py
-python figures/fig5_cart/natfilter_alone_enrichment.py
+python figures/scripts/cart_doublefilter_recovery.py
+python figures/scripts/natfilter_alone_enrichment.py
 ```
-Outputs → `figures/fig5_cart/panels/` (gitignored). Each script prints the exact numbers it used.
+Outputs → `figures/_renders/` (gitignored). Each script prints the exact numbers it used.
 
 ## Embedding convention (IMPORTANT)
 Both read whatever `--input-dir` points at. Default = **m_conditional**
@@ -24,7 +24,7 @@ inference convention. To render the addM variant, pass the corresponding `..._ad
 
 ## Font self-check (advisory)
 ```bash
-FIG_AUDIT=1 python figures/fig5_cart/cart_doublefilter_recovery.py  # inline font-size warnings
+FIG_AUDIT=1 python figures/scripts/cart_doublefilter_recovery.py  # inline font-size warnings
 ```
 
 ## Error bars

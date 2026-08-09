@@ -21,20 +21,22 @@ figures/
   paper.mplstyle             matplotlib rcParams loaded by apply_style()
   __init__.py                package docstring + the sys.path wiring recipe
 
-  render_confusion_matrices.py     the four manuscript CM panels (see below)
-  cm_playground_{tox,natgen,nattest,leah}.{pdf,png}    <- its output, written HERE
+  main/                      TRACKED gallery -- every main panel, paper-facing names
+  supplemental/              TRACKED gallery -- unnumbered, filename carries the content
 
-  fig5_cart/                 CAR-T transfer panels (Fig 5d + a supplementary panel)
-    cart_doublefilter_recovery.py
-    natfilter_alone_enrichment.py
-    README.md                per-figure notes: error bars, embedding convention, provenance
-    panels/                  rendered output (gitignored)
+  scripts/                   every panel-rendering script
+    collect_figures.py             builds both galleries above (start here)
+    render_confusion_matrices.py   the five manuscript CM panels
+    replot_01_curves.py            step-01 PR/AUROC from saved CSVs, no retraining
+    aux_replot_pr_overlay_matched.py   Fig 3b restyle
+    cart_doublefilter_recovery.py      Fig 5d
+    natfilter_alone_enrichment.py      supplemental CAR-T enrichment
+    panel_toxicity_funnel_5seed.py     Fig 3e
+    README_fig5_cart.md            per-figure notes: error bars, embedding convention
 
-  fig_doublefilter/          double-filter toxicity funnel (Fig 3e)
-    panel_toxicity_funnel_5seed.py
-    panels/                  rendered output (gitignored)
-
-  audit/                     LEFTOVER artifacts from the retired audit tooling (see below)
+  _renders/                  scratch output from the scripts above (gitignored).
+                             The galleries are the deliverable; this is the working
+                             tree behind them, regenerated on demand.
 
   CLAUDE.md                  rules for agents editing figure code (gitignored, local-only)
 ```
@@ -44,15 +46,22 @@ GPU. All of it is cheap and safe to re-run.
 
 ## The panels that currently live here
 
-| Panel | Script | Output |
+Panel letters below are the **post-2026-08-08** numbering; see `../FIGURES.md` for the
+old -> new map.
+
+| Panel | Script (all under `scripts/`) | Scratch output |
 |---|---|---|
-| **3a** ToxFilter CM, BC head / BindCraft split | `render_confusion_matrices.py` key `tox` | `figures/cm_playground_tox.*` |
-| **3c** NatFilter CM, held-out test set | `render_confusion_matrices.py` key `nattest` | `figures/cm_playground_nattest.*` |
-| **3d** % toxic funnel across 5 seeds | `fig_doublefilter/panel_toxicity_funnel_5seed.py` | `fig_doublefilter/panels/` |
-| **4c** NatFilter CM on generated designs | `render_confusion_matrices.py` key `natgen` | `figures/cm_playground_natgen.*` |
-| **5a** ToxFilter CM on the Leah CAR-T set | `render_confusion_matrices.py` key `leah` | `figures/cm_playground_leah.*` |
-| **5c** Double-filter recovery, CAR-T | `fig5_cart/cart_doublefilter_recovery.py` | `fig5_cart/panels/` |
-| supp. NatFilter-alone CAR-T enrichment | `fig5_cart/natfilter_alone_enrichment.py` | `fig5_cart/panels/` |
+| **3c** ToxFilter CM, BC head / BindCraft split | `render_confusion_matrices.py` key `tox` | `_renders/cm_playground_tox.png` |
+| **3d** NatFilter CM, held-out test set | `render_confusion_matrices.py` key `nattest` | `_renders/cm_playground_nattest.png` |
+| **3e** % toxic funnel across 5 seeds | `panel_toxicity_funnel_5seed.py` | `_renders/` |
+| **4c** NatFilter CM on generated designs | `render_confusion_matrices.py` key `natgen` | `_renders/cm_playground_natgen.png` |
+| **5b** ToxFilter CM on the Leah CAR-T set | `render_confusion_matrices.py` key `leah` | `_renders/cm_playground_leah.png` |
+| **5d** Double-filter recovery, CAR-T | `cart_doublefilter_recovery.py` | `_renders/` |
+| supp. 5-class NatFilter CM | `render_confusion_matrices.py` key `nat5` | `_renders/cm_playground_nat5.png` |
+| supp. NatFilter-alone CAR-T enrichment | `natfilter_alone_enrichment.py` | `_renders/` |
+
+The **deliverable** is `main/` and `supplemental/`, not `_renders/`. After re-rendering
+anything, run `python figures/scripts/collect_figures.py` to refresh them.
 
 Other manuscript panels are still produced by scripts elsewhere in the repo (pipeline,
 `R_scripts/`, `validation/`, `PropertyAnalysis/`) — `FIGURES.md` maps all of them.
@@ -64,10 +73,10 @@ subpaths, so the working directory matters):
 
 ```bash
 cd /stor/home/dhc837/ToxicityFilter_mfix
-python figures/render_confusion_matrices.py
-python figures/fig_doublefilter/panel_toxicity_funnel_5seed.py
-python figures/fig5_cart/cart_doublefilter_recovery.py
-python figures/fig5_cart/natfilter_alone_enrichment.py
+python figures/scripts/render_confusion_matrices.py
+python figures/scripts/panel_toxicity_funnel_5seed.py
+python figures/scripts/cart_doublefilter_recovery.py
+python figures/scripts/natfilter_alone_enrichment.py
 ```
 
 `render_confusion_matrices.py` recomputes nothing from models — each matrix is rebuilt from
@@ -86,8 +95,8 @@ Figure **code** is tracked; rendered **artifacts** are not (`.gitignore:245-252`
 | `*.py`, `*.mplstyle`, `README.md` | tracked |
 | `CLAUDE.md` | ignored — agent instructions are local-only (`.gitignore:235`) |
 | `figures/*/panels/` | ignored |
-| `figures/cm_playground_*.{png,pdf}` | ignored |
-| `figures/audit/*.{csv,png,pdf}` | ignored |
+| `figures/_renders/**` | ignored (scratch renders) |
+| `figures/main/**`, `figures/supplemental/**` | **tracked** (the galleries) |
 | `figures/standardized/`, `figures/standardized_heavy/` | ignored (no longer produced) |
 | `__pycache__/` | ignored |
 

@@ -21,7 +21,7 @@ to re-tune them. Was scratch/cm_palette_playground.py; kept at figures/ top leve
 HOW TO USE
 ----------
 1. Edit the CONFIG block below — each CM has its OWN palette + fill-range.
-2. Run:   python figures/render_confusion_matrices.py
+2. Run:   python figures/scripts/render_confusion_matrices.py
 3. Open the printed .png paths (written into figures/). Repeat.
 
 Each palette can be given two ways (both seaborn):
@@ -44,7 +44,23 @@ RENDER = ["tox", "natgen", "nattest", "leah", "nat5"]
 # manuscript panels stay in sync — change the ramp there, not here.
 import sys as _sys                                                   # noqa: E402
 from pathlib import Path as _Path                                    # noqa: E402
-_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+
+
+def _find_repo_root():
+    """Repo root, located by marker files rather than a fixed number of parent hops.
+
+    Both markers are tracked at the repo root and ship in the release bundle, so this
+    keeps resolving correctly if the script moves between directory levels. The old
+    fixed-hop form silently retargeted every path it built, with no error.
+    """
+    here = _Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
+            return parent
+    raise RuntimeError(f"repo root not found above {here}")
+
+
+_sys.path.insert(0, str(_find_repo_root()))
 from colors import TOX_CM_CMAP, NATURALNESS_CM_PALETTE               # noqa: E402
 
 # ---- tox : 2x2 ToxFilter (BC / Bindcraft) --------------------------------
@@ -82,7 +98,10 @@ import matplotlib.colors as mcolors
 from sklearn.metrics import confusion_matrix
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parent
+REPO = _find_repo_root()
+# Scratch renders live in figures/_renders/, not beside the script.
+RENDERS = REPO / "figures/_renders"
+RENDERS.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(REPO))
 from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE  # noqa: E402
 from figures.plotnine_style import save_plotnine                # noqa: E402
@@ -340,7 +359,7 @@ def main():
     for key in RENDER:
         builder, spec, limits = BUILDERS[key]
         plot, save_kw = builder(spec, limits)
-        stem = str(HERE / f"cm_playground_{key}")
+        stem = str(RENDERS / f"cm_playground_{key}")
         save_plotnine(plot, stem, **save_kw)
         print(f"[{key:7s}] palette={spec!r}  fill_limits={limits}  ->  {stem}.png")
 

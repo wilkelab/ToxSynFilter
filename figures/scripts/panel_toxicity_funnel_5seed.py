@@ -1,7 +1,7 @@
 """
 Double-filter toxicity-enrichment funnel across the 5 seed models.
 
-Same visual format as figures/fig5_cart/panel_D_doublefilter.py (bars + CI +
+Same visual format as figures/scripts/cart_doublefilter_recovery.py (bars + CI +
 dashed base-rate line + n annotations, shared figure_style), but:
   - HORIZONTAL bars, rooted at x=0 on the left and growing rightward; the
     measured axis is x = % TOXIC (ground-truth, labeled BindCraft), not
@@ -35,7 +35,23 @@ Usage:
 """
 from pathlib import Path
 
-_REPO = Path(__file__).resolve().parents[2]
+
+def _find_repo_root():
+    """Repo root, located by marker files rather than a fixed number of parent hops.
+
+    Both markers are tracked at the repo root and ship in the release bundle, so this
+    keeps resolving correctly if the script moves between directory levels. The old
+    fixed-hop form silently retargeted every path it built, with no error.
+    """
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
+            return parent
+    raise RuntimeError(f"repo root not found above {here}")
+
+
+
+_REPO = _find_repo_root()
 
 import argparse
 import sys
@@ -53,7 +69,7 @@ from figures.figure_style import apply_style, FS, save_figure
 from colors import GENERATED, NATURAL
 
 OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611"
-DEF_OUT = _REPO / "figures/fig_doublefilter/panels"
+DEF_OUT = _REPO / "figures/_renders"
 DEF_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 
 STAGE_ORDER = ["all", "tox_pass", "double"]

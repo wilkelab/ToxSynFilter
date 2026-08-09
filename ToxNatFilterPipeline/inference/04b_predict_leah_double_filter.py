@@ -63,7 +63,7 @@ BC_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter
 NAT_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/natfilter_pca20.pkl")
 
 # No "_addM" suffix: that directory has never existed on disk, while
-# figures/fig5_cart/cart_doublefilter_recovery.py:53 and natfilter_alone_enrichment.py:34
+# figures/scripts/cart_doublefilter_recovery.py:53 and natfilter_alone_enrichment.py:34
 # both read the un-suffixed dir. With the old default a bare run produced a fresh tree that
 # Fig 5d would never look at, and left the real Fig 5d input untouched.
 OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter")

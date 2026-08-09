@@ -248,10 +248,10 @@ MFIX_RETRAIN_README.md
 # README); ignore rendered artifacts -- EXCEPT figures/main/, the published panel
 # gallery, which IS tracked (see the block at the end of this file).
 figures/standardized_heavy/
-figures/*/panels/
-figures/audit/*.csv
-figures/audit/*.png
-figures/audit/*.pdf
+# figures/_renders/ -- every scratch render a panel script emits (cm_playground_*,
+# funnel/CAR-T panels). The tracked galleries are main/ and supplemental/; this is
+# the working tree behind them and is regenerated on demand.
+figures/_renders/
 
 # FIG_AUDIT=1 sidecars. Advisory self-check output, regenerated on demand and
 # never read by anything -- see figures/README.md.
@@ -303,9 +303,6 @@ ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/remaining_bindcraft.csv
 # regenerate with tools/codon_optimization/ref7k_optimizer/run_bit_identity_experiment.py
 tools/codon_optimization/ref7k_optimizer/ref7k_reoptimized_comparison.csv
 
-# Rendered confusion-matrix panels (regenerate: python figures/render_confusion_matrices.py)
-figures/cm_playground_*.png
-figures/cm_playground_*.pdf
 
 # Rendered monoculture / validation figure outputs (regenerate from the scripts in
 # validation/monoculture/Plotting_monoculture/ -- see FIGURES.md)

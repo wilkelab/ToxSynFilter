@@ -1,5 +1,5 @@
 """
-figures/aux_replot_pr_overlay_matched.py
+figures/scripts/aux_replot_pr_overlay_matched.py
 
 Standalone replot of `pr_overlay_matched_tests` (matched-test PR overlay) from the
 cached `pr_curves_crosscheck.csv` written by 01b_crosscheck_toxfilter.py. No models,
@@ -24,7 +24,22 @@ declare. Left as-is rather than silently recolouring a published panel — pick 
 delete the other before submission.
 """
 from pathlib import Path
-_REPO = Path(__file__).resolve().parents[1]
+
+
+def _find_repo_root():
+    """Repo root, located by marker files rather than a fixed number of parent hops.
+
+    Both markers are tracked at the repo root and ship in the release bundle, so this
+    keeps resolving correctly if the script moves between directory levels. The old
+    fixed-hop form silently retargeted every path it built, with no error.
+    """
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
+            return parent
+    raise RuntimeError(f"repo root not found above {here}")
+
+_REPO = _find_repo_root()
 
 import argparse
 import sys

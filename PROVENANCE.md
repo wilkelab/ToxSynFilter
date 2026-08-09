@@ -390,7 +390,7 @@ re-deriving them from scratch needs only the UniRef FASTA plus the normal consol
      | `outputs/eval_natfilter_3class_on_generated/{confusion_matrix_summary,confusion_matrix_counts_per_seed,nonbindcraft_pct_by_class}.csv` | 2.4 KB | Figure 4c |
      | `outputs/unanimous_tox_BC_GSAF/{removed_unanimous_toxic.csv,summary.csv,run_args.json}` | 38 KB | Figure 6 (the rescue parents T01A1279 / T01A1470) |
 
-     Still ignored, deliberately: `confusion_matrix.{png,pdf}`, `figures/cm_playground_*`, the two
+     Still ignored, deliberately: `confusion_matrix.{png,pdf}`, `figures/_renders/cm_playground_*`, the two
      ~3 MB per-sequence prediction dumps, and all of `outputs_model_training_0611/` (18 GB).
 
      **[V] Verified by actually cloning**: a fresh `git clone` (172 MB) contains both input sets,
@@ -399,7 +399,7 @@ re-deriving them from scratch needs only the UniRef FASTA plus the normal consol
      Rebuild from scratch (needs `ToxFilter_data`); rendering alone needs only the clone:
      ```bash
      cd ToxNatFilterPipeline && python eval_natfilter_3class_on_generated.py   # cwd matters
-     cd .. && python figures/render_confusion_matrices.py
+     cd .. && python figures/scripts/render_confusion_matrices.py
      ```
 
    **Version-robustness note [V]:** the seed bundles were pickled under scikit-learn 1.8.0 and this

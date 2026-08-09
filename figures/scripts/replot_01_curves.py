@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """
-figures/replot_01_curves.py
+figures/scripts/replot_01_curves.py
 
 Re-render step 01's PR and AUROC curves from the CSVs the training run already wrote.
 NO retraining, no model loading, no embeddings -- the curve points, the AUCs and the
@@ -23,9 +23,9 @@ change one, change the other, or a later training run will silently undo this.
 
 Usage
 -----
-    python figures/replot_01_curves.py                       # seed 5132030, both heads
-    python figures/replot_01_curves.py --seeds 5132026 ...   # any subset
-    python figures/replot_01_curves.py --heads bc            # one head
+    python figures/scripts/replot_01_curves.py                       # seed 5132030, both heads
+    python figures/scripts/replot_01_curves.py --seeds 5132026 ...   # any subset
+    python figures/scripts/replot_01_curves.py --heads bc            # one head
 """
 from pathlib import Path
 

@@ -15,7 +15,23 @@ the full double filter, to show how much (little) ToxFilter adds to recovery enr
 """
 from pathlib import Path
 
-_REPO = Path(__file__).resolve().parents[2]
+
+def _find_repo_root():
+    """Repo root, located by marker files rather than a fixed number of parent hops.
+
+    Both markers are tracked at the repo root and ship in the release bundle, so this
+    keeps resolving correctly if the script moves between directory levels. The old
+    fixed-hop form silently retargeted every path it built, with no error.
+    """
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
+            return parent
+    raise RuntimeError(f"repo root not found above {here}")
+
+
+
+_REPO = _find_repo_root()
 
 import argparse
 import sys
@@ -33,7 +49,7 @@ from data_paths import LEAH_RESULTS  # noqa: E402
 
 DEF_IN = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter"
 DEF_RESULTS = str(LEAH_RESULTS)
-DEF_OUT = _REPO / "figures/fig5_cart/panels"
+DEF_OUT = _REPO / "figures/_renders"
 
 # uniref + metagenomic (both natural sources) are merged into one "natural" group,
 # contrasted against the synthetic "bindcraft" group.
