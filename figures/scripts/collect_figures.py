@@ -137,10 +137,17 @@ SUPPLEMENTAL = [
     ("ablationQC",  ("all", f"{SUPP_SEED}/outputs_dataset_ablation_QC/*.png"), ""),
 
     # Step-01 curves, representative seed
+    # Both ToxFilter heads. All four are re-rendered from the saved OOF CSVs by
+    # figures/scripts/replot_01_curves.py (no retraining) and share one 3.6 in width, so
+    # the PR and ROC of a head read as a pair rather than as two differently-scaled panels.
     ("toxfilter_BC_pr_curves",
      f"{SUPP_SEED}/outputs_01_AP_BC_Training_OOF/OOF_CV/pr_curves_bc.png", ""),
     ("toxfilter_BC_auroc_curves",
      f"{SUPP_SEED}/outputs_01_AP_BC_Training_OOF/OOF_CV/auroc_curves_bc.png", ""),
+    ("toxfilter_META_pr_curves",
+     f"{SUPP_SEED}/outputs_01_AP_META_Training_OOF/OOF_CV/pr_curves_meta.png", ""),
+    ("toxfilter_META_auroc_curves",
+     f"{SUPP_SEED}/outputs_01_AP_META_Training_OOF/OOF_CV/auroc_curves_meta.png", ""),
 
     # CAR-T / Leah, both arms
     ("leah_no_mpnn_cm_BC",   f"{SUPP_SEED}/outputs_04_LEAH_no_mpnn/confusion_matrix_BC.png", ""),

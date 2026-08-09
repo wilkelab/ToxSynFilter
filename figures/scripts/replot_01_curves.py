@@ -55,12 +55,14 @@ HEAD_DIR = {"bc": "outputs_01_AP_BC_Training_OOF", "meta": "outputs_01_AP_META_T
 HEAD_COLOR = {"bc": GENERATED, "meta": NATURAL}
 # The precision target each head is actually DEPLOYED at (see CLAUDE.md): BC 75%,
 # META 20%. The sweep stores 14 targets; annotating all of them puts 28 labels on a
-# 2.56 in panel, which is unreadable. Only the deployed point is marked by default.
+# panel this size, which is unreadable. Only the deployed point is marked by default.
 DEPLOYED_TARGET = {"bc": 0.75, "meta": 0.20}
-CURVE_W_IN, CURVE_ASPECT = 2.56, 0.875     # the repo's PR/ROC size
-# The ROC carries two AUC annotations AND a three-entry legend, so it needs more
-# room than the PR curve; at 2.56 in they crowd each other whatever the anchors.
-ROC_W_IN = 3.6
+# ONE size for both panels. The ROC needs 3.6 in because it carries two AUC annotations
+# AND a three-entry legend, which crowd each other at the repo's usual 2.56 in. The PR
+# curve would fit at 2.56, but these two are read side by side as a pair -- a narrower PR
+# next to a wider ROC reads as a rendering mistake, and the placed text is proportionally
+# larger in the smaller panel even though both are sized from the same FS.
+CURVE_W_IN, CURVE_ASPECT = 3.6, 0.875
 
 
 def _curve_scales(main_color, with_baseline: bool):
@@ -109,9 +111,18 @@ def replot_pr(cv_dir: Path, head: str, out_dir: Path, annotate: str = "deployed"
         if len(annot):
             p += pln.geom_point(pln.aes(x="recall", y="precision", color="curve"),
                                 data=annot, size=3, shape="o")
-            p += pln.geom_text(pln.aes(x="recall", y="precision", label="label"),
-                               data=annot, size=FS["annot"], nudge_y=0.03,
-                               show_legend=False)
+            # The OOF and Test operating points for a target often land almost on top of
+            # each other (they do for META @ 20%), and both labels carry the SAME text, so
+            # a single shared nudge overprints them into an illegible blob. Push the OOF
+            # label above its point and the Test label below its own, which stays readable
+            # whether the two points coincide or are far apart.
+            for curve, dy, va in (("OOF (train)", 0.035, "bottom"),
+                                  ("Test", -0.035, "top")):
+                sub = annot[annot["curve"] == curve]
+                if len(sub):
+                    p += pln.geom_text(pln.aes(x="recall", y="precision", label="label"),
+                                       data=sub, size=FS["annot"], nudge_y=dy, va=va,
+                                       color=colors[curve], show_legend=False)
 
     w, h = save_plotnine(p, out_dir / f"pr_curves_{head}",
                          width_in=CURVE_W_IN, aspect=CURVE_ASPECT)
@@ -145,7 +156,7 @@ def replot_roc(cv_dir: Path, head: str, out_dir: Path):
         + legend_inside(x=.98, y=.02, xj=1, yj=0)
     )
     w, h = save_plotnine(p, out_dir / f"auroc_curves_{head}",
-                         width_in=ROC_W_IN, aspect=CURVE_ASPECT)
+                         width_in=CURVE_W_IN, aspect=CURVE_ASPECT)
     print(f"  wrote {out_dir / f'auroc_curves_{head}'}.png  ({w} x {h} in)")
 
 
