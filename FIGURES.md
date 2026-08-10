@@ -88,7 +88,7 @@ earlier draft: `1→1c`, `3a→3c`, `3c→3d`, `3d→3e`, `4a→4b`, `4b→4d`, 
 |---|---|---|---|---|---|
 | **1a** | Schematic — assay / study design | **none — drawn outside the repo** | — | — | — |
 | **1b** | Volcano, T2 M1 vs M2 (7k), gold tested-in-monoculture points | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426_7k.R` → `deseq2_results_GSAF_7k/<stamp>/T2_M1_vs_M2_volcano.png` | `R_scripts/Deseq2_pipeline/` | `GSAF_data_7k/` (15 count CSVs) | ~1 min |
-| **1c** | Monoculture growth, induced arm, NGS toxicity call | `validation/monoculture/Plotting_monoculture/plot_monoculture_combined.py --trials 2 --stem trial2 --outdir results_trial2` → `results_trial2/trial2_toxicity_errorbar.png` (2-class) **or** `trial2_toxicity3_errorbar.png` (3-class) | its own dir | `tidy_monoculture_od.py` → `combine_trials.py` | cheap |
+| **1c** | Monoculture growth, NGS read-change call | `validation/monoculture/Plotting_monoculture/plot_monoculture_combined.py --trials 2 --stem trial2 --outdir results_trial2` → `results_trial2/trial2_toxicity3_errorbar.png` (induced arm only) **or** `trial2_toxicity3_both_errorbar.png` (uninduced ǀ induced) | its own dir | `tidy_monoculture_od.py` → `combine_trials.py` | cheap |
 | **2a** | Toxicity by library origin (pies) | `ToxNatFilterPipeline/naturalness_analysis/makePieChart.py` | any (repo-anchored) | `splits_mfix0611_seed5132026` | cheap |
 | **2b** | PCA, toxicity + library origin | **two steps**: `ToxNatFilterPipeline/naturalness_analysis/aux_compute_PCA_embeddings.py` → `Rscript R_scripts/plot_Fig2_PCA.R` | any (both repo-anchored) | `splits_mfix0611_seed5132026` | cheap |
 | **3a** | Schematic — ToxFilter / NatFilter design | **none — drawn outside the repo** | — | — | — |
@@ -108,20 +108,36 @@ earlier draft: `1→1c`, `3a→3c`, `3c→3d`, `3d→3e`, `4a→4b`, `4b→4d`, 
 | **6b** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07c_plot_temp_panels_umap_grouped.py --cmap plasma` | its own dir | `07_plot_rescue_umap.py` (writes `umap_cache.npz`) | cheap |
 | **6c** | Rescue survival bars | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel all` | its own dir | `06_summarize_rescue_funnel.py` | cheap, but reads 6 hardcoded paths across the `bindcraft_rescue_mfix*` run dirs — **not reproducible outside a full rescue run** |
 
-**1c comes in a 2-class and a 3-class variant; pick one.** Both are written by the same
-command, from the same data, and differ only in how the non-depleted constructs are
-coloured:
+**1c comes in a 1-panel and a 2-panel layout; pick one.** Both are written by the same
+command, from the same data, on the same 3-class colouring, and differ only in whether the
+uninduced arm is shown alongside:
 
-| Stem | Legend | Classes | Rule | Counts (trial 2) |
-|---|---|---|---|---|
-| `trial2_toxicity_errorbar` | "NGS toxicity" | Toxic / Nontoxic | `padj<0.05 & log2FC < -1` vs everything else | 6 / 7 |
-| `trial2_toxicity3_errorbar` | "NGS read change" | Depleted / Not significant / **Enriched** | adds the mirror rule `padj<0.05 & log2FC > +1` | 6 / 4 / **3** |
+| Stem | Layout | Width | Classes (trial 2) |
+|---|---|---|---|
+| `trial2_toxicity3_errorbar` | induced arm only, no facet strip | `intermediate`, 4.488 × 3.142 in | 6 Depleted / 4 Not significant / 3 Enriched |
+| `trial2_toxicity3_both_errorbar` | uninduced ǀ induced, faceted | `two_col`, 7.008 × 3.154 in | same 13 constructs, both arms |
 
-The 3-class variant splits the grey: 3 of the 13 constructs are *significantly enriched*
-after induction and were previously indistinguishable from "no detected change". Enriched
-is drawn in `colors.ENRICHED` `#349470`, the same green the DESeq2 volcanoes use, so the
-class reads identically in **1b** and **1c**. Note `ENRICHED` is deliberately not `NATURAL`
-(`#547D31`) — the palette carries both, for different meanings.
+The 2-panel layout carries its own control: a construct that already separates from GFP
+*without* induction is not showing an induction-dependent burden. The induced panel is
+identical in the two files (shared y limits, same code path), so they can be swapped
+without re-checking anything else.
+
+Colouring is the 3-class DESeq2 call: `Depleted` = `padj<0.05 & log2FC < -1`, `Enriched`
+= the mirror rule `padj<0.05 & log2FC > +1`, `Not significant` = everything else. Splitting
+the grey matters here — 3 of the 13 constructs are *significantly enriched* after induction
+and a 2-class Toxic/Nontoxic panel hid them inside the middle class. Enriched is drawn in
+`colors.ENRICHED` `#349470`, the same green the DESeq2 volcanoes use, so the class reads
+identically in **1b** and **1c**. Note `ENRICHED` is deliberately not `NATURAL` (`#547D31`)
+— the palette carries both, for different meanings.
+
+**Everything else these scripts used to emit was deleted 2026-08-09.** The 2-class
+Toxic/Nontoxic panels, the continuous log2FC colourbar, the diverging / symmetric /
+dead-zone ramps, the enlarged slide variants and the induced/uninduced ratio plots
+(`build_ratio_bytrial`) were colour-scheme and layout exploration; the 3-class error-bar
+pair above won and is now the only thing `plot_monoculture_growth.py` and
+`plot_monoculture_combined.py` produce. Recover any of it from git if a comparison is ever
+needed. `plot_monoculture_subset.py` (the sibling-family panel, not a manuscript figure) is
+untouched and still colours by the binary call.
 
 **Class names describe the observation, not the inference.** The 3-class panel and every
 volcano now say *Depleted / Enriched* — what the read counts did after induction — rather
@@ -143,7 +159,7 @@ legend and annotations. Do not reintroduce the size match; dial the R side.
 
 **No facet strip on the single-arm panel.** The grey "Induced" bar came from
 `facet_wrap("~condition")`; on a one-facet panel it labelled the only facet it contained,
-so it is now emitted only for the two-arm `toxicity_both` variants.
+so it is now emitted only for the two-arm `toxicity3_both_errorbar` layout.
 
 Both legends say **"Not significant"** — the volcano legend is titled `Status`, the
 monoculture one `NGS read change`. The monoculture control key reads **"Positive control"**

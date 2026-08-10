@@ -29,8 +29,9 @@ Notes on the merge:
     in trial 2 (2.4x), against 0.075-0.085 raw for every other trial-1 construct, so that
     one is an inoculation outlier confined to trial 1 rather than a plate-level shift.
     Consequence: any statistic that divides pooled induced by pooled uninduced must form
-    the ratio WITHIN a trial first (see build_ratio_bytrial in plot_monoculture_combined),
-    because this offset is common-mode and cancels there.
+    the ratio WITHIN a trial first, because this offset is common-mode and cancels there.
+    (`build_ratio_bytrial` in plot_monoculture_combined did exactly that; it was removed
+    with the ratio figures on 2026-08-09 and is recoverable from git.)
 
 Usage:
     python combine_trials.py
