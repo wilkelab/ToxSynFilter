@@ -358,7 +358,11 @@ plot_volcano <- function(res_df, comparison_name = "",
   # Only advertise the highlight key when something is actually highlighted.
   # Adding NULL to a ggplot is a no-op, so an empty highlight set simply drops
   # the legend entry instead of promising points that are not on the panel.
-  highlight_key_layer <- if (nrow(highlight_df) > 0) {
+  # The fill scale and its guide are gated on the same condition, so nothing
+  # dangles behind an aesthetic no layer maps.
+  show_highlight_key <- nrow(highlight_df) > 0
+
+  highlight_key_layer <- if (show_highlight_key) {
     geom_point(
       data = highlight_legend_df,
       aes(x = x, y = y, fill = highlight),
@@ -367,6 +371,33 @@ plot_volcano <- function(res_df, comparison_name = "",
       color = "black",
       alpha = 0,
       show.legend = c(fill = TRUE, colour = FALSE, shape = FALSE)
+    )
+  } else {
+    NULL
+  }
+
+  highlight_fill_scale <- if (show_highlight_key) {
+    scale_fill_manual(
+      name = NULL,
+      values = c("Sequences tested in monoculture" = "gold"),
+      breaks = "Sequences tested in monoculture"
+    )
+  } else {
+    NULL
+  }
+
+  highlight_fill_guide <- if (show_highlight_key) {
+    guides(
+      fill = guide_legend(
+        order = 3,
+        override.aes = list(
+          shape = 21,
+          size = 4.2,
+          color = "black",
+          alpha = 1,
+          stroke = 0.9
+        )
+      )
     )
   } else {
     NULL
@@ -457,11 +488,7 @@ plot_volcano <- function(res_df, comparison_name = "",
       labels = c(Down = "Depleted", NS = "Not significant", Up = "Enriched"),
       name   = "Status"
     ) +
-    scale_fill_manual(
-      name = NULL,
-      values = c("Sequences tested in monoculture" = "gold"),
-      breaks = "Sequences tested in monoculture"
-    ) +
+    highlight_fill_scale +
     scale_shape_manual(
       values = c(`FALSE` = 16, `TRUE` = 17),
       breaks = c("FALSE", "TRUE"),
@@ -484,18 +511,9 @@ plot_volcano <- function(res_df, comparison_name = "",
       shape = guide_legend(
         order = 2,
         override.aes = list(size = 4, alpha = 1)
-      ),
-      fill = guide_legend(
-        order = 3,
-        override.aes = list(
-          shape = 21,
-          size = 4.2,
-          color = "black",
-          alpha = 1,
-          stroke = 0.9
-        )
       )
     ) +
+    highlight_fill_guide +
     theme_minimal(base_size = VOLCANO_BASE_SIZE) +
     theme(
       # Axis titles only -- everything else stays at base_size.
@@ -747,6 +765,13 @@ comparisons <- list(
 #   "T05A1201", "T08A0445", "T08A0152", "T03A0593",
 #   "T08A0263", "T04A0949", "T02A0195", "T04A0962"
 # )
+# Master switch for the gold monoculture points.
+#   FALSE -> no yellow dots on any volcano, and the "Sequences tested in
+#            monoculture" key disappears from the legend (Status and Y-axis
+#            display remain). The ID list below is kept, just not used.
+#   TRUE  -> restores the highlighted points and the legend key.
+VOLCANO_SHOW_HIGHLIGHTS <- FALSE
+
 # IDs to emphasize as yellow points on every volcano plot
 volcano_highlight_ids <- c(
   "T06A0377", "T02A1985", "T08A0444",
@@ -766,7 +791,7 @@ all_results <- run_comparison_pipeline(
   volcano_lfc_threshold = 1,
   volcano_padj_threshold = 0.05,
   volcano_y_cap         = 70,
-  volcano_highlight_ids = volcano_highlight_ids,
+  volcano_highlight_ids = if (VOLCANO_SHOW_HIGHLIGHTS) volcano_highlight_ids else character(0),
   block_on_replicate    = TRUE,
   generate_qc_plots     = TRUE
 )

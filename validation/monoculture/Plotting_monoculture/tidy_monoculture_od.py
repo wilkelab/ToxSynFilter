@@ -2,13 +2,17 @@
 """
 Tidy monoculture OD600 growth-curve data and join NGS DESeq2 log2FoldChange.
 
+The plate mixes both NGS libraries -- the left block is metagenomic (30k library)
+and the right block is BindCraft (7k library) -- so stats are pulled from BOTH
+DESeq2 tables and stacked into one ID -> stats lookup before the join.
+
 Input  : plate-reader wide export(s) -- one row per timepoint, one column per well
          ("Time [s]", "Temp. [degC]", A1, A2, ... H12)
 Output : monoculture_od_tidy.csv        -- one row per (well, timepoint)
          monoculture_od_well_summary.csv -- one row per well (growth metrics)
 
 Plate layout (96-well, two 6-column blocks; each block is M1 | M2 triplicates):
-
+example:
               cols 1-3 (M1)  cols 4-6 (M2)   |   cols 7-9 (M1)  cols 10-12 (M2)
     row A     T06A0377                       |   T03A0593
     row B     T02A1985                       |   T08A0263
@@ -35,28 +39,32 @@ import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_OD = HERE / "entire_monoculture_dataset_trial2.csv"
-DEFAULT_DESEQ = HERE.parents[2] / "data" / "T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
+DEFAULT_OD = HERE / "metagenomic_first_try.csv"
+_DATA = HERE.parents[2] / "data"
+DEFAULT_DESEQ = [
+    _DATA / "T2_M1_vs_M2_DESeq2_shrunken_7k.csv",   # BindCraft library
+    _DATA / "T2_M1_vs_M2_DESeq2_shrunken_30k.csv",  # metagenomic library
+]
 
 # --- plate map -------------------------------------------------------------
 # Row -> construct, per 6-column block. "BLANK" = media only, "GFP" = control.
 LEFT_BLOCK = {
-    "A": "T06A0377",
-    "B": "T02A1985",
-    "C": "T08A0444",
-    "D": "T06A1103",
-    "E": "T08A0153",
-    "F": "T08A0122",
-    "G": "T08A0445",
-    "H": "T08A0152",
+    "A": "KLV09598.1_1",
+    "B": "EOJ97614.1_1",
+    "C": "EOJ57585.1_1",
+    "D": "AUJI01000018.16164061954_4",
+    "E": "KMV15954.1_8",
+    "F": "BAE46251.1_8",
+    "G": "EGG92674.1",
+    "H": "KMK52890.1",
 }
 RIGHT_BLOCK = {
-    "A": "T03A0593",
-    "B": "T08A0263",
-    "C": "T04A0949",
-    "D": "T02A0195",
-    "E": "T04A0962",
-    "F": "GFP",
+    "A": "T08A0122",
+    "B": "T04A0949",
+    "C": "GFP",
+    "D": "BLANK",
+    "E": "BLANK",
+    "F": "BLANK",
     "G": "BLANK",
     "H": "BLANK",
 }
@@ -67,6 +75,17 @@ COL_MAP = {
     **{c: ("right", "M1") for c in (7, 8, 9)},
     **{c: ("right", "M2") for c in (10, 11, 12)},
 }
+
+# --- NGS stats -------------------------------------------------------------
+NGS_COLS = {
+    "ID": "construct_id",
+    "baseMean": "NGS_baseMean",
+    "log2FoldChange": "NGS_lfc",
+    "lfcSE": "NGS_lfcSE",
+    "pvalue": "NGS_pvalue",
+    "padj": "NGS_padj",
+}
+CANONICAL_LIB = "7k"  # if an ID appears in both tables, the 7k stats win
 
 WELL_RE = re.compile(r"^([A-H])(\d{1,2})$")
 LOG_FLOOR = 1e-3  # OD floor before log, so blank-corrected <=0 does not blow up
@@ -162,24 +181,42 @@ def blank_correct(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def join_ngs(df: pd.DataFrame, deseq_csv: Path) -> pd.DataFrame:
+def _library_tag(path: Path) -> str:
+    """'T2_M1_vs_M2_DESeq2_shrunken_7k.csv' -> '7k'. Falls back to the file stem."""
+    m = re.search(r"(\d+k)$", path.stem)
+    return m.group(1) if m else path.stem
+
+
+def load_ngs(deseq_csvs: list[Path]) -> pd.DataFrame:
+    """Stack the per-library DESeq2 tables into one construct_id -> stats lookup."""
+    frames = []
+    for p in deseq_csvs:
+        tbl = pd.read_csv(p).rename(columns=NGS_COLS)[list(NGS_COLS.values())]
+        tbl["NGS_source"] = _library_tag(p)
+        print(f"  NGS {tbl['NGS_source'].iloc[0]:>4}: {len(tbl):,} rows from {p.name}")
+        frames.append(tbl)
+    ngs = pd.concat(frames, ignore_index=True)
+
+    dups = sorted(ngs.loc[ngs["construct_id"].duplicated(), "construct_id"].unique())
+    if dups:
+        print(f"  NOTE: {len(dups)} ID(s) present in >1 DESeq2 table; keeping the "
+              f"'{CANONICAL_LIB}' row: {dups[:10]}", file=sys.stderr)
+        # stable sort floats the canonical library to the top, so keep='first' wins
+        ngs = ngs.sort_values(
+            "NGS_source", key=lambda s: s != CANONICAL_LIB, kind="stable"
+        ).drop_duplicates("construct_id", keep="first")
+    return ngs
+
+
+def join_ngs(df: pd.DataFrame, deseq_csvs: list[Path]) -> pd.DataFrame:
     """Add NGS DESeq2 stats per construct. Negative LFC = depleted in M2 = toxic."""
-    ngs = pd.read_csv(deseq_csv)
-    ngs = ngs.rename(
-        columns={
-            "ID": "construct_id",
-            "log2FoldChange": "NGS_lfc",
-            "lfcSE": "NGS_lfcSE",
-            "padj": "NGS_padj",
-            "pvalue": "NGS_pvalue",
-            "baseMean": "NGS_baseMean",
-        }
-    )[["construct_id", "NGS_lfc", "NGS_lfcSE", "NGS_pvalue", "NGS_padj", "NGS_baseMean"]]
+    ngs = load_ngs(deseq_csvs)
 
     hits = set(ngs["construct_id"])
     wanted = {c for c in df["construct_id"].unique() if c not in ("GFP", "BLANK")}
     if wanted - hits:
-        print(f"  WARNING: no NGS row for {sorted(wanted - hits)}", file=sys.stderr)
+        print(f"  WARNING: no NGS row in any DESeq2 table for {sorted(wanted - hits)}",
+              file=sys.stderr)
 
     df = df.merge(ngs, on="construct_id", how="left")
     # DESeq2 toxic call used throughout the project: padj < 0.05 AND log2FC < -1
@@ -195,7 +232,7 @@ def well_summary(df: pd.DataFrame) -> pd.DataFrame:
     """Per-well growth metrics for scatter plots against NGS LFC."""
     meta_cols = [
         "source_file", "well", "row_letter", "col_num", "block", "construct_id",
-        "sample_type", "treatment", "replicate", "NGS_lfc", "NGS_lfcSE",
+        "sample_type", "treatment", "replicate", "NGS_source", "NGS_lfc", "NGS_lfcSE",
         "NGS_padj", "NGS_baseMean", "NGS_toxic_label",
     ]
     rows = []
@@ -257,8 +294,9 @@ def main() -> None:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--od", nargs="+", type=Path, default=[DEFAULT_OD],
                     help="plate-reader wide CSV(s)")
-    ap.add_argument("--deseq", type=Path, default=DEFAULT_DESEQ,
-                    help="DESeq2 shrunken results CSV (M1 vs M2)")
+    ap.add_argument("--deseq", nargs="+", type=Path, default=DEFAULT_DESEQ,
+                    help="DESeq2 shrunken results CSV(s) (M1 vs M2); the 7k and 30k "
+                         "libraries are stacked, 7k wins any ID collision")
     ap.add_argument("--outdir", type=Path, default=HERE)
     ap.add_argument("--prefix", default="monoculture_od")
     args = ap.parse_args()
@@ -281,7 +319,8 @@ def main() -> None:
         "construct_id", "sample_type", "treatment", "replicate",
         "time_s", "time_h", "temp_C",
         "OD600", "OD600_blank", "OD600_corr", "ln_OD600_corr", "OD600_corr_norm_t0",
-        "NGS_lfc", "NGS_lfcSE", "NGS_pvalue", "NGS_padj", "NGS_baseMean", "NGS_toxic_label",
+        "NGS_source", "NGS_lfc", "NGS_lfcSE", "NGS_pvalue", "NGS_padj", "NGS_baseMean",
+        "NGS_toxic_label",
     ]
     tidy = df[col_order].sort_values(
         ["source_file", "construct_id", "treatment", "replicate", "time_s"]

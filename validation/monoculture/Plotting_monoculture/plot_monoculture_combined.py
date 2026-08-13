@@ -49,7 +49,7 @@ sys.path.insert(0, str(REPO))
 import plot_monoculture_growth as G  # noqa: E402
 from figures.plotnine_style import save_plotnine  # noqa: E402
 
-DEFAULT_TIDY = HERE / "monoculture_od_combined_tidy.csv"
+DEFAULT_TIDY = HERE / "metagenomic/monoculture_odtrial2_tidy.csv"
 
 
 def report_depth(tidy: pd.DataFrame) -> None:
