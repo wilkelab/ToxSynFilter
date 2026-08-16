@@ -1,0 +1,130 @@
+{
+  "argv": [
+    "/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/train/01_train_toxfilter.py",
+    "--head",
+    "bc",
+    "--splits-dir",
+    "/stor/home/dhc837/ToxicityFilter_mfix/depleted_vs_enriched/splits",
+    "--output-dir",
+    "/stor/home/dhc837/ToxicityFilter_mfix/depleted_vs_enriched/results",
+    "--models-dir",
+    "/stor/home/dhc837/ToxicityFilter_mfix/depleted_vs_enriched/models",
+    "--seed",
+    "5132030",
+    "--refit-metric",
+    "ap",
+    "--n-jobs",
+    "32"
+  ],
+  "command": "/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/train/01_train_toxfilter.py --head bc --splits-dir /stor/home/dhc837/ToxicityFilter_mfix/depleted_vs_enriched/splits --output-dir /stor/home/dhc837/ToxicityFilter_mfix/depleted_vs_enriched/results --models-dir /stor/home/dhc837/ToxicityFilter_mfix/depleted_vs_enriched/models --seed 5132030 --refit-metric ap --n-jobs 32",
+  "cwd": "/stor/home/dhc837/ToxicityFilter_mfix/depleted_vs_enriched",
+  "parsed_args": {
+    "families": null,
+    "head": "bc",
+    "include_metagenomic": false,
+    "min_support": 20,
+    "models_dir": "/stor/home/dhc837/ToxicityFilter_mfix/depleted_vs_enriched/models",
+    "n_jobs": 32,
+    "output_dir": "/stor/home/dhc837/ToxicityFilter_mfix/depleted_vs_enriched/results",
+    "pca_components": [
+      40,
+      60,
+      80,
+      100,
+      200,
+      300,
+      500
+    ],
+    "precision_targets": [
+      0.1,
+      0.2,
+      0.3,
+      0.4,
+      0.5,
+      0.55,
+      0.6,
+      0.65,
+      0.7,
+      0.75,
+      0.8,
+      0.85,
+      0.9,
+      0.95
+    ],
+    "recall_precision_targets": [
+      0.6,
+      0.65,
+      0.7,
+      0.75,
+      0.8
+    ],
+    "refit_metric": "ap",
+    "regenerate_canonical": false,
+    "scaling": "none",
+    "seed": 5132030,
+    "splits_dir": "/stor/home/dhc837/ToxicityFilter_mfix/depleted_vs_enriched/splits",
+    "svm_probability": false
+  },
+  "resolved_config": {
+    "families": null,
+    "head_arg": "bc",
+    "heads_to_run": [
+      "bindcraft"
+    ],
+    "include_metagenomic": false,
+    "min_support": 20,
+    "models_dir": "/stor/home/dhc837/ToxicityFilter_mfix/depleted_vs_enriched/models",
+    "n_cv_folds": 5,
+    "n_embed_dims": 960,
+    "n_jobs": 32,
+    "oof_cv_dir": "/stor/home/dhc837/ToxicityFilter_mfix/depleted_vs_enriched/results/OOF_CV",
+    "output_dir": "/stor/home/dhc837/ToxicityFilter_mfix/depleted_vs_enriched/results",
+    "pca_components": [
+      40,
+      60,
+      80,
+      100,
+      200,
+      300,
+      500
+    ],
+    "precision_targets": [
+      0.1,
+      0.2,
+      0.3,
+      0.4,
+      0.5,
+      0.55,
+      0.6,
+      0.65,
+      0.7,
+      0.75,
+      0.8,
+      0.85,
+      0.9,
+      0.95
+    ],
+    "recall_metric_names": {
+      "0.6": "recall_at_p60",
+      "0.65": "recall_at_p65",
+      "0.7": "recall_at_p70",
+      "0.75": "recall_at_p75",
+      "0.8": "recall_at_p80"
+    },
+    "recall_precision_targets": [
+      0.6,
+      0.65,
+      0.7,
+      0.75,
+      0.8
+    ],
+    "refit_metric": "ap",
+    "scaling_mode": "none",
+    "seed": 5132030,
+    "splits_dir": "/stor/home/dhc837/ToxicityFilter_mfix/depleted_vs_enriched/splits",
+    "svm_probability": false
+  },
+  "script": "/stor/home/dhc837/ToxicityFilter_mfix/ToxNatFilterPipeline/train/01_train_toxfilter.py",
+  "timestamp": "2026-08-16T12:44:51",
+  "unknown_args": []
+}
