@@ -926,20 +926,6 @@ def train_head(head_name, splits_dir):
             {**{k: v for k, v in m_test.items() if k != "cm"}, "split": "Test", "target_p": p_target, "unreachable": False},
         ]).to_csv(os.path.join(prec_dir, f"metrics_{short}.csv"), index=False)
 
-        # Sentinel predictions at this threshold (BC head only)
-        if sentinel_scores is not None:
-            sent_preds = {
-                "ID":          sentinel_scores["ID"],
-                "source_class": sentinel_scores["source_class"],
-                "score":       sentinel_scores["score"],
-                f"pred_at_t_{t_p:.3f}": [int(s >= t_p) for s in sentinel_scores["score"]],
-                "target_p":    [p_target] * len(sentinel_scores["ID"]),
-                "unreachable": [False] * len(sentinel_scores["ID"]),
-            }
-            pl.DataFrame(sent_preds).write_csv(
-                os.path.join(prec_dir, f"sentinel_predictions_{short}.csv")
-            )
-
     # Thresholds summary and PR/ROC plots are written after the Platt block so
     # they reflect the final score space (decision_function for non-SVM, calibrated
     # probabilities for SVM). See "── Sentinel + PR/ROC (post-Platt)" below.

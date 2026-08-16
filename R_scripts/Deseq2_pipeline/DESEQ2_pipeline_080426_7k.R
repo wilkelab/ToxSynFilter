@@ -248,6 +248,12 @@ plot_dispersion <- function(dds, comparison_name = "") {
 VOLCANO_BASE_SIZE       <- 18
 VOLCANO_AXIS_TITLE_SIZE <- 13
 
+# The 3-panel overview figure is printed at 18 x 6 in, so its axis text and axis titles
+# are doubled relative to the single-contrast volcanoes. Panel-only: the standalone
+# volcanoes written by run_comparison_pipeline keep the sizes above.
+PANEL_AXIS_TEXT_SIZE  <- 2 * VOLCANO_BASE_SIZE        # tick numbers
+PANEL_AXIS_TITLE_SIZE <- 2 * VOLCANO_AXIS_TITLE_SIZE  # x / y axis labels
+
 plot_volcano <- function(res_df, comparison_name = "",
                          lfc_threshold = 1, padj_threshold = 0.05,
                          highlight_ids = character(0),
@@ -557,7 +563,8 @@ plot_volcano <- function(res_df, comparison_name = "",
 
 # 2x3 replicate-correlation scatter for the T2 contrast.
 #
-# Rows    = group (T2M1, T2M2); columns = replicate pair (R1vR2, R1vR3, R2vR3).
+# Rows    = group (T2M1 = Uninduced, T2M2 = Induced); columns = replicate pair
+#           (R1vR2, R1vR3, R2vR3).
 # Values  = log10(normalized count + 1).
 #
 # Normalized counts come from the FITTED dds of the T2_M1_vs_M2 contrast, which
@@ -568,6 +575,15 @@ plot_volcano <- function(res_df, comparison_name = "",
 # numbers would not match the volcano.
 AXIS_MIN <- 0   # fixed replicate-scatter axis range, shared by 7k and 30k
 AXIS_MAX <- 5
+
+# Row-strip labels for the replicate panel: show the assay condition rather than the
+# internal group code (M1 = uninduced control, M2 = induced).
+GROUP_LABELS <- c(T2M1 = "Uninduced", T2M2 = "Induced")
+
+# One size for every piece of text in the replicate panel. theme_minimal() would
+# otherwise drop tick labels and strips to rel(0.8) of base_size and leave the
+# correlation annotation on its own mm-based scale.
+REP_FONT_SIZE <- 14
 
 plot_replicate_scatter_panel <- function(dds, groups = c("T2M1", "T2M2")) {
   norm  <- DESeq2::counts(dds, normalized = TRUE)
@@ -591,7 +607,9 @@ plot_replicate_scatter_panel <- function(dds, groups = c("T2M1", "T2M2")) {
       )
       stats[[length(stats) + 1]] <- data.frame(
         group = g, pair = pair_lab,
-        label = sprintf("Pearson r = %.3f | Spearman r = %.3f",
+        # Two lines: at REP_FONT_SIZE the one-line form runs past the facet edge and
+        # the trailing digits of the Spearman value get clipped.
+        label = sprintf("Pearson r = %.3f\nSpearman r = %.3f",
                         stats::cor(x, y, method = "pearson"),
                         stats::cor(x, y, method = "spearman")),
         row.names = NULL
@@ -615,16 +633,25 @@ plot_replicate_scatter_panel <- function(dds, groups = c("T2M1", "T2M2")) {
   }
   ann$x <- AXIS_MIN; ann$y <- AXIS_MAX
 
+  df$group  <- factor(GROUP_LABELS[df$group],  levels = unname(GROUP_LABELS[groups]))
+  ann$group <- factor(GROUP_LABELS[ann$group], levels = unname(GROUP_LABELS[groups]))
+
   ggplot(df, aes(x = x, y = y)) +
     geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray40") +
     # alpha halved 0.35 -> 0.175: at 7k-30k points per facet the cloud saturates and
     # the dense core reads as solid, hiding where the mass actually sits.
     geom_point(alpha = 0.175, color = "steelblue", size = 1) +
+    # geom_text sizes in mm, themes size in pt -- /.pt converts, so this annotation
+    # lands at the same REP_FONT_SIZE points as the axis titles.
     geom_text(data = ann, aes(x = x, y = y, label = label),
-              hjust = 0, vjust = 1, size = 4, inherit.aes = FALSE) +
+              hjust = 0, vjust = 1, size = REP_FONT_SIZE / .pt, inherit.aes = FALSE) +
     facet_grid(group ~ pair) +
     coord_equal(xlim = c(AXIS_MIN, AXIS_MAX), ylim = c(AXIS_MIN, AXIS_MAX)) +
-    theme_minimal(base_size = 14) +
+    theme_minimal(base_size = REP_FONT_SIZE) +
+    theme(
+      axis.text  = element_text(size = REP_FONT_SIZE),
+      strip.text = element_text(size = REP_FONT_SIZE)
+    ) +
     labs(x = "log10(norm + 1)", y = "log10(norm + 1)")
 }
 
@@ -645,7 +672,13 @@ plot_volcano_panel <- function(all_results, panel_order, lfc_threshold = 1,
                    padj_threshold = padj_threshold,
                    highlight_ids = character(0),
                    y_cap = NULL) +
-      theme(legend.position = "none")
+      # Added after plot_volcano()'s own theme() so these win. axis.text.x/.y are set
+      # there without a size, so they inherit the size given here.
+      theme(
+        legend.position = "none",
+        axis.text  = element_text(size = PANEL_AXIS_TEXT_SIZE),
+        axis.title = element_text(size = PANEL_AXIS_TITLE_SIZE)
+      )
   }
   if (length(plots) == 0) return(NULL)
   patchwork::wrap_plots(plots, nrow = 1)
