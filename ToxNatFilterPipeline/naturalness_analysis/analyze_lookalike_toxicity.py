@@ -55,7 +55,7 @@ import polars as pl
 _repo_root = _find_repo_root()
 sys.path.insert(0, str(_repo_root))
 from colors import NONTOXIC, TOXIC  # noqa: E402
-from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
+from figures.figure_style import apply_style, FS, WIDTHS, save_figure  # noqa: E402
 from data_paths import splits_dir  # noqa: E402
 
 apply_style()
@@ -217,17 +217,26 @@ def main() -> None:
     # ------------------------------------------------------------------ #
     # Pie charts                                                           #
     # ------------------------------------------------------------------ #
-    fig, axes = plt.subplots(1, 4, figsize=(20, 5))
+    # Built at the FINAL two_col width. save_figure() scales a figure uniformly to the
+    # width class, but matplotlib text is sized in points and does not scale with it --
+    # laying out at 20 in and then shrinking to 7.008 in made every label ~3x oversized
+    # and clipped the panel titles off the top of the canvas.
+    fig, axes = plt.subplots(1, 4, figsize=(WIDTHS["two_col"], 2.6))
+    # Line breaks only -- the wording is fixed. Four panels across two_col leaves ~1.75 in
+    # each, and these titles run past that on one line (the first was clipped off the
+    # canvas, the last two collided).
     make_pie(axes[0], bc_look_counts["toxic"],   bc_look_counts["nontoxic"],
-             "Natural-looking BindCraft\n(T0 lookalikes)")
+             "Natural-like BindCraft\n(UMAP)")
     make_pie(axes[1], all_bc_counts["toxic"],    all_bc_counts["nontoxic"],
-             "All labeled BindCraft\n(splits baseline)")
+             "all BindCraft\nsequences")
     make_pie(axes[2], meta_look_counts["toxic"], meta_look_counts["nontoxic"],
-             "Synthetic-looking Metagenomic\n(lookalikes)")
+             "Synthetic-like\nMetagenomic")
     make_pie(axes[3], all_meta_counts["toxic"],  all_meta_counts["nontoxic"],
-             "All labeled Metagenomic\n(splits baseline)")
+             "all Metagenomic-mined\nsequences")
     fig.suptitle("Toxicity: UMAP lookalikes vs full pools", fontsize=FS["title"])
-    plt.tight_layout()
+    # Reserve the top strip for the suptitle; without it tight_layout packs the panel
+    # titles straight through it.
+    plt.tight_layout(rect=(0, 0, 1, 0.90))
     pie_stem = OUT_DIR / "lookalike_toxicity_pies"
     save_figure(fig, pie_stem, width_class="two_col")
     plt.close()

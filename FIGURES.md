@@ -230,8 +230,10 @@ that exists in neither repo); they now match `02_select_parent_designs.py:35`.
 | 5-class NatFilter CM | `figures/scripts/render_confusion_matrices.py` → key `nat5` (re-render only; the counts come from `02_train_natfilter_5class.py`) | repo root |
 | 3-class NatFilter on generated designs | `ToxNatFilterPipeline/inference/eval_natfilter_3class_on_generated.py` | **`ToxNatFilterPipeline/`** — its `OUTPUT_DIR` is cwd-relative, but `render_confusion_matrices.py:80` reads a `__file__`-anchored path. Run from the repo root it writes where nothing reads. |
 | SHAP PC↔property analysis | `PropertyAnalysis/09_shap_pc_property_analysis.py` (NatFilter needs `--filters NAT --svm-decision-function`, which writes `NAT_dscore/` — a `_dscore` suffix is added whenever `decision_function` actually ran, so it cannot overwrite the `predict_proba` panels); heatmap re-render `09c_regenerate_heatmaps.py` | repo root |
-| UMAP neighbours sweep + lookalikes | `ToxNatFilterPipeline/naturalness_analysis/umap_neighbors_sweep.py` → `analyze_lookalike_toxicity.py` → `summarize_overlap_report.py` | `ToxNatFilterPipeline/` |
-| UMAP before/after clustering | `ToxNatFilterPipeline/naturalness_analysis/umap_before_after_clustering.py` | `ToxNatFilterPipeline/` |
+| NatFilter BC-vs-meta ROC | `figures/scripts/replot_natfilter_auroc.py` — **re-render only, no retraining**; reads `outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.csv` written by `02_train_natfilter.py` | repo root |
+| UMAP neighbours sweep (`min_dist = 0.1`) | `ToxNatFilterPipeline/naturalness_analysis/umap_neighbors_sweep.py` | any (repo-anchored) |
+| UMAP lookalikes | `umap_neighbors_sweep.py` → `analyze_lookalike_toxicity.py` → `summarize_overlap_report.py` | `ToxNatFilterPipeline/` |
+| UMAP before/after clustering | `ToxNatFilterPipeline/naturalness_analysis/umap_before_after_clustering.py` | any (repo-anchored) |
 | log2FC densities, read-count distributions | `R_scripts/log2fold-toxic-nontoxic.R`, `PlotDistribution.R`, `plot_tox_score_dist.R` | `R_scripts/` |
 | log2FC densities for UMAP lookalikes | `R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R` | `R_scripts/supplemental/` |
 | IVTT toxicity vs NGS log2FC (`log2FC_by_ivtt`) | `validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py` — reads only `Kaci_ivtt_tox.csv` + the two DESeq2 CSVs + the reference FASTAs; **no model, no ToxFilter prediction**; writes `ToxNatFilterPipeline/outputs/KACI_IVTT_vs_NGS/` | repo root |
@@ -240,6 +242,50 @@ that exists in neither repo); they now match `02_select_parent_designs.py:35`.
 `R_scripts/supplemental/` was previously named `Archived_scripts/`. It was renamed
 rather than flattened: the script resolves the repo root as `file.path(.here, "..", "..")`,
 so moving the file up one level would break it.
+
+### The three UMAPs share one palette
+
+Fig 4b, the n_neighbors sweep and the before/after-clustering panel all colour by source
+library from **`colors.UMAP_DATASET_COLORS`**, and all three use those dict keys as their
+legend text. The three synthetic sets are a purple ramp, the two natural sets green and tan:
+
+| Dataset | Hex |
+|---|---|
+| BindCraft | `#8b5a9d` (dark purple) |
+| Boltzgen | `#bb76d2` (mid purple) |
+| RFDiffusion3 | `#db8df6` (light purple) |
+| Metagenomically mined | `#a0d6ad` (green) |
+| Uniref50 (control) | `#dfc69d` (tan) |
+
+The hexes used to be a literal inside `PlotEmbeddingsPCA_UMAP.py` while the sweep drew from
+`tab10` and the clustering panel from `GENERATED`/`NATURAL` — three different colours for
+the same library across three figures a reader sees together. Edit `colors.py`; editing the
+old literal no longer does anything.
+
+**The old literal was stale, and that was a live hazard.** It said Boltzgen `#6468a4` and
+RFDiffusion3 `#287497` — a blue and a teal that appear nowhere in the rendered panel; the
+shipped `figures/main/fig4b_umap_all5.png` has the purple ramp above. So re-running
+`PlotEmbeddingsPCA_UMAP.py` would have silently restyled a published main figure with no
+error and no diff to notice. The values in `colors.py` were recovered by sampling the
+legend swatches of the shipped PNG, not copied from the source, so the script now
+reproduces Fig 4b instead of changing it. If you ever re-render 4b, diff the legend
+colours against this table before trusting the result.
+
+**`umap_neighbors_sweep.py` caches its coordinates.** Every `(min_dist, n_neighbors)` UMAP
+is stored as an `.npy` under `outputs/neighbors_sweep/umap_sweep_cache/`, next to one
+`meta.csv` of sequence IDs and labels, so `--replot` redraws in seconds without touching
+the ~1 GB of embedding CSVs. UMAP runs **unseeded** here (it always has), so the cache — not
+a random_state — is what makes the published panel reproducible: keep it.
+
+All three `min_dist` conditions (0.01 / 0.1 / 0.5) are computed and kept in
+`outputs/neighbors_sweep/`, but **only `min_dist = 0.1` is collected into
+`figures/supplemental/`**; the other two are the sensitivity context it is read against.
+
+**`umap_overlap_report.csv` is an INPUT, not an output of that run.** The sweep script
+skips it when it already exists, because `analyze_lookalike_toxicity.py` →
+`summarize_overlap_report.py` and the `dist_log2FC_BC_lookalikes` supplemental are built
+on it — regenerating it silently redefines the lookalike sets under figures that are
+already collected. `--force-report` overwrites it deliberately.
 
 ---
 

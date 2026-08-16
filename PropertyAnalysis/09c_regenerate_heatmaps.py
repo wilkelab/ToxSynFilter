@@ -32,7 +32,7 @@ _REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO))
 
 from PropertyAnalysis._metrics_lib import METRIC_COLS  # noqa: F401
-from figures.figure_style import apply_style, FS, format_colorbar, save_figure  # noqa: E402
+from figures.figure_style import apply_style, FS, WIDTHS, format_colorbar, save_figure  # noqa: E402
 
 apply_style()
 
@@ -40,6 +40,10 @@ apply_style()
 DEFAULT_SEED = 5132030
 DEFAULT_FILTERS = ["BC", "META", "NAT_dscore"]
 DEFAULT_ROOT = Path(__file__).resolve().parent / "outputs_shap_pc_property_0611"
+
+# Width class for the shipped panel. See the note in regenerate() -- one_col is too
+# narrow for a 10-column grid carrying in-cell values at the axis-label size.
+WIDTH_CLASS = "intermediate"
 
 
 def regenerate(
@@ -96,8 +100,20 @@ def regenerate(
         columns=pivot.columns,
     )
 
+    # Build at the FINAL physical width. save_figure() scales a figure uniformly to hit
+    # the width class, but matplotlib text is sized in points and does not scale with it
+    # -- so laying out at 4.8 in and then shrinking to one_col (3.425 in) inflated every
+    # label by ~40% relative to the panel. That is what made the cell annotations spill
+    # across neighbouring cells ("0.810.680.67") and clipped "PC13" to "C13". Laying out
+    # at the final width means tight_layout() sees the text at the size it will ship at.
+    #
+    # INTERMEDIATE, not one_col: at 8.7 cm, ten columns plus a colorbar leave ~0.25 in
+    # per cell, and a 4-character rho at the axis-label size (8 pt) is wider than that --
+    # the PC1 row overlapped into a single unreadable run. 11.4 cm gives ~0.32 in cells,
+    # which fits the annotation with margin. Shrinking the annotation instead would break
+    # the "cell text matches the axis labels" rule this panel is built on.
     fig, ax = plt.subplots(
-        figsize=(4.8, max(3, n_rows * 0.42))
+        figsize=(WIDTHS[WIDTH_CLASS], max(3.0, n_rows * 0.30 + 1.5))
     )
 
     sns.heatmap(
@@ -111,7 +127,9 @@ def regenerate(
         yticklabels=True,
         annot=annot_labels,
         fmt="",
-        annot_kws={"fontsize": FS["cell"]},
+        # In-cell rho values at the axis-label size, matching the tick labels around the
+        # panel (FS["axis"] and FS["tick"] are both 8 pt).
+        annot_kws={"fontsize": FS["axis"]},
         cbar_kws={
             "label": "Spearman ρ",
             "shrink": 0.7,
@@ -120,10 +138,13 @@ def regenerate(
         linewidths=0,
     )
 
+    # Diagonal, matching 09_shap_pc_property_analysis.py:259. Vertical labels forced a
+    # tall dead band under the panel and still clipped the long metric names.
     ax.set_xticklabels(
         ax.get_xticklabels(),
-        rotation=90,
-        ha="center",
+        rotation=45,
+        ha="right",
+        rotation_mode="anchor",
         fontsize=FS["tick"],
     )
 
@@ -138,16 +159,21 @@ def regenerate(
 
     format_colorbar(ax.collections[0].colorbar)  # cbar label 8 pt, ticks 7 pt
 
-    ax.set_title(
-        f"{filter_dir.name} — top {n_rows} PCs × top {n_cols} properties",
-        fontsize=FS["subtitle"],
-        pad=8,
-    )
+    # One black box around the heatmap itself. seaborn hides all four spines; re-enable
+    # them so the grid reads as a single bounded panel. The colorbar is a separate axes
+    # and is deliberately left unboxed.
+    for spine in ax.spines.values():
+        spine.set_visible(True)
+        spine.set_color("black")
+        spine.set_linewidth(1.2)
+
+    # No title: the filter and the top-N are stated in the caption and in the filename
+    # (pc_property_heatmap_top10x10.png), so the title only cost panel height.
 
     plt.tight_layout()
 
     out_stem = filter_dir / f"pc_property_heatmap_top{n_rows}x{n_cols}"
-    save_figure(fig, out_stem, width_class="one_col")
+    save_figure(fig, out_stem, width_class=WIDTH_CLASS)
     plt.close()
 
     print(f"  Saved: {out_stem}.png")

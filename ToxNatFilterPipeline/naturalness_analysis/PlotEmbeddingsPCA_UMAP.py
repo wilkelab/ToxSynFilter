@@ -21,7 +21,7 @@ def _find_repo_root():
 
 
 sys.path.insert(0, str(_find_repo_root()))
-from colors import TOXIC, NONTOXIC, GENERATED, NATURAL
+from colors import TOXIC, NONTOXIC, GENERATED, NATURAL, UMAP_DATASET_COLORS
 from data_paths import EMBEDDINGS_PCA_UMAP  # noqa: E402
 
 import numpy as np
@@ -233,17 +233,10 @@ if umap_raw:
     )
 
 
-    # Colors: identical assignment to 07_plot_rescue_umap.py (friendly labels sorted
-    # alphabetically -> tab10), so this palette matches the rescue-pipeline UMAP.
-    color_order = umap_df['Dataset'].unique().sort().to_list()
-    palette = plt.cm.tab10.colors
-    shared_colors = {
-        "BindCraft":              "#8b5a9d",
-        "Boltzgen":               "#6468a4",
-        "RFDiffusion3":           "#287497",
-        "Metagenomically mined":  "#A0D6AD",
-        "Uniref50 (control)":     "#dfc69d",
-    }
+    # Colors live in colors.UMAP_DATASET_COLORS so the n_neighbors sweep and the
+    # before/after-clustering panel draw the same library in the same colour as this
+    # panel. Editing them here no longer works -- edit colors.py.
+    shared_colors = dict(UMAP_DATASET_COLORS)
 
 
     # Legend order (decoupled from the color assignment above so reordering the legend

@@ -55,7 +55,7 @@ from umap import UMAP
 
 sys.path.insert(0, str(_REPO))
 from figures.figure_style import apply_style, FS, save_figure
-from colors import GENERATED, NATURAL
+from colors import UMAP_DATASET_COLORS
 from data_paths import DF_ORIGINAL, UNIREF_EMBEDDINGS  # noqa: E402
 
 # ── config ────────────────────────────────────────────────────────────────────
@@ -82,17 +82,19 @@ HIT_SIZE  = 8
 
 EMBED_COLS = [f"column_{i}" for i in range(960)]
 
-SOURCE_COLORS = {
-    "bindcraft":   GENERATED,   # salmon
-    "metagenomic": NATURAL,     # teal
-    "uniref":      "#9B59B6",   # purple
-}
-SOURCE_ORDER  = ["metagenomic", "bindcraft", "uniref"]
+# Legend text is the key into the shared palette, so this panel names and colours each
+# library exactly as Fig 4b and the n_neighbors sweep do. The three source_class values
+# below are this script's internal codes; the display labels are what the reader sees.
+# Legend order, matching umap_neighbors_sweep.py: synthetic first, then the two natural
+# sets. It does NOT set the draw order -- scatter_panel draws largest group first so the
+# small ones stay visible.
+SOURCE_ORDER  = ["bindcraft", "metagenomic", "uniref"]
 SOURCE_LABELS = {
     "bindcraft":   "BindCraft",
-    "metagenomic": "Metagenomic",
-    "uniref":      "UniRef50",
+    "metagenomic": "Metagenomically mined",
+    "uniref":      "Uniref50 (control)",
 }
+SOURCE_COLORS = {src: UMAP_DATASET_COLORS[lbl] for src, lbl in SOURCE_LABELS.items()}
 # ─────────────────────────────────────────────────────────────────────────────
 
 

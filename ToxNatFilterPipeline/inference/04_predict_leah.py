@@ -444,6 +444,23 @@ def _metric_labels(curve_df, metric_col, metric_name, extra=None):
     return labels
 
 
+def _roc_legend_corner(output_dir):
+    """Where the ROC legend goes, as legend_inside() kwargs.
+
+    Bottom-right everywhere EXCEPT the no-MPNN arm. That arm's curves sit at or below the
+    diagonal (BC AUC 0.342, META 0.469), so both of them plus the random-classifier line
+    run straight through the bottom-right corner and the legend lands on top of the data.
+    Top-LEFT is the corner they leave empty -- top-right is not, because every curve
+    converges on (1, 1) there. The MPNN arm's curves bow above the diagonal and leave the
+    bottom-right empty, which is why it keeps the repo-standard placement. Keyed off the
+    output directory because the two arms are the same script invoked twice with a
+    different --output-dir.
+    """
+    if "no_mpnn" in os.path.basename(os.path.normpath(output_dir)):
+        return dict(x=.02, y=.98, xj=0, yj=1)   # top-left
+    return dict(x=.98, y=.02, xj=1, yj=0)       # bottom-right
+
+
 def plot_curves(curve_df, curve_type, output_dir):
     # Same spec as the matched overlays in 01b / aux_replot_pr_overlay_matched and as
     # replot_01_curves.py: theme_bw + paper_theme, no title, geom_line 1.1, dashed #CCCCCC
@@ -469,7 +486,7 @@ def plot_curves(curve_df, curve_type, output_dir):
                        linetype="Toxicity Classifier Model")
             + pln.theme_bw()
             + paper_theme()
-            + legend_inside(x=.98, y=.02, xj=1, yj=0)
+            + legend_inside(**_roc_legend_corner(output_dir))
         )
     else:
         x_col, y_col = "recall", "precision"

@@ -69,7 +69,7 @@ import shutil
 import sys
 
 sys.path.insert(0, str(_find_repo_root()))
-from colors import NATURAL, GENERATED, naturalness_cm_colors
+from colors import NATURAL, GENERATED, NATFILTER_ROC, naturalness_cm_colors
 from figures.figure_style import FS                                          # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # noqa: E402
 from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE          # noqa: E402
@@ -411,12 +411,20 @@ _plot_df = pl.from_pandas(_pd.concat([_roc_df, _rnd], ignore_index=True))
 _p_auroc = (
     pln.ggplot(_plot_df, pln.aes(x="fpr", y="tpr", color="curve", linetype="curve"))
     + pln.geom_line(size=1.1)
-    + pln.scale_color_manual(values={"Test": GENERATED, "Random classifier": "#CCCCCC"})
+    # Test curve is NATFILTER_ROC, not GENERATED. There is only one curve on this panel,
+    # so the colour carries no class information -- purple would read as "the bindcraft
+    # series" next to the two-colour panels and imply a contrast that is not drawn here.
+    # The hex lives in colors.py because figures/scripts/replot_natfilter_auroc.py draws
+    # this same panel from the CSV below; a literal in both files is how a palette drifts
+    # out of sync with its own shipped figure.
+    + pln.scale_color_manual(values={"Test": NATFILTER_ROC, "Random classifier": "#CCCCCC"})
     + pln.scale_linetype_manual(values={"Test": "solid", "Random classifier": "dashed"})
     + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
     # AUC moves from the title into an in-panel annotation, matching the convention in
-    # aux_matched_hyperparam_comparison (metric text inside, no title).
-    + pln.annotate("text", x=0.97, y=0.06, ha="right", size=FS["annot"],
+    # aux_matched_hyperparam_comparison (metric text inside, no title). Top-LEFT, because
+    # the legend sits bottom-right and its white background painted over the AUC text
+    # when both were anchored to the same corner.
+    + pln.annotate("text", x=0.03, y=0.97, ha="left", va="top", size=FS["annot"],
                    label=f"AUC = {_auc_bvm:.3f}")
     + pln.labs(x="False positive rate  (metagenomic predicted as bindcraft)",
                y="True positive rate  (bindcraft correctly identified)",

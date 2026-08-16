@@ -123,6 +123,9 @@ SUPPLEMENTAL = [
     ("dist_read_counts",                "R_scripts/plot_read_count_distribution.png", ""),
     ("dist_log2FC_BC",                  "R_scripts/log2fold-toxic-nontoxic_BC_GSAF.png", ""),
     ("dist_log2FC_meta",                "R_scripts/log2fold-toxic-nontoxic_meta_GSAF.png", ""),
+    ("lookalike_toxicity_pies",
+     f"{PIPE}/outputs/neighbors_sweep/lookalike_toxicity_pies.png",
+     "produced by naturalness_analysis/analyze_lookalike_toxicity.py"),
     ("dist_log2FC_BC_lookalikes",
      f"{PIPE}/outputs/neighbors_sweep/log2fold-toxic-nontoxic_BC_GSAF_lookalikes.png",
      "produced by R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R"),
@@ -132,6 +135,12 @@ SUPPLEMENTAL = [
      "uncapped, unhighlighted 1x3 overview"),
     ("volcano_30k_T2_M1_vs_M2",  ("newest", f"{SUPP_DESEQ}_30k/*/T2_M1_vs_M2_volcano.png"), ""),
     ("volcano_30k_panel3",       ("newest", f"{SUPP_DESEQ}_30k/*/volcano_panel_3.png"), ""),
+
+    # Replicate-correlation QC for the T2 contrast, newest run per library. Rows are the
+    # induction state (Uninduced / Induced), columns the replicate pair.
+    ("replicate_scatter_7k",     ("newest", f"{SUPP_DESEQ}_7k/*/replicate_scatter_T2.png"),
+     "2x3, log10(norm + 1), fixed 0-5 axes"),
+    ("replicate_scatter_30k",    ("newest", f"{SUPP_DESEQ}_30k/*/replicate_scatter_T2.png"), ""),
 
     # Dataset-ablation QC -- the whole directory
     ("ablationQC",  ("all", f"{SUPP_SEED}/outputs_dataset_ablation_QC/*.png"), ""),
@@ -149,6 +158,12 @@ SUPPLEMENTAL = [
     ("toxfilter_META_auroc_curves",
      f"{SUPP_SEED}/outputs_01_AP_META_Training_OOF/OOF_CV/auroc_curves_meta.png", ""),
 
+    # NatFilter bindcraft-vs-metagenomic ROC, representative seed. Re-rendered from the
+    # saved CSV by figures/scripts/replot_natfilter_auroc.py -- no retraining. Single
+    # black curve: nothing is being contrasted, so no class colour.
+    ("natfilter_bc_vs_meta_auroc",
+     f"{SUPP_SEED}/outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.png", ""),
+
     # CAR-T / Leah, both arms
     ("leah_no_mpnn_cm_BC",   f"{SUPP_SEED}/outputs_04_LEAH_no_mpnn/confusion_matrix_BC.png", ""),
     ("leah_no_mpnn_roc",     f"{SUPP_SEED}/outputs_04_LEAH_no_mpnn/roc_overlay_leah.png", ""),
@@ -164,6 +179,16 @@ SUPPLEMENTAL = [
      f"{PIPE}/outputs/5class/outputs_natfilter_5class_mfix/confusion_matrix.png", ""),
     ("venn_testset_overlap_5seeds",
      f"{PIPE}/outputs/testset_overlap/venn_testset_overlap.png", ""),
+
+    # UMAP QC. Both share colors.UMAP_DATASET_COLORS with Fig 4b, so a library is the
+    # same colour in the main panel and in these two.
+    # Only min_dist = 0.1 is collected -- 0.01 and 0.5 are computed and kept in
+    # outputs/neighbors_sweep/ as the sensitivity context, not shipped as supplementals.
+    ("umap_neighbors_sweep_mindist0p1",
+     f"{PIPE}/outputs/neighbors_sweep/umap_sweep_mindist0p1.png",
+     "canonical condition; 0.01 / 0.5 stay in outputs/"),
+    ("umap_before_after_clustering",
+     f"{PIPE}/outputs/PCA_UMAP/umap_before_after_clustering.png", ""),
 
     # IVTT
     ("ivtt_log2FC_by_ivtt",  f"{PIPE}/outputs/KACI_IVTT_vs_NGS/log2FC_by_ivtt.png", ""),
