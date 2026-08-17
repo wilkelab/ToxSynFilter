@@ -13,16 +13,33 @@ traps that have already cost debugging time.
 
 `06_summarize_rescue_funnel.py` surfaces both as `n_af2_pass` and `n_tier2_allfilters_pass`.
 **Figure 6c (`09_plot_rescue_temperature_panels.py:400`) uses `n_af2_pass` — Tier 1.**
-**`08_export_rescue_candidates.py` uses `pass_all_filters` — Tier 2.** They differ ~20×
-(601 → 27). Any statement of the form "N variants were rescued" must say which gate it means.
+**`08_export_rescue_candidates.py` uses `pass_all_filters` — Tier 2.** They differ ~25×
+(499 → 20). Any statement of the form "N variants were rescued" must say which gate it means.
+
+Two traps in `06` that only bite on a re-run, both fixed 2026-08-16 — do not undo them:
+- `build_merged` globs `af2_dir/*/final_design_stats.csv`. A run dir accumulates `*_refold` /
+  `*_rest` / resumed subdirs over time, so the same `seq_id` appears more than once and the
+  Tier-2 join fans out one row per copy. It now collapses duplicates (run 1: 3,610 → 3,551).
+  Without that, run 1 reports 43 Tier-2 passers instead of 27.
+- The AF2/Tier-2 tables record what was submitted under the vote rule **in force at run time**.
+  Rebuilding the funnel under a stricter rule must intersect them with today's survivors
+  (`_restrict_to_survivors`), or the stricter rule gets credited with structures only the looser
+  rule ever submitted. No-op in the forward pipeline.
 
 ## Vote rules (`04_predict_doublefilter_from_fasta.py:159-161`)
 
 ```python
-toxfilter_pass    = n_nontoxic_seeds >= 4     # --min-nontoxic-seeds
-naturalness_pass  = n_natural_seeds  >= 3     # --min-natural-seeds
-doublefilter_pass = n_double_seeds   >= 3     # --min-double-seeds
+toxfilter_pass    = n_nontoxic_seeds >= 5     # --min-nontoxic-seeds
+naturalness_pass  = n_natural_seeds  >= 5     # --min-natural-seeds
+doublefilter_pass = n_double_seeds   >= 5     # --min-double-seeds
 ```
+
+**Changed 2026-08-16** from `4 / 3 / 3` to unanimous `5 / 5 / 5`. Anything comparing against
+numbers published before that date (funnel counts, Tier-2 candidate totals, Fig 6c bar heights)
+must say which rule it used. The per-seed counts `n_nontoxic_seeds` / `n_natural_seeds` /
+`n_double_seeds` are stored in every `doublefilter_predictions.csv`, so either rule can be
+recovered from an existing run without re-scoring — pass `--min-*-seeds` to reproduce the old
+behaviour.
 
 `n_double_seeds` counts seeds where `nontoxic & natural` hold **simultaneously in that seed**
 (line 151). It is not `toxfilter_pass & naturalness_pass`. Do not "simplify" it to the conjunction.

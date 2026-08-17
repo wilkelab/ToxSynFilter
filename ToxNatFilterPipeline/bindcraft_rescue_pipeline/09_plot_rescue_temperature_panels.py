@@ -468,7 +468,24 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--panel", choices=["violin", "aa", "aa_grouped", "bars", "all"], default="all")
+    ap.add_argument("--funnels", type=Path, nargs="+", default=None,
+                    help="Override the funnel_per_temperature.csv inputs for panel 3 (e.g. a re-run "
+                         "under a different seed-vote rule). Default: the three canonical run dirs.")
+    ap.add_argument("--pred-csv", type=Path, default=None,
+                    help="Override the combined doublefilter_predictions.csv (panels 1 and 2).")
+    ap.add_argument("--out-dir", type=Path, default=None,
+                    help="Override the output directory. Default: ./outputs_rescue_figure.")
     args = ap.parse_args()
+
+    # Rebind the module-level path constants so the panel functions pick up the overrides.
+    global FUNNELS, COMBINED_PRED, OUTDIR, STATS_CSV
+    if args.funnels:
+        FUNNELS = list(args.funnels)
+    if args.pred_csv:
+        COMBINED_PRED = args.pred_csv
+    if args.out_dir:
+        OUTDIR = args.out_dir
+        STATS_CSV = OUTDIR / "rescue_panel_stats.csv"
     OUTDIR.mkdir(parents=True, exist_ok=True)
 
     all_stats = []

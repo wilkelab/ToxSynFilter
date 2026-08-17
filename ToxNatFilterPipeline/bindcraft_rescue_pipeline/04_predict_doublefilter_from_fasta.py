@@ -60,9 +60,9 @@ def parse_args():
     p.add_argument("--models-root", type=Path, default=RL.MODELS_ROOT_DEFAULT)
     p.add_argument("--seeds", nargs="+", default=RL.ALL_SEEDS)
     p.add_argument("--bc-precision-target", type=float, default=RL.BC_PRECISION_TARGET_DEFAULT)
-    p.add_argument("--min-nontoxic-seeds", type=int, default=4, help="Seeds nontoxic for toxfilter_pass (CLAUDE: >=4/5).")
-    p.add_argument("--min-natural-seeds", type=int, default=3, help="Seeds natural(meta|uniref) for naturalness_pass.")
-    p.add_argument("--min-double-seeds", type=int, default=3, help="Seeds passing BOTH for doublefilter_pass.")
+    p.add_argument("--min-nontoxic-seeds", type=int, default=5, help="Seeds nontoxic for toxfilter_pass (unanimous 5/5).")
+    p.add_argument("--min-natural-seeds", type=int, default=5, help="Seeds natural(meta|uniref) for naturalness_pass (unanimous 5/5).")
+    p.add_argument("--min-double-seeds", type=int, default=5, help="Seeds passing BOTH for doublefilter_pass (unanimous 5/5).")
     p.add_argument("--encode-only", action="store_true",
                    help="ESMC-encode the FASTA, cache --embeddings-csv, then STOP (run in the ESMC GPU env). "
                         "Re-run later with the cached --embeddings-csv (CPU env) to double-filter.")

@@ -57,6 +57,10 @@ def parse_args():
     p.add_argument("--tier2-csv", type=Path, default=BASE / "af2_validation/tier2_interface_stats.csv",
                    help="Merged Tier-2 interface stats from 05b.")
     p.add_argument("--out-dir", type=Path, default=BASE / "summary")
+    p.add_argument("--merged-out", type=Path, default=None,
+                   help="Where to write rescue_final_design_stats.csv. Default: <af2-dir>/. Point this "
+                        "elsewhere when re-running under a different vote rule so the existing merged "
+                        "table in af2_validation/ is not overwritten.")
     p.add_argument("--parent-col", default="parent_identifier")
     p.add_argument("--id-col", default="seq_id")
     return p.parse_args()
@@ -71,7 +75,7 @@ def load(path, label):
     return None
 
 
-def build_merged(af2_dir, pred_csv, tier2_csv, id_col):
+def build_merged(af2_dir, pred_csv, tier2_csv, id_col, merged_out=None):
     """Merge per-parent Tier-1 stats + upstream predictions + Tier-2 interface stats.
 
     Returns the merged DataFrame (written to af2_dir/rescue_final_design_stats.csv).
@@ -88,6 +92,23 @@ def build_merged(af2_dir, pred_csv, tier2_csv, id_col):
         return None
     af2 = pd.concat(frames, ignore_index=True)
     print(f"  [merge] Tier-1: {len(af2):,} rows from {len(frames)} parent(s)")
+
+    # A run dir accumulates extra subdirs over time (`*_refold`, `*_rest`, resumed parts), and
+    # the same seq_id can appear in more than one. Concatenating them unfiltered double-counts
+    # those designs and inflates every downstream count -- the Tier-2 join fans out one row per
+    # copy. Collapse to one row per seq_id, preferring a row that carries a Tier-1 pass verdict.
+    if id_col in af2.columns and af2[id_col].duplicated().any():
+        n_before = len(af2)
+        order = af2.get("pass_af2_filters")
+        if order is not None:
+            af2 = af2.assign(_pass_rank=(order == True).astype(int))  # noqa: E712
+            af2 = (af2.sort_values("_pass_rank", ascending=False, kind="mergesort")
+                      .drop_duplicates(id_col, keep="first")
+                      .drop(columns="_pass_rank")
+                      .sort_index())
+        else:
+            af2 = af2.drop_duplicates(id_col, keep="first")
+        print(f"  [merge] collapsed duplicate {id_col} rows: {n_before:,} -> {len(af2):,}")
 
     # 2. merge upstream tox/naturalness columns on seq_id
     if pred_csv.exists():
@@ -115,7 +136,9 @@ def build_merged(af2_dir, pred_csv, tier2_csv, id_col):
         else:
             print("  [merge] WARNING: Tier-2 CSV has no join key matching af2; not merged")
 
-    out_path = af2_dir / "rescue_final_design_stats.csv"
+    out_dir = Path(merged_out) if merged_out else af2_dir
+    os.makedirs(out_dir, exist_ok=True)
+    out_path = out_dir / "rescue_final_design_stats.csv"
     af2.to_csv(out_path, index=False)
     print(f"  [merge] rescue_final_design_stats.csv → {out_path}  ({len(af2):,} rows, {len(af2.columns)} cols)")
     return af2
@@ -129,8 +152,31 @@ def _grouped_counts(df, group_cols, col, predicate=None):
     return sub.groupby(group_cols).size().to_dict()
 
 
+def _restrict_to_survivors(df, pred, id_col, label):
+    """Drop rows whose seq_id is not a current double-filter survivor.
+
+    The AF2 and Tier-2 tables record whatever was actually submitted, which is the survivor
+    set of the vote rule in force AT RUN TIME. In the forward pipeline that equals the
+    current survivor set and this is a no-op. When the funnel is rebuilt under a STRICTER
+    rule (e.g. unanimous 5/5 instead of >=3/5), the stored AF2 rows are a superset, and
+    counting them unfiltered would credit the stricter rule with structures that only the
+    looser rule ever submitted.
+    """
+    if df is None or pred is None or id_col not in df.columns or id_col not in pred.columns:
+        return df
+    if "doublefilter_pass" not in pred.columns:
+        return df
+    keep = set(pred.loc[pred["doublefilter_pass"] == True, id_col])  # noqa: E712
+    out = df[df[id_col].isin(keep)]
+    if len(out) != len(df):
+        print(f"  [{label}] restricted to current survivors: {len(df):,} -> {len(out):,} rows")
+    return out
+
+
 def funnel_table(mpnn, pred, af2, tier2, group_cols, args):
     """Build a funnel DataFrame keyed by group_cols (per-parent or per-parent+temp)."""
+    af2 = _restrict_to_survivors(af2, pred, args.id_col, "af2")
+    tier2 = _restrict_to_survivors(tier2, pred, args.id_col, "tier2")
     keys = set()
     for df in (mpnn, pred, af2, tier2):
         if df is not None and set(group_cols) <= set(df.columns):
@@ -200,7 +246,7 @@ def main():
     os.makedirs(args.out_dir, exist_ok=True)
 
     print("Building merged table (rescue_final_design_stats.csv):")
-    af2 = build_merged(args.af2_dir, args.pred_csv, args.tier2_csv, args.id_col)
+    af2 = build_merged(args.af2_dir, args.pred_csv, args.tier2_csv, args.id_col, args.merged_out)
 
     print("\nLoading stage outputs for funnel stats:")
     mpnn = load(args.mpnn_meta, "mpnn-meta")
@@ -208,6 +254,11 @@ def main():
     tier2 = load(args.tier2_csv, "tier2")
     if mpnn is None and pred is None and af2 is None:
         sys.exit("ERROR: no stage outputs found. Run Stages 03-05b first.")
+
+    # Reported counts describe the CURRENT vote rule, so the structural tables are cut down
+    # to today's survivors (no-op in the forward pipeline; see _restrict_to_survivors).
+    af2 = _restrict_to_survivors(af2, pred, args.id_col, "af2/report")
+    tier2 = _restrict_to_survivors(tier2, pred, args.id_col, "tier2/report")
 
     if tier2 is not None and "pass_all_filters" in tier2.columns:
         n_pass = int((tier2["pass_all_filters"] == True).sum())  # noqa: E712

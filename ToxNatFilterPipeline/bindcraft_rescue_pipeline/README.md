@@ -17,24 +17,30 @@ rates land in the same ballpark as the table below, you have reproduced this wor
 ## TL;DR — what "passing" means
 
 Sequence-level filters use **five independently trained model seeds** (5132026–5132030). A
-variant is scored by all five, and the passes are counted. The three rules are **not** the same,
-which matters:
+variant is scored by all five, and the passes are counted. All three rules require **unanimity**:
 
 | Filter | Rule | Why this rule |
 |---|---|---|
-| **ToxFilter pass** | non-toxic in **≥ 4 of 5 seeds** | Near-unanimous. Toxicity is what we are trying to remove, so this is the strict one. |
-| **NatFilter pass** | "natural" in **≥ 3 of 5 seeds** | Simple majority. "Natural" = the 3-class model's **argmax** is `metagenomic` **or** `uniref` — i.e. *not* `bindcraft`. |
-| **Double-filter pass** | **≥ 3 of 5 seeds** where *that same seed* says **both** non-toxic **and** natural | Majority of seeds that individually agree on both. |
+| **ToxFilter pass** | non-toxic in **all 5 seeds** | Toxicity is what we are trying to remove. |
+| **NatFilter pass** | "natural" in **all 5 seeds** | "Natural" = the 3-class model's **argmax** is `metagenomic` **or** `uniref` — i.e. *not* `bindcraft`. |
+| **Double-filter pass** | **all 5 seeds** where *that same seed* says **both** non-toxic **and** natural | Every seed individually agrees on both. |
 
-> **The double-filter is not `ToxFilter pass AND NatFilter pass`.** It is a per-seed conjunction
-> counted across seeds. A variant that is non-toxic on seeds 1–4 and natural on seeds 2–5 passes
-> both individual filters, but only contributes 3 seeds to the double count. Counting per-seed
-> stops the two filters being satisfied by disjoint sets of models.
+> **The double-filter is a per-seed conjunction, not `ToxFilter pass AND NatFilter pass`.** At
+> 5/5 the two happen to coincide, but the counting is still per-seed (`nontoxic & natural` within
+> a seed, then counted across seeds) so that a looser threshold cannot be satisfied by disjoint
+> sets of models. Do not "simplify" it to the conjunction of the two marginals.
+
+> **History.** These defaults were **≥4/5 tox, ≥3/5 nat, ≥3/5 double** until 2026-08-16. The
+> looser rule was never load-bearing: on the two figure parents it admitted only 4.0% more
+> variants (6,659 vs 6,393), and all 10 rescue variants on the wet-lab order list were already
+> unanimous. Tightening to 5/5 moved the final Tier-2 candidate counts from 27 → 20 and 63 → 48.
+> The `--min-*-seeds` flags still accept any threshold if you want to reproduce the old runs.
 
 Per-seed calls, before the vote:
 
 - **toxic** if the BindCraft-head ToxFilter score ≥ that seed's threshold at a **precision target
-  of 0.75**, read from the model bundle (the threshold differs per seed — it is not a fixed number).
+  of 0.75**, read from the model bundle (the threshold differs per seed — it is not a fixed number;
+  the five land between 0.687 and 0.832).
 - **natural** if the 3-class NatFilter argmax is `metagenomic` or `uniref`. Plain argmax — the
   0.15 ratio override used elsewhere in this project is **not** applied here.
 
@@ -72,8 +78,8 @@ geometry terms that need a scored structure:
 | `Binder_pLDDT` | ≥ 0.80 | | `Binder_Loop%` | ≤ 90 |
 
 **The final rescue candidates are Tier 2** — `08_export_rescue_candidates.py` selects
-`pass_all_filters == True`. Tier-1 passers are an intermediate: 601 became 27, so Tier 2 is
-about 20× stricter.
+`pass_all_filters == True`. Tier-1 passers are an intermediate: 499 became 20, so Tier 2 is
+about 25× stricter.
 
 > **Read the axis before comparing numbers.** The survival figure (Fig 6c,
 > `09_plot_rescue_temperature_panels.py:400`) plots `n_af2_pass / n_generated` — its
@@ -90,17 +96,20 @@ Two parent designs (`T01A1279`, `T01A1470`), 5 temperatures × 1000 sequences ea
 |---|---:|---:|
 | MPNN variants generated | 10,002 | — |
 | unique | 9,999 | 100% |
-| ToxFilter pass (≥4/5) | 8,937 | 89.4% |
-| NatFilter pass (≥3/5) | 3,884 | 38.8% |
-| **Double-filter pass** | **3,873** | 38.7% |
-| submitted to AF2 | 3,594 | 92.8% |
-| **Tier-1 AF2 pass** | **601** | 16.7% |
-| Tier-2 scored | 601 | 100% |
-| **Tier-2 all-filters pass** | **27** | 4.5% |
+| ToxFilter pass (5/5) | 8,373 | 83.7% |
+| NatFilter pass (5/5) | 3,599 | 36.0% |
+| **Double-filter pass (5/5)** | **3,553** | 35.5% |
+| submitted to AF2 | 3,248 | 91.4% |
+| **Tier-1 AF2 pass** | **499** | 15.4% |
+| Tier-2 scored | 499 | 100% |
+| **Tier-2 all-filters pass** | **20** | 4.0% |
 
-Final deliverable: **27 rescue candidates**, all from `T01A1470`. `T01A1279` produced 67 Tier-1
+Final deliverable: **20 rescue candidates**, all from `T01A1470`. `T01A1279` produced Tier-1
 passers but **zero** survived Tier-2 — it hit a shape-complementarity wall. Expect one of your
 parents to fail completely; that is a real outcome, not a bug.
+
+Under the pre-2026-08-16 majority rule the same run gave 3,873 double-filter passers, 601 Tier-1
+passers and **27** Tier-2 candidates; the 20 unanimous candidates are a strict subset of those 27.
 
 **The temperature trend is the result worth reproducing.** As MPNN sampling temperature rises,
 sequences drift further from the toxic parent, so the sequence filters pass more often — but the
@@ -108,7 +117,7 @@ structure degrades, so AF2 survival eventually collapses. Double-filter pass rat
 
 | Temperature | 0.3 | 0.5 | 0.7 | 1.0 | 100 |
 |---|---:|---:|---:|---:|---:|
-| double-filter pass | 0.9% | 4.7% | 12.3% | 44.6% | 99.7% |
+| double-filter pass (5/5) | 0.3% | 1.7% | 5.6% | 35.6% | 98.0% |
 
 T=100 is the "infinite temperature" control — essentially random sequence. It passes the sequence
 filters ~100% of the time and fails structurally, which is exactly the sanity check you want: it
