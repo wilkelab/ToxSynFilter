@@ -10,6 +10,10 @@ REPO  <- normalizePath(file.path(.here, "..", ".."))
 # moved from NaturalnessClassification/ into ToxNatFilterPipeline/, and they write
 # relative to their own directory, so their output moved with them.
 LOOKALIKES_DIR <- file.path(REPO, "ToxNatFilterPipeline", "outputs", "neighbors_sweep")
+# Canonical lookalike sets. The report UMAP moved from n_neighbors=10 to 15 on 2026-08-16 so
+# it matches every other manuscript UMAP (Fig 4b, the rescue panels, before/after-clustering);
+# these are the seed-0 sets from that run. The old unsuffixed nn=10 CSVs are still on disk.
+LOOKALIKE_SUFFIX <- "_nn15_rs0"
 
 tox_colors <- c(toxic = "#D5414B", nontoxic = "gray35")
 
@@ -39,7 +43,8 @@ label_toxicity <- function(df) {
 }
 
 # ── Panel A: natural-looking BindCraft (synthetic_natural_lookalikes.csv) ──────
-bc_ids <- read_csv(file.path(LOOKALIKES_DIR, "synthetic_natural_lookalikes.csv")) |>
+bc_ids <- read_csv(file.path(LOOKALIKES_DIR,
+                             paste0("synthetic_natural_lookalikes", LOOKALIKE_SUFFIX, ".csv"))) |>
   filter(source_dataset == "BindCraft", str_starts(seq_id, "T0")) |>
   pull(seq_id)
 
@@ -59,7 +64,8 @@ p_bc <- make_density_plot(
 )
 
 # ── Panel B: synthetic-looking Metagenomic (natural_synthetic_lookalikes.csv) ──
-meta_ids <- read_csv(file.path(LOOKALIKES_DIR, "natural_synthetic_lookalikes.csv")) |>
+meta_ids <- read_csv(file.path(LOOKALIKES_DIR,
+                               paste0("natural_synthetic_lookalikes", LOOKALIKE_SUFFIX, ".csv"))) |>
   filter(source_dataset == "Metagenomically mined") |>
   pull(seq_id)
 

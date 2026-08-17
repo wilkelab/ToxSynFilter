@@ -27,11 +27,25 @@ coordinates are not bit-reproducible across runs. The cache is what makes the pu
 panel reproducible: keep it, and the figure can always be redrawn from the exact
 coordinates it was made from.
 
-The overlap report (umap_overlap_report.csv) is NOT regenerated when it already exists.
-It is an *input* to analyze_lookalike_toxicity.py -> summarize_overlap_report.py and to
-the lookalike log2FC supplemental, so silently recomputing it would redefine the
-lookalike sets underneath figures that are already collected. Pass --force-report to
-overwrite it deliberately.
+Overlap report
+--------------
+Separate from the sweep: one seeded UMAP at REPORT_N_NEIGHBORS_UMAP (15, matching every
+other manuscript UMAP) whose 2-D kNN table defines the "lookalike" sets. It is an *input*
+to summarize_overlap_report.py -> analyze_lookalike_toxicity.py and to the lookalike log2FC
+supplemental, so an existing CSV is never silently recomputed -- pass --force-report.
+
+Written one per seed as umap_overlap_report_nn15_rs{S}.csv (rs=0 canonical, 1-9 replicates
+quantifying how much the UMAP draw moves the lookalike sets). Each report embedding is also
+cached, so the sets can be re-derived without a refit.
+
+    python umap_neighbors_sweep.py --report-only                    # all 10 seeds
+    python umap_neighbors_sweep.py --report-only --report-seeds 0   # just the canonical
+
+The legacy nn=10 report keeps the bare name umap_overlap_report.csv and is never written by
+this code path; it is retained so the figures built on it stay reproducible.
+
+Seeding forces UMAP single-threaded, so each report fit uses one core. Run the seeds as
+parallel single-threaded processes (pin OMP_NUM_THREADS=1) rather than sequentially.
 
 Usage (from repo root or script directory):
     python ToxNatFilterPipeline/naturalness_analysis/umap_neighbors_sweep.py
@@ -48,6 +62,7 @@ import argparse
 import csv
 import os
 import sys
+import time
 from pathlib import Path
 
 def _find_repo_root():
@@ -123,10 +138,22 @@ POINT_SIZE  = 0.6
 POINT_ALPHA = 0.35
 
 # canonical UMAP used for the overlap report (separate from the sweep)
-REPORT_N_NEIGHBORS_UMAP = 10
+#
+# n_neighbors was 10 until 2026-08-16. Every *other* UMAP feeding a manuscript figure uses
+# 15 -- Fig 4b (PlotEmbeddingsPCA_UMAP.py:204), the rescue UMAPs (07_plot_rescue_umap.py:68)
+# and umap_before_after_clustering.py:71 -- so the lookalike sets were the one analysis built
+# on a tighter neighbourhood than everything they are read against. Raised to 15 for
+# consistency. The old nn=10 outputs keep their unsuffixed filenames as the historical record;
+# everything written at nn=15 is parameter-tagged (see _report_tag).
+REPORT_N_NEIGHBORS_UMAP = 15
 REPORT_MIN_DIST_UMAP    = 0.1
 REPORT_RANDOM_STATE     = 0    # seeded so the CSV is reproducible
 REPORT_KNN_K            = 10   # nearest neighbors in 2-D to inspect per sequence
+# Replicate seeds. rs=0 is canonical; 1-9 measure how much the UMAP draw moves the lookalike
+# sets. They are replicates of the *analysis*, not of the experiment -- every one re-measures
+# the same sequences with the same labels. See analyze_lookalike_toxicity.py before using
+# their spread as an error bar.
+REPORT_SEEDS            = list(range(10))
 
 NATURAL_DATASETS   = {"Metagenomically mined", "Uniref50 (control)"}
 SYNTHETIC_DATASETS = {"BindCraft", "Boltzgen", "RFDiffusion3"}
@@ -139,6 +166,24 @@ def _md_tag(min_dist):
 
 def _coords_path(min_dist, n_nbrs):
     return CACHE_DIR / f"coords_{_md_tag(min_dist)}_nn{n_nbrs}.npy"
+
+
+def _report_tag(n_nbrs, random_state):
+    """'nn15_rs0'. Parameter-tags every overlap-report artefact.
+
+    The legacy nn=10 report is deliberately *not* tagged -- it keeps the bare
+    umap_overlap_report.csv name so the figures already built on it stay reproducible.
+    """
+    return f"nn{n_nbrs}_rs{random_state}"
+
+
+def _report_csv_path(n_nbrs, random_state):
+    return OUT_DIR / f"umap_overlap_report_{_report_tag(n_nbrs, random_state)}.csv"
+
+
+def _report_coords_path(n_nbrs, random_state):
+    """Cached report embedding, so lookalike sets can be re-derived without a refit."""
+    return CACHE_DIR / f"coords_report_{_report_tag(n_nbrs, random_state)}.npy"
 
 
 # ── load embeddings ───────────────────────────────────────────────────────────
@@ -243,19 +288,37 @@ def plot_sweep(min_dist, n_neighbors_list, all_labels):
 
 
 # ── overlap report ────────────────────────────────────────────────────────────
-def write_overlap_report(all_feats, all_labels, all_ids):
+def write_overlap_report(all_feats, all_labels, all_ids,
+                         n_neighbors=REPORT_N_NEIGHBORS_UMAP,
+                         random_state=REPORT_RANDOM_STATE,
+                         report_path=None):
+    """Fit one seeded report UMAP and write its per-sequence neighbour table.
+
+    Called once per replicate seed. ``report_path`` defaults to the parameter-tagged name;
+    pass it explicitly only to reproduce the legacy unsuffixed nn=10 file.
+    """
+    if report_path is None:
+        report_path = _report_csv_path(n_neighbors, random_state)
+    t0 = time.time()
     print(
         f"\nRunning canonical UMAP for overlap report "
-        f"(n_neighbors={REPORT_N_NEIGHBORS_UMAP}, min_dist={REPORT_MIN_DIST_UMAP}, "
-        f"random_state={REPORT_RANDOM_STATE}) ..."
+        f"(n_neighbors={n_neighbors}, min_dist={REPORT_MIN_DIST_UMAP}, "
+        f"random_state={random_state}) ..."
     )
-    report_emb = UMAP(
-        n_components=2,
-        n_neighbors=REPORT_N_NEIGHBORS_UMAP,
-        min_dist=REPORT_MIN_DIST_UMAP,
-        random_state=REPORT_RANDOM_STATE,
-        verbose=False,
-    ).fit_transform(all_feats)
+    coords_path = _report_coords_path(n_neighbors, random_state)
+    if coords_path.exists():
+        report_emb = np.load(coords_path)
+        print(f"  reusing cached embedding {coords_path.name}")
+    else:
+        report_emb = UMAP(
+            n_components=2,
+            n_neighbors=n_neighbors,
+            min_dist=REPORT_MIN_DIST_UMAP,
+            random_state=random_state,
+            verbose=False,
+        ).fit_transform(all_feats)
+        np.save(coords_path, np.asarray(report_emb, dtype=np.float32))
+        print(f"  fit in {time.time() - t0:.1f}s, cached {coords_path.name}")
 
     print(f"Computing {REPORT_KNN_K}-NN in 2-D UMAP space ...")
     nn_model = NearestNeighbors(n_neighbors=REPORT_KNN_K + 1, algorithm="auto")
@@ -291,12 +354,12 @@ def write_overlap_report(all_feats, all_labels, all_ids):
             row[ds_col_names[ds]] = nn_counts.get(ds, 0)
         rows.append(row)
 
-    report_path = OUT_DIR / "umap_overlap_report.csv"
     with open(report_path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         writer.writeheader()
         writer.writerows(rows)
     print(f"Saved overlap report ({len(rows):,} rows): {report_path}")
+    return report_path
 
 
 # ── main ──────────────────────────────────────────────────────────────────────
@@ -312,17 +375,36 @@ def main():
     ap.add_argument("--recompute", action="store_true",
                     help="Refit every requested UMAP even if it is already cached.")
     ap.add_argument("--force-report", action="store_true",
-                    help="Regenerate umap_overlap_report.csv. It is a downstream INPUT "
-                         "(lookalike analysis) -- overwriting it moves those figures.")
+                    help="Regenerate the overlap report(s) even if the CSVs already exist. "
+                         "They are a downstream INPUT (lookalike analysis) -- overwriting "
+                         "them moves those figures.")
+    ap.add_argument("--report-n-neighbors", type=int, default=REPORT_N_NEIGHBORS_UMAP,
+                    help=f"n_neighbors for the overlap-report UMAP "
+                         f"(default {REPORT_N_NEIGHBORS_UMAP}, matching every other "
+                         f"manuscript UMAP).")
+    ap.add_argument("--report-seeds", nargs="+", type=int, default=REPORT_SEEDS,
+                    help="random_state values for the report UMAP. The first is canonical; "
+                         "the rest are replicates (default: 0-9).")
+    ap.add_argument("--report-only", action="store_true",
+                    help="Only build the overlap report(s): skip the sweep fits and skip "
+                         "replotting. Use this to add replicate seeds cheaply.")
     args = ap.parse_args()
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
-    todo = [(md, nn) for md in args.min_dist for nn in args.n_neighbors
-            if args.recompute or not _coords_path(md, nn).exists()]
-    report_path = OUT_DIR / "umap_overlap_report.csv"
-    want_report = args.force_report or (not report_path.exists() and not args.replot)
+    todo = [] if args.report_only else [
+        (md, nn) for md in args.min_dist for nn in args.n_neighbors
+        if args.recompute or not _coords_path(md, nn).exists()]
+
+    # One report per seed, parameter-tagged. The legacy unsuffixed umap_overlap_report.csv
+    # (nn=10) is never written here -- it stays as the historical record for the figures
+    # already built on it.
+    report_todo = [s for s in args.report_seeds
+                   if args.force_report
+                   or not _report_csv_path(args.report_n_neighbors, s).exists()]
+    if args.replot:
+        report_todo = []
 
     if args.replot:
         if todo:
@@ -331,7 +413,9 @@ def main():
         if not META_CSV.exists():
             sys.exit(f"--replot but {META_CSV} is missing; run once without --replot.")
 
-    need_feats = bool(todo) or want_report
+    # A cached report embedding means that seed needs no features, only the kNN pass.
+    need_feats = bool(todo) or any(
+        not _report_coords_path(args.report_n_neighbors, s).exists() for s in report_todo)
     if need_feats:
         all_feats, all_labels, all_ids = load_embeddings()
         save_meta(all_labels, all_ids)
@@ -350,16 +434,19 @@ def main():
         np.save(_coords_path(md, nn), np.asarray(emb, dtype=np.float32))
         tqdm.write(f"  cached {_coords_path(md, nn).name}")
 
-    for md in args.min_dist:
-        plot_sweep(md, args.n_neighbors, all_labels)
+    if not args.report_only:
+        for md in args.min_dist:
+            plot_sweep(md, args.n_neighbors, all_labels)
 
-    if want_report:
-        write_overlap_report(all_feats, all_labels, all_ids)
-    elif report_path.exists():
-        print(f"\nSkipping overlap report: {report_path} already exists.\n"
-              f"  It feeds analyze_lookalike_toxicity.py and the lookalike log2FC "
-              f"supplemental,\n  so it is not silently recomputed. Use --force-report "
-              f"to overwrite it.")
+    for s in report_todo:
+        write_overlap_report(all_feats, all_labels, all_ids,
+                             n_neighbors=args.report_n_neighbors, random_state=s)
+    skipped = [s for s in args.report_seeds if s not in report_todo]
+    if skipped and not args.replot:
+        print(f"\nSkipping overlap-report seeds {skipped}: their CSVs already exist.\n"
+              f"  They feed analyze_lookalike_toxicity.py and the lookalike log2FC "
+              f"supplemental,\n  so they are not silently recomputed. Use --force-report "
+              f"to overwrite.")
     print("Done.")
 
 

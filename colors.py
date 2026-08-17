@@ -42,6 +42,19 @@ UMAP_DATASET_COLORS = {
     "Uniref50 (control)":     "#dfc69d",   # tan
 }
 
+# Designed-vs-Natural pair as ACTUALLY RENDERED in Fig 6b, from
+# 07c_plot_temp_panels_umap_grouped.py CONFIG["group_colors"]. Deliberately NOT the
+# GENERATED/NATURAL pair above: that one is the saturated two-class palette, while these are
+# the lighter tints Fig 6b needs so the per-temperature points read on top of them.
+#
+# 07c does `from colors import GENERATED, NATURAL` (line 41) and its docstring claims the
+# groups use them, but CONFIG overrides both and the shipped render contains ZERO pixels of
+# either hex — the import is dead. Declared here so anything that has to match Fig 6b reads
+# from one place instead of re-hardcoding the literals, which is exactly how the UMAP palette
+# drifted out of sync with its own figure (see the note above UMAP_DATASET_COLORS).
+UMAP_GROUP_DESIGNED = "#DFBEED"   # light purple — BindCraft + Boltzgen + RFDiffusion3
+UMAP_GROUP_NATURAL  = "#A0D6AD"   # green        — Metagenomically mined + Uniref50
+
 # NatFilter bindcraft-vs-metagenomic ROC (supplemental). One measured curve, so the
 # colour carries no class information -- deliberately NOT GENERATED, which would read as
 # "the bindcraft series" next to the two-colour ToxFilter curves. Declared here because

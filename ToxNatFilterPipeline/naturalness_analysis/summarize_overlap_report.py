@@ -9,16 +9,24 @@ Reads umap_overlap_report.csv (produced by umap_neighbors_sweep.py) and:
 Usage (from repo root or script directory):
     python ToxNatFilterPipeline/naturalness_analysis/summarize_overlap_report.py
 
-Inputs:
-    ToxNatFilterPipeline/outputs/neighbors_sweep/umap_overlap_report.csv
+    # one replicate of the nn=15 report
+    python summarize_overlap_report.py \
+        --report-csv .../umap_overlap_report_nn15_rs3.csv --out-suffix _nn15_rs3 --quiet
 
-Outputs (written next to the input):
+Inputs:
+    ToxNatFilterPipeline/outputs/neighbors_sweep/umap_overlap_report.csv   (default)
+
+Outputs (written next to the input, with --out-suffix appended to each stem):
     synthetic_natural_lookalikes.csv  — BindCraft + Boltzgen seqs with
                                          natural_nn_count >= STRONG_THRESHOLD
     natural_synthetic_lookalikes.csv  — Metagenomic + Uniref50 seqs with
                                          synthetic_nn_count >= STRONG_THRESHOLD
+
+The defaults reproduce the legacy nn=10 files exactly; the suffix exists so the nn=15
+replicates can be written alongside them without overwriting anything.
 """
 
+import argparse
 from pathlib import Path
 
 
@@ -49,9 +57,29 @@ STRONG_THRESHOLD = 8  # "almost all neighbors are cross-class"
 
 
 def main() -> None:
-    df = pl.read_csv(REPORT_CSV)
-    print(f"Loaded {len(df):,} rows from {REPORT_CSV}\n")
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--report-csv", type=Path, default=REPORT_CSV,
+                    help="Overlap report to summarise (default: the legacy nn=10 CSV).")
+    ap.add_argument("--out-suffix", default="",
+                    help="Appended to both output stems, e.g. '_nn15_rs3'. Empty (default) "
+                         "overwrites the legacy unsuffixed lookalike CSVs.")
+    ap.add_argument("--quiet", action="store_true",
+                    help="Skip summary tables 1-6; write the CSVs and the section-7 counts "
+                         "only. Use when looping over replicates.")
+    args = ap.parse_args()
 
+    report_csv = args.report_csv
+    out_dir = report_csv.parent
+    df = pl.read_csv(report_csv)
+    print(f"Loaded {len(df):,} rows from {report_csv}\n")
+
+    if not args.quiet:
+        _print_tables(df)
+    _write_lookalikes(df, out_dir, args.out_suffix)
+
+
+def _print_tables(df: pl.DataFrame) -> None:
     # ── 1. row counts per source dataset ──────────────────────────────────────
     print("=" * 70)
     print("1) ROW COUNTS PER SOURCE DATASET")
@@ -149,6 +177,8 @@ def main() -> None:
                  .sort("source_dataset")
     )
 
+
+def _write_lookalikes(df: pl.DataFrame, out_dir: Path, suffix: str = "") -> None:
     # ── 7. save filtered subsets ──────────────────────────────────────────────
     syn_lookalikes = (
         df.filter(
@@ -163,7 +193,7 @@ def main() -> None:
         ])
         .sort(["natural_nn_count", "source_dataset"], descending=[True, False])
     )
-    syn_path = OUT_DIR / "synthetic_natural_lookalikes.csv"
+    syn_path = out_dir / f"synthetic_natural_lookalikes{suffix}.csv"
     syn_lookalikes.write_csv(syn_path)
 
     nat_lookalikes = (
@@ -179,7 +209,7 @@ def main() -> None:
         ])
         .sort(["synthetic_nn_count", "source_dataset"], descending=[True, False])
     )
-    nat_path = OUT_DIR / "natural_synthetic_lookalikes.csv"
+    nat_path = out_dir / f"natural_synthetic_lookalikes{suffix}.csv"
     nat_lookalikes.write_csv(nat_path)
 
     print("\n" + "=" * 70)

@@ -232,7 +232,7 @@ that exists in neither repo); they now match `02_select_parent_designs.py:35`.
 | SHAP PC↔property analysis | `PropertyAnalysis/09_shap_pc_property_analysis.py` (NatFilter needs `--filters NAT --svm-decision-function`, which writes `NAT_dscore/` — a `_dscore` suffix is added whenever `decision_function` actually ran, so it cannot overwrite the `predict_proba` panels); heatmap re-render `09c_regenerate_heatmaps.py` | repo root |
 | NatFilter BC-vs-meta ROC | `figures/scripts/replot_natfilter_auroc.py` — **re-render only, no retraining**; reads `outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.csv` written by `02_train_natfilter.py` | repo root |
 | UMAP neighbours sweep (`min_dist = 0.1`) | `ToxNatFilterPipeline/naturalness_analysis/umap_neighbors_sweep.py` | any (repo-anchored) |
-| UMAP lookalikes | `umap_neighbors_sweep.py` → `analyze_lookalike_toxicity.py` → `summarize_overlap_report.py` | `ToxNatFilterPipeline/` |
+| UMAP lookalikes (`lookalike_toxicity_panels`) | `umap_neighbors_sweep.py --report-only` → `summarize_overlap_report.py --report-csv ... --out-suffix _nn15_rs{S}` (once per seed) → `analyze_lookalike_toxicity.py`. Also writes `lookalike_toxicity_stats.csv` | `ToxNatFilterPipeline/` |
 | UMAP before/after clustering | `ToxNatFilterPipeline/naturalness_analysis/umap_before_after_clustering.py` | any (repo-anchored) |
 | log2FC densities, read-count distributions | `R_scripts/log2fold-toxic-nontoxic.R`, `PlotDistribution.R`, `plot_tox_score_dist.R` | `R_scripts/` |
 | log2FC densities for UMAP lookalikes | `R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R` | `R_scripts/supplemental/` |
@@ -282,11 +282,30 @@ All three `min_dist` conditions (0.01 / 0.1 / 0.5) are computed and kept in
 `outputs/neighbors_sweep/`, but **only `min_dist = 0.1` is collected into
 `figures/supplemental/`**; the other two are the sensitivity context it is read against.
 
-**`umap_overlap_report.csv` is an INPUT, not an output of that run.** The sweep script
-skips it when it already exists, because `analyze_lookalike_toxicity.py` →
-`summarize_overlap_report.py` and the `dist_log2FC_BC_lookalikes` supplemental are built
+**The overlap report is an INPUT, not an output of that run.** The sweep script skips a
+report CSV when it already exists, because `summarize_overlap_report.py` →
+`analyze_lookalike_toxicity.py` and the `dist_log2FC_BC_lookalikes` supplemental are built
 on it — regenerating it silently redefines the lookalike sets under figures that are
-already collected. `--force-report` overwrites it deliberately.
+already collected. `--force-report` overwrites deliberately.
+
+**The report UMAP moved from `n_neighbors=10` to `15` on 2026-08-16.** Every other UMAP
+feeding a manuscript figure already used 15 — Fig 4b (`PlotEmbeddingsPCA_UMAP.py`), the
+rescue panels (`07_plot_rescue_umap.py`) and `umap_before_after_clustering.py` — so the
+lookalike sets were the one analysis built on a tighter neighbourhood than everything they
+are read against. The switch was made for that consistency reason, and it changes the
+numbers: natural-like BindCraft goes from 24.6% toxic (n=138, Fisher p=0.19) at nn=10 to
+20.2% (n=114, p=0.023) at nn=15. The metagenomic side stays null either way.
+
+The lookalike chain now runs on **ten seeded draws**, `umap_overlap_report_nn15_rs{0..9}.csv`
+(`umap_neighbors_sweep.py --report-only`), with `rs0` canonical and 1–9 quantifying how much
+the UMAP draw moves the sets. The legacy nn=10 files keep their unsuffixed names and are
+never rewritten, so anything built on them stays reproducible.
+
+Membership across draws is only partly stable, so **`lookalike_toxicity_stats.csv` carries
+two p-values on purpose**: `fisher_exact` (the claim-level test — is a lookalike sequence
+less likely to be toxic?) and `t_test_replicates` (a robustness check over the ten draws).
+The latter treats re-analyses of one dataset as independent samples, so its p scales with
+UMAP instability rather than effect size — do not quote it as the result.
 
 ---
 

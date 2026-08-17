@@ -123,9 +123,10 @@ SUPPLEMENTAL = [
     ("dist_read_counts",                "R_scripts/plot_read_count_distribution.png", ""),
     ("dist_log2FC_BC",                  "R_scripts/log2fold-toxic-nontoxic_BC_GSAF.png", ""),
     ("dist_log2FC_meta",                "R_scripts/log2fold-toxic-nontoxic_meta_GSAF.png", ""),
-    ("lookalike_toxicity_pies",
-     f"{PIPE}/outputs/neighbors_sweep/lookalike_toxicity_pies.png",
-     "produced by naturalness_analysis/analyze_lookalike_toxicity.py"),
+    ("lookalike_toxicity_panels",
+     f"{PIPE}/outputs/neighbors_sweep/lookalike_toxicity_panels.png",
+     "produced by naturalness_analysis/analyze_lookalike_toxicity.py "
+     "(replaced lookalike_toxicity_pies 2026-08-16)"),
     ("dist_log2FC_BC_lookalikes",
      f"{PIPE}/outputs/neighbors_sweep/log2fold-toxic-nontoxic_BC_GSAF_lookalikes.png",
      "produced by R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R"),
