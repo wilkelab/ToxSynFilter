@@ -301,11 +301,12 @@ The lookalike chain now runs on **ten seeded draws**, `umap_overlap_report_nn15_
 the UMAP draw moves the sets. The legacy nn=10 files keep their unsuffixed names and are
 never rewritten, so anything built on them stays reproducible.
 
-Membership across draws is only partly stable, so **`lookalike_toxicity_stats.csv` carries
-two p-values on purpose**: `fisher_exact` (the claim-level test — is a lookalike sequence
-less likely to be toxic?) and `t_test_replicates` (a robustness check over the ten draws).
-The latter treats re-analyses of one dataset as independent samples, so its p scales with
-UMAP instability rather than effect size — do not quote it as the result.
+**`lookalike_toxicity_stats.csv` reports one p-value**, `fisher_exact` — the claim-level
+test, run on the canonical draw's disjoint 2×2. Across-draw robustness is `fisher_seeds_
+significant` (BindCraft 9/10 draws clear p<0.05, metagenomic 0/10), alongside Jaccard
+membership stability. A one-sample t over the ten replicate rates was deliberately **removed**:
+it returns p ~ 1e-9, but the draws re-analyse one dataset, so that p scales with UMAP
+instability rather than effect size. This CSV is cited as figure source data — do not re-add it.
 
 ---
 

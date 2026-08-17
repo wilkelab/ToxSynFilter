@@ -27,12 +27,10 @@ Two uncertainties, deliberately kept apart
     `fisher_seeds_significant`, which is where across-draw robustness belongs.
 
 The figure draws the binomial CI as the whisker. Replicate spread is several times tighter
-and is deliberately NOT drawn as an error bar -- it would read as a precision it does not
-have; `fisher_seeds_significant` in the stats CSV carries the across-draw robustness instead.
-The replicates are re-analyses of ONE dataset -- the same sequences with the same labels --
-so a t-test over them is not a test of independent samples: its p-value scales with how
-*unstable* UMAP is (a perfectly reproducible UMAP would give SD=0 and p=0). Both tests are
-written to the stats CSV with a `note` saying what each one answers; neither is hidden.
+and is deliberately NOT drawn as an error bar, nor tested: the ten draws re-analyse ONE
+dataset (same sequences, same labels), so a t-test over them is pseudoreplication -- its
+p-value scales with how *unstable* UMAP is, not with effect size. Across-draw robustness is
+reported as `fisher_seeds_significant` (how many draws individually clear p<0.05) instead.
 
 Caveats:
   * Not all lookalikes have toxicity labels (failed DESeq2/embedding inclusion). The
@@ -48,7 +46,7 @@ Outputs (in ToxNatFilterPipeline/outputs/neighbors_sweep/):
   lookalike_toxicity_labels.csv          — BC lookalike join result (canonical seed)
   meta_lookalike_toxicity_labels.csv     — metagenomic lookalike join result (canonical seed)
   lookalike_toxicity_panels.png          — 2-panel bar figure
-  lookalike_toxicity_stats.csv           — Fisher, replicate t-test, Jaccard stability
+  lookalike_toxicity_stats.csv           — Fisher, per-seed significance, Jaccard stability
 """
 
 import sys
@@ -263,9 +261,12 @@ def build_stats(name, records, id_sets, pool_toxic, pool_n) -> list[dict]:
             [[rk, rn - rk], [pool_toxic - rk, (pool_n - rn) - (pool_toxic - rk)]])[1])
     n_sig = sum(pv < 0.05 for pv in seed_ps)
 
-    rates = [r["pct_toxic"] for r in records]
-    t_stat, p_t = stats.ttest_1samp(rates, pool_pct)
-
+    # NOT reported: a one-sample t of the replicate rates against the pool rate. It returns
+    # p ~ 1e-9, but the ten draws re-analyse ONE dataset -- same sequences, same labels -- so
+    # it is pseudoreplication: its p-value scales with how UNSTABLE UMAP is (a perfectly
+    # reproducible UMAP would give SD=0 and p=0), not with effect size. This file is cited as
+    # source data, so the number was removed rather than shipped with a caveat. Across-draw
+    # robustness belongs in fisher_seeds_significant below. Do not re-add it.
     jac = mean_pairwise_jaccard(id_sets)
     return [
         {"pool": name, "test": "fisher_exact", "statistic": round(float(odds), 4),
@@ -273,15 +274,8 @@ def build_stats(name, records, id_sets, pool_toxic, pool_n) -> list[dict]:
          "note": f"canonical seed {CANONICAL_SEED}, {k}/{n} lookalike vs {rest_tox}/"
                  f"{rest_tox + rest_non} rest-of-pool; tests whether a lookalike sequence "
                  f"is less/more likely to be toxic. This is the claim-level test."},
-        {"pool": name, "test": "t_test_replicates", "statistic": round(float(t_stat), 4),
-         "p_value": float(p_t), "n": len(rates),
-         "note": f"one-sample t of {len(rates)} replicate rates vs the fixed pool rate "
-                 f"{pool_pct:.2f}%. Replicates are re-analyses of ONE dataset (same "
-                 f"sequences, same labels), not independent samples; this p scales with "
-                 f"UMAP instability, not with effect size."},
-        # The bar shows the 10-draw mean but the asterisk is computed on the canonical seed,
-        # so state outright how many draws individually clear p<0.05. This is what the
-        # caption should quote for robustness -- it needs no assumption about which draw.
+        # The figure shows the canonical draw, so state outright how many draws individually
+        # clear p<0.05. This is what the caption quotes for robustness.
         {"pool": name, "test": "fisher_seeds_significant", "statistic": n_sig,
          "p_value": float("nan"), "n": len(records),
          "note": f"{n_sig}/{len(records)} replicate draws individually reach Fisher p<0.05 "
@@ -418,10 +412,10 @@ def plot_panels(bar_df, seg_df, lab_df, stem: Path):
         # Both scales fixed: the panels share the same two categories, and a shared y keeps the
         # real library-level contrast (BindCraft ~30% vs metagenomic ~8%) from being flattened.
         + facet_wrap("~pool")
-        # "based on UMAP neighbors" qualifies the GROUPING (the x categories), not the
-        # toxicity measurement -- toxicity is the DESeq2 call from the NGS depletion screen
-        # and has nothing to do with UMAP.
-        + labs(x="", y="% Toxic, based on UMAP neighbors")
+        # The UMAP attribution belongs on x, which is what UMAP actually determines. Toxicity
+        # is the DESeq2 call from the NGS depletion screen and is independent of the
+        # embedding -- putting "based on UMAP neighbors" on y read as if it were not.
+        + labs(x="Grouped by UMAP neighbors", y="% Toxic")
         + theme_bw() + paper_theme() + _no_minor_x()
     )
     w, h = save_plotnine(p, stem, width_class="intermediate", aspect=0.62)
@@ -504,7 +498,7 @@ def main() -> None:
     pd.DataFrame(rows).to_csv(stats_path, index=False)
 
     print("\n" + "=" * 70)
-    print("STATISTICS  (both tests reported — they answer different questions)")
+    print("STATISTICS")
     print("=" * 70)
     for r in rows:
         stat = "  n/a" if math.isnan(r["p_value"]) else f"p={r['p_value']:.3g}"
@@ -513,8 +507,7 @@ def main() -> None:
 
     # ── figure ────────────────────────────────────────────────────────────────
     bar_df = build_plot_frames(bc_records, meta_records, pools)
-    # Bracket significance comes from the Fisher test (the claim-level one), never from
-    # t_test_replicates -- see the module docstring.
+    # Bracket significance comes from the Fisher test on the canonical draw.
     fisher_p = {panel: next(r["p_value"] for r in rows
                             if r["pool"] == name and r["test"] == "fisher_exact")
                 for panel, name in [(BC_PANEL, "BindCraft"), (META_PANEL, "Metagenomic")]}
