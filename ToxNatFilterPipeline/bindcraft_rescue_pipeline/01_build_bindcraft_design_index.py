@@ -2,16 +2,11 @@
 """
 01_build_bindcraft_design_index.py
 
-Stage 2 of the BindCraft toxic-design rescue pipeline.
-
-Read the authoritative mega-metadata table (Stage 1 output) and build a reusable
-index that maps each design to its Accepted BindCraft complex PDB, with the binder
-chain, target chain(s), binder length, the original accepted sequence, and the
-fixed/redesignable binder positions needed for SolubleMPNN.
-
-Accepted PDBs are named ``<Design>_model<N>.pdb`` (binder = chain B, target = chain A
-for the SpCas9 designs verified in Stage 0). The index is keyed by ``Design`` (never
-the workbook ``file`` column, which is unreliable).
+Summary: This script is Stage 2 of the BindCraft toxic-design rescue pipeline. 
+It reads the authoritative mega-metadata table (Stage 1 output) and builds a 
+reusable index that maps each design to its Accepted BindCraft complex PDB, 
+with the binder chain, target chain(s), binder length, the original accepted 
+sequence, and the fixed/redesignable binder positions needed for SolubleMPNN.
 
 Optional ``--allow-fallback`` resolves designs lacking an Accepted PDB to a Trajectory
 backbone (matched by length+seed token l<L>_s<S>) or an MPNN/relaxed PDB, recording

@@ -7,8 +7,10 @@ bundles to both revamped test splits.
 The OOF bundles contain fitted sklearn Pipelines, including the selected PCA
 step, so this script scores raw embedding columns directly through each bundle
 pipeline. Current operating points:
-  - BC:   CV threshold for 70% precision
-  - META: CV threshold for 20% precision, matching the meta hybrid-p20 run
+  - BC:   CV threshold for 75% precision
+  - META: MCC-optimal threshold. META has NO precision-target fallback — it comes
+          from --meta-threshold, --meta-threshold-csv, or the bundle's own
+          meta_mcc_threshold key, and raises if none of the three is available.
 """
 from pathlib import Path
 
@@ -54,17 +56,18 @@ from sklearn.metrics import (
 # ==================== DEFAULTS (overridable via CLI) ====================
 
 # Defaults point at the canonical mfix0611 bundle, representative seed 5132030.
-# The orchestrator overrides these per seed; they matter only for a standalone run.
+# The orchestrator overrides these per seed; these matter only for a standalone run.
 BC_BUNDLE_PATH_DEFAULT = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
 META_BUNDLE_PATH_DEFAULT = str(_REPO / "models/mfix0611/seed_5132030/AP-based_META/toxfilter_meta_pca300_oof.pkl")
 from data_paths import CANONICAL_SPLITS                    # noqa: E402
-SPLITS_DIR_DEFAULT = str(CANONICAL_SPLITS)   # was holdoutDoubleFilter_splits_revamped_OOF_0513 (did not exist)
+SPLITS_DIR_DEFAULT = str(CANONICAL_SPLITS)   
 OUTPUT_DIR_DEFAULT = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01b_crosscheck_toxfilters")
 N_EMBED_DIMS = 960
 
+# BC only. META is deliberately absent: it must never resolve to a precision
+# target, so there is no value here for it to fall back to.
 OPERATING_PRECISION_TARGET = {
     "BC": 0.75,
-    "META": 0.2,
 }
 
 _parser = argparse.ArgumentParser(description="Cross-apply BC and META ToxFilter bundles to both test splits.")
@@ -75,8 +78,8 @@ _parser.add_argument("--output-dir",  default=OUTPUT_DIR_DEFAULT)
 _parser.add_argument("--meta-threshold-csv", default=None,
                      help="Path to thresholds_summary_meta.csv. When given, META threshold "
                           "is the t_p from the row with the highest oof_mcc (unreachable "
-                          "rows excluded), instead of the fixed precision target. "
-                          "Defaults to True (use MCC-based selection).")
+                          "rows excluded). When omitted, META falls back to the bundle's "
+                          "own meta_mcc_threshold key.")
 _parser.add_argument("--meta-threshold", type=float, default=None,
                      help="Direct threshold value for META (overrides precision-target lookup). "
                           "Example: --meta-threshold 0.103435 for MCC-optimal threshold.")
@@ -112,25 +115,36 @@ def load_oof_bundle(tag, path):
     if "pipeline" not in bundle:
         raise KeyError(f"{path} does not contain a fitted 'pipeline' key.")
 
-    if tag == "META" and META_THRESHOLD is not None:
-        threshold = float(META_THRESHOLD)
+    if tag == "META":
+        # META is always MCC-optimal, never a precision target. Sources in order:
+        # explicit flag -> thresholds CSV -> the bundle's own meta_mcc_threshold.
         target_p = None
-        print(
-            f"  META threshold (direct override): {threshold:.6g}"
-        )
-    elif tag == "META" and META_THRESHOLD_CSV:
-        import pandas as pd
-        df = pd.read_csv(META_THRESHOLD_CSV)
-        reachable = df[~df["unreachable"].astype(bool)]
-        if reachable.empty:
-            raise ValueError(f"No reachable rows in {META_THRESHOLD_CSV}")
-        best = reachable.loc[reachable["oof_mcc"].idxmax()]
-        threshold = float(best["t_p"])
-        target_p  = float(best["target_p"])
-        print(
-            f"  META threshold selected by max OOF MCC: "
-            f"target_p={target_p:.2f}  oof_mcc={best['oof_mcc']:.3f}  threshold={threshold:.6g}"
-        )
+        if META_THRESHOLD is not None:
+            threshold = float(META_THRESHOLD)
+            print(f"  META threshold (direct override): {threshold:.6g}")
+        elif META_THRESHOLD_CSV:
+            import pandas as pd
+            df = pd.read_csv(META_THRESHOLD_CSV)
+            reachable = df[~df["unreachable"].astype(bool)]
+            if reachable.empty:
+                raise ValueError(f"No reachable rows in {META_THRESHOLD_CSV}")
+            best = reachable.loc[reachable["oof_mcc"].idxmax()]
+            threshold = float(best["t_p"])
+            print(
+                f"  META threshold selected by max OOF MCC from {META_THRESHOLD_CSV}: "
+                f"target_p={float(best['target_p']):.2f}  oof_mcc={best['oof_mcc']:.3f}  "
+                f"threshold={threshold:.6g}"
+            )
+        else:
+            bundled = bundle.get("meta_mcc_threshold")
+            if bundled is None or not np.isfinite(bundled):
+                raise ValueError(
+                    f"{path} has no usable meta_mcc_threshold "
+                    f"(got {bundled!r}). Pass --meta-threshold or --meta-threshold-csv; "
+                    f"META has no precision-target fallback."
+                )
+            threshold = float(bundled)
+            print(f"  META threshold from bundle meta_mcc_threshold: {threshold:.6g}")
     else:
         target_p   = OPERATING_PRECISION_TARGET[tag]
         thresholds = bundle.get("thresholds", {})

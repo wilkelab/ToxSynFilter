@@ -2,17 +2,9 @@
 """
 00_make_mega_metadata_final_design_stats.py
 
-Stage 1 of the BindCraft toxic-design rescue pipeline.
-
-Reconstruct a full design-metadata table by merging every available
-``final_design_stats.csv`` column back onto the BindCraft design workbook.
-
-The workbook's ``file`` column is unreliable (the BindCraft tree was reorganized
-after the workbook was generated, so only ~half of the relative paths resolve).
-This script therefore IGNORES ``file`` as a join key and instead builds a
-``Design -> final_design_stats.csv`` index by scanning the BindCraft tree(s)
-under ``--bindcraft-roots`` and joins on the unique ``Design`` column, which is
-present in both the workbook and every final_design_stats.csv.
+This is a helper script that collects different design stats.csv 
+from multiple BindCraft runs and merges them into a single mega metadata table, 
+which is then merged with the BindCraft design workbook.
 
 Outputs (to --out-dir):
   mega_metadata_final_design_stats.csv   authoritative downstream metadata table
@@ -20,8 +12,6 @@ Outputs (to --out-dir):
   mega_metadata_QA_report.json           same, structured
   unmatched_designs.csv                  workbook Designs with no stats CSV on disk
   ambiguous_designs.csv                  Designs found in >1 stats CSV (+ candidates)
-
-This script does NOT modify the source .xlsx (opened read-only).
 
 Usage:
   python 00_make_mega_metadata_final_design_stats.py

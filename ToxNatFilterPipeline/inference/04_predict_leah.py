@@ -6,9 +6,10 @@ the Leah 12k embeddings. The bundles contain fitted sklearn Pipelines, including
 the selected PCA step, so this script scores raw embedding columns directly.
 
 Operating points:
-  - BC:   CV threshold for 70% precision
-  - META: OOF threshold giving highest MCC (best_oof_threshold from the
-          mcc_summary_meta.json produced by the MCC threshold scan)
+  - BC:   CV threshold for 75% precision
+  - META: OOF threshold giving highest MCC, read from the META bundle's own
+          meta_mcc_threshold key (or --meta-threshold). No precision-target
+          fallback for META.
 """
 from pathlib import Path
 
@@ -24,7 +25,6 @@ def _find_repo_root():
 _REPO = _find_repo_root()
 
 import argparse
-import json
 import os
 import pickle
 import sys
@@ -83,7 +83,6 @@ OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_
 
 BC_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
 META_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_META/toxfilter_meta_pca300_oof.pkl")
-META_MCC_JSON = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/mcc_summary_meta.json")
 
 ID_COL = "global_id"
 SEQ_COL = "sequence"
@@ -116,16 +115,13 @@ def parse_args():
     parser.add_argument("--id-col", default=ID_COL)
     parser.add_argument("--label", default=LABEL_COL, dest="label_col")
     parser.add_argument("--no-twist-filter", action="store_true")
-    parser.add_argument("--meta-mcc-json", default=META_MCC_JSON,
-                        help="Path to mcc_summary_meta.json. META threshold is the "
-                             "'best_oof_threshold' (highest-MCC OOF threshold) from this file.")
     parser.add_argument("--meta-threshold", type=float, default=None,
-                        help="Direct threshold value for META (overrides --meta-mcc-json). "
-                             "Example: --meta-threshold 0.103435")
+                        help="Direct threshold value for META (overrides the bundle's "
+                             "meta_mcc_threshold). Example: --meta-threshold 0.103435")
     return parser.parse_args()
 
 
-def load_oof_bundle(tag, path, meta_mcc_json=None, meta_threshold=None):
+def load_oof_bundle(tag, path, meta_threshold=None):
     print(f"Loading {tag} bundle from {path} ...")
     with open(path, "rb") as f:
         bundle = pickle.load(f)
@@ -133,24 +129,24 @@ def load_oof_bundle(tag, path, meta_mcc_json=None, meta_threshold=None):
     if "pipeline" not in bundle:
         raise KeyError(f"{path} does not contain a fitted 'pipeline' key.")
 
-    if tag == "META" and meta_threshold is not None:
-        threshold = float(meta_threshold)
+    if tag == "META":
+        # META is always MCC-optimal, never a precision target. The bundle's own
+        # meta_mcc_threshold is the same number the retired mcc_summary_meta.json
+        # carried (best_oof_threshold), verified identical across all 5 seeds, and
+        # it tracks whichever --meta-bundle is passed instead of a fixed seed's file.
         target_p = None
-        print(f"  META threshold (direct override): {threshold:.6g}")
-    elif tag == "META":
-        if not meta_mcc_json:
-            raise ValueError(
-                "META requires --meta-mcc-json (or --meta-threshold). "
-                "No threshold source provided."
-            )
-        with open(meta_mcc_json) as f:
-            scan = json.load(f)
-        threshold = float(scan["best_oof_threshold"])
-        target_p = None
-        print(
-            f"  META threshold selected by max OOF MCC from {meta_mcc_json}: "
-            f"oof_mcc={scan.get('best_oof_mcc'):.3f}  threshold={threshold:.6g}"
-        )
+        if meta_threshold is not None:
+            threshold = float(meta_threshold)
+            print(f"  META threshold (direct override): {threshold:.6g}")
+        else:
+            bundled = bundle.get("meta_mcc_threshold")
+            if bundled is None or not np.isfinite(bundled):
+                raise ValueError(
+                    f"{path} has no usable meta_mcc_threshold (got {bundled!r}). "
+                    f"Pass --meta-threshold; META has no precision-target fallback."
+                )
+            threshold = float(bundled)
+            print(f"  META threshold from bundle meta_mcc_threshold: {threshold:.6g}")
     else:
         target_p = OPERATING_PRECISION_TARGET[tag]
         threshold = bundle.get("thresholds", {}).get(target_p, np.nan)
@@ -511,7 +507,6 @@ def main():
     models = {
         "BC": load_oof_bundle("BC", args.bc_bundle),
         "META": load_oof_bundle("META", args.meta_bundle,
-                                meta_mcc_json=args.meta_mcc_json,
                                 meta_threshold=args.meta_threshold),
     }
 

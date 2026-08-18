@@ -2,18 +2,14 @@
 """
 03_generate_mpnn_variants.py
 
-Stage 4 of the BindCraft toxic-design rescue pipeline. GPU step (LigandMPNN /
-SolubleMPNN). DEFAULTS TO --dry-run: prints the exact commands and writes nothing
-until you pass --run.
-
 For each selected parent (Stage 3 output), run SolubleMPNN on the Accepted complex
 PDB, redesigning the binder chain (B) while keeping the target chain (A) fixed and
 fixing the binder INTERFACE residues (from the Stage 2 index) so binding is preserved
 (i.e. the binder is diversified, not fully redesigned). A temperature ladder is swept
 and the original accepted sequence is kept as a control.
 
-GPU safety: parents x temperatures are run STRICTLY SEQUENTIALLY (one MPNN process at a
-time) via `conda run -n <env>`. No joblib / multiprocessing — never parallelize CUDA here.
+GPU: parents x temperatures are run STRICTLY SEQUENTIALLY (one MPNN process at a
+time) via `conda run -n <env>`. 
 
 Outputs (to --out-dir):
   mpnn_raw/<identifier>/temp_<T>/seqs/<pdb_stem>.fa   raw LigandMPNN output

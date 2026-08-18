@@ -14,7 +14,7 @@ Saved model: natfilter_pca{N_PCA}.pkl  (contains pca + clf)
 
 Usage:
     python 02_train_natfilter.py
-    python 02_train_natfilter.py --splits-dir /path/to/splits --output-dir outputs/
+    python 02_train_natfilter.py --regenerate-canonical #to regenerate the canonical seed run training
 """
 from pathlib import Path
 
@@ -33,13 +33,13 @@ _REPO = _find_repo_root()
 import sys as _sys                                        # noqa: E402
 _sys.path.insert(0, str(_REPO))
 from data_paths import CANONICAL_SPLITS                    # noqa: E402
-SPLITS_DIR       = str(CANONICAL_SPLITS)   # was holdoutDoubleFilter_splits_revamped_OOF_0513 (did not exist)
-OUTPUT_DIR       = "outputs_0513/0513_run/outputs_natfilter_GSAF_OOF"
-OUTPUT_DIR_THRESH = "outputs_0513/0513_run/outputs_natfilter_GSAFthresh0.15_OOF"
+SPLITS_DIR       = str(CANONICAL_SPLITS)
+OUTPUT_DIR       = "outputs_replication/single_seed_replica/natfilter"
+OUTPUT_DIR_THRESH = "outputs_replication/single_seed_replica/natfilter_thresholded"
 # WRITE target for standalone runs. Deliberately NOT models/mfix0611/ — pointing it
 # there would let a standalone run overwrite the canonical bundles. The orchestrator
 # passes --models-dir explicitly. models/0513_run itself is archived; this recreates it.
-MODELS_DIR       = str(_REPO / "models/0513_run/")
+MODELS_DIR       = str(_REPO / "models/outputs_replication/single_seed_replica")
 SEED         = 5112026
 N_PCA        = 20
 N_EMBED_DIMS = 960
@@ -47,7 +47,7 @@ CACHE_MB     = 2000   # SVC kernel cache in MB; larger = fewer recomputations
 # Ratio threshold: classify as metagenomic when
 #   P(meta) / (P(meta) + P(bc)) >= THRESHOLD  AND argmax was bindcraft.
 # Only fires on the meta-vs-bc decision; uniref predictions are never overridden.
-THRESHOLD    = 0.15
+THRESHOLD    = 0.2
 
 # Classes in order — index becomes the integer label
 CLASSES        = ["bindcraft", "metagenomic", "uniref"]
@@ -405,19 +405,9 @@ _plot_df = pl.from_pandas(_pd.concat([_roc_df, _rnd], ignore_index=True))
 _p_auroc = (
     pln.ggplot(_plot_df, pln.aes(x="fpr", y="tpr", color="curve", linetype="curve"))
     + pln.geom_line(size=1.1)
-    # Test curve is NATFILTER_ROC, not GENERATED. There is only one curve on this panel,
-    # so the colour carries no class information -- purple would read as "the bindcraft
-    # series" next to the two-colour panels and imply a contrast that is not drawn here.
-    # The hex lives in colors.py because figures/scripts/replot_natfilter_auroc.py draws
-    # this same panel from the CSV below; a literal in both files is how a palette drifts
-    # out of sync with its own shipped figure.
     + pln.scale_color_manual(values={"Test": NATFILTER_ROC, "Random classifier": "#CCCCCC"})
     + pln.scale_linetype_manual(values={"Test": "solid", "Random classifier": "dashed"})
-    + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
-    # AUC moves from the title into an in-panel annotation, matching the convention in
-    # aux_matched_hyperparam_comparison (metric text inside, no title). Top-LEFT, because
-    # the legend sits bottom-right and its white background painted over the AUC text
-    # when both were anchored to the same corner.
+    + pln.xlim(0, 1)   
     + pln.annotate("text", x=0.03, y=0.97, ha="left", va="top", size=FS["annot"],
                    label=f"AUC = {_auc_bvm:.3f}")
     + pln.labs(x="False positive rate  (metagenomic predicted as bindcraft)",
@@ -427,7 +417,7 @@ _p_auroc = (
     + paper_theme()
     + legend_inside(x=.98, y=.02, xj=1, yj=0)
 )
-# Long axis labels ("metagenomic predicted as bindcraft"), so intermediate not one_col.
+
 save_plotnine(_p_auroc, os.path.join(OUTPUT_DIR, "natfilter_bc_vs_meta_auroc"),
               width_class="intermediate", aspect=0.75)
 print(f"  Saved: natfilter_bc_vs_meta_auroc.csv/.png → {OUTPUT_DIR}")

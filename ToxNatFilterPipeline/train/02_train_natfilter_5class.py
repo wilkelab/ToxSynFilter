@@ -61,7 +61,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(_find_repo_root()))
-from colors import NATURAL, GENERATED, naturalness_cm_colors
+from colors import UMAP_DATASET_COLORS, naturalness_cm_colors
 from figures.plotnine_style import paper_theme, save_plotnine
 from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE
 
@@ -103,12 +103,13 @@ os.makedirs(MODELS_DIR, exist_ok=True)
 np.random.seed(SEED)
 random.seed(SEED)
 
+# Palette comes from colors.UMAP_DATASET_COLORS
 CLASS_COLORS = {
-    "metagenomic":  NATURAL,
-    "bindcraft":    GENERATED,
-    "uniref":       "#9B59B6",
-    "boltzgen":     "#E67E22",
-    "rfdiffusion3": "#1ABC9C",
+    "bindcraft":    UMAP_DATASET_COLORS["BindCraft"],              # dark purple
+    "boltzgen":     UMAP_DATASET_COLORS["Boltzgen"],               # mid purple
+    "rfdiffusion3": UMAP_DATASET_COLORS["RFDiffusion3"],           # light purple
+    "metagenomic":  UMAP_DATASET_COLORS["Metagenomically mined"],  # green
+    "uniref":       UMAP_DATASET_COLORS["Uniref50 (control)"],     # tan
 }
 
 feature_cols = [f'column_{i}' for i in range(N_EMBED_DIMS)]

@@ -2,22 +2,10 @@
 """
 02_select_parent_designs.py
 
-Stage 3 of the BindCraft toxic-design rescue pipeline.
-
 Select parent designs for redesign: those that are BOTH predicted toxic (model /
 double-filter) AND actually toxic (NGS depletion), restricted to designs that
 resolve to an Accepted structure in the Stage 2 index, then ranked by experimental
 toxicity (most-negative log2FoldChange).
-
-Column names are NOT hardcoded — predicted-toxic and actual-toxic columns are
-auto-detected from the input and printed; both can be overridden on the CLI.
-
-The default input (removed_unanimous_toxic_filtered.csv) is ALREADY the predicted-AND-
-actual-toxic intersection and is cluster-rep de-duplicated, so by default selection
-reduces to: join to the structure index, rank by log2FoldChange, take --top-n.
-
-Output (to --out-csv): selected_parent_designs.csv — keeps BOTH experimental and
-predicted toxicity columns plus PDB path, sequence, and fixed/redesignable positions.
 
 Usage:
   python 02_select_parent_designs.py

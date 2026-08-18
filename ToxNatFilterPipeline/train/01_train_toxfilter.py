@@ -22,9 +22,7 @@ target via --refit-metric:
 
 Usage:
     python 01_train_toxfilter.py
-    python 01_train_toxfilter.py --head both --refit-metric recall_at_p70
-    python 01_train_toxfilter.py --families MLP SVM --pca-components 125 200 300 500
-    python 01_train_toxfilter.py --families MLP SVM --scaling after_pca
+    python 01_train_toxfilter.py --regenerate-canonical #to regenerate the canonical seed run training
 """
 from pathlib import Path
 
@@ -40,29 +38,17 @@ def _find_repo_root():
 
 _REPO = _find_repo_root()
 
-# ─── PARALLELISM NOTE ────────────────────────────────────────────────────────
-# n_jobs=48 inside GridSearchCV and cross_val_predict (CPU sklearn only).
-# No CUDA / GPU calls in this script. ESMC embeddings are read from CSV.
-# If a hang or nvidia-smi issue ever appears, this is the spot to revisit.
-# Multi-metric scoring is done inside the same GridSearchCV pass. GridSearchCV
-# uses refit=False; selection is applied globally across the combined stage grid,
-# then the selected estimator is built from the selected parameter row.
-# ─────────────────────────────────────────────────────────────────────────────
-
 # ==================== CONFIGURATION ====================
 import sys as _sys                                        # noqa: E402
 _sys.path.insert(0, str(_REPO))
 from data_paths import CANONICAL_SPLITS                    # noqa: E402
 SPLITS_DIR   = str(CANONICAL_SPLITS)   # was splits_mfix_real (did not exist)
-OUTPUT_DIR   = "outputs_0513/0513_run/just_AP_BC/outputs_revamped_OOF_multimetric_focused"
-# WRITE target for standalone runs. Deliberately NOT models/mfix0611/ — pointing it
-# there would let a standalone run overwrite the canonical bundles. The orchestrator
-# passes --models-dir explicitly. models/0513_run itself is archived; this recreates it.
-MODELS_DIR   = str(_REPO / "models/0513_run/just_AP")
+OUTPUT_DIR   = "outputs_replication/single_seed_replica" # Single_seed_replica as placeholder; use regenerate-canonical to get the canonical seed 5132030 results.
+MODELS_DIR   = str(_REPO / "models/outputs_replication/single_seed_replica")
 SEED         = 5132026
 N_CV_FOLDS   = 5
 N_EMBED_DIMS = 960
-N_JOBS       = 48          # ← see PARALLELISM NOTE above
+N_JOBS       = 48          
 SVM_PROBABILITY = False   # False uses decision_function scores and avoids SVC probability calibration.
 PCA_COMPONENTS   = [40, 60, 80, 100, 200, 300, 500]
 PREC_TARGETS_DEFAULT = [ 0.10, 0.20, 0.30,  0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
@@ -105,7 +91,6 @@ from sklearn.metrics import (
 from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold, cross_val_predict
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 from xgboost import XGBClassifier
 
@@ -132,9 +117,6 @@ _parser.add_argument("--min-support",  type=int,   default=MIN_SUPPORT)
 _parser.add_argument("--n-jobs",       type=int,   default=N_JOBS)
 _parser.add_argument("--svm-probability", action="store_true",
                      help="Use calibrated SVC predict_proba. Slower; decision_function scores are the default.")
-_parser.add_argument("--scaling", default="none", choices=["none", "after_pca"],
-                     help="Feature scaling for scale-sensitive families (LR/SVM/MLP). "
-                          "none = PCA->clf (default); after_pca = PCA->StandardScaler->clf.")
 _parser.add_argument("--regenerate-canonical", action="store_true",
                      help="Retarget seed/--models-dir/--output-dir at the canonical "
                           "mfix0611 seed 5132030 tree, to reproduce the shipped bundle. "
@@ -143,11 +125,10 @@ _parser.add_argument("--regenerate-canonical", action="store_true",
 _args, _ = _parser.parse_known_args()
 
 # ── --regenerate-canonical ────────────────────────────────────────────────────
-# The bare defaults above deliberately write to models/0513_run/ so a stray run cannot
+# The bare defaults above deliberately write to models/outputs_replication/single_seed_replica so a stray run cannot
 # clobber the canonical bundles. That safety makes `python 01_train_toxfilter.py`
-# non-reproducing, so this flag is the documented way back. It only replaces values the
-# caller left at the module default, so an explicit --seed/--models-dir/--output-dir
-# still wins. The splits are already canonical (data_paths.CANONICAL_SPLITS).
+# non-reproducing, so this flag is the documented way back.
+
 if _args.regenerate_canonical:
     _canon_head = "both" if _args.include_metagenomic else _args.head
     if _canon_head == "both":
@@ -180,7 +161,6 @@ REFIT_METRIC = _args.refit_metric
 MIN_SUPPORT  = _args.min_support
 N_JOBS       = _args.n_jobs
 SVM_PROBABILITY = _args.svm_probability
-SCALING_MODE = _args.scaling
 
 _head = _args.head
 if _args.include_metagenomic:
@@ -219,7 +199,6 @@ def write_run_manifest():
             "n_embed_dims": N_EMBED_DIMS,
             "n_jobs": N_JOBS,
             "svm_probability": SVM_PROBABILITY,
-            "scaling_mode": SCALING_MODE,
             "pca_components": PCA_COMPONENTS,
             "families": MODEL_FAMILIES,
             "precision_targets": PREC_TARGETS,
@@ -292,7 +271,7 @@ def average_precision_estimator_score(estimator, X, y_true):
     return average_precision_score(y_true, estimator_scores(estimator, X), pos_label=1)
 
 
-def recall_at_precision_score(y_true, y_score, target_precision=0.70, min_support=MIN_SUPPORT):
+def recall_at_precision_score(y_true, y_score, target_precision=0.75, min_support=MIN_SUPPORT):
     """Max recall among PR-curve thresholds with precision >= target_precision.
 
     min_support is applied on the validation fold to avoid rewarding tiny
@@ -445,19 +424,9 @@ def filter_model_families(pipelines_dict):
 
 
 # ── Model families ────────────────────────────────────────────────────────────
-def make_scaled_pipeline(clf):
-    """PCA -> (optional StandardScaler) -> clf for scale-sensitive families.
-
-    Inserts StandardScaler on the PCA scores only when SCALING_MODE == 'after_pca'.
-    PCA centers but does not scale to unit variance, so high-variance PCs otherwise
-    dominate distance/gradient behavior for LR/SVM/MLP. Param grids reference only
-    pca__* / clf__* so they are unaffected by the scaler step.
-    """
-    steps = [("pca", PCA(random_state=SEED))]
-    if SCALING_MODE == "after_pca":
-        steps.append(("scaler", StandardScaler()))
-    steps.append(("clf", clf))
-    return Pipeline(steps)
+def make_pca_pipeline(clf):
+    """PCA -> clf. Param grids reference pca__* / clf__* only."""
+    return Pipeline([("pca", PCA(random_state=SEED)), ("clf", clf)])
 
 
 def _coarse_pca_components():
@@ -474,14 +443,14 @@ def make_pipelines_coarse(spw=1.0):
     PCA_COARSE = _coarse_pca_components()
     all_coarse = {
         "Logistic Regression": (
-            make_scaled_pipeline(
+            make_pca_pipeline(
                 LogisticRegression(max_iter=2000, random_state=SEED, class_weight="balanced")
             ),
             {"pca__n_components": PCA_COARSE,
              "clf__C": [0.1, 1, 10]},
         ),
         "SVM": (
-            make_scaled_pipeline(
+            make_pca_pipeline(
                 SVC(random_state=SEED, probability=SVM_PROBABILITY,
                     class_weight="balanced", cache_size=2000)
             ),
@@ -530,7 +499,7 @@ def make_pipelines_coarse(spw=1.0):
             {"pca__n_components": [PCA_COARSE[0]]},   # single param — just needs one entry
         ),
         "MLP": (
-            make_scaled_pipeline(
+            make_pca_pipeline(
                 MLPClassifier(max_iter=500, random_state=SEED, early_stopping=False)
             ),
             {"pca__n_components": PCA_COARSE,
@@ -558,7 +527,7 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft", spw=1.0):
 
     all_refined = {
         "Logistic Regression": (
-            make_scaled_pipeline(
+            make_pca_pipeline(
                 LogisticRegression(max_iter=2000, random_state=SEED, class_weight="balanced")
             ),
             {"pca__n_components": PCA_COMPONENTS,
@@ -566,7 +535,7 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft", spw=1.0):
              "clf__solver": ["lbfgs", "liblinear"]},
         ),
         "SVM": (
-            make_scaled_pipeline(
+            make_pca_pipeline(
                 SVC(random_state=SEED, probability=SVM_PROBABILITY,
                     class_weight="balanced", cache_size=2000)
             ),
@@ -609,7 +578,7 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft", spw=1.0):
              "clf__subsample": [0.7, 0.8, 1.0]},
         ),
         "MLP": (
-            make_scaled_pipeline(
+            make_pca_pipeline(
                 MLPClassifier(max_iter=500, random_state=SEED, early_stopping=False)
             ),
             # large nets (256,128) and (128,64,32) dropped for bc head — QC: ~940 samples/fold
@@ -930,18 +899,14 @@ def train_head(head_name, splits_dir):
     if best_name == "SVM":
         print(f"\n  [Platt] SVM winner detected — recalibrating with probability=True ...")
         orig_clf = best_pipeline.named_steps["clf"]
-        # Preserve the scaler step (if SCALING_MODE == "after_pca") so the recalibrated
-        # SVM bundle matches how the winner was selected/trained. Dropping it here would
-        # silently feed unscaled PC scores to a clf trained on scaled ones.
-        platt_steps = [("pca", PCA(n_components=best_n_pca, random_state=SEED))]
-        if SCALING_MODE == "after_pca":
-            platt_steps.append(("scaler", StandardScaler()))
-        platt_steps.append(("clf", SVC(
-            kernel=orig_clf.kernel, C=orig_clf.C, gamma=orig_clf.gamma,
-            probability=True, class_weight=orig_clf.class_weight,
-            random_state=SEED, cache_size=orig_clf.cache_size,
-        )))
-        pipeline_platt = Pipeline(platt_steps)
+        pipeline_platt = Pipeline([
+            ("pca", PCA(n_components=best_n_pca, random_state=SEED)),
+            ("clf", SVC(
+                kernel=orig_clf.kernel, C=orig_clf.C, gamma=orig_clf.gamma,
+                probability=True, class_weight=orig_clf.class_weight,
+                random_state=SEED, cache_size=orig_clf.cache_size,
+            )),
+        ])
         cv_platt = StratifiedGroupKFold(n_splits=N_CV_FOLDS, shuffle=True, random_state=SEED)
         print(f"  [Platt] cross_val_predict ({N_CV_FOLDS}-fold, n_jobs={N_JOBS}) ...")
         platt_oof_raw = cross_val_predict(
@@ -1192,7 +1157,6 @@ def train_head(head_name, splits_dir):
             "selected_stage":   final_row["stage_tag"],
             "trained_on":      head_name,
             "n_pca":           best_n_pca,
-            "scaling_mode":     SCALING_MODE,
             "score_method":     score_method,
             "svm_probability":  platt_applied or SVM_PROBABILITY,
             "platt_applied":   platt_applied,

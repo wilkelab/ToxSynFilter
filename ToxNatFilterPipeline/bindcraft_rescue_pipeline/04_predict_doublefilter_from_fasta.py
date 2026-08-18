@@ -2,23 +2,15 @@
 """
 04_predict_doublefilter_from_fasta.py
 
-Stage 5 of the rescue pipeline — and a STANDALONE, reusable FASTA -> ESMC -> double-filter
-entry point for any future design pipeline (not rescue-specific).
-
 Two phases:
   1. ENCODE (GPU): ESMC mean-pool embeddings (esmc_300m, tokens[1:-1]) -> column_0..959,
      exactly as the models were trained (see rescue_lib.esmc_embed / embedFASTA.py).
-  2. DOUBLE-FILTER (CPU, sklearn, n_jobs=1): the same 5-seed BC ToxFilter @ P0.70 +
+  2. DOUBLE-FILTER (CPU, sklearn, n_jobs=1): the same 5-seed BC ToxFilter @ P0.75 +
      NatFilter logic as 05_predict_general_DF_inference_multiseed.py, via rescue_lib.
 
 To keep the CPU path runnable without a GPU, pass --embeddings-csv (a CSV with an id
 column + column_0..column_959); encoding is then skipped. Otherwise the FASTA is encoded
 (GPU) and the embeddings are cached to --embeddings-csv if given.
-
-Added/averaged columns:
-  bc_tox_prob_seed_<seed> (x5), bc_tox_prob_mean, bc_tox_prob_std,
-  nat_class_<seed>, n_nontoxic_seeds, n_natural_seeds, n_double_seeds,
-  toxfilter_pass, naturalness_pass, doublefilter_pass
 
 Output: doublefilter_predictions.csv (retains all provenance columns from --meta-csv).
 

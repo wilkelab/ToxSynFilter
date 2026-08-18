@@ -2,8 +2,8 @@
 """
 05_run_bindcraft_af2_validation.py
 
-Stage 5 of the rescue pipeline — AF2/BindCraft-style structural revalidation of the
-double-filter survivors. GPU step (colabdesign/JAX + PyRosetta in the BindCraft env).
+AF2/BindCraft-style structural revalidation of the double-filter survivors. 
+GPU step (colabdesign/JAX + PyRosetta in the BindCraft env).
 DEFAULTS TO --dry-run.
 
 Design (mirrors bindcraft.py's validation path): for each parent, the Accepted complex
