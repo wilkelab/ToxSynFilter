@@ -1,21 +1,15 @@
 """
 ToxNatFilterPipeline/data_prep/embed_sequences.py
 
-Unified ESMC mean-pool embedding script. Replaces:
-  extract_esmc_embeddings.py (CSV)
-  NaturalnessClassification/embedCSV.py (CSV + cache-dir)
-  NaturalnessClassification/embedFASTA.py (protein FASTA)
-  NaturalnessClassification/embedDNA_FASTA.py (DNA FASTA → translate → embed)
+Unified ESMC mean-pool embedding script. 
 
-M-prepend policy (--prepend-m):
+M-prepend (--prepend-m):
+  m_conditional (default) — per-sequence: prepend M only to sequences that don't
+                  already start with M; leave M-led sequences untouched. This was what we used to order sequences.
   auto          — if ALL sequences already start with M, skip prepend;
                   otherwise prepend M to EVERY sequence (whole-batch decision).
   always        — prepend M unconditionally to every sequence.
   never         — leave all sequences untouched.
-  m_conditional (default) — per-sequence: prepend M only to sequences that don't
-                  already start with M; leave M-led sequences untouched.
-
-For DNA FASTA input the same logic applies at the ATG/DNA level before translation.
 
 Output columns:
   CSV/XLSX input: id_col, seq_col, [label_col], column_0 … column_959

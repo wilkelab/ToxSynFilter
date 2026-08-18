@@ -1,12 +1,11 @@
 """
 holdoutDoubleFilter/00_consolidate_data.py
 
-Processes DESeq2 output CSVs (bindcraft + metagenomic) into a df_original.csv-like
-file with ESMC embeddings, ready for 01_prepare_splits.py.
+Processes DESeq2 output CSVs (bindcraft + metagenomic) into ESMC embeddings, ready for 01_prepare_splits.py.
 
 Pipeline per input CSV:
   1. Filter rows with baseMean < BASECOUNT_MIN
-  2. Metagenomic only: drop rows whose ID contains 'mpnn'
+  2. Metagenomic only: drop rows whose ID contains 'mpnn.' Some were included in order by accident, but are in the BindCraft library
   3. Match IDs against the reference FASTA to retrieve Protein_Sequence
   4. Assign label: padj < PADJ_THRESHOLD AND log2FoldChange < L2FC_THRESHOLD → 1, else 0
   5. Add source_class column ("bindcraft" or "metagenomic")
@@ -15,25 +14,13 @@ Then concatenate both batches, save the pre-embedding CSV (analogous to
 Round1AcrToxData.csv, with labels and source_class added), and extract ESMC
 embeddings via extract_esmc_embeddings.py to produce the final df_original.csv.
 
-Usage:
-    python 00_consolidate_data.py \\
-        --bindcraft-deseq   /path/to/bc_deseq2_results.csv \\
-        --metagenomic-deseq /path/to/meta_deseq2_results.csv \\
-        --bindcraft-fasta   /path/to/bc_reference.fa \\
-        --metagenomic-fasta /path/to/meta_reference.fa
 """
 
 import sys as _sys
 from pathlib import Path as _Path
 
 def _find_repo_root():
-    """Repo root, located by marker files rather than a fixed number of parent hops.
-
-    Both markers are tracked at the repo root and both ship in the release bundle. Using
-    them means this script keeps resolving correctly if it is moved between directory
-    levels -- the old `parents[1]` form silently retargeted every path it built, with no
-    error, which is exactly the failure the repo's depth contract warns about.
-    """
+    """Repo root finder function, shared across scripts"""
     here = _Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():

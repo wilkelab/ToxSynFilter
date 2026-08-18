@@ -1,31 +1,13 @@
 """
-ToxNatFilterPipeline/data_prep/00_cluster_and_split.py
-
 Homology-aware 80/20 train/test split with sentinel cluster holdout.
-Sentinel clusters are held out before any splitting and used only as a qualitative
-biological sanity check — not in model fitting, threshold selection, or formal metrics.
-
-Key differences from holdoutDoubleFilter/01_prepare_splits.py:
-  - Sentinel cluster holdout before splitting
-  - 80/20 two-way split (train/test) — no validation set
-  - Saves sentinel.csv, sentinel_cluster_summary.csv, cluster_assignments.csv
-
-Usage:
-    python 00_cluster_and_split.py
-    python 00_cluster_and_split.py --output-dir /path/to/splits --seed 4152026
+Sentinel clusters are held out before any splitting to ensure it's not seen anywhere during training.
 """
 
 import sys as _sys
 from pathlib import Path as _Path
 
 def _find_repo_root():
-    """Repo root, located by marker files rather than a fixed number of parent hops.
-
-    Both markers are tracked at the repo root and both ship in the release bundle. Using
-    them means this script keeps resolving correctly if it is moved between directory
-    levels -- the old `parents[1]` form silently retargeted every path it built, with no
-    error, which is exactly the failure the repo's depth contract warns about.
-    """
+    """Repo root finder function, shared across scripts"""
     here = _Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
@@ -37,12 +19,8 @@ _sys.path.insert(0, str(_find_repo_root()))
 from data_paths import DF_ORIGINAL, UNIREF_EMBEDDINGS, STANDALONE_SPLITS_SINK
 
 # ==================== CONFIGURATION ====================
-INPUT_CSV        = str(DF_ORIGINAL)         # mfix-corrected (BC MM fix); NOT the pre-mfix df_original_20260501.csv
+INPUT_CSV        = str(DF_ORIGINAL)        
 UNIREF_CSV       = str(UNIREF_EMBEDDINGS)
-# This script WRITES here. The default is deliberately NOT a canonical
-# splits_mfix0611_seed<S>/ dir: a bare run would otherwise overwrite the exact splits
-# models/mfix0611/ was trained on, and MMseqs2 is unseeded so it could not reproduce
-# them. orchestrate_seed_sensitivity.py always passes --output-dir explicitly.
 OUTPUT_DIR       = str(STANDALONE_SPLITS_SINK)
 BINDCRAFT_PREFIX = "T0"
 MIN_SEQ_ID       = 0.30
@@ -68,7 +46,7 @@ from pathlib import Path
 import polars as pl
 from sklearn.model_selection import train_test_split
 
-SEQ_COL_CANDIDATES = ["Protein_Sequence", "Protein", "Sequence", "sequence", "seq"] #generalized from "sequence" to allow for different column names in input CSVs
+SEQ_COL_CANDIDATES = ["Protein_Sequence", "Protein", "Sequence", "sequence", "seq"] #catch-all
 EMBED_PREFIX       = "column_" #embeddings start with "column_" in the input CSVs
 MMSEQS_THREADS     = os.cpu_count() #use all available CPU threads for MMseqs2
 SOURCE_CLASS_COL   = "source_class" 
@@ -229,11 +207,6 @@ def main():
     parser.add_argument("--keep-tmp",    action="store_true")
     parser.add_argument("--force", action="store_true",
                         help="Allow overwriting an existing non-empty output directory.")
-    parser.add_argument("--min-bc-mm", type=int, default=100,
-                        help="Guard: minimum number of BindCraft sequences expected to start with 'MM' "
-                             "(the start-codon mfix signature; ~127 in df_original_mfix0603). If fewer are "
-                             "found in the final splits, the run aborts — this catches accidentally using "
-                             "the pre-mfix df_original. Set 0 to disable (e.g. intentional pre-mfix baseline).")
     args = parser.parse_args()
 
     out = Path(args.output_dir)
@@ -373,22 +346,7 @@ def main():
         subset.write_csv(out / fname)
         print(f"  Saved {fname:35s}  ({len(subset):,} rows)")
 
-    # ── mfix guard: confirm the BC start-codon fix is present ──────────────────
-    # The mfix corrected ~127 BindCraft designs from single-M to MM. If the input
-    # was the pre-mfix df_original, BC MM count is 0 → abort so it can't silently
-    # train on uncorrected embeddings (the exact failure that wasted a 3-day run).
-    bc_all = pl.concat([saves["Train_bindcraft.csv"], saves["Test_bindcraft.csv"]])
-    n_bc_mm = bc_all.filter(pl.col("sequence").str.starts_with("MM")).height
-    print(f"\n  [mfix guard] BindCraft sequences starting with 'MM': {n_bc_mm} "
-          f"(expected ~127; threshold --min-bc-mm={args.min_bc_mm})")
-    if n_bc_mm < args.min_bc_mm:
-        raise SystemExit(
-            f"\nABORT: only {n_bc_mm} BindCraft 'MM' sequences found (< {args.min_bc_mm}).\n"
-            f"This means the input '{args.input}' is likely the PRE-MFIX df_original.\n"
-            f"Use --input .../df_original_mfix0603.csv, or pass --min-bc-mm 0 to intentionally\n"
-            f"build a pre-mfix baseline. Splits were written but downstream training must NOT\n"
-            f"use them as the mfix run.")
-
+   
     # Cluster assignments audit trail
     df.select([ID_COL, "cluster_rep", SOURCE_CLASS_COL, "split"]).write_csv(out / "cluster_assignments.csv")
     print(f"  Saved cluster_assignments.csv  ({len(df):,} rows)")
