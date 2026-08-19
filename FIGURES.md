@@ -10,8 +10,8 @@ toxicity labels, embeddings, splits and models. This file answers "what made thi
 that one answers "what would I have to possess, and run, to rebuild everything".
 
 **Read the `cwd` column.** Several scripts use *relative* output paths, so they write
-wherever you launch them. Two figures in this paper were generated into a different
-checkout of the repo that way. When a row says `cwd = repo root`, that is load-bearing.
+wherever you launch them. When a row says `cwd = repo root`, that is load-bearing —
+launching from elsewhere silently writes where nothing reads.
 
 ## Shared dependencies
 
@@ -25,10 +25,9 @@ Every figure script depends on these; they are not repeated per row:
 | `figures/cm_plotnine.py` | confusion-matrix styling — `cm_style` |
 | `figures/paper.mplstyle` | matplotlib rc |
 
-There is **no automated typography gate**. Rendering with `FIG_AUDIT=1` still emits
-`*.audit.json` sidecars and warns inline, but nothing reads them. The old gate checked font
-size only — figure width/height was never enforced — and it scanned a separate re-render
-tree, not the shipped figures; it was retired 2026-08-04.
+There is **no automated typography gate**. Rendering with `FIG_AUDIT=1` emits
+`*.audit.json` sidecars and warns inline, but nothing reads them — check type and width
+by eye against the width classes above.
 
 Models used by the inference/figure scripts: `models/mfix0611/seed_*/` (5 seeds,
 5132026–5132030). Representative seed for single-seed panels: **5132030**.
@@ -63,26 +62,21 @@ run directories and whole directories of panels:
 | `("all", glob)` | every match, source filename appended | `outputs_dataset_ablation_QC/*.png` |
 
 An absolute source is used as-is — that is how the rescue UMAP grids are reached, since
-`07c` anchors its output to `RESCUE_UMAP_CACHE` under `TOXFILTER_DATA_ROOT` rather than
-writing into the repo.
+`07c` anchors its output to `RESCUE_UMAP_CACHE` under `TOXFILTER_DATA_ROOT`.
 
-It **copies** rather than re-pointing any script, so no cwd contract and no consumer path
-moves. It is producer-agnostic, which matters here: four panels can never be captured by
-`FIG_STD_ROOT` — 1b and 2b are drawn by R, 4b calls plotnine's `.save()` directly, and 6c
-uses a local save helper. `FIG_STD_ROOT` remains available as an audit mirror of an entire
-run, but `figures/standardized/` is **not** tracked; `figures/main/` is.
+The collector **copies**, so it moves no cwd contract and no consumer path. It is
+producer-agnostic by necessity: 1b and 2b are drawn by R, 4b calls plotnine's `.save()`
+directly and 6c uses a local save helper, so `FIG_STD_ROOT` can never capture them.
+`FIG_STD_ROOT` remains an audit mirror; `figures/standardized/` is **not** tracked,
+`figures/main/` is.
 
-The five `*a` schematics are drawn outside the repo and are reported as `external`, not as
-missing. 6b is the one panel whose producer writes under `TOXFILTER_DATA_ROOT` rather than
-into the repo, so the collector reaches outside for it.
+The five `*a` schematics are reported as `external`, not missing. 6b is the one panel
+whose producer writes under `TOXFILTER_DATA_ROOT`, so the collector reaches outside for it.
 
 ## Main figures
 
-**Panel letters were renumbered on 2026-08-08** to make room for a schematic as the first
-panel of Figures 1, 3, 4, 5 and 6. The five `*a` rows below are **drawn outside this repo**
-and have no producing script — do not go looking for one. Old → new, for anyone holding an
-earlier draft: `1→1c`, `3a→3c`, `3c→3d`, `3d→3e`, `4a→4b`, `4b→4d`, `5a→5b`, `5b→5c`,
-`5c→5d`, `6a→6b`, `6b→6c`. `2a`, `2b`, `3b` and `4c` are unchanged.
+Figures 1, 3, 4, 5 and 6 open with a schematic. Those five `*a` rows are **drawn outside
+this repo** and have no producing script — do not go looking for one.
 
 | Panel | What it shows | Script | cwd | Upstream | Cost |
 |---|---|---|---|---|---|
@@ -130,14 +124,10 @@ and a 2-class Toxic/Nontoxic panel hid them inside the middle class. Enriched is
 identically in **1b** and **1c**. Note `ENRICHED` is deliberately not `NATURAL` (`#547D31`)
 — the palette carries both, for different meanings.
 
-**Everything else these scripts used to emit was deleted 2026-08-09.** The 2-class
-Toxic/Nontoxic panels, the continuous log2FC colourbar, the diverging / symmetric /
-dead-zone ramps, the enlarged slide variants and the induced/uninduced ratio plots
-(`build_ratio_bytrial`) were colour-scheme and layout exploration; the 3-class error-bar
-pair above won and is now the only thing `plot_monoculture_growth.py` and
-`plot_monoculture_combined.py` produce. Recover any of it from git if a comparison is ever
-needed. `plot_monoculture_subset.py` (the sibling-family panel, not a manuscript figure) is
-untouched and still colours by the binary call.
+The 3-class error-bar pair above is the **only** thing `plot_monoculture_growth.py` and
+`plot_monoculture_combined.py` emit; earlier colour/layout variants were deleted and are
+recoverable from git. `plot_monoculture_subset.py` (sibling-family panel, not a manuscript
+figure) still colours by the binary call.
 
 **Class names describe the observation, not the inference.** The 3-class panel and every
 volcano now say *Depleted / Enriched* — what the read counts did after induction — rather
@@ -151,15 +141,12 @@ so no downstream filter, count or label file is affected.
 **1c uses the shared width class**, like every other single-panel output here:
 `intermediate`, 4.488 × 3.142 in, type from `paper_theme` (FS 8/9 pt).
 
-A version that matched the volcano's 5 in height and 18 pt `base_size` was tried and
-**reverted** — it pushed 1c outside the repo's type and width contracts to chase a figure
-that does not use them. The volcano was fixed at its own end instead: its axis titles come
-from `VOLCANO_AXIS_TITLE_SIZE = 13` while `VOLCANO_BASE_SIZE = 18` still drives ticks,
-legend and annotations. Do not reintroduce the size match; dial the R side.
+**Do not resize 1c to match the volcano** — that pushes it outside the repo's type and
+width contracts. Dial the R side instead: `VOLCANO_AXIS_TITLE_SIZE = 13` sets the volcano's
+axis titles while `VOLCANO_BASE_SIZE = 18` drives its ticks, legend and annotations.
 
-**No facet strip on the single-arm panel.** The grey "Induced" bar came from
-`facet_wrap("~condition")`; on a one-facet panel it labelled the only facet it contained,
-so it is now emitted only for the two-arm `toxicity3_both_errorbar` layout.
+**No facet strip on the single-arm panel** — `facet_wrap("~condition")` is applied only for
+the two-arm `toxicity3_both_errorbar` layout.
 
 Both legends say **"Not significant"** — the volcano legend is titled `Status`, the
 monoculture one `NGS read change`. The monoculture control key reads **"Positive control"**
@@ -176,16 +163,12 @@ names it). This is the **capped, highlighted** volcano: `y_cap = 70`, off-scale 
 triangles, gold points for the sequences tested in monoculture. Do not confuse it with
 `volcano_panel_3.png` from the same run, which is the uncapped, unhighlighted 1×3 overview.
 
-**Figure 2 moved to the M-fixed splits on 2026-08-04.** Both panels previously read
-`holdoutDoubleFilter_splits_GSAF_0501`, which predates the start-codon fix (0 MM-starting
-BindCraft sequences vs 103 in mfix0611) — so Fig 2b was a PCA of uncorrected embeddings.
-Effect on the published numbers: none. BindCraft toxic stays **30.1%** (n 2032→2030 of
-6759→6751) and metagenomic stays **7.7%** (unchanged); only 8 BindCraft sequences differ.
+**Both Figure 2 panels read the M-fixed splits** (`splits_mfix0611_seed5132026`). Published
+numbers: BindCraft **30.1%** toxic (n=2030 of 6751), metagenomic **7.7%**.
 
-**Fig 2b is now a two-step Python→R figure.** It was plotly, which hung: plotly's static
-export runs through kaleido, and kaleido ≥1 drives a real headless Chrome, which stalled at 0%
-CPU on this host twice. Nothing in the repo calls `write_image` any more, so kaleido and Chrome
-are no longer dependencies; plotly remains only for interactive HTML.
+**Fig 2b is a two-step Python→R figure.** Do not route it back through plotly's static
+export — that runs on kaleido, which drives a headless Chrome and hung at 0% CPU on this
+host. Nothing in the repo calls `write_image`; plotly remains only for interactive HTML.
 
 PCA stays in Python (`aux_compute_PCA_embeddings.py` → `pca_coords.csv` + `pca_meta.csv`) so
 the published coordinates cannot move — re-running `prcomp` in R risks component sign flips and
@@ -212,9 +195,8 @@ Fig 6 depends on a selection step that is easy to miss:
 ```
 
 `bindcraft_rescue_pipeline/configs/rescue_default.yaml` documents the canonical run but is
-**not read by any script** — they take CLI args. Its `out_dir` and `toxic_csv` were corrected
-on 2026-08-04 (they pointed at `bindcraft_rescue/` and a `removed_unanimous_toxic_filtered.csv`
-that exists in neither repo); they now match `02_select_parent_designs.py:35`.
+**not read by any script** — they take CLI args. Its `out_dir` and `toxic_csv` mirror
+`02_select_parent_designs.py:35`; keep them in sync by hand.
 
 ---
 
@@ -240,9 +222,8 @@ that exists in neither repo); they now match `02_select_parent_designs.py:35`.
 | IVTT toxicity vs NGS log2FC (`log2FC_by_ivtt`) | `validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py` — reads only `Kaci_ivtt_tox.csv` + the two DESeq2 CSVs + the reference FASTAs; **no model, no ToxFilter prediction**; writes `ToxNatFilterPipeline/outputs/KACI_IVTT_vs_NGS/` | repo root |
 | NatFilter-alone CAR-T enrichment | `figures/scripts/natfilter_alone_enrichment.py` | repo root |
 
-`R_scripts/supplemental/` was previously named `Archived_scripts/`. It was renamed
-rather than flattened: the script resolves the repo root as `file.path(.here, "..", "..")`,
-so moving the file up one level would break it.
+**Do not move scripts out of `R_scripts/supplemental/`** — they resolve the repo root as
+`file.path(.here, "..", "..")`, so a change in depth breaks them.
 
 ### The three UMAPs share one palette
 
@@ -258,19 +239,11 @@ legend text. The three synthetic sets are a purple ramp, the two natural sets gr
 | Metagenomically mined | `#a0d6ad` (green) |
 | Uniref50 (control) | `#dfc69d` (tan) |
 
-The hexes used to be a literal inside `PlotEmbeddingsPCA_UMAP.py` while the sweep drew from
-`tab10` and the clustering panel from `GENERATED`/`NATURAL` — three different colours for
-the same library across three figures a reader sees together. Edit `colors.py`; editing the
-old literal no longer does anything.
-
-**The old literal was stale, and that was a live hazard.** It said Boltzgen `#6468a4` and
-RFDiffusion3 `#287497` — a blue and a teal that appear nowhere in the rendered panel; the
-shipped `figures/main/fig4b_umap_all5.png` has the purple ramp above. So re-running
-`PlotEmbeddingsPCA_UMAP.py` would have silently restyled a published main figure with no
-error and no diff to notice. The values in `colors.py` were recovered by sampling the
-legend swatches of the shipped PNG, not copied from the source, so the script now
-reproduces Fig 4b instead of changing it. If you ever re-render 4b, diff the legend
-colours against this table before trusting the result.
+**`colors.py` is the only place to edit these.** The hexes above were recovered by sampling
+the legend swatches of the shipped `figures/main/fig4b_umap_all5.png`, not copied from
+source, so the scripts reproduce Fig 4b rather than restyling it. A stale colour here
+re-renders a published main figure with no error and no diff to notice — **if you re-render
+4b, diff the legend colours against this table before trusting the result.**
 
 **`umap_neighbors_sweep.py` caches its coordinates.** Every `(min_dist, n_neighbors)` UMAP
 is stored as an `.npy` under `outputs/neighbors_sweep/umap_sweep_cache/`, next to one
@@ -288,25 +261,21 @@ report CSV when it already exists, because `summarize_overlap_report.py` →
 on it — regenerating it silently redefines the lookalike sets under figures that are
 already collected. `--force-report` overwrites deliberately.
 
-**The report UMAP moved from `n_neighbors=10` to `15` on 2026-08-16.** Every other UMAP
-feeding a manuscript figure already used 15 — Fig 4b (`PlotEmbeddingsPCA_UMAP.py`), the
-rescue panels (`07_plot_rescue_umap.py`) and `umap_before_after_clustering.py` — so the
-lookalike sets were the one analysis built on a tighter neighbourhood than everything they
-are read against. The switch was made for that consistency reason, and it changes the
-numbers: natural-like BindCraft goes from 24.6% toxic (n=138, Fisher p=0.19) at nn=10 to
-20.2% (n=114, p=0.023) at nn=15. The metagenomic side stays null either way.
+**The report UMAP uses `n_neighbors=15`**, matching every other UMAP that feeds a
+manuscript figure (Fig 4b, the rescue panels, `umap_before_after_clustering.py`). Published
+numbers: natural-like BindCraft **20.2% toxic** (n=114, Fisher p=0.023); the metagenomic
+side is null. The legacy nn=10 files keep their unsuffixed names and are never rewritten.
 
-The lookalike chain now runs on **ten seeded draws**, `umap_overlap_report_nn15_rs{0..9}.csv`
+The lookalike chain runs on **ten seeded draws**, `umap_overlap_report_nn15_rs{0..9}.csv`
 (`umap_neighbors_sweep.py --report-only`), with `rs0` canonical and 1–9 quantifying how much
-the UMAP draw moves the sets. The legacy nn=10 files keep their unsuffixed names and are
-never rewritten, so anything built on them stays reproducible.
+the UMAP draw moves the sets.
 
-**`lookalike_toxicity_stats.csv` reports one p-value**, `fisher_exact` — the claim-level
-test, run on the canonical draw's disjoint 2×2. Across-draw robustness is `fisher_seeds_
-significant` (BindCraft 9/10 draws clear p<0.05, metagenomic 0/10), alongside Jaccard
-membership stability. A one-sample t over the ten replicate rates was deliberately **removed**:
-it returns p ~ 1e-9, but the draws re-analyse one dataset, so that p scales with UMAP
-instability rather than effect size. This CSV is cited as figure source data — do not re-add it.
+**`lookalike_toxicity_stats.csv` reports one p-value**, `fisher_exact`, on the canonical
+draw's disjoint 2×2. Across-draw robustness is `fisher_seeds_significant` (BindCraft 9/10
+draws clear p<0.05, metagenomic 0/10) plus Jaccard membership stability. **Do not add a
+one-sample t over the ten replicate rates** — it returns p ~ 1e-9, but the draws re-analyse
+one dataset, so it measures UMAP instability, not effect size. This CSV is cited as figure
+source data.
 
 ---
 
@@ -357,24 +326,21 @@ script**, so no code trace can recover this mapping. That is why it is written d
 
 **Three traps, all verified:**
 
-1. **`aux_select_for_testing.py` is the ancestor, not the generator.** Its outputs
-   (`top20_per_method_{pass,toxic}.csv`) were produced in the pre-mfix repo and are kept at
-   `ToxicityFilter_archive/outputs_retired_20260804/old_repo_rescue/outputs_select_for_testing/`.
-   The ordered rows
-   were independently re-derived after the Met fix: 22/30 overlap by ID but **0/22 scores
-   match**, and 13 of those 22 older sequences are the ordered sequence *minus the leading
-   M*. Treat it as documentation of the selection method (mmseqs cluster at 30 % identity,
-   most extreme `mean_bc_score` per cluster), not as a reproducer.
+1. **`aux_select_for_testing.py` is the ancestor, not the generator.** Its pre-mfix outputs
+   live at `ToxicityFilter_archive/outputs_retired_20260804/old_repo_rescue/outputs_select_for_testing/`.
+   The ordered rows were re-derived after the Met fix: 22/30 overlap by ID but **0/22 scores
+   match**, and 13 of the 22 older sequences are the ordered sequence *minus the leading M*.
+   Treat it as documentation of the method (mmseqs cluster at 30 % identity, most extreme
+   `mean_bc_score` per cluster), not as a reproducer.
 2. **`T06A0377` is not the model TP.** It is `role = extreme_depleter`, chosen off the
    log2FC ladder. The consensus-derived picks are **`model_TP = T06A1103`** and
    **`model_TN = T02A0195`**, from `collate_seed_predictions.py`.
 3. **`collate_seed_predictions.py`'s metagenomic rows are the BC head applied to meta
    sequences.** They are not valid META model calls — never reuse them as such.
 
-`_v3` differs from `_v2` in the `nt_source` column only: the 46 design rows were
-relabelled `revtrans_ref7k_scheme_bsaI_aarI_free` → `dnachisel_ecoli_aarI_avoid`. The
-old label was stale — the nucleotides are byte-identical to the DNAChisel workbook in
-72/72 rows, so nothing needed re-ordering. `_v2` is retained byte-untouched as the backup.
+`_v3` differs from `_v2` in the `nt_source` column only — a label correction on the 46
+design rows (→ `dnachisel_ecoli_aarI_avoid`). The nucleotides are byte-identical in 72/72
+rows. `_v2` is retained byte-untouched as the backup.
 
 ---
 
@@ -401,11 +367,15 @@ Retired here: `convertDNA.py` (DNA→protein translation, subsumed by
 `embed_sequences.py --input-type dna_fasta`, which carries its own `find_and_translate`
 at line 145) and `filter_syntheticPDB.py`.
 
-**Scripts in this repo assume they sit one directory below the repo root**
-(`figures/__init__.py` documents this). Moving a script between directory levels
-silently retargets its `_REPO` and makes it read and write the wrong tree — with no
-error, no exception, just output in the wrong place. Check the depth before relocating
-anything.
+**Two root-finding conventions — know which one a script uses before moving it.**
+
+| Location | Convention | Safe to move? |
+|---|---|---|
+| `ToxNatFilterPipeline/` (except the rescue pipeline) | marker search for `data_paths.py` + `colors.py` | yes |
+| `ToxNatFilterPipeline/bindcraft_rescue_pipeline/`, `figures/` | fixed `parents[N]` hops (`figures/__init__.py` documents this) | **no** |
+
+Moving a fixed-hop script between directory levels silently retargets its `_REPO`, so it
+reads and writes the wrong tree with no error and no exception. Check before relocating.
 
 ---
 
@@ -438,11 +408,10 @@ python ToxNatFilterPipeline/train/02_train_natfilter.py --regenerate-canonical
 
 Every other stage already regenerates seed 5132030 from bare defaults.
 
-Retired on 2026-08-04 to
-`/stor/work/Ellington/DougC/ToxicityFilter_archive/outputs_retired_20260804/` (5.9 GB,
-no code references): `outputs_0513` (one superseded PCA render), `outputs_layer_sweep`
-(code on the `esmc-layer-sweep` branch), `outputs_mfix0603` (superseded by mfix0611),
-`outputs_optuna_5132030` (the BO run that tied the grid search), `scratch_scaling_ab3`.
+Superseded output trees (`outputs_0513`, `outputs_layer_sweep`, `outputs_mfix0603`,
+`outputs_optuna_5132030`, `scratch_scaling_ab3`) are archived at
+`/stor/work/Ellington/DougC/ToxicityFilter_archive/outputs_retired_20260804/` — 5.9 GB,
+no code references them.
 
 ## Retired code
 
