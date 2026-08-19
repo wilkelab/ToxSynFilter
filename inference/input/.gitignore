@@ -1,0 +1,5 @@
+# Drop your own sequences here. Nothing in this folder is tracked except this file
+# and the example, so your inputs never end up in a commit.
+*
+!.gitignore
+!example_seqs.fasta

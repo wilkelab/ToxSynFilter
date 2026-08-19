@@ -349,3 +349,8 @@ figures/standardized/
 !figures/main/**
 !figures/supplemental/
 !figures/supplemental/**
+
+# predict.py working directories. inference/input/ keeps only its .gitignore and the
+# bundled example (see inference/input/.gitignore); everything a user drops in, and
+# every prediction/embedding cache predict.py writes, stays local.
+inference/output/
