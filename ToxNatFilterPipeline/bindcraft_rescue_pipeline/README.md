@@ -238,7 +238,11 @@ subprocesses, deliberately. Wrapping them in joblib or multiprocessing will hang
 | 08 | `08_export_rescue_candidates.py` | CPU |
 | 09 | `09_plot_rescue_temperature_panels.py` | CPU (Fig 6c) |
 
-`rescue_lib.py` holds shared helpers: PDB chain parsing, model-bundle loading, and `esmc_embed`.
+`rescue_lib.py` holds shared helpers: PDB chain parsing and model-bundle loading.
+Embedding is no longer here — `esmc_embed` was removed 2026-08-18 and stage 04 now calls
+`data_prep/embed_sequences.py` through `data_prep/embed_runner.py` with
+`--prepend-m m_conditional`, which reproduces the old `ensure_leading_met` behaviour
+exactly (verified byte-identical on the full 10,002-variant run).
 
 Stage 04 is standalone and not rescue-specific — point it at any protein FASTA to get 5-seed
 double-filter predictions.

@@ -1,0 +1,254 @@
+{
+  "_about": [
+    "INPUT REGISTRY for every ESMC embedding artifact this project uses.",
+    "",
+    "This is NOT a run_manifest.json. Those are OUTPUT provenance records (argv/cwd/",
+    "parsed_args) written after a training run. This file is the opposite: a hand-authored",
+    "declaration of what each embedding artifact IS, read by tools/embed_all.sh.",
+    "",
+    "The reason it exists: every artifact below was embedded under a DIFFERENT --prepend-m",
+    "policy, and that choice is load-bearing (it decides whether a sequence is seen as M-,",
+    "MM- or bare-N-terminal, which the models are sensitive to). Those choices used to live",
+    "scattered across script docstrings. This file is now the single source of truth.",
+    "",
+    "Path placeholders are expanded by embed_all.sh from the environment:",
+    "  ${TOXFILTER_DATA_ROOT}   see data_paths.py (default /stor/home/dhc837/ToxFilter_data)",
+    "  ${BITS_TO_BINDERS_DATA}  see data_paths.py (default /home/dhc837/bits-to-binders/data)",
+    "  ${REPO}                  the repo root",
+    "  ${ARCHIVE}               /stor/work/Ellington/DougC/ToxicityFilter_archive"
+  ],
+  "_schema": {
+    "description": "what this artifact is, in one line",
+    "runnable": "true = embed_all.sh can regenerate it directly via embed_sequences.py",
+    "input": "source file",
+    "input_type": "csv | xlsx | fasta | dna_fasta  (embed_sequences.py --input-type)",
+    "output": "the embedding CSV that consumers read",
+    "id_col/seq_col/label_col/keep_cols": "table inputs only; FASTA always yields ID,Name,Protein",
+    "prepend_m": "never | m_conditional | always | auto  — THE load-bearing field",
+    "prepend_m_evidence": "how that value was established. Never change prepend_m without updating this.",
+    "n_seqs": "expected row count of the output",
+    "consumers": "what breaks if this file changes",
+    "warning": "read before regenerating"
+  },
+  "_global_warning": [
+    "RE-EMBEDDING IS NOT BIT-REPRODUCIBLE. Stored embeddings came from bfloat16-rounded GPU",
+    "weights; any re-embed sits ~5e-3 relative-L2 away even at identical package versions.",
+    "Gate on relative L2, never cosine. Regenerating a published artifact silently changes",
+    "the numbers behind a figure. embed_all.sh therefore defaults to --dry-run, honours",
+    "embed_sequences.py's skip-if-output-exists guard, and requires --force to overwrite.",
+    "",
+    "The full run is ~117k sequences and the embedding loop at embed_sequences.py:193 is",
+    "UNBATCHED (one sequence per forward pass). Budget hours of GPU, ~2.5 GB written."
+  ],
+  "targets": {
+    "uniref": {
+      "description": "50,000 UniRef50 representatives — the 'natural' class of the NatFilter",
+      "runnable": true,
+      "input": "${TOXFILTER_DATA_ROOT}/Property_analysis/raw/uniref50_sample.fasta",
+      "input_type": "fasta",
+      "output": "${TOXFILTER_DATA_ROOT}/Naturalness_classification/embeddings/uniref50_sample_embeddings.csv",
+      "prepend_m": "never",
+      "prepend_m_evidence": [
+        "RECOVERED AND VERIFIED 2026-08-18. PROVENANCE.md previously listed this file's",
+        "producer as embedAnything.py in a deleted tree. Three independent checks say it is",
+        "reproducible with embed_sequences.py --input-type fasta --prepend-m never:",
+        "  1. The output is 88.9% M-leading / 1.5% MM-leading over 3,000 rows. That is the",
+        "     natural base rate for real proteins. 'always' or 'auto' would give 100% M-leading",
+        "     and ~89% MM-leading, so no prepend was applied.",
+        "  2. Its non-embedding columns are exactly ID,Name,Protein — embed_sequences.py",
+        "     run_fasta()'s output convention, and nothing else in the project writes those.",
+        "  3. 50,000 rows against 50,000 FASTA records, with IDs matching in order."
+      ],
+      "n_seqs": 50000,
+      "consumers": [
+        "00_cluster_and_split.py (NatFilter natural class)",
+        "Fig 2b",
+        "Fig 4b UMAP"
+      ]
+    },
+    "joint_bindcraft": {
+      "description": "BindCraft designs, untested arm — NatFilter generated-design evaluation",
+      "runnable": true,
+      "input": "${TOXFILTER_DATA_ROOT}/joint_untested_csvs_BC_BG_RF3/bindcraft_joint.csv",
+      "input_type": "csv",
+      "output": "${TOXFILTER_DATA_ROOT}/joint_untested_csvs_BC_BG_RF3/bindcraft_joint_embeddings.csv",
+      "id_col": "design_id",
+      "seq_col": "sequence",
+      "prepend_m": "m_conditional",
+      "prepend_m_evidence": [
+        "aux_build_5class_embeddings_mfix.py:26-28 records these as the 'm_conditional re-embed",
+        "2026-06-29'. The policy was verified by re-embedding on the boltzgen arm of the same",
+        "2026-06-29 batch — see the joint_boltzgen entry for the measurement.",
+        "The superseded always-prepend versions remain on disk as *_alwaysM_pre0628.bak.csv.",
+        "Do not consume those: their M-initial rows are MM-led and out-of-distribution."
+      ],
+      "n_seqs": 3008,
+      "consumers": [
+        "Fig 4c (eval_natfilter_3class_on_generated.py)",
+        "Fig 4b / 6a UMAP",
+        "02_train_natfilter_5class.py (as SKIP_FILE — mirrored, not trained on)"
+      ],
+      "source_producer": "build_method_joint_csvs.py, EEB384K-workshops-main/weeks8-10/milestone2_2_1/ (external; produces the *_joint.csv inputs, not the embeddings)"
+    },
+    "joint_boltzgen": {
+      "description": "BoltzGen designs, untested arm",
+      "runnable": true,
+      "input": "${TOXFILTER_DATA_ROOT}/joint_untested_csvs_BC_BG_RF3/boltzgen_joint.csv",
+      "input_type": "csv",
+      "output": "${TOXFILTER_DATA_ROOT}/joint_untested_csvs_BC_BG_RF3/boltzgen_joint_embeddings.csv",
+      "id_col": "design_id",
+      "seq_col": "sequence",
+      "prepend_m": "m_conditional",
+      "prepend_m_evidence": [
+        "VERIFIED BY RE-EMBEDDING 2026-08-18. The 5-sequence boltzgen_joint_first5.csv was",
+        "re-embedded on CPU with --prepend-m m_conditional and compared three ways:",
+        "  vs boltzgen_joint_embeddings.csv (Jun 29)      all 5 rows 3.5e-3..5.6e-3 rel-L2",
+        "                                                 = the documented CPU-vs-GPU bf16 band. MATCH.",
+        "  vs ..._alwaysM_pre0628.bak.csv   (Jun 9)       the 3 non-M-initial sequences are BIT-IDENTICAL",
+        "                                                 (always and m_conditional agree on those), while",
+        "                                                 the 2 M-initial ones differ by 2.5e-2 because",
+        "                                                 'always' turned them into MM. Policy difference,",
+        "                                                 not precision.",
+        "Cosine similarity was 0.9996 even for the wrong-policy pair — it cannot detect this.",
+        "Gate on relative L2, never cosine."
+      ],
+      "n_seqs": 3995,
+      "consumers": [
+        "Fig 4c",
+        "Fig 4b / 6a UMAP",
+        "02_train_natfilter_5class.py (boltzgen class)"
+      ],
+      "warning": "boltzgen_joint_first5_embeddings.csv sits in the same directory and is BYTE-IDENTICAL to the alwaysM backup (verified 2026-08-18) — it is a stale Jun-14 test file from before the re-embed. Nothing reads it today because every loader names its files explicitly, but any future loader that globs *_embeddings.csv in this directory would silently pick up wrong-policy data. Delete it or move it aside."
+    },
+    "joint_rfdiffusion3": {
+      "description": "RFdiffusion3 designs, untested arm",
+      "runnable": true,
+      "input": "${TOXFILTER_DATA_ROOT}/joint_untested_csvs_BC_BG_RF3/rfdiffusion3_joint.csv",
+      "input_type": "csv",
+      "output": "${TOXFILTER_DATA_ROOT}/joint_untested_csvs_BC_BG_RF3/rfdiffusion3_joint_embeddings.csv",
+      "id_col": "design_id",
+      "seq_col": "sequence",
+      "prepend_m": "m_conditional",
+      "prepend_m_evidence": [
+        "aux_build_5class_embeddings_mfix.py:26-28 records these as the 'm_conditional re-embed",
+        "2026-06-29'. The policy was verified by re-embedding on the boltzgen arm of the same",
+        "2026-06-29 batch — see the joint_boltzgen entry for the measurement.",
+        "The superseded always-prepend versions remain on disk as *_alwaysM_pre0628.bak.csv.",
+        "Do not consume those: their M-initial rows are MM-led and out-of-distribution."
+      ],
+      "n_seqs": 2418,
+      "consumers": [
+        "Fig 4c",
+        "Fig 4b / 6a UMAP",
+        "02_train_natfilter_5class.py (rfdiffusion3 class)"
+      ]
+    },
+    "leah_12k": {
+      "description": "CAR-T / bits-to-binders 12k cross-kingdom transfer set (Figure 5)",
+      "runnable": true,
+      "input": "${BITS_TO_BINDERS_DATA}/12k_all_results.csv",
+      "input_type": "csv",
+      "output": "${TOXFILTER_DATA_ROOT}/12k_esmc_embeddings.csv",
+      "id_col": "global_id",
+      "seq_col": "sequence",
+      "label_col": "leah_12k_detected",
+      "prepend_m": "never",
+      "prepend_m_evidence": [
+        "Biological, not conventional: each 80-aa binder was cloned as an INTERNAL fusion",
+        "domain between the CD8a leader and the Whitlow 218 linker, so the translation start",
+        "Met sits far upstream on the leader and the binder's own N-terminus is preceded by",
+        "leader residues, not a Met. Embedded as-is. Full rationale at",
+        "prepare_leah_embeddings.py:9-17.",
+        "Confirmed on disk: the 9,156-row _mpnn output is 15.7% M-initial with only 21 MM."
+      ],
+      "n_seqs": 12000,
+      "postprocess": "prepare_leah_embeddings.py — joins mpnn_used from data_refs/12k_mpnn_used_map.csv, then splits into _mpnn.csv (9,156) and _no_mpnn.csv (2,844)",
+      "consumers": [
+        "Fig 5b, 5d (04_predict_leah.py, 04b_predict_leah_double_filter.py via _mpnn)",
+        "Fig 5 control arm (via _no_mpnn)"
+      ],
+      "warning": "Regenerating OVERWRITES the files Figure 5 is built on. The shipped _mpnn.csv dates from 2026-04-27 and will not be reproduced bit-identically. See prepare_leah_embeddings.py:39-44."
+    },
+    "rescue_variants": {
+      "description": "SolubleMPNN temperature-ladder variants of the toxic BindCraft parents (Figure 6)",
+      "runnable": true,
+      "input": "${TOXFILTER_DATA_ROOT}/bindcraft_rescue_mfix/mpnn_variants/mpnn_variants.fasta",
+      "input_type": "fasta",
+      "output": "${TOXFILTER_DATA_ROOT}/bindcraft_rescue_mfix/mpnn_variants/mpnn_variants_embeddings.csv",
+      "prepend_m": "m_conditional",
+      "prepend_m_evidence": [
+        "The rescue pipeline used to embed through rescue_lib.esmc_embed(), whose",
+        "ensure_leading_met() prepended M only where absent — which is m_conditional exactly.",
+        "That duplicate engine was deleted 2026-08-18 and 04_predict_doublefilter_from_fasta.py",
+        "now calls embed_sequences.py with this policy, preserving the behaviour."
+      ],
+      "n_seqs": 10002,
+      "consumers": [
+        "Fig 6 rescue funnel (04_predict_doublefilter_from_fasta.py)",
+        "Fig 6a UMAP"
+      ],
+      "warning": "Run-1 rescue predictions are NOT reproducible from a re-embed of this file (all 10,002 rows shift by up to 1.9e-2). The shipped predictions are authoritative; do not re-derive them."
+    },
+    "df_original": {
+      "description": "The consolidated labelled+embedded table — every GSAF sequence with its DESeq2 label",
+      "runnable": false,
+      "runnable_reason": "Embedding is the LAST step of 00_consolidate_data.py, which first merges the DESeq2 CSVs, joins the reference FASTAs and runs find_and_translate. embed_all.sh cannot produce it standalone; run the producer instead.",
+      "producer": "python ToxNatFilterPipeline/data_prep/00_consolidate_data.py --device cuda:1",
+      "output": "${TOXFILTER_DATA_ROOT}/MMseqs2_output/df_original_mfix0603.csv",
+      "prepend_m": "never",
+      "prepend_m_evidence": "00_consolidate_data.py:151-153 — find_and_translate has already applied the correct M-prepend (BindCraft force_prepend_m=True, metagenomic False) before the labels CSV is written, so re-prepending would double it.",
+      "n_seqs": 34942,
+      "consumers": [
+        "00_cluster_and_split.py -> every splits_mfix0611_seed*/ -> every trained model"
+      ],
+      "warning": "00_consolidate_data.py:156 DELETES the output before embedding, so it defeats the skip-if-exists guard and always re-embeds."
+    },
+    "pca_umap_classes": {
+      "description": "The 5-class NatFilter / UMAP class directory (embeddings_PCA_UMAP_mfix/)",
+      "runnable": false,
+      "runnable_reason": "Contains NO independently embedded file. GSAF_bindcraft.csv and GSAF_metagenomic.csv are Train_*+Test_* concatenations lifted from a splits dir; the three joint files are symlinks to the joint_* targets above; uniref50_sample_embeddings.csv is a copy of the uniref target. Nothing here needs the GPU.",
+      "producer": "python ToxNatFilterPipeline/data_prep/aux_build_5class_embeddings_mfix.py",
+      "output": "${TOXFILTER_DATA_ROOT}/embeddings_PCA_UMAP_mfix/",
+      "consumers": [
+        "02_train_natfilter_5class.py",
+        "Fig 4b",
+        "Fig 6a",
+        "umap_neighbors_sweep.py"
+      ],
+      "warning": "4 of the 6 entries are symlinks. A loader globbing this directory before setup_links.sh has run silently trains on 2 classes instead of 5."
+    },
+    "leah_globalid": {
+      "description": "DEPRECATED — 9,156 CAR-T sequences embedded under the wrong M policy",
+      "runnable": false,
+      "runnable_reason": "Deliberately not regenerated. Kept as a provenance record only.",
+      "input": "${ARCHIVE}/ToxFilter_data_archive/12k_mpnn_global_id_sequence.csv",
+      "output": "${TOXFILTER_DATA_ROOT}/12k_mpnn_global_id_sequence_embeddings.csv",
+      "prepend_m": "always",
+      "prepend_m_evidence": [
+        "MEASURED 2026-08-18: the output is 100% M-leading with 15.5% MM-leading over 3,000",
+        "rows. Only 'always' produces that. The correctly-embedded twin of the SAME 9,156",
+        "sequences (leah_12k -> _mpnn.csv, --prepend-m never) is 15.7% M-initial with 0.2% MM.",
+        "The two rates agree, which confirms one file is the always-prepend version of the other.",
+        "15.5% of its rows are therefore MM-led and out-of-distribution for every model."
+      ],
+      "n_seqs": 9156,
+      "consumers": [],
+      "warning": "READ BY NOTHING as of 2026-08-18. 04b_predict_leah_double_filter.py:46-51 was repointed to LEAH_MPNN_EMBEDDINGS after this file was found to be a different embedding set than the shipped Figure 5d. This 190 MB file is now an orphan; it is still listed in data_paths.py:59 and shipped by docs/VERIFY_BUNDLE.md:59."
+    },
+    "legacy_naturalness": {
+      "description": "DEAD — 6 pre-project embedding CSVs under Naturalness_classification/embeddings/",
+      "runnable": false,
+      "runnable_reason": "No producer, no consumer, no recoverable prepend-m policy. Not regenerated by design.",
+      "files": [
+        "30kembeddings.csv",
+        "BC_R1_embeddings.csv",
+        "cdhit90PDB_embeddings.csv",
+        "cdhit90PDB_embeddings_nosynthetic.csv",
+        "cdhit90PDB_embeddings_synthetic.csv",
+        "synthetic_pdb_embeddings.csv"
+      ],
+      "consumers": [],
+      "note": "Only .vscode/launch.json still names two of them, as debugger arguments. The one live file in that directory is embeddingsNaturalness.csv (read by PlotEmbeddingsPCA_UMAP.py:65), which is a JOIN produced by embedNaturalness.sh, not an embedding run."
+    }
+  }
+}

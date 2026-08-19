@@ -42,8 +42,10 @@ WARNING — re-running this OVERWRITES the file Fig 5b/5b is built on. The curre
 show ~9,156 M-initial and ~1,441 MM). Re-embedding needs the GPU env and will not be
 bit-identical to it. Only run this if you intend to replace those inputs.
 
-Note: 12k_mpnn_global_id_sequence_embeddings.csv (LEAH_GLOBALID_EMBEDDINGS, Fig 5d) is
-NOT produced here — it has no generator in this repo.
+Note: 12k_mpnn_global_id_sequence_embeddings.csv (LEAH_GLOBALID_EMBEDDINGS) is NOT produced
+here, and as of 2026-08-18 is read by NOTHING — 04b was repointed to LEAH_MPNN_EMBEDDINGS.
+It was embedded with --prepend-m always (15.5% MM-led, out-of-distribution), which is why it
+disagreed with the shipped Fig 5d. See target `leah_globalid` in tools/embeddings_manifest.json.
 
 GPU note: embedding runs via .venv_cuda (ESMC on GPU). The split is CPU/polars.
 

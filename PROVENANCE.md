@@ -274,7 +274,7 @@ export BITS_TO_BINDERS_DATA=/path/to/bits-to-binders/data   # only needed by 04 
 | `DF_ORIGINAL` | `MMseqs2_output/df_original_mfix0603.csv` | 00_cluster_and_split |
 | `UNIREF_EMBEDDINGS` | `Naturalness_classification/embeddings/uniref50_sample_embeddings.csv` | 00_cluster_and_split |
 | `LEAH_MPNN_EMBEDDINGS` | `12k_esmc_embeddings_mpnn.csv` | 04 |
-| `LEAH_GLOBALID_EMBEDDINGS` | `12k_mpnn_global_id_sequence_embeddings.csv` | 04b |
+| `LEAH_GLOBALID_EMBEDDINGS` | `12k_mpnn_global_id_sequence_embeddings.csv` | **nothing** (04b repointed to `LEAH_MPNN_EMBEDDINGS`) |
 | `LEAH_RESULTS` | `$BITS_TO_BINDERS_DATA/12k_all_results.csv` | 04, 04b |
 | `STANDALONE_SPLITS_SINK` | `splits_standalone_run/` | 00_cluster_and_split **(write)** |
 
@@ -314,7 +314,7 @@ by following references. **This is the section that did not exist before.**
 | `bindcraft_joint.csv`, `boltzgen_joint.csv`, `rfdiffusion3_joint.csv` → Fig 4d, 4c, 30 order rows | `build_method_joint_csvs.py` **[V exists]** | `EEB384K-workshops-main/weeks8-10/milestone2_2_1/` |
 | `embeddingsNaturalness.csv` | `embedNaturalness.sh` (a *join*, not an embedder) **[V exists]** | `EEB384K-workshops-main/weeks8-10/outputs_naturalness/` |
 | `12k_esmc_embeddings_mpnn.csv` → Fig 5b/5b | 2-script chain: `extract_esmc_embeddings.py` → `add_mpnn_split.py` **[V exists]** — **not** `prepare_leah_embeddings.py` | `ToxicityFilter_archive/holdoutDoubleFilter_paper/` |
-| `12k_mpnn_global_id_sequence_embeddings.csv` → Fig 5d | `embed_sequences.py` invocation recovered verbatim from `.bash_history:1520`; its 2-column source survives in the archive | archive + bash history |
+| `12k_mpnn_global_id_sequence_embeddings.csv` | ~~→ Fig 5d~~ **READ BY NOTHING as of 2026-08-18.** `04b` was repointed to `LEAH_MPNN_EMBEDDINGS`; see its lines 46-51. Measured 2026-08-18: this file was embedded with `--prepend-m always`, so 15.5% of its rows are `MM`-led and out-of-distribution — which is *why* it differed from the shipped Fig 5d. Recorded as target `leah_globalid` in `tools/embeddings_manifest.json`, deliberately not regenerated. Still listed at `data_paths.py:59` and shipped by `docs/VERIFY_BUNDLE.md:59` (190 MB orphan). | archive + bash history |
 | `data/merged_{7k,30k}_counts.csv` | `merge_counts.py` over **T0M1 only** **[V by recomputation]** | `BaseSpace/FirstToxGSAFrun/scripts/` |
 | `combine_final_umap.sh` (07b/07c error out demanding it) + the whole AF2 sharding layer | untracked scripts living **inside the data tree** **[V exists]** | `ToxFilter_data/bindcraft_rescue_mfix_T10/`, `…_T01A1011/af2_parallel/`, `…/followon/` |
 | `aux_collate_BindCraft_metrics.csv` (10 MB, git-tracked) | `aux_collate_BindCraft_metrics.py` **[V exists]** — only in the repo named `DELETEME` | `ToxicityFilter_DELETEME_20260804/PropertyAnalysis/` |
@@ -342,6 +342,14 @@ split` + `column_0..column_959`) and the row counts match exactly:
 The BindCraft count discriminates the source: the pre-M-fix `holdoutDoubleFilter_splits_GSAF_0501`
 gives 6,759, so the on-disk file came from an **M-fixed** split. `aux_build_5class_embeddings_mfix.py`
 is the assembler for this directory and documents the recipe.
+
+**Regeneration is now scripted.** `uniref50_sample_embeddings.csv` is declared as target
+`uniref` in `tools/embeddings_manifest.json` and rebuilt with
+`bash tools/embed_all.sh --run uniref`. Its `--prepend-m never` policy was **recovered and
+verified 2026-08-18** by three independent checks: the stored file is 88.9% M-leading /
+1.5% MM-leading (the natural base rate — `always`/`auto` would give 100% / ~89%); its
+`ID,Name,Protein` columns are `embed_sequences.py run_fasta()`'s exact output convention;
+and its 50,000 IDs match the surviving FASTA one-for-one, in order.
 
 **Deeper origin (for the record).** The oldest copies live in
 `EEB384K-workshops-main/weeks8-10/NaturalnessClassification/embeddings/`

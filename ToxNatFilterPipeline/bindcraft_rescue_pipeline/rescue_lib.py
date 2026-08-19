@@ -1,17 +1,19 @@
 """
 rescue_lib.py — shared helpers for the BindCraft toxic-design rescue pipeline.
 
-Groups three concerns used across stages:
+Groups two concerns used across stages:
   1. PDB chain parsing (Stage 2 indexer, Stage 4/6 sanity).
   2. Double-filter bundle helpers (Stage 5) — copied verbatim from
      05_predict_general_DF_inference_multiseed.py so this package is self-contained
      and a later edit to 05 cannot silently change rescue behavior.
-  3. ESMC mean-pool embedding (Stage 5 encode) — replicates
-     NaturalnessClassification/embedFASTA.py exactly (esmc_300m, mean over tokens
-     [1:-1], columns column_0..column_959) so embeddings match how the models were trained.
 
-GPU note: only esmc_embed() touches CUDA/torch and imports them lazily. The bundle
-helpers are CPU sklearn. Never wrap esmc_embed in joblib multiprocessing.
+Embedding is NOT here any more. esmc_embed() was removed 2026-08-18; every embedding in
+the project now runs through ToxNatFilterPipeline/data_prep/embed_sequences.py, declared
+in tools/embeddings_manifest.json. See the note at the bottom of this file.
+
+GPU note: nothing in this module touches CUDA/torch any more — the bundle helpers are
+CPU sklearn, and embedding happens in a separate embed_sequences.py subprocess, which is
+also what keeps the GPU work isolated from joblib.
 """
 
 import pickle
@@ -218,43 +220,16 @@ def resolve_seed_paths(seed, models_root):
     return bc_path, nat_path
 
 
-# ==================== ESMC embedding (replicates embedFASTA.py) ====================
-
-def ensure_leading_met(seq):
-    """Prepend M if absent. Training was done on sequences that all start with M
-    (find_and_translate forces a leading Met via ATG prepend). Inference must match."""
-    s = str(seq)
-    return s if s.startswith("M") else "M" + s
-
-
-def esmc_embed(id_seq_pairs, device=None, model_name="esmc_300m", batch_log_every=200):
-    """Mean-pool ESMC embeddings for (id, sequence) pairs.
-
-    Returns (ids, X) where X is (n, 960) float32. Imports torch/esm lazily so the
-    rest of the package runs without a GPU/torch. CUDA-only path; no joblib.
-    """
-    import torch
-    from esm.models.esmc import ESMC
-    from esm.tokenization import get_esmc_model_tokenizers
-
-    if device is None:
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-    print(f"[esmc] device={device} model={model_name}")
-    tokenizer = get_esmc_model_tokenizers()
-    model = ESMC.from_pretrained(model_name).to(torch.float32).to(device)
-    model.eval()
-
-    ids, vecs = [], []
-    with torch.no_grad():
-        for i, (sid, seq) in enumerate(id_seq_pairs):
-            seq = ensure_leading_met(seq)
-            tokens = tokenizer([seq], padding=False, truncation=False, return_tensors="pt")
-            tokens = tokens["input_ids"].to(device)
-            out = model(sequence_tokens=tokens)
-            emb = out.embeddings[0][1:-1, :].detach().cpu()   # drop CLS/EOS, mean-pool
-            vecs.append(emb.mean(dim=0).numpy())
-            ids.append(sid)
-            if (i + 1) % batch_log_every == 0:
-                print(f"[esmc] {i + 1} sequences embedded")
-    X = np.vstack(vecs).astype(np.float32)
-    return ids, X
+# ==================== ESMC embedding — MOVED ====================
+#
+# esmc_embed() and ensure_leading_met() lived here until 2026-08-18. They were a
+# second, independent implementation of the embedding loop already in
+# ToxNatFilterPipeline/data_prep/embed_sequences.py, which meant two copies of the
+# tokenise -> forward -> mean-pool-tokens[1:-1] contract could drift apart silently.
+#
+# Everything now goes through embed_sequences.py, driven by tools/embeddings_manifest.json.
+# ensure_leading_met() was exactly the --prepend-m m_conditional policy (prepend M only
+# where absent), so 04_predict_doublefilter_from_fasta.py passes that value and the
+# rescue behaviour is unchanged. Verified on the 10,002-variant rescue FASTA:
+# embed_sequences.py's extra clean_protein_seqs() step is a no-op there (no '*', no
+# whitespace, no lowercase), so the sequences reaching the model are byte-identical.

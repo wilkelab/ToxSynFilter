@@ -12,7 +12,7 @@ Pipeline per input CSV:
 
 Then concatenate both batches, save the pre-embedding CSV (analogous to
 Round1AcrToxData.csv, with labels and source_class added), and extract ESMC
-embeddings via extract_esmc_embeddings.py to produce the final df_original.csv.
+embeddings via embed_sequences.py to produce the final df_original.csv.
 
 """
 
@@ -48,7 +48,7 @@ BASECOUNT_MIN  = 5      # drop rows with baseMean < this
 PADJ_THRESHOLD = 0.05   # DESeq2 significance threshold
 L2FC_THRESHOLD = -1.0   # log2FoldChange < this AND padj < PADJ_THRESHOLD → label=1 (toxic)
 MODEL_NAME     = "esmc_300m"
-DEVICE         = "cuda:1"   # physical device passed to extract_esmc_embeddings.py
+DEVICE         = "cuda:1"   # physical device passed to embed_sequences.py
 # =======================================================
 
 import argparse

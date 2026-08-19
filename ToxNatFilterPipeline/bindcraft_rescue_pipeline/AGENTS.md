@@ -64,7 +64,7 @@ orchestrated training pipeline only.
 
 GPU stages launch as separate `conda run -n <env>` subprocesses, **one at a time**, never inside
 joblib/multiprocessing. `nvidia-smi` has been hung twice on this shared box by violating that.
-CUDA-touching code (`rescue_lib.esmc_embed`, LigandMPNN, the AF2 driver) sits behind `--run` or an
+CUDA-touching code (the `embed_sequences.py` subprocess stage 04 spawns, LigandMPNN, the AF2 driver) sits behind `--run` or an
 absent `--embeddings-csv`, so CPU-only nodes can execute every other stage.
 
 ## Known traps

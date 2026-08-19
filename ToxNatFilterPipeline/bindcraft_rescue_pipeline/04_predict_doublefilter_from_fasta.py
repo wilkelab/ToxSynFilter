@@ -4,7 +4,8 @@
 
 Two phases:
   1. ENCODE (GPU): ESMC mean-pool embeddings (esmc_300m, tokens[1:-1]) -> column_0..959,
-     exactly as the models were trained (see rescue_lib.esmc_embed / embedFASTA.py).
+     via embed_sequences.py --prepend-m m_conditional, exactly as the models were
+     trained. (Replaced rescue_lib.esmc_embed 2026-08-18 — same contract.)
   2. DOUBLE-FILTER (CPU, sklearn, n_jobs=1): the same 5-seed BC ToxFilter @ P0.75 +
      NatFilter logic as 05_predict_general_DF_inference_multiseed.py, via rescue_lib.
 
@@ -30,6 +31,9 @@ import numpy as np
 import pandas as pd
 
 import rescue_lib as RL
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data_prep"))
+import embed_runner as ER  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from data_paths import RESCUE_OUT  # noqa: E402
@@ -58,49 +62,44 @@ def parse_args():
     p.add_argument("--encode-only", action="store_true",
                    help="ESMC-encode the FASTA, cache --embeddings-csv, then STOP (run in the ESMC GPU env). "
                         "Re-run later with the cached --embeddings-csv (CPU env) to double-filter.")
+    p.add_argument("--device", default="cpu",
+                   help="Device for the ESMC encode step, e.g. cuda:1 (default cpu). "
+                        "Ignored when --embeddings-csv already exists.")
     p.add_argument("--force", action="store_true")
     return p.parse_args()
 
 
-def read_fasta(path):
-    ids, seqs, cur, buf = [], [], None, []
-    with open(path) as f:
-        for line in f:
-            line = line.rstrip("\n")
-            if line.startswith(">"):
-                if cur is not None:
-                    ids.append(cur); seqs.append("".join(buf))
-                cur, buf = line[1:].split()[0], []
-            elif line:
-                buf.append(line)
-    if cur is not None:
-        ids.append(cur); seqs.append("".join(buf))
-    return ids, seqs
-
-
 def get_embeddings(args):
-    """Return (ids, X[n,960]). Load from --embeddings-csv if it exists, else ESMC-encode the FASTA."""
+    """Return (ids, X[n,960]). Load from --embeddings-csv if it exists, else encode the FASTA.
+
+    Encoding goes through embed_sequences.py (via embed_runner), which replaced this
+    package's own esmc_embed() on 2026-08-18. --prepend-m m_conditional reproduces the
+    old ensure_leading_met() behaviour exactly: prepend M only where absent. The extra
+    clean_protein_seqs() step embed_sequences.py applies is a verified no-op on the
+    rescue FASTA (no '*', no whitespace, no lowercase across all 10,002 variants).
+    """
     if args.embeddings_csv and args.embeddings_csv.exists():
         print(f"Loading precomputed embeddings: {args.embeddings_csv}")
-        df = pd.read_csv(args.embeddings_csv, low_memory=False)
-        miss = [c for c in FEATURE_COLS if c not in df.columns]
-        if miss:
-            sys.exit(f"ERROR: embeddings CSV missing {miss[0]} ...")
-        if args.id_col not in df.columns:
-            sys.exit(f"ERROR: embeddings CSV missing id col '{args.id_col}'.")
-        return df[args.id_col].astype(str).tolist(), df[FEATURE_COLS].to_numpy(dtype=float)
+        ids, X, _ = ER.load_embeddings_csv(args.embeddings_csv, id_col=args.id_col)
+        return ids, X
 
     if not args.fasta.exists():
         sys.exit(f"ERROR: FASTA not found: {args.fasta} (and no --embeddings-csv).")
-    ids, seqs = read_fasta(args.fasta)
-    print(f"Encoding {len(ids):,} sequences with ESMC (GPU)...")
-    ids, X = RL.esmc_embed(list(zip(ids, seqs)))          # GPU; lazy torch import inside
-    if args.embeddings_csv:                                # cache for reuse / restartability
-        emb = pd.DataFrame(X, columns=FEATURE_COLS)
-        emb.insert(0, args.id_col, ids)
-        os.makedirs(args.embeddings_csv.parent, exist_ok=True)
-        emb.to_csv(args.embeddings_csv, index=False)
-        print(f"  cached embeddings -> {args.embeddings_csv}")
+
+    # embed_sequences.py always writes a CSV, so cache to --embeddings-csv when given and
+    # to a sibling of the FASTA otherwise. Its FASTA path emits ID/Name/Protein, so the
+    # ID column is renamed to --id-col for the rest of the pipeline.
+    out_csv = args.embeddings_csv or args.fasta.with_name(args.fasta.stem + "_embeddings.csv")
+    print(f"Encoding {args.fasta.name} with ESMC (device={args.device}) -> {out_csv}")
+    ER.embed_to_csv(args.fasta, out_csv, prepend_m="m_conditional",
+                    device=args.device, input_type="fasta")
+    ids, X, _ = ER.load_embeddings_csv(out_csv)
+    if args.embeddings_csv:
+        df = pd.read_csv(out_csv, low_memory=False)
+        if "ID" in df.columns and args.id_col != "ID":
+            df = df.rename(columns={"ID": args.id_col})
+            df.to_csv(out_csv, index=False)
+        print(f"  cached embeddings -> {out_csv}")
     return ids, X
 
 

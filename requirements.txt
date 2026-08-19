@@ -1,7 +1,7 @@
 # The two pins below must not be relaxed casually:
 #   esm      — supplies ESM-C, and therefore decides the 960-d embeddings EVERY model was
 #              trained on. A different esm version silently invalidates every bundle in
-#              models/. Re-run tools/embed_probe.py if this ever changes; gate on relative
+#              models/. Re-embed a small set and compare if this ever changes; gate on relative
 #              L2, never cosine (stored embeddings came from bf16-rounded GPU weights and
 #              sit ~5e-3 rel-L2 from any CPU re-embed regardless of version).
 #   plotnine — geom_text(size=) maps 1:1 to points in 0.15.x. Every confusion matrix's

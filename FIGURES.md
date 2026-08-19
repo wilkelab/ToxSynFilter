@@ -389,6 +389,14 @@ old label was stale — the nucleotides are byte-identical to the DNAChisel work
 the pipeline does not use this script either: `00_cluster_and_split.py` calls `mmseqs`
 directly. It is a standalone convenience tool.
 
+**Embeddings are centralized (2026-08-18).** `tools/embeddings_manifest.json` declares all 10
+embedding artifacts — input, output, expected row count, consumers, and the `--prepend-m`
+policy each was built with, with the evidence for that policy. `tools/embed_all.sh` expands a
+manifest entry into an `embed_sequences.py` call: `--list` to see them, `--run` to execute
+(dry-run is the default because re-embedding is not bit-reproducible). `tools/embed_probe.py`
+was deleted in the same pass, and `rescue_lib.esmc_embed` — a second, independent copy of the
+embedding loop — was removed in favour of `data_prep/embed_runner.py`.
+
 Retired here: `convertDNA.py` (DNA→protein translation, subsumed by
 `embed_sequences.py --input-type dna_fasta`, which carries its own `find_and_translate`
 at line 145) and `filter_syntheticPDB.py`.
