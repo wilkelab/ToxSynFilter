@@ -18,10 +18,13 @@
 #   bash tools/embed_all.sh --run --device cuda:1 --all
 #
 # SAFETY. --dry-run is the default and you must pass --run to touch anything, because
-# re-embedding is not bit-reproducible (GPU bfloat16-rounded weights put any re-embed
-# ~5e-3 relative-L2 from the stored file, at any package version). Regenerating a
-# published artifact silently moves the numbers behind a figure. Existing outputs are
-# skipped unless --force. Read the target's "warning" field before using --force.
+# re-embedding is not bit-reproducible ACROSS DEVICES: esmc.py:87-88 rounds the weights to
+# bfloat16 on GPU but not on CPU, so a CPU re-embed of a GPU-built file lands ~5e-3
+# relative-L2 away at any package version. The esm pin fixes which model runs, not the
+# arithmetic precision. Same-device re-embedding does reproduce, but a stored CSV does not
+# record its device, so assume it differs. Regenerating a published artifact silently moves
+# the numbers behind a figure. Existing outputs are skipped unless --force. Read the
+# target's "warning" field before using --force.
 #
 # Environment (see data_paths.py — same two variables, same defaults):
 #   TOXFILTER_DATA_ROOT   default /stor/home/dhc837/ToxFilter_data
@@ -115,7 +118,8 @@ for T in "${TARGETS[@]}"; do
 
     if [[ -f "$OUT" && $FORCE -eq 0 ]]; then
         echo "  SKIP: output exists (${OUT})"
-        echo "        pass --force to overwrite. Re-embedding is NOT bit-identical."
+        echo "        pass --force to overwrite. Re-embedding is NOT bit-identical"
+        echo "        unless it runs on the same device that built this file."
         continue
     fi
 

@@ -4,9 +4,6 @@
 #              models/. Re-embed a small set and compare if this ever changes; gate on relative
 #              L2, never cosine (stored embeddings came from bf16-rounded GPU weights and
 #              sit ~5e-3 rel-L2 from any CPU re-embed regardless of version).
-#   plotnine — geom_text(size=) maps 1:1 to points in 0.15.x. Every confusion matrix's
-#              cell typography depends on that mapping.
-
 polars
 plotnine==0.15.7
 numpy

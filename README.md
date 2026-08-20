@@ -1,29 +1,21 @@
 # ToxicityFilter
 
 A double filter for screening synthetic protein binder designs (BindCraft and similar)
-before you spend bench time on them. Two ESMC-embedding models vote on every sequence:
+before wet-lab validation. Two ESMC-embedding models vote on every sequence:
 
 - **ToxFilter** — does expressing this construct impose a host-fitness burden in *E. coli*?
 - **NatFilter** — does this sequence look natural, or obviously designed?
 
-A design "passes" only when both say yes, across all five independently trained seeds.
+A sequence that passes both filters "look" nontoxic and natural, decided by unanimous voting across the classifier ensemble. 
 
 > **What "toxic" means here.** The labels come from an inducible pooled NGS growth-depletion
 > assay in *E. coli*: constructs are grown ~14 generations induced vs uninduced, and depletion
 > after induction is the readout. So a toxic call means **induction-dependent host-fitness
 > burden**, not intrinsic toxicity and not an expression measurement.
->
-> **The assay is asymmetric, and this is the central caveat.** Depletion is strong evidence of
-> burden. The *absence* of depletion is **not** evidence of good behaviour — a non-toxic call
-> means only "no detected induction-dependent fitness defect". It says nothing about whether
-> the sequence expresses, folds, is soluble, binds, or functions. Confirming any of those needs
-> an orthogonal protein- or RNA-level assay.
 
 ---
 
 ## 1. Setup
-
-Python 3.11+. One virtual environment covers everything.
 
 ```bash
 git clone <this repo> && cd ToxicityFilter_mfix
@@ -31,26 +23,9 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-That is the whole install for scoring sequences. A GPU is optional — it only speeds up the
-embedding step. MMseqs2 is needed **only** if you plan to rebuild the training splits (§3c).
-
-`requirements.txt` lists direct dependencies only and is mostly unpinned on purpose.
-Two packages *are* pinned, because their versions are load-bearing:
-
-- **`esm`** supplies ESM-C and therefore decides the 960-d embeddings *every* model in
-  `models/` was trained on. A different `esm` silently invalidates every bundle. If pip ever
-  resolves a new one, re-embed a small set and compare — and gate on **relative L2, never
-  cosine** (cosine stays at 0.9996 even when the embeddings are wrong; see
-  `tools/embeddings_manifest.json`).
-- **`plotnine`** maps `geom_text(size=)` 1:1 to points in 0.15.x, which every confusion
-  matrix's typography depends on.
-
 ---
 
-## 2. Score your own sequences
-
-**This needs nothing but the clone.** The five trained model bundles are committed under
-`models/mfix0611/` (82 MB), so there is no data download for inference.
+## 2. To predict any sequence:
 
 ```bash
 # put your sequences in inference/input/ , then:
@@ -59,38 +34,31 @@ python predict.py --fasta inference/input/my_seqs.fasta
 # a CSV works too:
 python predict.py --csv my_designs.csv --id design_id --seq sequence
 
-# GPU encode, if you have one:
-python predict.py --fasta inference/input/my_seqs.fasta --device cuda:1
+# GPU encode, if available:
+python predict.py --fasta inference/input/my_seqs.fasta --device cuda:0
 ```
 
 Results land in `inference/output/predictions.csv`, **sorted worst-first** — the designs the
-most seeds flagged are at the top. A bundled `inference/input/example_seqs.fasta` lets you
-check the install in about 15 seconds.
+most seeds flagged are at the top. A bundled `inference/input/example_seqs.fasta` are examples. 
 
 | Column | Meaning |
 |---|---|
 | `toxic` | `YES` only when **all 5** seeds call it toxic |
-| `n_seeds_toxic` | 0–5. **This is the decision.** The sort key. |
+| `n_seeds_toxic` | 0–5. **This is the decision.** Shows how many models in ensemble agreed on toxicity.|
 | `tox_confidence` | `UNANIMOUS_TOXIC` / `MAJORITY_TOXIC` / `MAJORITY_NONTOXIC` / `UNANIMOUS_NONTOXIC` |
 | `tox_prob_mean`, `tox_prob_std` | mean ± sd of the 5 per-seed probabilities |
-| `tox_prob_seed_<S>` | the raw probability from each seed |
+| `tox_prob_seed_<S>` | the raw probability from each seed. Can be used to guide decision manually|
 | `natural`, `n_seeds_natural`, `nat_class_seed_<S>` | the NatFilter side |
 | `passes_double_filter` | `YES` only when all 5 say non-toxic **and** all 5 say natural |
-
-Two things that trip people up:
-
-- **Never threshold `tox_prob_mean`.** Each seed has its own operating point (0.687–0.832 at
-  the 75 %-precision target), so a sequence can sit above the mean and still be voted
-  non-toxic by every seed. The votes are the decision; the probability is a ranking aid.
-- **`toxic == NO` is weaker than `passes_double_filter == YES`.** The first only means "not
-  unanimous"; a 4-of-5 design still reads `NO`. Use `tox_confidence` to see the difference.
 
 ---
 
 ## 3. Reproduce the paper, or retrain
 
-Everything in this section needs the **data bundle** — the splits, embeddings and consolidated
-tables are ~8 GB and cannot live in git.
+Everything in this section requires the **data bundle** — the splits, embeddings and consolidated
+tables are too large and cannot live in git.
+
+Additionally, we have also provided the raw NGS fastq files used to generate the training dataset. (~17G)
 
 > **Download: Zenodo DOI — TODO, not yet minted.**
 > Until then see [`docs/BUNDLE.md`](docs/BUNDLE.md) for the layout, what is in it, what is
@@ -98,7 +66,7 @@ tables are ~8 GB and cannot live in git.
 
 ```bash
 cd external_data
-./setup_links.sh                        # recreates 4 symlinks; needed for Figs 4b and 6a
+./setup_links.sh                        # recreates 4 symlinks; needed for Figure regeneration
 export TOXFILTER_DATA_ROOT=$PWD/ToxFilter_data
 export BITS_TO_BINDERS_DATA=$PWD/bits_to_binders_data
 ```
@@ -196,7 +164,11 @@ data/                          DESeq2 CSVs and count tables
 ## 6. Regenerating embeddings
 
 `bash tools/embed_all.sh --list` shows every embedding artifact; `--run` executes.
-**It dry-runs by default, on purpose.** Re-embedding is *not* bit-reproducible: the stored
-embeddings came from bfloat16-rounded GPU weights, so any re-embed sits ~5e-3 relative-L2 away
-even at identical package versions. Regenerating a published artifact silently moves the
+**It dry-runs by default, on purpose.** Re-embedding is not bit-reproducible *across devices*:
+`esm/models/esmc.py:87-88` rounds the weights to bfloat16 on GPU but not on CPU, so a CPU
+re-embed of a GPU-built artifact lands ~5e-3 relative-L2 away at identical package versions.
+The `esm` pin fixes *which* model runs; it cannot fix the arithmetic precision, which follows
+the device. On the same device re-embedding does reproduce (a rebuild was verified
+bit-identical across a torch 2.11 -> 2.13 upgrade) — but a stored CSV does not record which
+device built it, so assume it differs. Regenerating a published artifact silently moves the
 numbers behind a figure. Each target carries a `warning` field; read it before `--force`.

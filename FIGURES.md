@@ -359,7 +359,8 @@ directly. It is a standalone convenience tool.
 embedding artifacts — input, output, expected row count, consumers, and the `--prepend-m`
 policy each was built with, with the evidence for that policy. `tools/embed_all.sh` expands a
 manifest entry into an `embed_sequences.py` call: `--list` to see them, `--run` to execute
-(dry-run is the default because re-embedding is not bit-reproducible). `tools/embed_probe.py`
+(dry-run is the default because re-embedding is not bit-reproducible across devices — see
+README.md section 6). `tools/embed_probe.py`
 was deleted in the same pass, and `rescue_lib.esmc_embed` — a second, independent copy of the
 embedding loop — was removed in favour of `data_prep/embed_runner.py`.
 
