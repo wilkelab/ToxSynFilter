@@ -5,6 +5,7 @@
 The META head of 01 was never trained post-edit — my smoke run was --head bc only. The META path is textually clean but unexecuted, including its meta_mcc_threshold computation.
 No orchestrator run. orchestrate_seed_sensitivity.py was never invoked, so end-to-end step wiring (sentinels, --meta-threshold plumbing) is unverified for seeds other than 5132030.
 04 end-to-end — I tested load_oof_bundle in isolation, not the full script (needs the Leah embeddings CSV). Downstream handling of threshold_target=None for META is proven in 01b but not in 04's plotting/CSV code.
+- [ ] I think replot_01_curves.py is outdated for META threshold labeling. Double check
 ## Backlog
 - [ ]
 
