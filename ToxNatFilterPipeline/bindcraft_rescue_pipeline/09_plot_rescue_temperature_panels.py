@@ -426,7 +426,9 @@ def plot_panel3(agg):
          + scale_y_continuous(labels=lambda l: [f"{v*100:.0f}%" for v in l],
                               expand=(0, 0, 0.05, 0))
          + labs(x="MPNN sampling temperature", y="% of generated variants surviving")
-         + theme_bw() + paper_theme((4.05, 2.475)))
+         + theme_bw() + paper_theme((4.05, 2.475))
+         # legend swatch matched to the drawn bar width (6.7 pt incl. outline at 4.05 in)
+         + theme(legend_key_width=7.5, legend_key_height=7.5))
     save_fig(p, "panel3_survival_bars", bbox_inches="tight")
 
     # ---- stats: pooled counts across parents, per stage ----
