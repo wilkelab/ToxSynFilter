@@ -131,16 +131,17 @@ def select_top_for_type(df: pd.DataFrame, highest: bool, design_type: str) -> pd
     return top
 
 
-PASS_CSVS = {
-    "BindCraft": "unanimous_pass_BindCraft.csv",
-    "BoltzGen":  "unanimous_pass_BoltzGen.csv",
-    "RFD3":      "unanimous_pass_RFD3.csv",
-}
-TOXIC_CSVS = {
-    "BindCraft": "unanimous_toxic_BindCraft.csv",
-    "BoltzGen":  "unanimous_toxic_BoltzGen.csv",
-    "RFD3":      "unanimous_toxic_RFD3.csv",
-}
+# Derived from the directory names above, NOT written out by hand. The "RFD3" key here
+# never matched its "untested_RFdiffusion3" directory, so this script looked for
+# unanimous_pass_RFD3.csv, found nothing, and skipped RFdiffusion3 with only a warning
+# (load_one below returns None on a missing file). Deriving both from one source is what
+# stops the key and the filename drifting apart again.
+def _stem(design_type: str) -> str:
+    return DESIGN_TYPES[design_type].name.removeprefix("untested_")
+
+
+PASS_CSVS = {k: f"unanimous_pass_{_stem(k)}.csv" for k in DESIGN_TYPES}
+TOXIC_CSVS = {k: f"unanimous_toxic_{_stem(k)}.csv" for k in DESIGN_TYPES}
 
 
 def load_one(design_type: str, fname: str) -> pd.DataFrame | None:

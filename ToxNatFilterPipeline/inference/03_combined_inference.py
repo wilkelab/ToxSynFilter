@@ -308,8 +308,10 @@ def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, 
     and --t2-meta-csv are gone too. The DESeq2 tables themselves are untouched and still
     feed the labels via data/.
     """
-    pred_nat_pass_strict = pred_nat == META_IDX
-    pred_nat_pass_lenient = pred_nat != BC_IDX
+    # Naturalness = NOT called bindcraft, i.e. metagenomic OR uniref. Both are natural
+    # sources; scoring uniref as a failure was a conceptual error (removed 2026-09-03).
+    # There is deliberately no alternative definition and no flag to select one.
+    natfilter_pass = pred_nat != BC_IDX
 
     results = test_df.with_columns([
         pl.Series("bc_tox_score", bc_tox_scores.tolist()),
@@ -317,8 +319,7 @@ def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, 
         pl.Series("pred_tox_bc_label", ["nontoxic" if p == 0 else "toxic" for p in pred_tox_bc]),
         pl.Series("pred_nat", pred_nat.tolist()),
         pl.Series("pred_nat_str", [NAT_IDX_TO_STR[p] for p in pred_nat]),
-        pl.Series("natfilter_pass_strict", pred_nat_pass_strict.tolist()),
-        pl.Series("natfilter_pass_lenient", pred_nat_pass_lenient.tolist()),
+        pl.Series("natfilter_pass", natfilter_pass.tolist()),
     ])
     _no_embed(results).write_csv(os.path.join(out_dir, "test_combined_all_predictions.csv"))
 
@@ -330,8 +331,7 @@ def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, 
     print(classification_report(y_nat_true_all, pred_nat, target_names=NAT_DISPLAY_LABELS))
     nat_cm_plot(y_nat_true_all, pred_nat, out_dir)
 
-    group_strict = results.filter((pl.col("pred_tox_bcmodel") == 0) & pl.col("natfilter_pass_strict"))
-    group_lenient = results.filter((pl.col("pred_tox_bcmodel") == 0) & pl.col("natfilter_pass_lenient"))
+    group_double = results.filter((pl.col("pred_tox_bcmodel") == 0) & pl.col("natfilter_pass"))
     nontox_bc_but_bc_nat = results.filter(
         (pl.col("pred_tox_bcmodel") == 0) & (pl.col("pred_nat_str") == "bindcraft")
     )
@@ -340,8 +340,7 @@ def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, 
     # per-group member dumps and their companion plots were removed on 2026-08-08. See the
     # note on run_analysis for what this step is now scoped to produce.
     for label, grp in [
-        ("Focused BC-Tox + NatFilter strict", group_strict),
-        ("Focused BC-Tox + NatFilter lenient", group_lenient),
+        ("Focused BC-Tox + NatFilter (double pass)", group_double),
     ]:
         print(f"\n  {label}: {len(grp):,}")
         labeled = grp.filter(pl.col("label").is_not_null())
@@ -355,8 +354,7 @@ def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, 
     uni_count = results.filter(pl.col("source_class") == "uniref").height
     summary_rows = []
     for lbl, grp in [
-        ("strict", group_strict),
-        ("lenient", group_lenient),
+        ("double_pass", group_double),
         ("nontoxic_bc_natfilter_bindcraft", nontox_bc_but_bc_nat),
     ]:
         summary_rows.append({

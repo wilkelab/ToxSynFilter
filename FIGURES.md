@@ -320,7 +320,7 @@ script**, so no code trace can recover this mapping. That is why it is written d
 | 10 Leah rows (`leah_dropout_TP`, `leah_recovered_TN`) | 5-seed BC consensus over per-seed `04_predict_leah.py` outputs |
 | 16 `reference7k` rows (sentinels, toxic siblings, rescue parents, model TP/TN, depleter/enricher ladder) | monoculture panel design + `ToxNatFilterPipeline/sentinel_ids.csv`; rescue parents ← `06_filter_unanimous_toxic_bindcraft.py` |
 | 10 `reference30k` rows | metagenomic arm, META-head bundles |
-| 6 `rescue_variant_T*` + 2 `rescue_parent` | `bindcraft_rescue_pipeline/08_export_rescue_candidates.py` |
+| 10 `rescue_variant_T*` + 2 `rescue_parent` | `bindcraft_rescue_pipeline/08_export_rescue_candidates.py` |
 | nt for the 46 design rows | `tools/codon_optimization/run_dnachisel_optimize_designs.py` → `CodonOptimize.py` (DNAChisel; e_coli, avoid AarI `CACCTGC`, GC 0.3–0.7, rare < 0.2, `numpy.random.seed(123)`) |
 | nt for the 26 GSAF rows | exact assayed library nt from `reference7kLib.fa` / `reference30kLib.fna` — deliberately *not* re-optimized |
 

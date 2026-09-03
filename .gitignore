@@ -312,6 +312,11 @@ validation/**/*.audit.json
 # Pre-release monoculture PNGs retired 2026-09-03 when the 11 canonical panels
 # were promoted into figures/. Archive only -- nothing reads it.
 validation/monoculture/_attic_prerelease.tar.gz
+# Pre-fix inference outputs snapshotted 2026-09-03 before the naturalness-cut
+# correction (natfilter_pass_strict -> natfilter_pass). Archive only.
+ToxNatFilterPipeline/outputs_model_training_0611_pre_natfix_*.tar.gz
+# Pre-fix unanimous_* CSVs snapshotted 2026-09-03 before 05b's dataset-suffix fix.
+ToxNatFilterPipeline/outputs_untested_pre_05bfix_*.tar.gz
 
 # ESMC layer-sweep model artifacts (58 MB). Their training code is not on this
 # branch -- see the esmc-layer-sweep branch. Untracked here, as before the cleanup.

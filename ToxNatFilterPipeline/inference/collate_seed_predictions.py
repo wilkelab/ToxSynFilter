@@ -45,7 +45,7 @@ OUT_DIR = (str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/collate
 ID_COLS = ["ID", "sequence", "label", "source_class", "Name", "cluster_rep",
            "compound_label"]
 PRED_COLS = ["bc_tox_score", "pred_tox_bcmodel",
-             "natfilter_pass_strict", "natfilter_pass_lenient"]
+             "natfilter_pass"]
 SRC_RANK = {"bindcraft": 0, "metagenomic": 1, "uniref": 2}
 
 parser = argparse.ArgumentParser()
@@ -75,8 +75,7 @@ print(f"Pooled {raw.height:,} prediction rows from {len(SEEDS)} seeds.")
 per_seed = raw.group_by(["sequence", "seed"]).agg([
     pl.col("bc_tox_score").mean().alias("bc_tox_score"),
     pl.col("pred_tox_bcmodel").first().alias("pred_tox_bcmodel"),
-    pl.col("natfilter_pass_strict").first().alias("natfilter_pass_strict"),
-    pl.col("natfilter_pass_lenient").first().alias("natfilter_pass_lenient"),
+    pl.col("natfilter_pass").first().alias("natfilter_pass"),
 ])
 
 # ---- 3a. seed-vote aggregation per sequence (averaged decisions + n) ----
@@ -88,12 +87,10 @@ votes = per_seed.group_by("sequence").agg([
     pl.col("bc_tox_score").max().alias("max_bc_tox_score"),
     (pl.col("pred_tox_bcmodel") == 0).sum().alias("n_nontox"),
     (pl.col("pred_tox_bcmodel") == 1).sum().alias("n_tox"),
-    pl.col("natfilter_pass_strict").sum().alias("n_natpass_strict"),
-    pl.col("natfilter_pass_lenient").sum().alias("n_natpass_lenient"),
+    pl.col("natfilter_pass").sum().alias("n_natpass"),
 ]).with_columns([
     (pl.col("n_nontox") / pl.col("n_seeds")).alias("frac_nontox"),
-    (pl.col("n_natpass_strict") / pl.col("n_seeds")).alias("frac_natpass_strict"),
-    (pl.col("n_natpass_lenient") / pl.col("n_seeds")).alias("frac_natpass_lenient"),
+    (pl.col("n_natpass") / pl.col("n_seeds")).alias("frac_natpass"),
 ])
 
 # ---- 3b. identity per sequence (source priority, label) ----
@@ -118,7 +115,11 @@ cf, ms = args.consensus_frac, args.min_seeds
 elig = pl.col("n_seeds") >= ms
 is_nontox = (pl.col("frac_nontox") >= cf) & elig
 is_tox = ((1 - pl.col("frac_nontox")) >= cf) & elig
-is_nat = (pl.col("frac_natpass_strict") >= cf) & elig
+# frac_natpass is the metagenomic-OR-uniref vote. Until 2026-09-03 this line read
+# frac_natpass_strict (metagenomic only), which scored uniref -- a NATURAL class -- as a
+# failure, and it feeds wetlab_group below. It survived only because its inputs are
+# BindCraft designs, which the NatFilter calls uniref for 1 of 4,577 rows.
+is_nat = (pl.col("frac_natpass") >= cf) & elig
 
 collated = collated.with_columns([
     (is_nontox & is_nat).alias("group_double_pass"),
@@ -146,8 +147,7 @@ col_order = ["sequence", "ID", "source_class", "Name", "cluster_rep",
              "compound_label", "label", "n_seeds", "seeds",
              "n_nontox", "n_tox", "frac_nontox",
              "mean_bc_tox_score", "min_bc_tox_score", "max_bc_tox_score",
-             "n_natpass_strict", "frac_natpass_strict",
-             "n_natpass_lenient", "frac_natpass_lenient", "n_distinct_labels",
+             "n_natpass", "frac_natpass", "n_distinct_labels",
              "group_double_pass", "group_toxfilter_only", "group_pred_toxic",
              "wetlab_group", "confidence_rank"]
 collated = collated.select(col_order)

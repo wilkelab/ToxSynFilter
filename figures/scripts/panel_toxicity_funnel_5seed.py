@@ -11,7 +11,7 @@ dashed base-rate line + n annotations, shared figure_style), but:
     should fall as more filters are applied (enrichment of less-toxic designs):
         1. All designs        (no filter)                  -> base rate
         2. ToxFilter pass     (pred_tox_bcmodel == 0)
-        3. Double-pass        (ToxFilter pass AND natfilter_pass_strict)
+        3. Double-pass        (ToxFilter pass AND natfilter_pass)
   - computed on ALL 5 seed models (5132026..5132030), each seed treated as one
     experimental unit: one value per seed, then aggregated across seeds.
 
@@ -107,14 +107,20 @@ def draw_bracket(ax, y0, y1, x, w, text):
 
 def per_seed_pct_toxic(seed: int):
     """Return dict stage -> (pct_toxic, n) for one seed's labeled BindCraft."""
-    df = pd.read_csv(predictions_path(seed),
-                     usecols=["source_class", "label", "pred_tox_bcmodel",
-                              "natfilter_pass_strict"])
+    # pred_nat_str is read so a pre-2026-09-03 CSV -- which carries only the retired
+    # metagenomic-only natfilter_pass_strict -- still resolves to the CORRECT cut here
+    # rather than silently reproducing the old grouping.
+    cols = pd.read_csv(predictions_path(seed), nrows=0).columns
+    want = ["source_class", "label", "pred_tox_bcmodel"]
+    want += ["natfilter_pass"] if "natfilter_pass" in cols else ["pred_nat_str"]
+    df = pd.read_csv(predictions_path(seed), usecols=want)
+    if "natfilter_pass" not in df.columns:
+        df["natfilter_pass"] = df["pred_nat_str"].astype(str).str.strip() != "bindcraft"
     bc = df[(df["source_class"].astype(str).str.strip() == "bindcraft")
             & (df["label"].notna())].copy()
     bc["label"] = bc["label"].astype(int)
     nontox = bc["pred_tox_bcmodel"].astype(int) == 0
-    natpass = bc["natfilter_pass_strict"].astype(str).str.strip().str.lower().isin(["true", "1"])
+    natpass = bc["natfilter_pass"].astype(str).str.strip().str.lower().isin(["true", "1"])
 
     masks = {"all": np.ones(len(bc), bool),
              "tox_pass": nontox.to_numpy(),

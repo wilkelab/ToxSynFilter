@@ -148,15 +148,19 @@ def load_seed_row(seed, fm):
         if not t.empty:
             row["natfilter_bc_vs_meta_auroc"] = float(t["roc_auc"].iloc[0])
 
-    # Strict double-filter pass counts
+    # Double-filter pass counts. The group was called "strict" until 2026-09-03, when the
+    # metagenomic-only naturalness cut was removed; "strict" is accepted as a fallback so
+    # a pre-fix summary_counts.csv still reports instead of silently yielding blanks.
     df = _read(fm["inference_counts"])
     if df is not None:
-        s = df[df["group"] == "strict"]
+        s = df[df["group"] == "double_pass"]
+        if s.empty:
+            s = df[df["group"] == "strict"]
         if not s.empty:
-            row["strict_n"]           = int(s["n"].iloc[0])
-            row["strict_bindcraft"]   = int(s["bindcraft"].iloc[0])
-            row["strict_metagenomic"] = int(s["metagenomic"].iloc[0])
-            row["strict_uniref"]      = int(s["uniref"].iloc[0])
+            row["double_n"]           = int(s["n"].iloc[0])
+            row["double_bindcraft"]   = int(s["bindcraft"].iloc[0])
+            row["double_metagenomic"] = int(s["metagenomic"].iloc[0])
+            row["double_uniref"]      = int(s["uniref"].iloc[0])
 
     # BC model family winner + PCA components (hyperparameter stability across seeds)
     matches = sorted(glob.glob(fm["bc_model_glob"]))
@@ -215,8 +219,8 @@ NUMERIC_METRICS = [
     ("meta_mcc_threshold",         "META ToxFilter — MCC-optimal Operating Threshold"),
     ("natfilter_bc_vs_meta_auroc", "NatFilter — BC vs. Metagenomic Test AUROC"),
     ("sentinel_n_false_toxic",     "Sentinel Sequences — False Toxic Predictions (n)"),
-    ("strict_bindcraft",           "Double Filter — BindCraft Sequences Passing (n)"),
-    ("strict_metagenomic",         "Double Filter — Metagenomic Sequences Passing (n)"),
+    ("double_bindcraft",           "Double Filter — BindCraft Sequences Passing (n)"),
+    ("double_metagenomic",         "Double Filter — Metagenomic Sequences Passing (n)"),
     ("leah_bc_ap",                 "Independent Validation — BC ToxFilter Average Precision"),
     ("leah_bc_auroc",              "Independent Validation — BC ToxFilter AUROC"),
 ]

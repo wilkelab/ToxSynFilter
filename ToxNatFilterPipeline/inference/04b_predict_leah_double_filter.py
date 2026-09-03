@@ -202,13 +202,16 @@ def main():
     bc_scores = predict_scores(bc_bundle, X)
     pred_tox_bc = (bc_scores >= bc_threshold).astype(int)
     pred_nat = predict_class(nat_bundle, X)
-    natfilter_pass = pred_nat == META_IDX
+    # metagenomic OR uniref -- both are natural sources. This read == META_IDX until
+    # 2026-09-03, which scored uniref (a NATURAL class) as a naturalness failure. On this
+    # CAR-T set that misfiled 2,692 sequences recovering at 55.6%, above the 45.0% base.
+    natfilter_pass = pred_nat != BC_IDX
 
     n_nontox = int((pred_tox_bc == 0).sum())
     n_natural = int(natfilter_pass.sum())
     n_both = int(((pred_tox_bc == 0) & natfilter_pass).sum())
     print(f"  Predicted nontoxic:          {n_nontox:,} / {n_total:,}")
-    print(f"  Predicted metagenomic-like:  {n_natural:,} / {n_total:,}")
+    print(f"  Predicted natural (meta+uniref): {n_natural:,} / {n_total:,}")
     print(f"  Both pass (double filter):   {n_both:,} / {n_total:,}")
 
     nat_str_map = {i: c for i, c in enumerate(NAT_CLASSES)}
@@ -217,30 +220,30 @@ def main():
         pl.Series("pred_tox_bcmodel", pred_tox_bc.tolist()),
         pl.Series("pred_nat", pred_nat.tolist()),
         pl.Series("pred_nat_str", [nat_str_map[p] for p in pred_nat]),
-        pl.Series("natfilter_pass_strict", natfilter_pass.tolist()),
+        pl.Series("natfilter_pass", natfilter_pass.tolist()),
     ])
 
     # Assign venn_region label
     def venn_region(row):
         nt = row["pred_tox_bcmodel"] == 0
-        nat = row["natfilter_pass_strict"]
+        nat = row["natfilter_pass"]
         if nt and nat:
             return "both"
         if nt:
             return "nontoxic_only"
         if nat:
-            return "metagenomic_only"
+            return "natural_only"
         return "neither"
 
     results = results.with_columns(
-        pl.struct(["pred_tox_bcmodel", "natfilter_pass_strict"])
+        pl.struct(["pred_tox_bcmodel", "natfilter_pass"])
         .map_elements(venn_region, return_dtype=pl.Utf8)
         .alias("venn_region")
     )
 
     # Print per-region recovery summary
     print("\nVenn region summary:")
-    for region in ["both", "nontoxic_only", "metagenomic_only", "neither"]:
+    for region in ["both", "nontoxic_only", "natural_only", "neither"]:
         sub = results.filter(pl.col("venn_region") == region)
         n = len(sub)
         if has_label and n > 0:
@@ -259,7 +262,7 @@ def main():
     if has_label:
         save_cols.append("label")
     save_cols += ["bc_tox_score", "pred_tox_bcmodel", "pred_nat", "pred_nat_str",
-                  "natfilter_pass_strict", "venn_region"]
+                  "natfilter_pass", "venn_region"]
     results.select([c for c in save_cols if c in results.columns]).write_csv(
         os.path.join(args.output_dir, "predictions.csv")
     )
@@ -268,7 +271,7 @@ def main():
     # Per-region recovery counts CSV
     if has_label:
         region_rows = []
-        for region in ["both", "nontoxic_only", "metagenomic_only", "neither"]:
+        for region in ["both", "nontoxic_only", "natural_only", "neither"]:
             sub = results.filter(pl.col("venn_region") == region)
             n = len(sub)
             nr = sub.filter(pl.col("label") == 0).height if n > 0 else 0

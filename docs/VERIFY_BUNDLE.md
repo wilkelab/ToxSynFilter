@@ -128,7 +128,7 @@ the single most informative check — if it passes, the data half of the pipelin
 
 ```bash
 cd ToxNatFilterPipeline
-CUDA_VISIBLE_DEVICES="" python 03_combined_inference.py \
+CUDA_VISIBLE_DEVICES="" python inference/03_combined_inference.py \
   --bc-tox-model ../models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl \
   --nat-model    ../models/mfix0611/seed_5132030/natfilter_pca20.pkl \
   --output-dir /tmp/verify_03 --output-dir-thresh /tmp/verify_03/thresh
@@ -139,10 +139,14 @@ cat /tmp/verify_03/summary_counts.csv
 
 ```
 group,n,bindcraft,metagenomic,uniref
-strict,6842,13,4505,2324
-lenient,15340,13,5409,9918
+double_pass,15340,13,5409,9918
 nontoxic_bc_natfilter_bindcraft,1362,1289,53,20
 ```
+
+The two rows were `strict,6842,13,4505,2324` and `lenient,15340,13,5409,9918` until
+2026-09-03, when the metagenomic-only naturalness cut was removed. `double_pass` is the
+former `lenient` row unchanged, to the digit -- that equality is itself a check: the
+surviving definition is the one that was already correct.
 
 CPU only, ~5 minutes. scikit-learn will warn that the bundles were pickled under 1.8.0 —
 that is expected and does not change predictions (checked against 1.9.0).

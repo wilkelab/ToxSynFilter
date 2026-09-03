@@ -12,8 +12,13 @@ Inputs:
 Outputs:
   outputs/untested_BindCraft/venn_unanimous_pass.png
   outputs/untested_BindCraft/venn_unanimous_toxic.png
-  outputs/untested_BindCraft/unanimous_pass_BindCraft.csv
-  outputs/untested_BindCraft/unanimous_toxic_BindCraft.csv
+  outputs/untested_<dataset>/unanimous_pass_<dataset>.csv
+  outputs/untested_<dataset>/unanimous_toxic_<dataset>.csv
+
+The <dataset> suffix is taken from the --out-dir name. It was hardcoded "BindCraft" until
+2026-09-03, so a run against BoltzGen or RFdiffusion3 wrote BindCraft-named files into
+those directories -- and aux_select_for_testing.py, which looks for the dataset-suffixed
+name, therefore warned and SILENTLY SKIPPED RFdiffusion3 rather than failing.
 """
 from __future__ import annotations
 
@@ -110,8 +115,10 @@ def main():
         print(f"  {s}: {len(toxic_sets[s])}")
     print(f"Unanimous toxic (intersection): {len(unanimous_toxic)}")
 
-    pass_csv = args.out_dir / "unanimous_pass_BindCraft.csv"
-    toxic_csv = args.out_dir / "unanimous_toxic_BindCraft.csv"
+    # Derived, never hardcoded -- see the docstring for the bug this caused.
+    dataset = args.out_dir.name.removeprefix("untested_")
+    pass_csv = args.out_dir / f"unanimous_pass_{dataset}.csv"
+    toxic_csv = args.out_dir / f"unanimous_toxic_{dataset}.csv"
     df[df["design_id"].isin(unanimous_pass)].to_csv(pass_csv, index=False)
     df[df["design_id"].isin(unanimous_toxic)].to_csv(toxic_csv, index=False)
     print(f"\nSaved: {pass_csv}")
