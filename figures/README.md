@@ -29,7 +29,7 @@ figures/
     render_confusion_matrices.py   the five manuscript CM panels
     replot_01_curves.py            step-01 PR/AUROC from saved CSVs, no retraining
     aux_replot_pr_overlay_matched.py   Fig 3b restyle
-    cart_doublefilter_recovery.py      Fig 5d
+    cart_doublefilter_recovery.py      Fig 5e
     natfilter_alone_enrichment.py      supplemental CAR-T enrichment
     panel_toxicity_funnel_5seed.py     Fig 3e
     README_fig5_cart.md            per-figure notes: error bars, embedding convention
@@ -56,7 +56,7 @@ old -> new map.
 | **3e** % toxic funnel across 5 seeds | `panel_toxicity_funnel_5seed.py` | `_renders/` |
 | **4c** NatFilter CM on generated designs | `render_confusion_matrices.py` key `natgen` | `_renders/cm_playground_natgen.png` |
 | **5b** ToxFilter CM on the Leah CAR-T set | `render_confusion_matrices.py` key `leah` | `_renders/cm_playground_leah.png` |
-| **5d** Double-filter recovery, CAR-T | `cart_doublefilter_recovery.py` | `_renders/` |
+| **5e** Double-filter recovery, CAR-T | `cart_doublefilter_recovery.py` | `_renders/` |
 | supp. 5-class NatFilter CM | `render_confusion_matrices.py` key `nat5` | `_renders/cm_playground_nat5.png` |
 | supp. NatFilter-alone CAR-T enrichment | `natfilter_alone_enrichment.py` | `_renders/` |
 

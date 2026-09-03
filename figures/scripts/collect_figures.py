@@ -112,8 +112,15 @@ PANELS = [
     ("6a", None,                          EXTERNAL, "schematic - rescue workflow"),
     # 6b is the one panel whose producer writes OUTSIDE the repo: 07c anchors its
     # out_dir to RESCUE_UMAP_CACHE, which lives under TOXFILTER_DATA_ROOT.
+    # Palette switched plasma -> viridis-DAMPED 2026-09-03, together with the two
+    # per-parent supplementals below so the whole rescue-UMAP family matches.
+    #   producer: 07d_plot_temp_panels_viridis_variants.py --variants damped
+    # Damped, not plain viridis: the ramp ends near-white, and unoutlined #fde725 sits
+    # at 1.02:1 against the Natural backdrop. The top two rungs are darkened to clear
+    # 2:1 while keeping ramp order. Verified byte-identical on a 2026-09-03 re-render.
     ("6b", "fig6b_rescue_umap_grouped",
-     str(RESCUE_UMAP_CACHE.parent / "temp_panels_grouped/umap_temp_grid_grouped_plasma.png"),
+     str(RESCUE_UMAP_CACHE.parent
+         / "temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped.png"),
      "produced under TOXFILTER_DATA_ROOT, not in the repo"),
     ("6c", "fig6c_rescue_survival",       f"{RESCUE}/panel3_survival_bars.png", ""),
     # 6d: rescue monoculture, trial-2 plate, temperature palette.
@@ -237,12 +244,15 @@ SUPPLEMENTAL = [
     # IVTT
     ("ivtt_log2FC_by_ivtt",  f"{PIPE}/outputs/KACI_IVTT_vs_NGS/log2FC_by_ivtt.png", ""),
 
-    # Rescue. The per-parent UMAP grids live under TOXFILTER_DATA_ROOT, same as Fig 6b.
+    # Rescue. The per-parent UMAP grids live under TOXFILTER_DATA_ROOT, same as Fig 6b,
+    # and share its viridis-damped palette -- see the 6b comment for why damped.
     ("rescue_umap_T01A1011",
-     str(RESCUE_UMAP_CACHE.parent / "temp_panels_grouped/umap_temp_grid_grouped_plasma_T01A1011.png"),
+     str(RESCUE_UMAP_CACHE.parent
+         / "temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped_T01A1011.png"),
      "under TOXFILTER_DATA_ROOT"),
     ("rescue_umap_T01A1470",
-     str(RESCUE_UMAP_CACHE.parent / "temp_panels_grouped/umap_temp_grid_grouped_plasma_T01A1470.png"),
+     str(RESCUE_UMAP_CACHE.parent
+         / "temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped_T01A1470.png"),
      "under TOXFILTER_DATA_ROOT"),
     ("rescue_aa_composition_grouped", f"{RESCUE}/panel2b_aa_composition_grouped.png", ""),
     ("rescue_prob_shift_violin",      f"{RESCUE}/panel1_prob_shift_violin.png", ""),

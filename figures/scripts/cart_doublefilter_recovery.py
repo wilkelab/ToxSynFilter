@@ -7,9 +7,22 @@ in the paper; the figure is assembled from other material.)
 
 Recovery rate for three nested groups, with error bars set by --errorbar:
   1. Model-positive          (BC ToxFilter predicts toxic)
-  2. ToxFilter-pass / NatFilter-fail
-  3. Double-pass             (ToxFilter-pass AND NatFilter-pass, strict)
+  2. ToxFilter-pass / BindCraft-like
+  3. Double-pass             (ToxFilter-pass AND NatFilter-natural)
 A dashed reference line marks the overall MPNN recovery base rate.
+
+NatFilter axis: natural is the union of BOTH natural classes, metagenomic + uniref,
+by argmax on pred_nat_str. Matches natfilter_alone_enrichment.py.
+
+  This used to be selectable. It is not any more. The pre-2026-09-01 cut scored
+  naturalness as `natfilter_pass_strict` (metagenomic argmax only), which counted
+  uniref -- the other NATURAL class -- as a naturalness failure. That is a conceptual
+  error, not a stricter setting: it routed 2,692 uniref-called sequences recovering at
+  55.6% into the "fail" group, pulling that group onto the base-rate line (42.6% vs a
+  45.0% base) and shrinking the apparent naturalness increment. A --nat-def flag that
+  reproduced it was added and then removed on 2026-09-03; there is no reason to plot
+  the old grouping, so the option is gone rather than deprecated. Recover from git if
+  the old numbers are ever needed for a rebuttal.
 
 Error bars (--errorbar, default 'cluster'):
   'cluster' = 95% CI from a TEAM-clustered bootstrap: resample whole teams (with all
@@ -19,9 +32,10 @@ Error bars (--errorbar, default 'cluster'):
               within-team correlation. On this data it is ~4-11x wider than binomial SE
               and the MARGINAL CIs overlap -- but that is not the test: because groups
               share teams, a paired team-clustered bootstrap of the DIFFERENCES still
-              finds them significant (ToxFilter-pass vs model-positive and double vs
-              model-positive p<1e-4; double vs ToxFilter-pass p~0.04). Judge separation
-              from the difference bootstrap, not from marginal-CI overlap.
+              finds them significant (broad cut, seed 5132030: ToxFilter-pass vs
+              model-positive p=0.004; double vs model-positive p<2e-4; double vs
+              ToxFilter-pass p=0.03). Judge separation from the difference bootstrap,
+              not from marginal-CI overlap.
   'se'      = binomial standard error sqrt(p(1-p)/n). ASSUMES sequences are independent
               (they are not) -> underestimates the uncertainty here.
   'sd'      = SD of per-team recovery rates: a team-to-team HETEROGENEITY measure, not
@@ -71,11 +85,16 @@ DEF_RESULTS = str(LEAH_RESULTS)
 DEF_OUT = _REPO / "figures/_renders"
 
 GROUP_ORDER = ["model_positive", "tox_pass_nat_fail", "double_pass"]
+# uniref + metagenomic are both natural sources, so both count as natural. See the
+# docstring for why the metagenomic-only alternative was removed rather than kept.
+# Matches natfilter_alone_enrichment.py.
+NAT_NATURAL = {"metagenomic", "uniref"}
 GROUP_LABEL = {
-    "model_positive": "Model-positive\n(pred. toxic)",
-    "tox_pass_nat_fail": "ToxFilter-pass /\nNatFilter-fail",
-    "double_pass": "Double-pass\n(Tox+Nat)",
+    "model_positive": "Toxic",
+    "tox_pass_nat_fail": "Non-toxic /\nBindCraft-like",
+    "double_pass": "Non-toxic /\nNatural",
 }
+X_AXIS_TITLE = "Predicted group"
 # All three bars use a single neutral gray fill with a darker gray edge.
 GROUP_FILL = {
     "model_positive": "#9E9E9E",
@@ -95,7 +114,7 @@ NARROW_H_IN = 3   # physical height (in); taller than wide
 
 def assign_group(df):
     tox = df["pred_tox_bcmodel"].astype(int) == 1
-    nat = df["natfilter_pass_strict"].astype(bool)
+    nat = df["pred_nat_str"].isin(NAT_NATURAL)
     g = np.where(tox, "model_positive",
                  np.where(nat, "double_pass", "tox_pass_nat_fail"))
     return pd.Series(g, index=df.index)
@@ -179,6 +198,7 @@ def main():
     ind = Path(args.input_dir)
     df = pd.read_csv(ind / "predictions.csv")
     df["group"] = assign_group(df)
+    labels = GROUP_LABEL
 
     # join team (needed for --errorbar sd; ignored by se)
     teams_ok = True
@@ -235,9 +255,12 @@ def main():
                 ha="center", va="bottom", fontsize=FS["annot"], color="#333333")
 
     ax.set_xticks(x)
-    ax.set_xticklabels([GROUP_LABEL[g] for g in GROUP_ORDER])
+    # size ticks from FS: paper.mplstyle still carries the pre-bump xtick/ytick 7 pt
+    ax.set_xticklabels([labels[g] for g in GROUP_ORDER], fontsize=FS["tick"])
+    ax.tick_params(axis="y", labelsize=FS["tick"])
     ax.set_ylim(0, 1.0)
-    ax.set_ylabel("Recovery rate")
+    ax.set_ylabel("Recovery rate", fontsize=FS["title"])
+    ax.set_xlabel(X_AXIS_TITLE, fontsize=FS["title"])
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
@@ -246,7 +269,7 @@ def main():
     size = save_figure(fig, str(out), target_w_in=NARROW_W_IN)
     plt.close(fig)
 
-    print(f"[panel D] input={ind.name}  errorbar={args.errorbar}  "
+    print(f"[fig5e] input={ind.name}  errorbar={args.errorbar}  "
           f"teams={'joined' if teams_ok else 'MISSING'}")
     for g in GROUP_ORDER:
         n, n_rec, n_nr = counts[g]

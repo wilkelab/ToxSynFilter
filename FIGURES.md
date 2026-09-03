@@ -97,9 +97,9 @@ this repo** and have no producing script — do not go looking for one.
 | **5a** | Schematic — CAR-T / cross-kingdom transfer | **none — drawn outside the repo** | — | — | — |
 | **5b** | ToxFilter CM on Leah CAR-T set | `figures/scripts/render_confusion_matrices.py` → key `leah` | repo root | `04_predict_leah.py` | cheap |
 | **5c** | K+E, predicted toxic vs non-toxic | `ToxNatFilterPipeline/inference/04_predict_leah.py` | repo root | `prepare_leah_embeddings.py` | cheap |
-| **5d** | Double-filter recovery, CAR-T | `figures/scripts/cart_doublefilter_recovery.py` | repo root | `04b_predict_leah_double_filter.py` | cheap |
+| **5e** | Double-filter recovery, CAR-T | `figures/scripts/cart_doublefilter_recovery.py` | repo root | `04b_predict_leah_double_filter.py` | cheap |
 | **6a** | Schematic — rescue workflow | **none — drawn outside the repo** | — | — | — |
-| **6b** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07c_plot_temp_panels_umap_grouped.py --cmap plasma` | its own dir | `07_plot_rescue_umap.py` (writes `umap_cache.npz`) | cheap |
+| **6b** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07d_plot_temp_panels_viridis_variants.py --variants damped` (drives 07c; plasma until 2026-09-03) | its own dir | `07_plot_rescue_umap.py` (writes `umap_cache.npz`) | cheap |
 | **6c** | Rescue survival bars | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel all` | its own dir | `06_summarize_rescue_funnel.py` | cheap, but reads 6 hardcoded paths across the `bindcraft_rescue_mfix*` run dirs — **not reproducible outside a full rescue run** |
 
 **1c comes in a 1-panel and a 2-panel layout; pick one.** Both are written by the same
@@ -191,7 +191,7 @@ Fig 6 depends on a selection step that is easy to miss:
   -> selected_parent_designs.csv                  (T01A1279, T01A1470)
   -> 03_generate_mpnn_variants.py -> 05_run_bindcraft_af2_validation.py
   -> 06_summarize_rescue_funnel.py -> 09_plot_rescue_temperature_panels.py   (Fig 6c)
-  -> combined UMAP cache            -> 07c_plot_temp_panels_umap_grouped.py  (Fig 6b)
+  -> combined UMAP cache            -> 07d_plot_temp_panels_viridis_variants.py -> 07c  (Fig 6b)
 ```
 
 `bindcraft_rescue_pipeline/configs/rescue_default.yaml` documents the canonical run but is

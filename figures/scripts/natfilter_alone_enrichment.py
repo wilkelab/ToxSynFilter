@@ -94,7 +94,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--input-dir", default=str(DEF_IN),
                     help="04b double-filter output dir containing predictions.csv "
-                         "(pred_nat_str, natfilter_pass_strict, label).")
+                         "(pred_nat_str, label).")
     ap.add_argument("--results-csv", default=DEF_RESULTS)
     ap.add_argument("--output-dir", default=str(DEF_OUT))
     ap.add_argument("--id-col", default="global_id")
@@ -132,12 +132,6 @@ def main():
         rate[g] = n_rec / n if n else np.nan
         cnt[g] = (n, n_rec, n - n_rec)
     ci = team_clustered_ci(df, "pred_nat_group", teamcol, groups)
-
-    # collapsed pass/fail
-    npass = df["natfilter_pass_strict"].astype(bool)
-    pass_rate = float((df.loc[npass, "label"] == 0).mean())
-    fail_rate = float((df.loc[~npass, "label"] == 0).mean())
-    n_pass, n_fail = int(npass.sum()), int((~npass).sum())
 
     apply_style()
     fig, ax = plt.subplots(figsize=(2.5, 3.0), layout="constrained")
@@ -178,10 +172,11 @@ def main():
         n, n_rec, n_nr = cnt[g]
         print(f"  {g:12s} recovery={rate[g]:.4f}  CI=[{ci[g][0]:.3f},{ci[g][1]:.3f}]  "
               f"n={n} ({n_rec} rec)")
-    print(f"  NatFilter-pass (metagenomic) recovery = {pass_rate:.4f}  (n={n_pass})")
-    print(f"  NatFilter-fail               recovery = {fail_rate:.4f}  (n={n_fail})")
-    print(f"  --> NatFilter alone lifts recovery {base_rate:.0%} -> {pass_rate:.0%} at pass; "
-          f"fail sits below base at {fail_rate:.0%}")
+    nat_r = rate.get("natural", float("nan"))
+    bc_r = rate.get("bindcraft", float("nan"))
+    print(f"  --> PLOTTED cut (natural = metagenomic + uniref): NatFilter alone lifts "
+          f"recovery {base_rate:.0%} -> {nat_r:.0%} for natural-like; BindCraft-like sits "
+          f"below base at {bc_r:.0%}")
     print(f"  saved {out}.png at {size} in")
 
 
