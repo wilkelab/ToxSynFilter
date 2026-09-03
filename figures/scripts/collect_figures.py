@@ -54,6 +54,7 @@ from data_paths import RESCUE_UMAP_CACHE   # noqa: E402
 PIPE = "ToxNatFilterPipeline"
 SEED = "outputs_model_training_0611/seed_5132030"
 RESCUE = f"{PIPE}/bindcraft_rescue_pipeline/outputs_rescue_figure"
+MONO = "validation/monoculture/Plotting_monoculture"
 
 # panel -> (destination stem, source path relative to the repo root, note)
 # A source containing "*" is globbed and the NEWEST match wins -- that is how the
@@ -64,9 +65,15 @@ PANELS = [
     ("1b", "fig1b_volcano_T2_M1_vs_M2",
      "R_scripts/Deseq2_pipeline/deseq2_results_GSAF_7k/*/T2_M1_vs_M2_volcano.png",
      "capped + gold-highlighted volcano, NOT volcano_panel_3"),
-    ("1c", "fig1c_monoculture_induced",
-     "validation/monoculture/Plotting_monoculture/results_trial2/trial2_toxicity3_errorbar.png",
-     "3-class variant; swap to trial2_toxicity_errorbar for the 2-class"),
+    # 1c is the BOTH-ARMS pair (uninduced | induced), not the induced-only panel it was
+    # until 2026-09-03. The uninduced arm is the control the depletion claim rests on.
+    #   producer: plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv
+    #             --trials 2 --stem trial2 --outdir results_trial2
+    #   NOTE the --tidy: the default tidy has no `trial` column, so --trials 2 exits 1
+    #   without it. Error bars are SD over 3 wells, replicate 2 only.
+    ("1c", "fig1c_monoculture_growth",
+     f"{MONO}/results_trial2/trial2_toxicity3_both_errorbar.png",
+     "3-class, both arms; SD over 3 wells (replicate 2 only)"),
     ("2a", "fig2a_toxicity_by_origin",    f"{PIPE}/outputs/toxicity_by_origin.png", ""),
     ("2b", "fig2b_pca_toxicity_origin",
      f"{PIPE}/outputs/Fig2_PCA_embeddings/pca_combined.png", "written by plot_Fig2_PCA.R"),
@@ -82,11 +89,25 @@ PANELS = [
     ("4c", "fig4c_natfilter_generated",   "figures/_renders/cm_playground_natgen.png", ""),
     ("4d", "fig4d_boltzgen_score_dist",
      f"{PIPE}/outputs/untested_BoltzGen/mean_bc_score_distribution.png", ""),
+    # 4e: three design methods on one growth panel, TRIAL 1 ONLY (--growth-trial, default 1),
+    #   producer: plot_monoculture_three_datasets.py
+    ("4e", "fig4e_three_datasets_growth",
+     f"{MONO}/combined/three_datasets_growth_trial1.png",
+     "SD over 2 wells (replicate 1 only)"),
     ("5a", None,                          EXTERNAL, "schematic - CAR-T transfer"),
     ("5b", "fig5b_leah_cm",               "figures/_renders/cm_playground_leah.png", ""),
     ("5c", "fig5c_ke_toxic_vs_nontoxic",
      f"{PIPE}/{SEED}/outputs_04_LEAH_mpnn/ke_predicted_toxic_vs_nontoxic_BC.png", ""),
-    ("5d", "fig5d_doublefilter_recovery",
+    # 5d: LEAH plate, purple/blue TP-TN palette, truncated at 12 h. Reproduced exactly
+    # 2026-09-03 from:
+    #   RFD3/plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv
+    #     --stem leah_monoculture_to12h_purple --tmax 12 --only single
+    #     --toxic-color '#650762' --safe-color '#92A3CD'
+    #     --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'
+    ("5d", "fig5d_leah_monoculture",
+     f"{MONO}/LEAH/leah_monoculture_to12h_purple_class_errorbar.png",
+     "SD over 4 wells pooled across both replicates"),
+    ("5e", "fig5e_doublefilter_recovery",
      "figures/_renders/cart_doublefilter_recovery.png", ""),
     ("6a", None,                          EXTERNAL, "schematic - rescue workflow"),
     # 6b is the one panel whose producer writes OUTSIDE the repo: 07c anchors its
@@ -95,6 +116,18 @@ PANELS = [
      str(RESCUE_UMAP_CACHE.parent / "temp_panels_grouped/umap_temp_grid_grouped_plasma.png"),
      "produced under TOXFILTER_DATA_ROOT, not in the repo"),
     ("6c", "fig6c_rescue_survival",       f"{RESCUE}/panel3_survival_bars.png", ""),
+    # 6d: rescue monoculture, trial-2 plate, temperature palette.
+    # PROVENANCE UNRESOLVED (2026-09-03). The shipped PNG predates the current script and
+    # could not be reproduced from it: the closest invocation found was
+    #   plot_monoculture_rescue.py --tidy rescue_trial_2/rescue_monoculture_od_tidy.csv
+    #     --stem rescue_monoculture_to10h_big --tmax 10 --aspect 0.675 --font-scale 1.5
+    #     --xbreaks 0 5 10 --family-label 'T01A1011=Severe NGS depletor' ... --only temperature
+    # which still differs in ~7% of pixels, concentrated in the PLOT BODY rather than the
+    # text -- so at least one data or line-rendering option also differs. Regenerate from a
+    # recorded command before relying on this panel being rebuildable.
+    ("6d", "fig6d_rescue_monoculture",
+     f"{MONO}/Rescue/rescue_trial_2/rescue_monoculture_to10h_big_rescue_temperature_errorbar.png",
+     "SD over 3 wells (replicate 2 only); PROVENANCE UNRESOLVED, see comment"),
 ]
 
 
@@ -181,6 +214,16 @@ SUPPLEMENTAL = [
     ("venn_testset_overlap_5seeds",
      f"{PIPE}/outputs/testset_overlap/venn_testset_overlap.png", ""),
 
+    # Untested generated designs -- the BindCraft and RFdiffusion3 companions to main
+    # panel 4d, which shows the BoltzGen library. Same producer for all three, one
+    # --out-dir per library, so the three are directly comparable.
+    ("score_dist_bindcraft",
+     f"{PIPE}/outputs/untested_BindCraft/mean_bc_score_distribution.png",
+     "BindCraft companion to Fig 4d"),
+    ("score_dist_rfdiffusion3",
+     f"{PIPE}/outputs/untested_RFdiffusion3/mean_bc_score_distribution.png",
+     "RFdiffusion3 companion to Fig 4d"),
+
     # UMAP QC. Both share colors.UMAP_DATASET_COLORS with Fig 4b, so a library is the
     # same colour in the main panel and in these two.
     # Only min_dist = 0.1 is collected -- 0.01 and 0.5 are computed and kept in
@@ -203,6 +246,30 @@ SUPPLEMENTAL = [
      "under TOXFILTER_DATA_ROOT"),
     ("rescue_aa_composition_grouped", f"{RESCUE}/panel2b_aa_composition_grouped.png", ""),
     ("rescue_prob_shift_violin",      f"{RESCUE}/panel1_prob_shift_violin.png", ""),
+    # Monoculture wet-lab panels, by REPLICATE. Each plate's two series are replicates of
+    # one another; the main-figure versions pool or show one, these keep them in separate
+    # panels so replicate agreement is visible rather than folded into an error bar.
+    # All carry SD over wells WITHIN a replicate -- not between-replicate spread.
+    ("monoculture_rfd3_by_replicate",
+     f"{MONO}/RFD3/rfd3_monoculture_bytrial_both_errorbar.png", "RFD3 plate"),
+    ("monoculture_bc_by_replicate",
+     f"{MONO}/BC/bc_monoculture_bytrial_both_errorbar.png", "BindCraft plate"),
+    ("monoculture_boltzgen_by_replicate",
+     f"{MONO}/BoltzGen/boltzgen_monoculture_bytrial_both_errorbar.png", "BoltzGen plate"),
+    ("monoculture_leah_by_replicate",
+     f"{MONO}/LEAH/leah_monoculture_purple_colony_bytrial_both_errorbar.png",
+     "LEAH plate, purple/blue TP-TN palette"),
+    ("monoculture_rescue_severe_by_replicate",
+     f"{MONO}/Rescue/pooled/rescue_pooled_to12h_rescue_temperature_bytrial_T01A1011_errorbar.png",
+     "rescue, T01A1011 family, both replicates"),
+    ("monoculture_rescue_moderate_by_replicate",
+     f"{MONO}/Rescue/pooled/rescue_pooled_to12h_rescue_temperature_bytrial_T01A1470_errorbar.png",
+     "rescue, T01A1470 family, both replicates"),
+    # Sentinel subset of the metagenomic plate: the four sentinels plus the two NGS-depleted
+    # siblings T08A0444 / T08A0153. Depleted is the real NGS call, not a manual recolour.
+    ("monoculture_sentinels_induction",
+     f"{MONO}/sentinel_panel/sentinel_toxicity3_both_errorbar.png",
+     "SD over 6 wells pooled across both replicates"),
 ]
 
 

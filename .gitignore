@@ -309,6 +309,9 @@ tools/codon_optimization/ref7k_optimizer/ref7k_reoptimized_comparison.csv
 validation/**/*.png
 validation/**/*.pdf
 validation/**/*.audit.json
+# Pre-release monoculture PNGs retired 2026-09-03 when the 11 canonical panels
+# were promoted into figures/. Archive only -- nothing reads it.
+validation/monoculture/_attic_prerelease.tar.gz
 
 # ESMC layer-sweep model artifacts (58 MB). Their training code is not on this
 # branch -- see the esmc-layer-sweep branch. Untracked here, as before the cleanup.

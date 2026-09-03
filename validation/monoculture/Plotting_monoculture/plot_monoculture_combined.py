@@ -23,6 +23,13 @@ Writes the two canonical figures, same names as the single-trial script:
   <stem>_toxicity3_errorbar.png       induced arm only, single panel
   <stem>_toxicity3_both_errorbar.png  uninduced | induced, two panels
 
+With --by-trial, two more that keep the trials in separate panels instead of pooling
+their wells (re-added 2026-09-03; an earlier by-trial variant was removed 2026-08-09):
+  <stem>_toxicity3_bytrial_errorbar.png       induced arm only, Trial 1 | Trial 2
+  <stem>_toxicity3_bytrial_both_errorbar.png  2x2, trial (rows) x induction (columns)
+These carry WITHIN-trial error bars and take their y limits from their own means frame,
+so they are NOT axis-comparable with the pooled pair above.
+
 The colour-scheme and layout variants this script used to emit (continuous log2FC
 colourbar, diverging / symmetric / dead-zone ramps, slide figures, 2-class panels, the
 induced/uninduced ratio plots and build_ratio_bytrial) were removed 2026-08-09 -- the
@@ -113,7 +120,15 @@ def main() -> None:
                     help="width of the single-panel (induced only) figure")
     ap.add_argument("--aspect", type=float, default=0.45)
     ap.add_argument("--single-aspect", type=float, default=0.70)
+    ap.add_argument("--by-trial", action="store_true",
+                    help="ALSO write the two by-trial figures, which keep the trials in "
+                         "separate panels instead of pooling their wells. Needs a tidy "
+                         "table holding more than one trial")
+    ap.add_argument("--bytrial-aspect", type=float, default=0.75, metavar="R",
+                    help="height/width of the 2x2 trial x induction figure (default 0.75, "
+                         "matching the RFD3/LEAH _bytrial_both_ panels)")
     args = ap.parse_args()
+
 
     if not args.tidy.exists():
         sys.exit(f"missing {args.tidy} -- run combine_trials.py first")
@@ -165,12 +180,43 @@ def main() -> None:
 
     p_tox3, p_tox3_both = G.make_plots(g, args)
 
+    # By-trial pair. Built from their own means frame (within-trial error bars) and their
+    # own y limits, so they are comparable with each other but NOT with the pooled pair
+    # above -- the error bars are a different quantity.
+    bytrial = []
+    if args.by_trial:
+        n_trials = tidy["trial"].nunique()
+        if n_trials < 2:
+            sys.exit(f"--by-trial needs more than one trial; {args.tidy.name} holds "
+                     f"{n_trials} after --trials/--exclude filtering")
+        gt = G.build_means(tidy, args.value, args.error, by_trial=True)
+        con_t, ctl_t = G.split_series(gt)
+        ew_t = (gt["time_h"].max() - gt["time_h"].min()) * 0.012
+        pad_t = 0.04 * (gt["ymax"].max() - gt["ymin"].min())
+        ylim_t = (float(gt["ymin"].min() - pad_t), float(gt["ymax"].max() + pad_t))
+        ylab_t = "OD$_{600}$" + (" (blank-corrected)" if args.value.endswith("corr")
+                                 else "")
+        obs_t = sorted(gt.query("sample_type == 'construct'")["n"].unique())
+        print(f"by-trial figures: trials "
+              f"{sorted(int(t) for t in gt['trial'].unique())}, "
+              f"replicates per mean = {[int(x) for x in obs_t]} (WITHIN-trial error bars)")
+        bytrial = [
+            (G.panel_toxicity(con_t, ctl_t, args, ew_t, ylim_t, ylab_t, by_trial=True),
+             f"{args.stem}_toxicity3_bytrial_errorbar",
+             args.width_class, args.aspect),
+            (G.panel_toxicity(con_t, ctl_t, args, ew_t, ylim_t, ylab_t,
+                              both_conditions=True, by_trial=True),
+             f"{args.stem}_toxicity3_bytrial_both_errorbar",
+             args.width_class, args.bytrial_aspect),
+        ]
+
     args.outdir.mkdir(parents=True, exist_ok=True)
     for p, stem, wc, asp in (
         (p_tox3, f"{args.stem}_toxicity3_errorbar",
          args.single_width_class, args.single_aspect),
         (p_tox3_both, f"{args.stem}_toxicity3_both_errorbar",
          args.width_class, args.aspect),
+        *bytrial,
     ):
         w, h = save_plotnine(p, args.outdir / stem, width_class=wc, aspect=asp)
         print(f"wrote {args.outdir / stem}.png  ({w} x {h} in)")

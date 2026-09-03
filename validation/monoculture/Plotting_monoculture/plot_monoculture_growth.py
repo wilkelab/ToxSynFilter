@@ -88,11 +88,30 @@ TOX3_LEGEND_TITLE = "NGS read change"
 ENRICH_LFC_THRESHOLD = 1.0
 PADJ_THRESHOLD = 0.05
 
+# Strip text for the by-trial figures. Fixed, and deliberately NOT a CLI option: every
+# plate in this directory has two series that are replicates of each other, and making the
+# wording configurable is how the same quantity came to be labelled "Trial" on one figure
+# and "Colony" on another.
+TRIAL_STRIP = "Replicate {trial}"
 
-def build_means(tidy: pd.DataFrame, value: str, error: str) -> pd.DataFrame:
-    """Average replicates per construct x condition x timepoint."""
+
+def build_means(tidy: pd.DataFrame, value: str, error: str,
+                by_trial: bool = False) -> pd.DataFrame:
+    """Average replicates per construct x condition x timepoint.
+
+    by_trial=True adds `trial` to the groupby key and a `trial_panel` strip column, so the
+    trials stay apart instead of being pooled. Its error bars are therefore WITHIN-trial;
+    the pooled default's additionally carry between-trial variance. Build whichever frame
+    the figure needs -- one cannot be filtered into the other.
+
+    by_trial=False is the default and is byte-for-byte the pre-2026-09-03 behaviour, so
+    Fig 1c and the metagenomic-plate figures are unaffected.
+    """
+    keys = ["condition", "construct_id", "sample_type", "time_h"]
+    if by_trial:
+        keys.insert(0, "trial")
     g = (
-        tidy.groupby(["condition", "construct_id", "sample_type", "time_h"], observed=True)
+        tidy.groupby(keys, observed=True)
         .agg(od=(value, "mean"), sd=(value, "std"), n=(value, "size"),
              NGS_lfc=("NGS_lfc", "first"), NGS_padj=("NGS_padj", "first"),
              NGS_toxic_label=("NGS_toxic_label", "first"))
@@ -101,6 +120,11 @@ def build_means(tidy: pd.DataFrame, value: str, error: str) -> pd.DataFrame:
     g["err"] = g["sd"] if error == "sd" else g["sd"] / np.sqrt(g["n"])
     g["ymin"] = g["od"] - g["err"]
     g["ymax"] = g["od"] + g["err"]
+    if by_trial:
+        trials = sorted(g["trial"].unique())
+        labels = [TRIAL_STRIP.format(trial=int(t)) for t in trials]
+        g["trial_panel"] = pd.Categorical(
+            g["trial"].map(dict(zip(trials, labels))), labels, ordered=True)
     return g
 
 
@@ -137,18 +161,24 @@ def classify_three(df: pd.DataFrame) -> np.ndarray:
                     np.where(enriched, "Enriched", "Not significant"))
 
 
-def add_controls(p, controls, args, ew, legend: bool, yvar="od"):
+def add_controls(p, controls, args, ew, legend: bool, yvar="od", group_col="display"):
     """GFP + Blank layers. `legend` controls which panel carries the Control key.
 
     Only controls actually present in `controls` get a legend key.
+
+    group_col is the column that separates one drawn control CURVE from another; the
+    legend still keys off `display`. It only ever needs overriding on a frame that holds
+    more than one row per (display, timepoint) inside a single panel -- a by-trial frame
+    whose trials are drawn together, where the default would connect trial 1's GFP to
+    trial 2's and zigzag. Default "display" is the pre-existing behaviour.
     """
     present = [k for k in CTRL_ORDER if not controls[controls["display"] == k].empty]
     for name in present:
         d = controls[controls["display"] == name]
         spec = CTRL[name]
-        p = add_uncertainty(p, d, args, ew, fixed=spec["color"], group="display")
+        p = add_uncertainty(p, d, args, ew, fixed=spec["color"], group=group_col)
         p += p9.geom_line(
-            d, p9.aes("time_h", yvar, linetype="display", group="display"),
+            d, p9.aes("time_h", yvar, linetype="display", group=group_col),
             color=spec["color"], size=args.line_size, show_legend=legend,
         )
     if legend and present:
@@ -217,7 +247,8 @@ def base_theme(args, ylim, ylab):
 
 
 def panel_toxicity(constructs, controls, args, ew, ylim, ylab,
-                   both_conditions: bool = False) -> p9.ggplot:
+                   both_conditions: bool = False,
+                   by_trial: bool = False) -> p9.ggplot:
     """Growth curves coloured by the 3-class NGS read-change call.
 
     Default is the induced arm alone, since that is where the depletion phenotype shows.
@@ -246,7 +277,15 @@ def panel_toxicity(constructs, controls, args, ew, ylim, ylab,
     # Facet only when there are two arms to tell apart. On the single (induced) panel
     # the strip labels the one facet it contains, so it carries no information -- it
     # just puts a grey "Induced" bar across the top of the figure.
-    if both_conditions:
+    #
+    # by_trial adds the trial dimension: with both arms that is a trial x condition grid,
+    # without them a single row of trial panels. `trial_panel` is required on the frame --
+    # build_means(by_trial=True) is what puts it there.
+    if by_trial and both_conditions:
+        p += p9.facet_grid("trial_panel ~ condition")
+    elif by_trial:
+        p += p9.facet_wrap("~trial_panel", nrow=1)
+    elif both_conditions:
         p += p9.facet_wrap("~condition", nrow=1)
     for layer in base_theme(args, ylim, ylab):
         p += layer
@@ -287,6 +326,12 @@ def main() -> None:
     ap.add_argument("--exclude", nargs="*", default=EXCLUDE_CONSTRUCTS,
                     metavar="ID", help="construct IDs to leave out of the figure; "
                                        "bare --exclude plots everything")
+    ap.add_argument("--tmax", type=float, default=None, metavar="HOURS",
+                    help="truncate every series at this timepoint. The last read AT OR "
+                         "BEFORE it is kept, so a 15-min read interval lands the final "
+                         "point up to 15 min short of the value you pass. The y range is "
+                         "recomputed from the truncated data, so a truncated figure is "
+                         "NOT axis-comparable with an untruncated one")
     ap.add_argument("--error", default="sd", choices=["sd", "sem"])
     ap.add_argument("--errorbar-every", type=int, default=4,
                     help="draw an error bar every Nth timepoint (4 = hourly)")
@@ -316,6 +361,15 @@ def main() -> None:
         sys.exit(f"missing {args.tidy} -- run tidy_monoculture_od.py first")
 
     tidy = pd.read_csv(args.tidy)
+
+    if args.tmax is not None:
+        n0, t0 = len(tidy), tidy["time_h"].max()
+        tidy = tidy[tidy["time_h"] <= args.tmax]
+        if tidy.empty:
+            sys.exit(f"--tmax {args.tmax} is before the first timepoint")
+        print(f"truncated at {args.tmax} h: {tidy['time_h'].nunique()} timepoints kept "
+              f"(run went to {t0:.2f} h), {n0 - len(tidy):,} rows dropped")
+
     tidy["condition"] = pd.Categorical(
         tidy["treatment"].map(CONDITION_LABEL), CONDITION_ORDER, ordered=True)
     if tidy["condition"].isna().any():
