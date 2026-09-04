@@ -31,6 +31,11 @@ Rows are sorted by n_seeds_toxic, highest first, so the designs to worry about a
                         threshold — each seed has its own operating point (0.687-0.832 at the
                         75%-precision target), so a row can sit above the mean and still be
                         voted non-toxic by every seed. Never threshold this column.
+  n_seeds_natural       0-5. The naturalness decision: a seed votes natural when its NatFilter
+                        calls metagenomic OR uniref — both are natural classes.
+  nat_prob_mean         Mean over the 5 seeds of P(natural) = P(metagenomic) + P(uniref)
+                        = 1 - P(bindcraft). 
+  nat_prob_std          Spread of P(natural) across the 5 seeds.
   passes_double_filter  YES only when all 5 seeds say non-toxic AND all 5 say natural. This is
                         strictly stronger than `toxic == NO`, which merely means "not unanimous".
 """
@@ -43,9 +48,13 @@ import pandas as pd
 
 _REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "data_prep"))
+
+# TSF = the ToxSynFilter model helpers: bundle loading, per-seed path resolution,
+# precision-target thresholding, and the NatFilter class indices. Despite the module and
+# directory name, none of what we import here is rescue-related. Just reusing the existing code for convenience.
 sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
 import embed_runner as ER          # noqa: E402
-import rescue_lib as RL            # noqa: E402
+import rescue_lib as TSF           # noqa: E402
 
 DEFAULT_OUT = _REPO / "inference" / "output" / "predictions.csv"
 INFERENCE_PREPEND_M = "m_conditional"
@@ -65,9 +74,9 @@ def parse_args():
     p.add_argument("--seq", default="sequence", dest="seq_col", help="--csv only (default: sequence)")
     p.add_argument("--out", type=Path, default=DEFAULT_OUT)
     p.add_argument("--device", default="cpu", help="cpu (default) or cuda:N for the encode step")
-    p.add_argument("--models-root", type=Path, default=RL.MODELS_ROOT_DEFAULT)
-    p.add_argument("--seeds", nargs="+", default=RL.ALL_SEEDS)
-    p.add_argument("--bc-precision-target", type=float, default=RL.BC_PRECISION_TARGET_DEFAULT,
+    p.add_argument("--models-root", type=Path, default=TSF.MODELS_ROOT_DEFAULT)
+    p.add_argument("--seeds", nargs="+", default=TSF.ALL_SEEDS)
+    p.add_argument("--bc-precision-target", type=float, default=TSF.BC_PRECISION_TARGET_DEFAULT,
                    help="Operating point of the toxicity head (default 0.75 = 75%% precision)")
     p.add_argument("--force", action="store_true", help="Overwrite an existing --out")
     return p.parse_args()
@@ -100,6 +109,21 @@ def get_embeddings(args):
     return ids, X, (meta[seq_col].astype(str).tolist() if seq_col else None)
 
 
+def predict_natural_prob(nat_bundle, X):
+    """P(natural) = P(metagenomic) + P(uniref) = 1 - P(bindcraft), per sequence.
+
+    Same definition as predict_natural_prob() in
+    bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py, which is where
+    the nat_prob_mean column name comes from. main() has already asserted
+    classes_ == [0, 1, 2], so META_IDX/UNIREF_IDX index the two natural columns.
+    """
+    clf = nat_bundle["clf"]
+    pca = nat_bundle.get("pca")
+    Xt = pca.transform(X) if pca is not None else X
+    proba = clf.predict_proba(Xt)
+    return proba[:, [TSF.META_IDX, TSF.UNIREF_IDX]].sum(axis=1)
+
+
 def confidence_label(n_toxic, n_seeds):
     if n_toxic == n_seeds:
         return "UNANIMOUS_TOXIC"
@@ -129,26 +153,29 @@ def main():
 
     toxic_votes = np.zeros(n, dtype=int)
     natural_votes = np.zeros(n, dtype=int)
-    prob_cols = []
+    tox_prob_cols, nat_prob_cols = [], []
 
     for seed in args.seeds:
-        bc_path, nat_path = RL.resolve_seed_paths(seed, args.models_root)
-        bc_bundle, nat_bundle = RL.load_bundle(bc_path), RL.load_bundle(nat_path)
+        bc_path, nat_path = TSF.resolve_seed_paths(seed, args.models_root)
+        bc_bundle, nat_bundle = TSF.load_bundle(bc_path), TSF.load_bundle(nat_path)
         if list(nat_bundle["clf"].classes_) != [0, 1, 2]:
             sys.exit(f"ERROR: NatFilter seed {seed} classes_ != [0,1,2].")
-        thr = RL.threshold_from_bundle(bc_bundle, args.bc_precision_target)
-        prob = RL.predict_scores(bc_bundle, X)
-        nat_idx = RL.predict_class(nat_bundle, X)
+        thr = TSF.threshold_from_bundle(bc_bundle, args.bc_precision_target)
+        prob = TSF.predict_scores(bc_bundle, X)
+        nat_idx = TSF.predict_class(nat_bundle, X)
+        nat_prob = predict_natural_prob(nat_bundle, X)
 
         is_toxic = prob >= thr
-        is_natural = (nat_idx == RL.META_IDX) | (nat_idx == RL.UNIREF_IDX)
+        is_natural = (nat_idx == TSF.META_IDX) | (nat_idx == TSF.UNIREF_IDX)
         toxic_votes += is_toxic.astype(int)
         natural_votes += is_natural.astype(int)
 
         out[f"tox_prob_seed_{seed}"] = prob
-        out[f"nat_class_seed_{seed}"] = [RL.NAT_CLASSES[i] if 0 <= i < 3 else str(i)
+        out[f"nat_class_seed_{seed}"] = [TSF.NAT_CLASSES[i] if 0 <= i < 3 else str(i)
                                          for i in nat_idx]
-        prob_cols.append(f"tox_prob_seed_{seed}")
+        out[f"nat_prob_seed_{seed}"] = nat_prob
+        tox_prob_cols.append(f"tox_prob_seed_{seed}")
+        nat_prob_cols.append(f"nat_prob_seed_{seed}")
         print(f"  seed {seed}: threshold={thr:.4f}  toxic={int(is_toxic.sum()):,}  "
               f"natural={int(is_natural.sum()):,}")
 
@@ -158,13 +185,15 @@ def main():
     out["toxic"] = yn(toxic_votes == n_seeds)
     out["natural"] = yn(natural_votes == n_seeds)
     out["tox_confidence"] = [confidence_label(v, n_seeds) for v in toxic_votes]
-    out["tox_prob_mean"] = out[prob_cols].mean(axis=1)
-    out["tox_prob_std"] = out[prob_cols].std(axis=1)
+    out["tox_prob_mean"] = out[tox_prob_cols].mean(axis=1)
+    out["tox_prob_std"] = out[tox_prob_cols].std(axis=1)
+    out["nat_prob_mean"] = out[nat_prob_cols].mean(axis=1)
+    out["nat_prob_std"] = out[nat_prob_cols].std(axis=1)
     out["passes_double_filter"] = yn((toxic_votes == 0) & (natural_votes == n_seeds))
 
     lead = ["seq_id", "sequence", "toxic", "n_seeds_toxic", "tox_confidence",
             "tox_prob_mean", "tox_prob_std", "natural", "n_seeds_natural",
-            "passes_double_filter"]
+            "nat_prob_mean", "nat_prob_std", "passes_double_filter"]
     lead = [c for c in lead if c in out.columns]
     out = out[lead + [c for c in out.columns if c not in lead]]
     out = out.sort_values(["n_seeds_toxic", "tox_prob_mean"], ascending=[False, False])
