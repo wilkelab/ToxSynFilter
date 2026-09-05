@@ -1,4 +1,4 @@
-"""Shared figure-typography / dimension package for the ToxicityFilter manuscript.
+"""Shared figure-typography / dimension package for the ToxSynFilter manuscript.
 
 Consuming scripts (which live one level under the repo root) wire this in with:
 

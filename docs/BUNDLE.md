@@ -1,4 +1,4 @@
-# ToxicityFilter — reproduction bundle
+# ToxSynFilter — reproduction bundle
 
 Everything the pipeline needs that is **not** in the git repository. The repo is
 self-contained for code; splits, embeddings, the consolidated table and the raw reads are

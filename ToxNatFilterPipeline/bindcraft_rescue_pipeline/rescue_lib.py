@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 
 # ---- model locations / constants (mirror 05) ----
-REPO_ROOT = Path(__file__).resolve().parents[2]          # .../ToxicityFilter
+REPO_ROOT = Path(__file__).resolve().parents[2]          # the ToxSynFilter repo root
 sys.path.insert(0, str(REPO_ROOT))
 from data_paths import RESCUE_PARENT_STRUCTURES  # noqa: E402
 

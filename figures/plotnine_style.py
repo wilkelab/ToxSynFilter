@@ -1,4 +1,4 @@
-"""Shared plotnine theme + save helpers for ToxicityFilter manuscript figures.
+"""Shared plotnine theme + save helpers for ToxSynFilter manuscript figures.
 
 plotnine does not read matplotlib rcParams / paper.mplstyle, so it needs its own theme
 that mirrors the same typography hierarchy and the same standard physical widths used by

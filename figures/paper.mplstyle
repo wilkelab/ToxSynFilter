@@ -1,4 +1,4 @@
-# paper.mplstyle — shared Matplotlib defaults for ToxicityFilter manuscript figures.
+# paper.mplstyle — shared Matplotlib defaults for ToxSynFilter manuscript figures.
 # Load via figures.figure_style.apply_style() (NOT plt.style.use directly, so the
 # package path resolves). Covers the matplotlib-drawn figures only; plotnine figures
 # use figures.plotnine_style.paper_theme(). Typography hierarchy (points, at final size):

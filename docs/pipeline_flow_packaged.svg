@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 620" width="1240" height="620"
      font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-     role="img" aria-label="ToxicityFilter pipeline flow: raw Illumina FASTQ through cutadapt and minimap2 to read-count CSVs, DESeq2 to the toxicity labels, ESMC embedding, MMseqs2 splits, model training, inference, and figures. Dashed boxes are external to the repository. The copy of DESeq2 results into the labels file is a manual step with no script.">
+     role="img" aria-label="ToxSynFilter pipeline flow: raw Illumina FASTQ through cutadapt and minimap2 to read-count CSVs, DESeq2 to the toxicity labels, ESMC embedding, MMseqs2 splits, model training, inference, and figures. Dashed boxes are external to the repository. The copy of DESeq2 results into the labels file is a manual step with no script.">
 
   <!-- own ground so the figure reads the same in light and dark READMEs -->
   <rect x="0" y="0" width="1240" height="620" rx="10" fill="#fbfafc"/>
 
-  <text x="30" y="34" font-size="17" font-weight="700" fill="#2b2536">ToxicityFilter — what ships, and where you can start</text>
+  <text x="30" y="34" font-size="17" font-weight="700" fill="#2b2536">ToxSynFilter — what ships, and where you can start</text>
   <text x="30" y="53" font-size="12" fill="#6f6880">Violet = in the git repo · teal = in the Box bundle · dashed grey = you regenerate it · red dashed = now scripted (promote_deseq2_labels.py)</text>
 
   <!-- ================= ROW 1 ================= -->

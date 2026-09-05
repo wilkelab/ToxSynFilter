@@ -1,7 +1,8 @@
-# ToxicityFilter
+# ToxSynFilter
 
-A double filter for screening synthetic protein binder designs (BindCraft and similar)
-before wet-lab validation. Two ESMC-embedding models vote on every sequence:
+**ToxSynFilter** (Toxicity + Syntheticness) is a double filter for screening synthetic
+protein binder designs (BindCraft and similar) before wet-lab validation. ToxSynFilter names
+the *pair*; the two ESMC-embedding models that vote on every sequence keep their own names:
 
 - **ToxFilter** — does expressing this construct impose a host-fitness burden in *E. coli*?
 - **NatFilter** — does this sequence look natural, or obviously designed?
@@ -119,7 +120,7 @@ avoid that. Full detail in [`docs/BUNDLE.md`](docs/BUNDLE.md).
 | [`docs/BUNDLE.md`](docs/BUNDLE.md) | the external data bundle |
 | [`tools/embeddings_manifest.json`](tools/embeddings_manifest.json) | every ESMC embedding artifact, and the `--prepend-m` policy it was built with |
 
-![ToxicityFilter pipeline: raw FASTQ through NGS trimming and alignment, DESeq2, the toxicity labels, ESMC embedding, MMseqs2 splits, model training, inference and figures](docs/pipeline_flow.svg)
+![ToxSynFilter pipeline: raw FASTQ through NGS trimming and alignment, DESeq2, the toxicity labels, ESMC embedding, MMseqs2 splits, model training, inference and figures](docs/pipeline_flow.svg)
 
 Two things this picture is meant to make obvious. **The red arrow is the only hand step in the
 chain** — DESeq2 writes into a timestamped directory and a human lifts the results file out and

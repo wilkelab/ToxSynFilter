@@ -1,4 +1,4 @@
-"""Shared typography + physical-dimension helpers for ToxicityFilter manuscript figures.
+"""Shared typography + physical-dimension helpers for ToxSynFilter manuscript figures.
 
 Design goal: every Python-generated panel is rendered at the *physical width it will be
 placed at* (one of three standard column widths) with a single typography hierarchy, so
