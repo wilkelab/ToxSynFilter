@@ -1,18 +1,17 @@
 # ToxSynFilter
 
 **ToxSynFilter** (Toxicity + Syntheticness) is a double filter for screening synthetic
-protein binder designs (BindCraft and similar) before wet-lab validation. ToxSynFilter names
-the *pair*; the two ESMC-embedding models that vote on every sequence keep their own names:
+protein binder designs (BindCraft and similar) before wet-lab validation. ToxSynFilter consists of two types of classifiers, and answers whether:
 
 - **ToxFilter** — does expressing this construct impose a host-fitness burden in *E. coli*?
-- **NatFilter** — does this sequence look natural, or obviously designed?
+- **NatFilter** — does this sequence look natural, or synthetic / designed?
 
 A sequence that passes both filters "look" nontoxic and natural, decided by unanimous voting across the classifier ensemble. 
 
 > **What "toxic" means here.** The labels come from an inducible pooled NGS growth-depletion
 > assay in *E. coli*: constructs are grown ~14 generations induced vs uninduced, and depletion
-> after induction is the readout. So a toxic call means **induction-dependent host-fitness
-> burden**, not intrinsic toxicity and not an expression measurement.
+> after induction is the readout. Therefore a toxic call means **induction-dependent host-fitness
+> burden**, not general toxicity and not an expression measurement.
 
 ---
 
