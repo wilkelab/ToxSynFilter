@@ -6,7 +6,9 @@ protein binder designs (BindCraft and similar) before wet-lab validation. ToxSyn
 - **ToxFilter** — does expressing this construct impose a host-fitness burden in *E. coli*?
 - **NatFilter** — does this sequence look natural, or synthetic / designed?
 
-A sequence that passes both filters "look" nontoxic and natural, decided by unanimous voting across the classifier ensemble. 
+A sequence that passes both filters are predicted nontoxic and natural, decided by unanimous voting across the classifier ensemble.
+
+Depending on needs, people can just run the ToxFilter or NatFilter portion of ToxSynFilter if they do not need dual-filtering. 
 
 > **What "toxic" means here.** The labels come from an inducible pooled NGS growth-depletion
 > assay in *E. coli*: constructs are grown ~14 generations induced vs uninduced, and depletion
