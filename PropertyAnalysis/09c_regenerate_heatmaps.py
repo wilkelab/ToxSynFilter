@@ -88,12 +88,17 @@ def regenerate(
     n_rows, n_cols = pivot.shape
 
     # Annotation labels:
-    # show absolute rho values only when |rho| > annot_threshold.
+    # gate on |rho| > annot_threshold, but print the SIGNED value. The fill and the
+    # colorbar carry signed rho (RdYlBu_r, -1..+1, centred at 0), so annotating the
+    # absolute value put a positive-looking number on every negatively-correlated cell
+    # -- 8 of the 17 annotated cells across the two shipped panels, worst case
+    # PC1 x ratio_K at rho = -0.807 printed as "0.81". Fixed 2026-09-06.
+    # Fixed 2-dp formatting also keeps the labels the same width ("0.6" -> "0.60").
     abs_vals = pivot.abs()
     annot_labels = pd.DataFrame(
         np.where(
             abs_vals > annot_threshold,
-            abs_vals.round(2).astype(str),
+            pivot.map(lambda v: f"{v:.2f}"),
             "",
         ),
         index=pivot.index,

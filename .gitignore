@@ -364,3 +364,8 @@ figures/standardized/
 inference/output/
 
 depleted_vs_enriched/
+
+# Figure-code audit brief (2026-09-06). Working notes for an external review pass, not
+# pipeline code and not a figure input — kept local rather than versioned.
+docs/FIGURE_CODE_AUDIT.md
+docs/figure_audit/
