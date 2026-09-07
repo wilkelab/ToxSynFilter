@@ -101,6 +101,7 @@ this repo** and have no producing script — do not go looking for one.
 | **6a** | Schematic — rescue workflow | **none — drawn outside the repo** | — | — | — |
 | **6b** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07d_plot_temp_panels_viridis_variants.py --variants damped` (drives 07c; plasma until 2026-09-03) | its own dir | `07_plot_rescue_umap.py` (writes `umap_cache.npz`) | cheap |
 | **6c** | Rescue survival bars | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel all` | its own dir | `06_summarize_rescue_funnel.py` | cheap, but reads 6 hardcoded paths across the `bindcraft_rescue_mfix*` run dirs — **not reproducible outside a full rescue run** |
+| **6d** | Rescue monoculture, MPNN-temperature palette | `validation/monoculture/Plotting_monoculture/Rescue/tidy_monoculture_od.py` then `plot_monoculture_rescue.py` in the same directory — **both take no arguments** | either (`__file__`-anchored) | `rescue_trial_1.csv` + `rescue_trial_3/Rescue trial 3.csv` (plate-reader exports) | cheap |
 
 **1c comes in a 1-panel and a 2-panel layout; pick one.** Both are written by the same
 command, from the same data, on the same 3-class colouring, and differ only in whether the
@@ -258,6 +259,7 @@ All three `min_dist` conditions (0.01 / 0.1 / 0.5) are computed and kept in
 **The overlap report is an INPUT, not an output of that run.** The sweep script skips a
 report CSV when it already exists, because `summarize_overlap_report.py` →
 `analyze_lookalike_toxicity.py` and the `dist_log2FC_BC_lookalikes` supplemental are built
+| Rescue monoculture by replicate (`..._bytrial_T01A1011_`, `..._bytrial_T01A1470_`) | `Rescue/plot_monoculture_rescue.py` — the same no-argument run that writes 6d; these two and 6d are all it emits | either (`__file__`-anchored) |
 on it — regenerating it silently redefines the lookalike sets under figures that are
 already collected. `--force-report` overwrites deliberately.
 

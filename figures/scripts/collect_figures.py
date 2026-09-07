@@ -123,18 +123,18 @@ PANELS = [
          / "temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped.png"),
      "produced under TOXFILTER_DATA_ROOT, not in the repo"),
     ("6c", "fig6c_rescue_survival",       f"{RESCUE}/panel3_survival_bars.png", ""),
-    # 6d: rescue monoculture, trial-2 plate, temperature palette.
-    # PROVENANCE UNRESOLVED (2026-09-03). The shipped PNG predates the current script and
-    # could not be reproduced from it: the closest invocation found was
-    #   plot_monoculture_rescue.py --tidy rescue_trial_2/rescue_monoculture_od_tidy.csv
-    #     --stem rescue_monoculture_to10h_big --tmax 10 --aspect 0.675 --font-scale 1.5
-    #     --xbreaks 0 5 10 --family-label 'T01A1011=Severe NGS depletor' ... --only temperature
-    # which still differs in ~7% of pixels, concentrated in the PLOT BODY rather than the
-    # text -- so at least one data or line-rendering option also differs. Regenerate from a
-    # recorded command before relying on this panel being rebuildable.
+    # 6d: rescue monoculture, both surviving plates, temperature palette.
+    # PROVENANCE RESOLVED 2026-09-07. Rebuilt by two no-argument scripts, in this order:
+    #   validation/monoculture/Plotting_monoculture/Rescue/tidy_monoculture_od.py
+    #   validation/monoculture/Plotting_monoculture/Rescue/plot_monoculture_rescue.py
+    # Both hold their settings as module constants rather than CLI flags, so this panel has
+    # no invocation to record -- that is the point. It replaces the old trial-2 panel, which
+    # was never reproducible (the closest invocation still differed in ~7% of pixels) and
+    # which sat on a plate whose blanks were all contaminated; that plate was retired and
+    # its PNG deleted in the same pass.
     ("6d", "fig6d_rescue_monoculture",
-     f"{MONO}/Rescue/rescue_trial_2/rescue_monoculture_to10h_big_rescue_temperature_errorbar.png",
-     "SD over 3 wells (replicate 2 only); PROVENANCE UNRESOLVED, see comment"),
+     f"{MONO}/Rescue/pooled/rescue_pooled_to12h_big_rescue_temperature_trialunit_sem_errorbar.png",
+     "mean of 2 per-replicate means; SEM ACROSS replicates (n=2, 1 d.f.)"),
 ]
 
 

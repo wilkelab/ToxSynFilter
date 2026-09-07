@@ -22,10 +22,10 @@ The plate keeps the same two-block layout as the metagenomic plates: the left bl
 (cols 1-6) is the T01A1011 family, the right block (cols 7-12) is the T01A1470 family,
 and each block is M1 (uninduced) | M2 (induced) triplicates.
 
-Input  : plate-reader wide export(s) -- one row per timepoint, one column per well
-         ("Time [s]", "Temp. [degC]", A1, A2, ... H12)
-Output : rescue_monoculture_od_tidy.csv         -- one row per (well, timepoint)
-         rescue_monoculture_od_well_summary.csv -- one row per well (growth metrics)
+Input  : the two plate-reader wide exports named in PLATES below -- one row per
+         timepoint, one column per well ("Time [s]", "Temp. [degC]", A1, A2, ... H12)
+Output : pooled/rescue_pooled_tidy.csv         -- one row per (well, timepoint)
+         pooled/rescue_pooled_well_summary.csv -- one row per well (growth metrics)
 
 Plate layout (96-well, two 6-column blocks; each block is M1 | M2 triplicates):
               cols 1-3 (M1)   cols 4-6 (M2)   |   cols 7-9 (M1)   cols 10-12 (M2)
@@ -38,19 +38,33 @@ Plate layout (96-well, two 6-column blocks; each block is M1 | M2 triplicates):
     row G     GFP       (positive control)    |   BLANK
     row H     BLANK                           |   BLANK
 
-Row H is DROPPED by default (--drop-rows): every H well on rescue_trial_1.csv was
-contaminated -- H3 reached OD 0.78 and H4-H6 sat at ~2x the clean blanks -- so the blank
-mean is taken from the right-block G row (G7-G12) only. Pass `--drop-rows` with no
-argument to keep the whole plate.
+Contaminated wells are dropped per plate by the `drop_rows` / `drop_wells` entries in
+PLATES, not by a flag -- which wells were dirty is a property of the plate, not of the run.
+Replicate 1 loses its whole H row (every H well was contaminated: H3 reached OD 0.78 and
+H4-H6 sat at ~2x the clean blanks), so its blank mean comes from the right-block G row
+(G7-G12) only. Replicate 2 loses G4, H1 and H12 -- H12 gained +0.072 OD over its own t0
+(edge evaporation), which is UNDER both automatic flags in report_blank_quality, so it had
+to be named here or it would have silently lifted the induced blank mean by ~0.008.
+
+THE SECOND PLATE RUN IS NOT IN THIS TABLE. `rescue_trial_2.csv` was contaminated
+throughout: it had no usable blank of its own and was carried for a while on a blank
+BORROWED from replicate 1 through a `--blank-from` donor path. That plate was retired
+2026-09-07 and the donor machinery was deleted with it -- a table whose baseline comes
+from a different plate is not something to keep one flag away. The THIRD plate run takes
+the vacated replicate number, so `trial` is the REPLICATE index (1, 2) and `source_file`
+names the plate of record: replicate 2 is "Rescue trial 3.csv". Anything that needs to know
+which physical plate a row came from reads source_file, never trial.
+
+This script takes NO arguments. Everything it needs is in PLATES / OUTDIR / PREFIX below,
+because these settings are the ones behind the canonical figures and a flag is how they
+drift away from them.
 
 Usage:
     python tidy_monoculture_od.py
-    python tidy_monoculture_od.py --od rescue_trial_1.csv --outdir .
 """
 
 from __future__ import annotations
 
-import argparse
 import re
 import sys
 from pathlib import Path
@@ -59,7 +73,26 @@ import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_OD = HERE / "rescue_trial_1.csv"
+# --- the plates this table is built from --------------------------------------
+# One entry per REPLICATE, in replicate order. `trial` is the replicate index written into
+# the table, NOT the plate's own run number -- see the module docstring on the retired
+# second plate. Drop rules are per plate; see the same note for why each well is listed.
+PLATES = (
+    dict(od=HERE / "rescue_trial_1.csv", trial=1,
+         drop_rows=["H"], drop_wells=[]),
+    dict(od=HERE / "rescue_trial_3" / "Rescue trial 3.csv", trial=2,
+         drop_rows=[], drop_wells=["G4", "H1", "H12"]),
+)
+OUTDIR = HERE / "pooled"
+PREFIX = "rescue_pooled"
+
+# Decimal places `time_h` is snapped to before the plates are concatenated. The two
+# exports timestamp the same nominal 15-min read a few ms apart (900.009 s vs 900.014 s),
+# which is enough to make them DISTINCT x values: anything that subsamples timepoints --
+# the figures' error-bar thinning -- then lands on values belonging to one plate only, and
+# the pooled means alternate between n=6 and n=3. Snapping merges them. time_s keeps the
+# exact reading; the largest shift this applies is 0.62 s on a 15-minute interval.
+TIME_ROUND = 3
 
 # --- plate map -------------------------------------------------------------
 # Row -> construct, per 6-column block. "BLANK" = media only, "GFP" = control.
@@ -140,10 +173,6 @@ RESCUE_VARIANT: dict[str, str] = {
 }
 # safe_name -> MPNN temperature. `T01A1011_t0p7_n000319` -> 0.7
 SAFE_NAME_RE = re.compile(r"^(T01A\d+)_t(\d)p(\d)_n(\d+)$")
-
-# Plate rows discarded before blank correction. See the module docstring: every row-H well
-# on the first rescue plate was contaminated, so it cannot be used as a blank OR as data.
-DROP_ROWS = ["H"]
 
 WELL_RE = re.compile(r"^([A-H])(\d{1,2})$")
 LOG_FLOOR = 1e-3  # OD floor before log, so blank-corrected <=0 does not blow up
@@ -271,34 +300,15 @@ def drop_rows(df: pd.DataFrame, rows: list[str], wells: list[str]) -> pd.DataFra
     rows = [r.strip().upper() for r in rows]
     wells = [w.strip().upper() for w in wells]
     if not rows and not wells:
-        print("  --drop-rows/--drop-wells: nothing dropped, using the whole plate")
+        print("  drop rules: none for this plate, using every well")
         return df
     unknown = sorted(set(wells) - set(df["well"]))
     if unknown:
-        print(f"  WARNING: --drop-wells {unknown} not on the plate", file=sys.stderr)
+        print(f"  WARNING: drop_wells {unknown} not on the plate", file=sys.stderr)
     hit = df["row_letter"].isin(rows) | df["well"].isin(wells)
     gone = sorted(df.loc[hit, "well"].unique(), key=lambda w: (w[0], int(w[1:])))
     print(f"  dropped row(s) {rows} + well(s) {wells}: {len(gone)} wells removed ({gone})")
     return df[~hit].copy()
-
-
-def donor_blanks(path: Path, rows: list[str], wells: list[str]) -> pd.Series:
-    """Per (treatment, timepoint index) mean blank OD taken from ANOTHER plate.
-
-    For a plate whose own blanks are unusable. The donor is parsed through the identical
-    map + drop path, so its contaminated wells are excluded the same way. Joining on
-    time_idx rather than time_s is deliberate (see parse_plate_csv).
-    """
-    print(f"  blank donor: {path}")
-    d = annotate_plate_map(parse_plate_csv(path))
-    d = drop_rows(d, rows, wells)
-    b = d[d["sample_type"] == "blank"]
-    if b.empty:
-        sys.exit(f"blank donor {path} has no surviving blank wells")
-    per = b.groupby(["treatment", "time_idx"])["OD600"].mean().rename("OD600_blank")
-    n = b.groupby("treatment")["well"].nunique().to_dict()
-    print(f"  donor blank wells per treatment: {n}")
-    return per
 
 
 def report_blank_quality(df: pd.DataFrame) -> None:
@@ -333,22 +343,14 @@ def report_blank_quality(df: pd.DataFrame) -> None:
                   "media baseline here. Use --blank-from to borrow one.", file=sys.stderr)
 
 
-def blank_correct(df: pd.DataFrame, donor: pd.Series | None = None) -> pd.DataFrame:
+def blank_correct(df: pd.DataFrame) -> pd.DataFrame:
     """Subtract the mean blank-well OD at each (file, treatment, timepoint).
 
-    `donor` (from donor_blanks) overrides this plate's own blanks entirely and is joined on
-    (treatment, time_idx). Use it only when this plate has no usable blank of its own -- it
-    imports another plate's media baseline, so OD600_corr is no longer internally sourced.
+    Every plate is corrected by ITS OWN blanks. There is deliberately no way to import
+    another plate's baseline: the one plate that needed that (the retired trial-2 run, all
+    of whose blanks were contaminated) is no longer in PLATES, and a borrowed baseline is
+    not a thing to leave one argument away -- see the module docstring.
     """
-    if donor is not None:
-        df = df.merge(donor, on=["treatment", "time_idx"], how="left")
-        missing = int(df["OD600_blank"].isna().sum())
-        if missing:
-            sys.exit(f"blank donor covers only part of this plate ({missing} rows "
-                     f"unmatched) -- the two plates have different timepoint counts")
-        print("  blank correction: DONOR plate (this plate's own blanks not used)")
-        return _finish_correction(df)
-
     blanks = df[df["sample_type"] == "blank"]
     if blanks.empty:
         print("  WARNING: no blank wells found -- OD600_corr == OD600", file=sys.stderr)
@@ -477,58 +479,24 @@ def coverage_report(df: pd.DataFrame, dropped: list[str]) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--od", nargs="+", type=Path, default=[DEFAULT_OD],
-                    help="plate-reader wide CSV(s)")
-    ap.add_argument("--drop-rows", nargs="*", default=DROP_ROWS, metavar="ROW",
-                    help="plate row letters to discard entirely (contaminated wells); "
-                         "default H. Pass a bare --drop-rows to keep the whole plate")
-    ap.add_argument("--drop-wells", nargs="*", default=[], metavar="WELL",
-                    help="individual wells to discard entirely, e.g. --drop-wells G7 G8. "
-                         "Composes with --drop-rows; use it when contamination is "
-                         "scattered rather than a whole strip")
-    ap.add_argument("--blank-from", type=Path, default=None, metavar="CSV",
-                    help="take the media blank from ANOTHER plate CSV instead of this "
-                         "one's own blank wells (for a plate whose blanks are "
-                         "contaminated). The donor is parsed through the same plate map "
-                         "but with its OWN drop rules -- see --blank-from-drop-rows / "
-                         "--blank-from-drop-wells. The recipient's --drop-rows/"
-                         "--drop-wells name wells contaminated on THIS plate, which on "
-                         "the donor are usually the good blanks, so they are NOT reused")
-    ap.add_argument("--blank-from-drop-rows", nargs="*", default=DROP_ROWS, metavar="ROW",
-                    help=f"rows to discard from the --blank-from donor plate "
-                         f"(default {DROP_ROWS}, the contaminated row on trial 1)")
-    ap.add_argument("--blank-from-drop-wells", nargs="*", default=[], metavar="WELL",
-                    help="wells to discard from the --blank-from donor plate")
-    ap.add_argument("--trial", type=int, default=1,
-                    help="trial number stamped into the output, so per-trial tables can "
-                         "be concatenated without well IDs colliding (default 1)")
-    ap.add_argument("--outdir", type=Path, default=HERE)
-    ap.add_argument("--prefix", default="rescue_monoculture_od")
-    args = ap.parse_args()
-
-    args.outdir.mkdir(parents=True, exist_ok=True)
+    OUTDIR.mkdir(parents=True, exist_ok=True)
 
     frames = []
-    for p in args.od:
-        print(f"reading {p}")
-        frames.append(parse_plate_csv(p))
+    for plate in PLATES:
+        print(f"reading {plate['od'].name}  ->  replicate {plate['trial']}")
+        df = annotate_plate_map(parse_plate_csv(plate["od"]))
+        df = drop_rows(df, plate["drop_rows"], plate["drop_wells"])
+        coverage_report(df, plate["drop_rows"])
+        report_blank_quality(df)
+        df = blank_correct(df)
+        # Well IDs repeat across plates (every plate has an A1), so `well` alone is not a
+        # unique key once the plates are concatenated. well_uid is.
+        df["trial"] = plate["trial"]
+        df["well_uid"] = f"t{plate['trial']}_" + df["well"]
+        frames.append(df)
+
     df = pd.concat(frames, ignore_index=True)
-
-    df = annotate_plate_map(df)
-    df = drop_rows(df, args.drop_rows, args.drop_wells)
-    coverage_report(df, args.drop_rows)
-    report_blank_quality(df)
-    donor = (donor_blanks(args.blank_from, args.blank_from_drop_rows,
-                          args.blank_from_drop_wells)
-             if args.blank_from else None)
-    df = blank_correct(df, donor)
-
-    # Well IDs repeat across plates (every plate has an A1), so `well` alone is not a
-    # unique key once trials are concatenated. well_uid is.
-    df["trial"] = args.trial
-    df["well_uid"] = f"t{args.trial}_" + df["well"]
+    df["time_h"] = df["time_h"].round(TIME_ROUND)   # see TIME_ROUND
 
     col_order = [
         "trial", "well_uid",
@@ -542,12 +510,15 @@ def main() -> None:
         ["trial", "construct_class", "construct_id", "treatment", "replicate", "time_s"]
     ).reset_index(drop=True)
 
-    tidy_path = args.outdir / f"{args.prefix}_tidy.csv"
-    summ_path = args.outdir / f"{args.prefix}_well_summary.csv"
+    tidy_path = OUTDIR / f"{PREFIX}_tidy.csv"
+    summ_path = OUTDIR / f"{PREFIX}_well_summary.csv"
     tidy.to_csv(tidy_path, index=False)
     well_summary(tidy).to_csv(summ_path, index=False)
 
+    grid = tidy.groupby("trial")["time_h"].nunique().to_dict()
     print(f"wrote {tidy_path}  ({len(tidy):,} rows x {tidy.shape[1]} cols)")
+    print(f"  replicates {sorted(grid)} | timepoints per replicate {grid} | "
+          f"shared grid {tidy['time_h'].nunique()}")
     print(f"wrote {summ_path}")
 
 

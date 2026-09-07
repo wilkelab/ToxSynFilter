@@ -251,6 +251,51 @@ See `FIGURES.md` for the panel-by-panel map. The bulk output is
 `ToxNatFilterPipeline/outputs_model_training_0611/` — **18 GB**, larger than everything else in the repo
 combined by ~350×, and gitignored.
 
+### Stage 5b · rescue monoculture plates → Figure 6d + two supplementals
+
+A wet-lab branch that touches no model. Two plate-reader exports in
+`validation/monoculture/Plotting_monoculture/Rescue/` are the only inputs; both scripts take
+**no arguments**, so this chain has no invocation to record — that is deliberate, and it is
+what closed the "PROVENANCE UNRESOLVED" note the old Fig 6d carried.
+
+```
+rescue_trial_1.csv                      (replicate 1, plate-reader wide export)
+rescue_trial_3/Rescue trial 3.csv       (replicate 2)
+  -> Rescue/tidy_monoculture_od.py      (PLATES / OUTDIR / TIME_ROUND are module constants)
+     -> pooled/rescue_pooled_tidy.csv           tracked
+        pooled/rescue_pooled_well_summary.csv   tracked
+  -> Rescue/plot_monoculture_rescue.py  (TIDY / TMAX_H / FAMILY_LABEL / FIGURES, module constants)
+     -> pooled/rescue_pooled_to12h_big_rescue_temperature_trialunit_sem_errorbar.png   Fig 6d
+        pooled/rescue_pooled_to12h_rescue_temperature_bytrial_T01A1011_errorbar.png    suppl
+        pooled/rescue_pooled_to12h_rescue_temperature_bytrial_T01A1470_errorbar.png    suppl
+```
+
+Three things about this branch are not recoverable from the code alone:
+
+- **`trial` is the REPLICATE index, not the plate run number.** A second plate was run and
+  failed — contaminated throughout, with no usable blank of its own — and was retired
+  2026-09-07 along with the `--blank-from` donor path that had been lending it replicate 1's
+  baseline. The third plate run took the vacated number, so replicate 2 **is**
+  `Rescue trial 3.csv`. The `source_file` column names the physical plate; `trial` does not.
+  `rescue_trial_2/rescue_trial_2.csv` is kept as the raw record of the failed run and nothing
+  reads it.
+- **Which wells are dropped is a property of each plate**, recorded in `PLATES`: replicate 1
+  loses its whole H row (every H well contaminated — H3 reached OD 0.78), replicate 2 loses
+  G4, H1 and H12. H12 gained +0.072 OD over its own t0 (edge evaporation) which is *under*
+  both automatic contamination flags, so it had to be named by hand or it would have lifted
+  the induced blank mean by ~0.008 silently.
+- **`time_h` is snapped to 3 dp before the plates are concatenated.** The two exports
+  timestamp the same nominal 15-minute read a few ms apart (900.009 s vs 900.014 s), enough
+  to make them distinct x values; unsnapped, the figures' error-bar thinning lands on
+  timepoints belonging to one plate only and the pooled means alternate between n=6 and n=3.
+  `time_s` keeps the exact reading; the largest shift is 0.62 s.
+
+The variant → MPNN-temperature mapping is separate and equally unrecoverable from the plate:
+the export records well position, not provenance. `RESCUE_VARIANT` in
+`Rescue/tidy_monoculture_od.py` holds it, confirmed against an experimenter well table on
+2026-08-21, and it deliberately disagrees with the "Rescue (8)" sheet of
+`validation/monoculture/Sequence ordering planning.xlsx`, which is an earlier draft.
+
 ---
 
 ## Part 2b — Relocating the external data (`data_paths.py`)

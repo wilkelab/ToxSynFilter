@@ -1,78 +1,61 @@
 #!/usr/bin/env python3
 """
-Rescue-plate growth figures: replicate-averaged OD600 vs time, coloured by whether the
-construct is a toxic PARENT or one of its SolubleMPNN RESCUED variants.
+Rescue-plate growth figures: OD600 vs time, with each SolubleMPNN RESCUED variant coloured
+by the MPNN temperature it came from and its toxic PARENT drawn in its own off-ramp colour.
 
-Rescue counterpart of ../plot_monoculture_combined.py. Same CLI, same two output figures,
-same widths / aspects / error-bar treatment / control layers / paper theme. One thing
-changes: the colour scale.
+Rescue counterpart of ../plot_monoculture_combined.py, and it shares that script's layer /
+theme / error-bar machinery through ../plot_monoculture_growth.py. What differs is the
+colour scale:
 
   * ../plot_monoculture_combined.py colours by the 3-class NGS read-change call
     (Depleted / Not significant / Enriched) from the DESeq2 tables.
-  * This script colours by `construct_class` from Rescue/tidy_monoculture_od.py, because
-    the Rescue_* variants were never in the NGS pool and have no log2FoldChange. The
-    question this plate answers is whether the rescued variants grow differently from the
-    parents they were derived from, so parent-vs-rescued IS the contrast.
-
-    Parent (toxic)   T01A1011, T01A1470            #9a4cb2  (--parent-color)
-    Rescued variant  Rescue_1011_*, Rescue_1470_*  #A0D6AD  (--rescued-color)
+  * This script cannot: the Rescue_* variants were never in the NGS pool and have no
+    log2FoldChange. The question this plate answers is whether the rescued variants grow
+    differently from the parents they came from, so the MPNN temperature IS the contrast.
+    Viridis, deliberately NOT Fig 6b's plasma -- see the note at TEMP_CMAP.
 
 GFP (positive control) and the media Blank keep their fixed control colours and dashed
 linetypes, imported unchanged from ../plot_monoculture_growth.py, so this figure and the
 metagenomic-plate figures stay visually consistent.
 
-Reads rescue_monoculture_od_tidy.csv (from tidy_monoculture_od.py in this directory).
-That table has no NGS_* columns, so the plotting machinery it can share with the parent
-scripts is the layer/theme machinery only -- means, series split and the coloured panel
-are defined here.
+Reads pooled/rescue_pooled_tidy.csv, written by tidy_monoculture_od.py in this directory.
+That table holds BOTH surviving plates (the contaminated second run was retired
+2026-09-07; see that script's docstring), and `trial` in it is the REPLICATE index.
 
-Writes five figures:
-  <stem>_rescue_errorbar.png         induced arm only, single panel, both families pooled
-  <stem>_rescue_both_errorbar.png    uninduced | induced, two panels
-  <stem>_rescue_temperature_errorbar.png  induced arm only, split by family, rescued
-                                     variants coloured by MPNN temperature (viridis --
-                                     deliberately NOT Fig 6b's plasma, see the note at
-                                     TEMP_CMAP); the parent has its own off-ramp colour.
-  <stem>_rescue_temperature_labelled_errorbar.png  the same figure with each curve
-                                     labelled by its MPNN variant at its right-hand end,
-                                     for identifying individual variants.
-  <stem>_rescue_family_errorbar.png  induced arm only, split by family:
-                                     T01A1011 + its rescues | T01A1470 + its rescues.
-                                     GFP and the Blank are drawn in BOTH panels (the same
-                                     control wells, repeated), so each family reads
-                                     against the same baseline.
+NO ARGUMENTS. Every setting is in the block below TRIAL_STRIP. It writes exactly the three
+canonical figures and nothing else -- the five pooled panels, the variant-labelled panel
+and the family-grid panel this script used to emit were removed on 2026-09-07 along with
+the CLI that selected between them, because a figure nobody publishes is a figure nobody
+re-checks:
 
-Plus, only when the tidy table holds more than one trial, ONE MORE FIGURE PER FAMILY:
-  <stem>_rescue_temperature_bytrial_<family>_errorbar.png
-                                     2x2 grid, trial (rows) x induction (columns), for a
-                                     single family, temperature palette. Family is fixed
-                                     rather than faceted because trial x induction already
-                                     spends both axes -- see panel_temperature_bytrial.
-                                     Its error bars are WITHIN-trial and its y limits are
-                                     computed from the by-trial frame, so it is NOT
-                                     axis-comparable with the five pooled figures above.
+  rescue_pooled_to12h_rescue_temperature_bytrial_T01A1011_errorbar.png   SUPPLEMENTAL
+  rescue_pooled_to12h_rescue_temperature_bytrial_T01A1470_errorbar.png   SUPPLEMENTAL
+        2x2, replicate (rows) x induction (columns), ONE FAMILY PER FILE. Family is fixed
+        rather than faceted because replicate x induction already spends both axes.
+        Error bars are WITHIN-replicate well spread (sd, n=3): they say how well the three
+        wells of one plate agreed, NOT how well the two plates agreed. Read the
+        plate-to-plate term as the gap between the two rows.
 
-and ONE more figure covering both families at once:
-  <stem>_rescue_temperature_familygrid_errorbar.png
-                                     2x2 grid, family (rows) x induction (columns), with
-                                     the TRIALS DRAWN rather than averaged: every
-                                     construct contributes one curve per trial, so a
-                                     reproducible temperature shows as two curves lying
-                                     together and an irreproducible one as a visible fork.
-                                     Two curves of the same colour are one construct in
-                                     two colonies, NOT two variants. Controls are drawn
-                                     per trial for the same reason.
+  rescue_pooled_to12h_big_rescue_temperature_trialunit_sem_errorbar.png  MAIN FIG 6d
+        Induced arm only, one panel per family, on the two-stage mean: wells -> per-
+        replicate mean -> mean ACROSS replicates. Error bars are the spread across the two
+        replicates (sem, n=2), which is the honest "do the two runs agree" term and,
+        at 1 d.f., is exactly half the gap between them -- see build_means_trial_unit.
+        `sem` is in the filename because at n=2 sd and sem differ by exactly sqrt(2) and
+        nothing else, so a name that omits it is unreadable in a deck.
+
+The two kinds are NOT axis-comparable: different error terms, and each takes its y limits
+from its own frame (see geometry()).
 
 Usage:
     python plot_monoculture_rescue.py
-    python plot_monoculture_rescue.py --value OD600_corr --error sem --outdir results
 """
 
 from __future__ import annotations
 
-import argparse
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import matplotlib.colors as mc
 import matplotlib.pyplot as plt
@@ -90,22 +73,17 @@ import plot_monoculture_growth as G  # noqa: E402
 from figures.plotnine_style import save_plotnine  # noqa: E402
 from figures.figure_style import FS  # noqa: E402
 
-DEFAULT_TIDY = HERE / "rescue_monoculture_od_tidy.csv"
-
-# Parent / rescued palette. These two hexes are the only colour difference between this
-# figure and the metagenomic-plate figures; everything else is inherited from G.
+# The two construct classes on this plate. They are the values of `construct_class` in the
+# tidy table, and CLASS_PARENT doubles as the parent's key on the temperature scale.
+# The parent/rescued COLOUR pair (#9a4cb2 / #A0D6AD) went with the pooled panels that were
+# removed 2026-09-07 -- both surviving figures colour by MPNN temperature instead, so the
+# only colour a construct still needs off the ramp is TEMP_PARENT_COLOR below.
 CLASS_PARENT = "Parent (toxic)"
 CLASS_RESCUED = "Rescued variant"
+# Not a colour scale any more, but split_series still validates against it: a
+# construct_class value absent from this list is a plate-map or tidy-script change that
+# would otherwise drop those wells silently.
 CLASS_ORDER = [CLASS_PARENT, CLASS_RESCUED]
-# Default palette. #9a4cb2 is colors.GENERATED (BindCraft / synthetic); #A0D6AD is the
-# natural green from colors.DATASET_COLORS["Metagenomically mined"] /
-# colors.UMAP_GROUP_NATURAL. Written as literals rather than imported because the
-# parent/rescued split is not the designed/natural split those constants name -- it only
-# borrows their palette. Override per run with --parent-color / --rescued-color, and give
-# the variant its own --stem so it does not overwrite the default-palette PNGs.
-PARENT_COLOR = "#9a4cb2"
-RESCUED_COLOR = "#A0D6AD"
-CLASS_LEGEND_TITLE = "Design"
 
 # MPNN temperature ladder. The colour comes from a matplotlib colormap sampled at 6 even
 # points -- one slot per rung -- so a temperature's colour does not shift when a plate
@@ -123,9 +101,8 @@ TEMP_BINS = [0.3, 0.5, 0.7, 1.0, 10.0, 100.0]
 TEMP_LABELS = ["T=0.3", "T=0.5", "T=0.7", "T=1.0", "T=10", "T=100"]
 TEMP_CMAP = "viridis"
 TEMP_LEGEND_TITLE = "Design"
-# The temperature figure gives the parent its OWN colour, separate from --parent-color:
-# the plasma ramp already occupies the purple end, so the parent needs to sit off-ramp to
-# stay readable as "not a temperature". Override with --temp-parent-color.
+# The parent gets its OWN colour, off the viridis ramp: the ramp already occupies that end
+# of the scale, so the parent has to sit outside it to read as "not a temperature".
 TEMP_PARENT_COLOR = "#FC434F"
 
 # Per-family panel: strip label for facet_wrap. Family values are the parent IDs, written
@@ -136,27 +113,81 @@ FAMILY_STRIP = "{family} family"
 # see the note on TRIAL_STRIP in ../RFD3/plot_monoculture_rfd3.py.
 TRIAL_STRIP = "Replicate {trial}"
 
+# --- the canonical figures, and the settings that produce them -----------------
+# This script takes NO arguments. Everything below used to be a CLI flag, and the flags
+# are gone on purpose: the numbers here are the ones behind the panels in the manuscript,
+# and a default that can be overridden at the prompt is a panel whose provenance is a
+# shell-history entry. Change a value here and every rebuild changes with it.
+#
+# Three files, all canonical:
+#   rescue_pooled_to12h_rescue_temperature_bytrial_T01A1011_errorbar.png   supplemental
+#   rescue_pooled_to12h_rescue_temperature_bytrial_T01A1470_errorbar.png   supplemental
+#   rescue_pooled_to12h_big_rescue_temperature_trialunit_sem_errorbar.png  MAIN FIG 6d
+TIDY = HERE / "pooled" / "rescue_pooled_tidy.csv"
+OUTDIR = HERE / "pooled"
+TMAX_H = 12.0
 
-def family_labels(args, families) -> list[str]:
+# Panel strip / title text per family. DISPLAY ONLY -- `family` in the tidy table stays the
+# parent design ID. Nothing checks that the words match the NGS result, so if these are
+# ever re-cut by severity, confirm the log2FoldChange ordering in
+# data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv first: at the time of writing T01A1011 is -5.34
+# and T01A1470 is -1.87, which is what "Severe" and "Moderate" are asserting.
+FAMILY_LABEL = {
+    "T01A1011": "Severe NGS Depletor",
+    "T01A1470": "Moderate NGS Depletor",
+}
+
+# Settings shared by both figures. The per-figure differences live in FIGURES.
+_BASE = dict(
+    value="OD600", error="sd",
+    errorbars=True, errorbar_every=4, errorbar_width_frac=0.45, errorbar_alpha=0.75,
+    line_size=1.0, logy=False,
+    temp_cmap=TEMP_CMAP, temp_cmap_lo=0.0, temp_cmap_hi=1.0,
+    temp_parent_color=TEMP_PARENT_COLOR,
+    xbreaks=None, x_expand_right=0.05, label_room_frac=0.62,
+    font_scale=1.0, panel_spacing=None,
+    width_class="two_col", aspect=0.45,
+)
+
+# kind: which panel function runs. `bytrial` emits ONE FILE PER FAMILY (both canonical);
+# `trialunit` emits one file covering both families.
+#   bytrial   -- replicate (rows) x induction (columns), one family per file. Error bars
+#                are WITHIN-replicate well spread (n=3), sd.
+#   trialunit -- induced arm only, one panel per family, on the two-stage mean (wells ->
+#                per-replicate mean -> mean across replicates). Error bars are the spread
+#                ACROSS replicates, sem, n=2. The two are NOT axis-comparable: different
+#                error term, different y limits.
+# xbreaks are named rather than left to plotnine because an automatic break lands on the
+# facet border and its label spills across the panel seam -- worse at font_scale 1.5,
+# which is why the two figures name different breaks.
+FIGURES = (
+    dict(kind="bytrial", stem="rescue_pooled_to12h",
+         over=dict(error="sd", xbreaks=[0, 3, 6, 9, 12],
+                   font_scale=1.0, aspect=0.75)),
+    dict(kind="trialunit", stem="rescue_pooled_to12h_big",
+         over=dict(error="sem", xbreaks=[0, 5, 10],
+                   font_scale=1.5, aspect=0.675)),
+)
+
+
+def settings(**over) -> SimpleNamespace:
+    """The frozen settings, with this figure's overrides applied."""
+    return SimpleNamespace(**{**_BASE, **over})
+
+
+def family_labels(families) -> list[str]:
     """Strip label per family, in panel order (families arrive sorted).
 
-    --family-label ID=TEXT swaps one family's strip for arbitrary text. It is a DISPLAY
-    override only: `family` in the tidy table stays the parent design ID, so the figure
-    can say "Severe NGS depletor" while the data still records which design that was.
-    Nothing checks that the text matches the NGS result -- if you relabel by severity,
-    confirm the log2FoldChange ordering in data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv first,
-    because a swapped pair here is invisible in the figure and wrong in the caption.
+    Reads FAMILY_LABEL, which is display text only -- see the note there. A family with no
+    entry falls back to FAMILY_STRIP, so a third parent can be added to the plate without
+    touching this. The unknown-key check is what catches a typo in FAMILY_LABEL: without
+    it a mistyped ID would silently leave the design ID on the panel.
     """
-    override = {}
-    for kv in args.family_label:
-        if "=" not in kv:
-            sys.exit(f"--family-label expects ID=TEXT, got {kv!r}")
-        fam, text = kv.split("=", 1)
-        override[fam.strip()] = text
-    unknown = sorted(set(override) - set(families))
+    unknown = sorted(set(FAMILY_LABEL) - set(families))
     if unknown:
-        sys.exit(f"--family-label {unknown} not present; families are {sorted(families)}")
-    return [override.get(f, FAMILY_STRIP.format(family=f)) for f in families]
+        sys.exit(f"FAMILY_LABEL names {unknown}, which is not on the plate; families are "
+                 f"{sorted(families)}")
+    return [FAMILY_LABEL.get(f, FAMILY_STRIP.format(family=f)) for f in families]
 
 
 def x_scale(args, label_room: bool):
@@ -202,11 +233,6 @@ def font_override(scale: float) -> p9.theme:
         legend_text=p9.element_text(size=r("legend")),
         strip_text=p9.element_text(size=r("tick")),
     )
-
-
-def class_colors(args) -> dict[str, str]:
-    """The parent/rescued colour map for this run."""
-    return {CLASS_PARENT: args.parent_color, CLASS_RESCUED: args.rescued_color}
 
 
 def build_means(tidy: pd.DataFrame, value: str, error: str,
@@ -321,60 +347,7 @@ def temp_label(t: float) -> str:
     raise ValueError(f"MPNN temperature {t} is not on the ladder {TEMP_BINS}")
 
 
-def _spread(ys, lo, hi, min_gap):
-    """Push overlapping label positions apart along y, keeping their original order.
-
-    End-of-curve labels collide wherever several variants plateau together (four of the
-    T01A1470 curves land within 0.2 OD of each other). One forward pass enforces the gap
-    from the bottom; if that overflows the panel, a second pass packs down from the top.
-    """
-    ys = np.asarray(ys, float)
-    order = np.argsort(ys)
-    out = ys.copy()
-    cur = lo
-    for i in order:
-        out[i] = max(out[i], cur)
-        cur = out[i] + min_gap
-    if out.max() > hi:
-        cur = hi
-        for i in order[::-1]:
-            out[i] = min(out[i], cur)
-            cur = out[i] - min_gap
-    return out
-
-
-def variant_labels(con, ylim, args):
-    """One end-of-curve label per construct, de-overlapped within each panel.
-
-    The label is the construct_id -- the well ID from the LEFT_BLOCK / RIGHT_BLOCK plate
-    map in tidy_monoculture_od.py (`Rescue_1011_1`, `T01A1470`). That is the name the
-    plate is keyed on, and RESCUE_VARIANT in the same file maps it to the MPNN variant
-    (`Rescue_1011_1` -> `T01A1011_t0p3_n000808`) when the full ID is wanted.
-
-    This is a reference figure for telling curves apart, not the manuscript panel -- that
-    is <stem>_rescue_temperature_errorbar.png, which carries no labels and is unchanged.
-    It is rendered taller than its unlabelled twin (--label-aspect) to give the labels
-    vertical room.
-    """
-    last_t = con["time_h"].max()
-    end = (con[con["time_h"] == last_t]
-           .loc[:, ["family_panel", "construct_id", "construct_class", "od", "temp_key",
-                    "mpnn_variant_id"]]
-           .copy())
-    end["label"] = end["construct_id"]
-    end["x"] = last_t + (last_t * args.label_pad_frac)
-
-    # Assign by INDEX, not by concatenating group results: groupby yields groups in group
-    # order, which matches row order only if the frame happens to be sorted by panel. It
-    # is not, and concatenating silently pairs each label with another panel's y.
-    gap = (ylim[1] - ylim[0]) * args.label_min_gap_frac
-    end["y"] = np.nan
-    for _, g in end.groupby("family_panel", observed=True, sort=False):
-        end.loc[g.index, "y"] = _spread(g["od"].to_numpy(), ylim[0], ylim[1], gap)
-    return end
-
-
-def panel_temperature(constructs, controls, args, ew, ylim, ylab, label_variants=False):
+def panel_temperature(constructs, controls, args, ew, ylim, ylab):
     """Induced arm only, per family, rescued variants coloured by MPNN temperature.
 
     The parent keeps --parent-color and gets its own key at the head of the same discrete
@@ -408,7 +381,7 @@ def panel_temperature(constructs, controls, args, ew, ylim, ylab, label_variants
     con["temp_key"] = pd.Categorical(con["temp_key"], levels, ordered=True)
 
     families = sorted(con["family"].unique())
-    labels = family_labels(args, families)
+    labels = family_labels(families)
     con["family_panel"] = pd.Categorical(
         con["family"].map(dict(zip(families, labels))), labels, ordered=True)
     ctl = pd.concat([ctl.assign(family_panel=lab) for lab in labels], ignore_index=True)
@@ -424,12 +397,7 @@ def panel_temperature(constructs, controls, args, ew, ylim, ylab, label_variants
     p += p9.scale_color_manual(values=values, limits=levels, name=TEMP_LEGEND_TITLE)
     if args.logy:
         p += p9.scale_y_log10()
-    if label_variants:
-        lab = variant_labels(con, ylim, args)
-        p += p9.geom_text(lab, p9.aes("x", "y", label="label", color="temp_key"),
-                          size=round(args.label_size * args.font_scale),
-                          ha="left", show_legend=False)
-    xs = x_scale(args, label_room=label_variants)
+    xs = x_scale(args, label_room=False)
     if xs is not None:
         p += xs
     p += p9.facet_wrap("~family_panel", nrow=1)
@@ -514,219 +482,39 @@ def panel_temperature_bytrial(constructs, controls, args, ew, ylim, ylab, family
     return p
 
 
-def panel_temperature_family_grid(constructs, controls, args, ew, ylim, ylab,
-                                  families, labels, draw_trials=True):
-    """2x2: family (rows) x induction (columns), with the TRIALS DRAWN, not averaged.
+def geometry(g: pd.DataFrame, args):
+    """Error-bar cap width, y limits and y label for one means frame.
 
-    The other by-trial figure spends a facet axis on the trial. This one spends it on the
-    family and puts both trials in the same panel as separate curves, so a temperature
-    that reproduces shows up as two curves lying on top of each other and one that does
-    not shows up as a visible fork. That comparison is the whole point of the figure --
-    pooling the trials into one mean would hide exactly the thing being looked at.
-
-    Consequences worth stating, because they are easy to misread:
-      * Every construct contributes TWO curves per panel, so a panel has twice the lines
-        of the pooled figures. Two curves of the same colour are the same construct in two
-        colonies, NOT two different variants.
-      * Error bars are within-trial replicate spread (n=3), NOT trial-to-trial agreement.
-        The trial-to-trial term is the GAP BETWEEN the paired curves; read it there.
-      * Controls are drawn per trial too, for the same reason.
+    Each figure takes these from ITS OWN frame. That is why the by-replicate and the
+    trial-unit figures do not share a y axis: their error terms are different quantities,
+    so a shared limit would put a n=3 well spread and a n=2 replicate spread on one scale
+    and invite reading one against the other.
     """
-    con = constructs.copy()
-    ctl = controls.copy()
-
-    resc = con["construct_class"] == CLASS_RESCUED
-    unmapped = sorted(con.loc[resc & con["mpnn_temperature"].isna(),
-                              "construct_id"].unique())
-    if unmapped:
-        print(f"  family-grid figure: no MPNN temperature for {unmapped} -- left out",
-              file=sys.stderr)
-        con = con[~(resc & con["mpnn_temperature"].isna())]
-        resc = con["construct_class"] == CLASS_RESCUED
-    if not resc.any():
-        print("  family-grid figure SKIPPED: no rescued variant has an MPNN temperature",
-              file=sys.stderr)
-        return None
-
-    con["temp_key"] = np.where(
-        resc, con["mpnn_temperature"].map(lambda t: temp_label(t) if t == t else ""),
-        CLASS_PARENT)
-    present = [l for l in TEMP_LABELS if l in set(con.loc[resc, "temp_key"])]
-    levels = [CLASS_PARENT] + present
-    ramp = temp_colors(args)
-    values = {CLASS_PARENT: args.temp_parent_color, **{l: ramp[l] for l in present}}
-    con["temp_key"] = pd.Categorical(con["temp_key"], levels, ordered=True)
-
-    # One drawn curve per (construct, trial) when the trials are shown separately;
-    # without the trial in the key the two runs would be joined into a zigzag line.
-    # draw_trials=False means the frame is already one row per construct x timepoint
-    # (build_means_trial_unit collapsed it), so the construct alone is the series.
-    if draw_trials:
-        con["series"] = con["construct_id"].astype(str) + "|" + con["trial"].astype(str)
-    else:
-        con["series"] = con["construct_id"].astype(str)
-
-    fam_map = dict(zip(families, labels))
-    con["family_panel"] = pd.Categorical(
-        con["family"].map(fam_map), labels, ordered=True)
-    # Controls carry no family, so they are repeated into every family row -- the SAME
-    # GFP and Blank wells drawn twice, not independent controls per family.
-    ctl = pd.concat([ctl.assign(family_panel=lab) for lab in labels], ignore_index=True)
-    ctl["family_panel"] = pd.Categorical(ctl["family_panel"], labels, ordered=True)
-    ctl["ctrl_series"] = ctl["display"].astype(str) + "|" + ctl["family_panel"].astype(str)
-    if draw_trials:
-        ctl["ctrl_series"] = ctl["ctrl_series"] + "|" + ctl["trial"].astype(str)
-
-    p = p9.ggplot()
-    p = G.add_uncertainty(p, con, args, ew, map_to="temp_key", group="series")
-    p += p9.geom_line(
-        con, p9.aes("time_h", "od", color="temp_key", group="series"),
-        size=args.line_size,
-    )
-    p = G.add_controls(p, ctl, args, ew, legend=True, group_col="ctrl_series")
-    p += p9.scale_color_manual(values=values, limits=levels, name=TEMP_LEGEND_TITLE)
-    if args.logy:
-        p += p9.scale_y_log10()
-    xs = x_scale(args, label_room=False)
-    if xs is not None:
-        p += xs
-    p += p9.facet_grid("family_panel ~ condition")
-    for layer in G.base_theme(args, ylim, ylab):
-        p += layer
-    return p
-
-
-def panel_family(constructs, controls, args, ew, ylim, ylab) -> p9.ggplot:
-    """Induced arm only, one panel per rescue family, ordered T01A1011 | T01A1470.
-
-    Each panel holds one parent and the variants derived from it, so a rescue is read as a
-    within-family comparison rather than against the other family's curves. The controls
-    carry no family of their own, so they are replicated into every panel -- these are the
-    SAME GFP and Blank wells drawn twice, not independent controls per family.
-    """
-    induced = G.CONDITION_LABEL["M2"]
-    con = constructs[constructs["condition"] == induced].copy()
-    ctl = controls[controls["condition"] == induced]
-
-    families = sorted(con["family"].unique())
-    labels = family_labels(args, families)
-    con["family_panel"] = pd.Categorical(
-        con["family"].map(dict(zip(families, labels))), labels, ordered=True)
-    ctl = pd.concat([ctl.assign(family_panel=lab) for lab in labels], ignore_index=True)
-    ctl["family_panel"] = pd.Categorical(ctl["family_panel"], labels, ordered=True)
-
-    p = p9.ggplot()
-    p = G.add_uncertainty(p, con, args, ew, map_to="cls", group="construct_id")
-    p += p9.geom_line(
-        con, p9.aes("time_h", "od", color="cls", group="construct_id"),
-        size=args.line_size,
-    )
-    p = G.add_controls(p, ctl, args, ew, legend=True)
-    p += p9.scale_color_manual(values=class_colors(args), limits=CLASS_ORDER,
-                               name=CLASS_LEGEND_TITLE)
-    if args.logy:
-        p += p9.scale_y_log10()
-    xs = x_scale(args, label_room=False)
-    if xs is not None:
-        p += xs
-    p += p9.facet_wrap("~family_panel", nrow=1)
-    for layer in G.base_theme(args, ylim, ylab):
-        p += layer
-    return p
-
-
-def panel_rescue(constructs, controls, args, ew, ylim, ylab,
-                 both_conditions: bool = False) -> p9.ggplot:
-    """Growth curves coloured by parent vs rescued variant.
-
-    Default is the induced arm alone -- induction is what reveals the parents' fitness
-    burden, so it is where a rescue would show. both_conditions=True keeps the uninduced
-    arm as the control panel: a rescued variant that already differs from its parent
-    WITHOUT induction is not showing rescue of an induction-dependent burden.
-    """
-    if both_conditions:
-        con, ctl = constructs, controls
-    else:
-        induced = G.CONDITION_LABEL["M2"]
-        con = constructs[constructs["condition"] == induced]
-        ctl = controls[controls["condition"] == induced]
-
-    p = p9.ggplot()
-    p = G.add_uncertainty(p, con, args, ew, map_to="cls", group="construct_id")
-    p += p9.geom_line(
-        con, p9.aes("time_h", "od", color="cls", group="construct_id"),
-        size=args.line_size,
-    )
-    p = G.add_controls(p, ctl, args, ew, legend=True)
-    p += p9.scale_color_manual(values=class_colors(args), limits=CLASS_ORDER,
-                               name=CLASS_LEGEND_TITLE)
-    if args.logy:
-        p += p9.scale_y_log10()
-    # Facet only when there are two arms to tell apart; on the single (induced) panel the
-    # strip labels the one facet it contains, so it carries no information.
-    xs = x_scale(args, label_room=False)
-    if xs is not None:
-        p += xs
-    if both_conditions:
-        p += p9.facet_wrap("~condition", nrow=1)
-    for layer in G.base_theme(args, ylim, ylab):
-        p += layer
-    return p
-
-
-def make_plots(g: pd.DataFrame, args):
-    """The two canonical figures: induced-only single panel, and both arms side by side.
-
-    Shared y limits keep the two files directly comparable (they are separate files, not a
-    composition -- see the note in G.make_plots for why)."""
-    constructs, controls = split_series(g)
-    ew = (g["time_h"].max() - g["time_h"].min()) * 0.012  # error-bar cap width
-    pad = 0.04 * (g["ymax"].max() - g["ymin"].min())
-    ylim = (float(g["ymin"].min() - pad), float(g["ymax"].max() + pad))
-    ylab = "OD$_{600}$" + (" (blank-corrected)" if args.value.endswith("corr") else "")
-
-    n = {k: constructs.query("cls == @k")["construct_id"].nunique() for k in CLASS_ORDER}
-    fam = constructs.groupby("family")["construct_id"].nunique()
-    print(f"rescue figures: {n[CLASS_PARENT]} parent / {n[CLASS_RESCUED]} rescued "
-          f"constructs; families "
-          + ", ".join(f"{k} = {int(v)}" for k, v in fam.items()))
-
-    return (panel_rescue(constructs, controls, args, ew, ylim, ylab),
-            panel_rescue(constructs, controls, args, ew, ylim, ylab,
-                         both_conditions=True),
-            panel_family(constructs, controls, args, ew, ylim, ylab),
-            panel_temperature(constructs, controls, args, ew, ylim, ylab),
-            panel_temperature(constructs, controls, args, ew, ylim, ylab,
-                              label_variants=True))
-
-
-def make_bytrial_plots(g: pd.DataFrame, args):
-    """One trial x induction temperature figure per family, from a BY-TRIAL means frame.
-
-    Takes its own y limits from `g`, so these figures are comparable with each other but
-    NOT with the pooled figures make_plots returns -- the error bars are a different
-    quantity and the limits are set from different numbers.
-    """
-    constructs, controls = split_series(g)
     ew = (g["time_h"].max() - g["time_h"].min()) * 0.012
     pad = 0.04 * (g["ymax"].max() - g["ymin"].min())
     ylim = (float(g["ymin"].min() - pad), float(g["ymax"].max() + pad))
     ylab = "OD$_{600}$" + (" (blank-corrected)" if args.value.endswith("corr") else "")
+    return ew, ylim, ylab
+
+
+def make_bytrial_plots(g: pd.DataFrame, args):
+    """One replicate x induction temperature figure per family, from a BY-TRIAL frame.
+
+    Returns [(family, plot)], one entry per family, both of them canonical supplementals.
+    """
+    constructs, controls = split_series(g)
+    ew, ylim, ylab = geometry(g, args)
 
     families = sorted(constructs["family"].unique())
-    # Resolve strip text against the FULL family list so --family-label validates the way
-    # it does for the faceted figures; each panel then takes its own entry by position.
-    labels = family_labels(args, families)
+    # Resolve strip text against the FULL family list, so a FAMILY_LABEL typo is caught
+    # once here rather than per panel; each figure then takes its own entry by position.
+    labels = family_labels(families)
     trials = sorted(int(t) for t in g["trial"].unique())
-    print(f"by-trial temperature figures: {len(families)} famil"
-          f"{'y' if len(families) == 1 else 'ies'} {families} x trials {trials}; "
-          f"error bars are WITHIN-trial")
-    per_family = [(fam, panel_temperature_bytrial(constructs, controls, args, ew, ylim,
-                                                  ylab, fam, lab))
-                  for fam, lab in zip(families, labels)]
-    grid = panel_temperature_family_grid(constructs, controls, args, ew, ylim, ylab,
-                                         families, labels)
-    return per_family, grid
+    print(f"  by-replicate figures: families {families} x replicates {trials}; "
+          f"error bars are WITHIN-replicate ({args.error})")
+    return [(fam, panel_temperature_bytrial(constructs, controls, args, ew, ylim,
+                                            ylab, fam, lab))
+            for fam, lab in zip(families, labels)]
 
 
 def report_depth(tidy: pd.DataFrame) -> None:
@@ -746,239 +534,66 @@ def report_depth(tidy: pd.DataFrame) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--tidy", type=Path, default=DEFAULT_TIDY)
-    ap.add_argument("--outdir", type=Path, default=HERE)
-    ap.add_argument("--stem", default="rescue_monoculture")
-    ap.add_argument("--trials", nargs="+", type=int, default=None, metavar="N",
-                    help="restrict to these trial numbers; only meaningful once more than "
-                         "one rescue plate has been combined")
-    ap.add_argument("--value", default="OD600", choices=["OD600", "OD600_corr"],
-                    help="OD600 keeps the Blank at its real baseline; "
-                         "OD600_corr flattens it to ~0")
-    ap.add_argument("--exclude", nargs="*", default=[], metavar="ID",
-                    help="construct IDs to leave out of the figures (default: none)")
-    ap.add_argument("--tmax", type=float, default=None, metavar="HOURS",
-                    help="truncate every series at this timepoint. On trial 2 the "
-                         "contaminated blanks only lift off after ~h9, so --tmax 10 keeps "
-                         "the window where the media baseline is still flat")
-    ap.add_argument("--error", default="sd", choices=["sd", "sem"])
-    ap.add_argument("--errorbar-every", type=int, default=4,
-                    help="draw an error bar every Nth timepoint (4 = hourly)")
-    ap.add_argument("--no-errorbars", dest="errorbars", action="store_false")
-    ap.add_argument("--errorbar-frac", dest="errorbar_width_frac", type=float, default=0.45,
-                    help="error-bar stroke width as a fraction of --line-size; 0.45 is "
-                         "tuned for 8 pt figures, 1.0 matches the line exactly")
-    ap.add_argument("--errorbar-alpha", type=float, default=0.75,
-                    help="error-bar opacity")
-    ap.add_argument("--parent-color", default=PARENT_COLOR, metavar="HEX",
-                    help=f"colour for the toxic parents (default {PARENT_COLOR})")
-    ap.add_argument("--rescued-color", default=RESCUED_COLOR, metavar="HEX",
-                    help=f"colour for the rescued variants (default {RESCUED_COLOR})")
-    ap.add_argument("--temp-cmap", default=TEMP_CMAP, metavar="NAME",
-                    help=f"matplotlib colormap for the temperature ladder "
-                         f"(default {TEMP_CMAP}); must stay clear of --temp-parent-color")
-    ap.add_argument("--temp-cmap-lo", type=float, default=0.0)
-    ap.add_argument("--temp-cmap-hi", type=float, default=1.0)
-    ap.add_argument("--temp-parent-color", default=TEMP_PARENT_COLOR, metavar="HEX",
-                    help=f"parent colour on the TEMPERATURE figure only, kept separate "
-                         f"from --parent-color (default {TEMP_PARENT_COLOR})")
-    ap.add_argument("--blank-label", default=None, metavar="TEXT",
-                    help="override the Blank legend key, e.g. "
-                         "'Blank (media, contaminated)'. Use it whenever the blank wells "
-                         "on the plate are not clean media, so the key does not claim "
-                         "more than the wells support")
-    ap.add_argument("--xbreaks", nargs="*", type=float, default=None, metavar="H",
-                    help="explicit x-axis tick positions, e.g. --xbreaks 0 5 10. Use it "
-                         "on faceted figures at large font sizes: auto breaks put a "
-                         "label hard against each panel border and the two panels' "
-                         "labels then collide across the seam")
-    ap.add_argument("--x-expand-right", type=float, default=0.05, metavar="FRAC",
-                    help="multiplicative headroom past the last timepoint (plotnine's "
-                         "default is 0.05). Raise it so the final tick label sits inside "
-                         "the panel instead of centred on its border")
-    ap.add_argument("--panel-spacing", type=float, default=None, metavar="IN",
-                    help="horizontal gap between facet panels, in inches")
-    ap.add_argument("--only", nargs="+", default=None, metavar="FIG",
-                    choices=["single", "both", "family", "temperature",
-                             "temperature_labelled", "temperature_bytrial",
-                             "temperature_familygrid",
-                             "temperature_familygrid_trialunit"],
-                    help="write only these figures (default: all five). Use it to give "
-                         "one figure its own --line-size or aspect without re-writing the "
-                         "others from the same run")
-    ap.add_argument("--family-label", nargs="*", default=[], metavar="ID=TEXT",
-                    help="replace a family's panel strip, e.g. --family-label "
-                         "T01A1011='Severe NGS depletor'. Display only; the tidy table "
-                         "keeps the design ID")
-    ap.add_argument("--font-scale", type=float, default=1.0, metavar="X",
-                    help="multiply every text size by X, rounded to whole points "
-                         "(1.2 turns the 8/9 pt manuscript pair into 10/11)")
-    ap.add_argument("--label-size", type=float, default=6.0,
-                    help="point size of the end-of-curve variant labels")
-    ap.add_argument("--label-pad-frac", type=float, default=0.015,
-                    help="gap between a curve's last point and its label, as a fraction "
-                         "of the time axis")
-    ap.add_argument("--label-aspect", type=float, default=0.55,
-                    help="height/width of the LABELLED figure; taller than --aspect so "
-                         "the end labels have vertical room")
-    ap.add_argument("--label-min-gap-frac", type=float, default=0.055,
-                    help="minimum vertical gap between two labels, as a fraction of the "
-                         "y range; raise it if labels still touch")
-    ap.add_argument("--label-room-frac", type=float, default=0.62,
-                    help="extra width added to the right of each panel for the end "
-                         "labels, as a fraction of the time axis. The labels are drawn "
-                         "in POINTS but this room is in DATA units, so a wider legend "
-                         "key shrinks the panel and can clip them -- raise this, or "
-                         "shorten --blank-label, if that happens")
-    ap.add_argument("--line-size", type=float, default=1.0)
-    ap.add_argument("--logy", action="store_true")
-    ap.add_argument("--width-class", default="two_col",
-                    choices=["one_col", "intermediate", "two_col"],
-                    help="width of the 2-panel (both arms) figure")
-    ap.add_argument("--single-width-class", default="intermediate",
-                    choices=["one_col", "intermediate", "two_col"],
-                    help="width of the single-panel (induced only) figure")
-    ap.add_argument("--aspect", type=float, default=0.45)
-    ap.add_argument("--bytrial-aspect", type=float, default=0.75, metavar="R",
-                    help="height/width of the 2x2 trial x induction temperature grid. "
-                         "0.75 matches the RFD3/LEAH _bytrial_both_ panels, so the two "
-                         "sit at the same panel size in a deck (default: 0.75)")
-    ap.add_argument("--single-aspect", type=float, default=0.70)
-    args = ap.parse_args()
+    if not TIDY.exists():
+        sys.exit(f"missing {TIDY} -- run tidy_monoculture_od.py in this directory first")
+    OUTDIR.mkdir(parents=True, exist_ok=True)
 
-    if not args.tidy.exists():
-        sys.exit(f"missing {args.tidy} -- run tidy_monoculture_od.py in this directory first")
-
-    if args.blank_label:
-        # G.CTRL is the single source of the control legend text; overriding the entry
-        # here keeps this script's figures honest without touching the shared module.
-        G.CTRL["Blank (media)"]["label"] = args.blank_label
-        print(f"blank legend key: {args.blank_label!r}")
-
-    tidy = pd.read_csv(args.tidy)
-    for col in ("construct_class", "family"):
-        if col not in tidy.columns:
-            sys.exit(f"{args.tidy.name} has no `{col}` column -- it was written by the "
-                     f"metagenomic tidy script, not Rescue/tidy_monoculture_od.py")
-
-    # A single-plate tidy table has no `trial` column. Synthesise one so report_depth has
-    # something to count and --trials still works once plates are combined.
-    if "trial" not in tidy.columns:
-        tidy["trial"] = 1
-        print(f"note: {args.tidy.name} has no `trial` column -- treating it as a single "
-              f"trial. Error bars carry within-trial variance only.")
-
-    if args.tmax is not None:
-        n0, t0 = len(tidy), tidy["time_h"].max()
-        tidy = tidy[tidy["time_h"] <= args.tmax]
-        if tidy.empty:
-            sys.exit(f"--tmax {args.tmax} is before the first timepoint")
-        print(f"truncated at {args.tmax} h: {tidy['time_h'].nunique()} timepoints kept "
-              f"(run went to {t0:.2f} h), {n0 - len(tidy):,} rows dropped")
+    tidy = pd.read_csv(TIDY)
+    n0, t_end = len(tidy), tidy["time_h"].max()
+    tidy = tidy[tidy["time_h"] <= TMAX_H]
+    if tidy.empty:
+        sys.exit(f"TMAX_H = {TMAX_H} is before the first timepoint")
+    print(f"{TIDY.name}: truncated at {TMAX_H:g} h -- {tidy['time_h'].nunique()} "
+          f"timepoints kept (run went to {t_end:.2f} h), {n0 - len(tidy):,} rows dropped")
 
     tidy["condition"] = pd.Categorical(
         tidy["treatment"].map(G.CONDITION_LABEL), G.CONDITION_ORDER, ordered=True)
-
-    if args.trials:
-        keep = [int(t) for t in args.trials]
-        absent = sorted(set(keep) - set(tidy["trial"].astype(int)))
-        if absent:
-            sys.exit(f"--trials {absent} not present; available: "
-                     f"{sorted(set(tidy['trial'].astype(int)))}")
-        tidy = tidy[tidy["trial"].astype(int).isin(keep)]
-        print(f"restricted to trial(s) {keep}: {len(tidy):,} rows")
     if tidy["condition"].isna().any():
-        sys.exit("unmapped treatment(s): "
-                 f"{sorted(tidy.loc[tidy['condition'].isna(), 'treatment'].unique())}")
-
-    if args.exclude:
-        absent = sorted(set(args.exclude) - set(tidy["construct_id"]))
-        if absent:
-            print(f"  WARNING: --exclude ID(s) not in the data: {absent}", file=sys.stderr)
-        dropped = sorted(set(args.exclude) & set(tidy["construct_id"]))
-        tidy = tidy[~tidy["construct_id"].isin(args.exclude)]
-        print(f"excluded from figures: {dropped}")
-
+        bad = sorted(tidy.loc[tidy["condition"].isna(), "treatment"].unique())
+        sys.exit(f"unmapped treatment(s) {bad}; expected {sorted(G.CONDITION_LABEL)}")
     report_depth(tidy)
 
-    g = build_means(tidy, args.value, args.error)
-    n_con = g.query("sample_type == 'construct'")["construct_id"].nunique()
-    n_ctl = g.query("sample_type != 'construct'")["construct_id"].nunique()
-    obs = sorted(g.query("sample_type == 'construct'")["n"].unique())
-    print(f"{n_con} constructs + {n_ctl} controls, {g['time_h'].nunique()} timepoints, "
-          f"error = {args.error}, replicates per mean = {[int(x) for x in obs]}")
-
-    print(f"palette: {CLASS_PARENT} = {args.parent_color}, "
-          f"{CLASS_RESCUED} = {args.rescued_color}; "
-          f"temperature figure parent = {args.temp_parent_color}, "
-          f"ladder = {args.temp_cmap}")
-    p_rescue, p_rescue_both, p_family, p_temp, p_temp_lab = make_plots(g, args)
-
-    # By-trial temperature grids. Only meaningful on a table holding more than one trial;
-    # on a single-plate table the grid would be a one-row facet of the pooled figure.
-    bytrial, family_grid, family_grid_unit = [], None, None
+    # Both canonical figures are replicate-resolved: one facets on the replicate, the
+    # other takes the replicate as its unit of replication. Neither means anything on a
+    # one-plate table, so fail loudly rather than emit a figure whose error bars are not
+    # the quantity its caption claims.
     n_trials = tidy["trial"].nunique()
-    if n_trials > 1:
-        g_trial = build_means(tidy, args.value, args.error, by_trial=True)
-        bytrial, family_grid = make_bytrial_plots(g_trial, args)
+    if n_trials < 2:
+        sys.exit(f"{TIDY.name} holds {n_trials} replicate -- both canonical figures need "
+                 f"at least 2. Check PLATES in tidy_monoculture_od.py.")
 
-        # Trial as the unit of replication: wells -> per-trial mean -> mean across trials,
-        # with the spread taken ACROSS trials. Its own y limits, since the error term is a
-        # different quantity from every other figure here.
-        gu = build_means_trial_unit(tidy, args.value, args.error)
-        con_u, ctl_u = split_series(gu)
-        ew_u = (gu["time_h"].max() - gu["time_h"].min()) * 0.012
-        pad_u = 0.04 * (gu["ymax"].max() - gu["ymin"].min())
-        ylim_u = (float(gu["ymin"].min() - pad_u), float(gu["ymax"].max() + pad_u))
-        ylab_u = "OD$_{600}$" + (" (blank-corrected)" if args.value.endswith("corr")
-                                 else "")
-        fams_u = sorted(con_u["family"].unique())
-        labs_u = family_labels(args, fams_u)
-        n_u = sorted(gu.query("sample_type == 'construct'")["n"].unique())
-        print(f"trial-unit figure: n = {[int(x) for x in n_u]} TRIALS per mean, "
-              f"error = {args.error} ACROSS trials (1 d.f. at n=2)")
-        family_grid_unit = panel_temperature_family_grid(
-            con_u, ctl_u, args, ew_u, ylim_u, ylab_u, fams_u, labs_u, draw_trials=False)
-    else:
-        print(f"by-trial temperature figures SKIPPED: {args.tidy.name} holds "
-              f"{n_trials} trial")
+    print(f"palette: temperature ladder = {_BASE['temp_cmap']}, "
+          f"parent = {_BASE['temp_parent_color']}")
 
-    args.outdir.mkdir(parents=True, exist_ok=True)
-    for key, p, stem, wc, asp in (
-        ("single", p_rescue, f"{args.stem}_rescue_errorbar",
-         args.single_width_class, args.single_aspect),
-        ("both", p_rescue_both, f"{args.stem}_rescue_both_errorbar",
-         args.width_class, args.aspect),
-        ("family", p_family, f"{args.stem}_rescue_family_errorbar",
-         args.width_class, args.aspect),
-        ("temperature", p_temp, f"{args.stem}_rescue_temperature_errorbar",
-         args.width_class, args.aspect),
-        ("temperature_labelled", p_temp_lab,
-         f"{args.stem}_rescue_temperature_labelled_errorbar",
-         args.width_class, args.label_aspect),
-        *[("temperature_bytrial", p_bt,
-           f"{args.stem}_rescue_temperature_bytrial_{fam}_errorbar",
-           args.width_class, args.bytrial_aspect)
-          for fam, p_bt in bytrial],
-        ("temperature_familygrid", family_grid,
-         f"{args.stem}_rescue_temperature_familygrid_errorbar",
-         args.width_class, args.bytrial_aspect),
-        ("temperature_familygrid_trialunit", family_grid_unit,
-         f"{args.stem}_rescue_temperature_familygrid_trialunit_{args.error}_errorbar",
-         args.width_class, args.bytrial_aspect),
-    ):
-        if args.only and key not in args.only:
-            continue
-        if p is None:          # temperature figure with no mapping to plot
-            continue
-        if args.font_scale != 1.0:
-            p = p + font_override(args.font_scale)
-        if args.panel_spacing is not None:
-            p = p + p9.theme(panel_spacing_x=args.panel_spacing)
-        w, h = save_plotnine(p, args.outdir / stem, width_class=wc, aspect=asp)
-        print(f"wrote {args.outdir / stem}.png  ({w} x {h} in)")
+    for spec in FIGURES:
+        args = settings(**spec["over"])
+        stem = spec["stem"]
+        print(f"[{spec['kind']}] {stem}  (error = {args.error}, "
+              f"font x{args.font_scale:g}, aspect {args.aspect:g})")
+
+        if spec["kind"] == "bytrial":
+            g = build_means(tidy, args.value, args.error, by_trial=True)
+            plots = [(f"{stem}_rescue_temperature_bytrial_{fam}_errorbar", p)
+                     for fam, p in make_bytrial_plots(g, args)]
+        elif spec["kind"] == "trialunit":
+            gu = build_means_trial_unit(tidy, args.value, args.error)
+            con, ctl = split_series(gu)
+            n_u = sorted(gu.query("sample_type == 'construct'")["n"].unique())
+            print(f"  n = {[int(x) for x in n_u]} REPLICATES per mean, error = "
+                  f"{args.error} ACROSS replicates (1 d.f. at n=2)")
+            plots = [(f"{stem}_rescue_temperature_trialunit_{args.error}_errorbar",
+                      panel_temperature(con, ctl, args, *geometry(gu, args)))]
+        else:
+            sys.exit(f"unknown figure kind {spec['kind']!r}")
+
+        for name, p in plots:
+            if p is None:      # no rescued variant carries an MPNN temperature
+                continue
+            if args.font_scale != 1.0:
+                p = p + font_override(args.font_scale)
+            w, h = save_plotnine(p, OUTDIR / name,
+                                 width_class=args.width_class, aspect=args.aspect)
+            print(f"  wrote {OUTDIR / name}.png  ({w} x {h} in)")
 
 
 if __name__ == "__main__":

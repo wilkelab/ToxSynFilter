@@ -20,9 +20,11 @@ parent star (--point-size, default 120) rather than 6b's small dots, because the
 ~5 of them per panel rather than 2,000.
 
 Which variants were tested comes from the `mpnn_variant_id` column of
-rescue_monoculture_od_tidy.csv (written by tidy_monoculture_od.py in this directory) -- the
+pooled/rescue_pooled_tidy.csv (written by tidy_monoculture_od.py in this directory) -- the
 same table the growth-curve figures use, so the two cannot disagree about what was on the
-plate.
+plate. It was the per-plate rescue_monoculture_od_tidy.csv until 2026-09-07, when the tidy
+script stopped writing per-plate tables; the pooled table covers both replicates, and the
+tested set is the same either way (the same 10 variants are on both plates).
 
 Writes:
   <stem>.png   two panels, one per parent
@@ -50,7 +52,7 @@ sys.path.insert(0, str(REPO))
 from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
 from data_paths import RESCUE_UMAP_CACHE  # noqa: E402
 
-DEFAULT_TIDY = HERE / "rescue_monoculture_od_tidy.csv"
+DEFAULT_TIDY = HERE / "pooled" / "rescue_pooled_tidy.csv"
 
 # Backdrop grouping and colours: identical to 07c's CONFIG["group_colors"].
 GROUP_MEMBERS = [
