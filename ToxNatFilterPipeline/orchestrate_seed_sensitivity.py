@@ -417,14 +417,28 @@ def run_seed(seed: int) -> None:
         ])
 
     # Step 03 — combined inference (uses effective BC bundle: Platt if available)
-    # Both names must match the defaults in 03_combined_inference.py (:55-56). They did
+    # Both names must match the defaults in 03_combined_inference.py (:65-66). They did
     # not until 2026-08-08: this step wrote "outputs_03_DoubleFilter_inference" and
     # "outputs_03_thresh_unused", neither of which exists under any seed, while every
     # downstream consumer reads "outputs_03_thresh_p75". A re-run therefore refreshed
     # nothing the figures use, with no error.
     #   inf_out        = tag "standard"  -> argmax NatFilter
     #   inf_out_thresh = tag "thresh"    -> Option-B ratio override; THIS is what
-    #                                       Fig 3e and the seed report read.
+    #                                       Fig 3e, Fig 3d, collate_seed_predictions and
+    #                                       the seed report read. inf_out feeds NOTHING
+    #                                       except the sentinels below.
+    #
+    # SENTINEL ORDERING (fixed 2026-09-06): 03 writes the argmax tree FIRST --
+    # toxfilter_performance.csv at 03:445, then summary_counts.csv inside the argmax
+    # run_analysis (03:374 via 03:447) -- and only then the thresh tree (03:453). While both
+    # sentinels lived in inf_out they were therefore BOTH complete before the half every
+    # figure reads had started, so a crash inside the thresh run_analysis left the step
+    # looking finished: a later re-run printed "[skip] sentinels present" and silently left
+    # every figure input stale, with no error. This is the same failure mode as the
+    # 2026-08-08 directory-name bug described above, one layer down.
+    # inf_out_thresh/summary_counts.csv is now in the sentinel list; already_done() is
+    # all_exist(), so the set only reports "done" once BOTH halves have landed.
+    # Keep a thresh-side sentinel here if this step is ever re-ordered.
     inf_out        = out_root / "outputs_03_DoubleFilter_inference_p75"
     inf_out_thresh = out_root / "outputs_03_thresh_p75"
     run("03_combined_inference", "inference/03_combined_inference.py",
@@ -439,6 +453,7 @@ def run_seed(seed: int) -> None:
         sentinels=[
             inf_out / "summary_counts.csv",
             inf_out / "toxfilter_performance.csv",
+            inf_out_thresh / "summary_counts.csv",
         ])
 
     # Step 04 — Leah MPNN tox-comparison (uses effective bundles)

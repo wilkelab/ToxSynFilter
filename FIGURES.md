@@ -88,8 +88,8 @@ this repo** and have no producing script — do not go looking for one.
 | **3a** | Schematic — ToxFilter / NatFilter design | **none — drawn outside the repo** | — | — | — |
 | **3b** | PR overlay, matched tests | `ToxNatFilterPipeline/train/01b_crosscheck_toxfilter.py`, restyled by `figures/scripts/aux_replot_pr_overlay_matched.py` | repo root | `orchestrate_seed_sensitivity.py` | cheap (replot) |
 | **3c** | ToxFilter CM, BC head / BindCraft split (BuPu) | `figures/scripts/render_confusion_matrices.py` → key `tox` | repo root | `01b_crosscheck_toxfilter.py` | cheap |
-| **3d** | NatFilter CM, held-out test set | `figures/scripts/render_confusion_matrices.py` → key `nattest` | repo root | `02_train_natfilter.py` | cheap |
-| **3e** | % toxic funnel, 5 seeds, grey bars | `figures/scripts/panel_toxicity_funnel_5seed.py` | repo root | per-seed predictions under `outputs_model_training_0611/` | cheap |
+| **3d** | NatFilter CM, held-out test set | `figures/scripts/render_confusion_matrices.py` → key `nattest` — **counts are hardcoded at `:275`** | repo root | `03_combined_inference.py` → `seed_5132030/outputs_03_thresh_p75/confusion_matrix_natfilter` (ratio-0.2) — **not** `02_train_natfilter.py` | cheap |
+| **3e** | % toxic funnel, 5 seeds, grey bars | `figures/scripts/panel_toxicity_funnel_5seed.py` | repo root | `seed_*/outputs_03_thresh_p75/test_combined_all_predictions.csv` (ratio-0.2, hardcoded at `:90`) | cheap |
 | **4a** | Schematic — generated-design evaluation | **none — drawn outside the repo** | — | — | — |
 | **4b** | UMAP, all 5 datasets | `ToxNatFilterPipeline/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py` | any (repo-anchored) | `embeddings_PCA_UMAP*`; caches coords | heavy first run |
 | **4c** | NatFilter CM on generated designs | `figures/scripts/render_confusion_matrices.py` → key `natgen` | repo root | `eval_natfilter_3class_on_generated.py` | cheap |
@@ -177,6 +177,43 @@ LAPACK differences. R reads the ~2 MB coordinate table rather than 380 MB of 960
 embeddings. **Both steps anchor their paths to the repo root**, so unlike every other row here
 neither depends on the working directory.
 
+### Figures 3d and 3e are on the ratio-threshold NatFilter, by design
+
+`03_combined_inference.py` writes two naturalness trees per seed and **the plain-argmax one
+feeds no figure at all** — its only consumer is the orchestrator's resume sentinels. Every
+figure or table that reads a stored 03 tree reads `outputs_03_thresh_p75/`, the Option-B ratio
+override at threshold **0.2**:
+
+| Consumer | Panel / number |
+|---|---|
+| `panel_toxicity_funnel_5seed.py:90` | **Fig 3e** |
+| `render_confusion_matrices.py:275` (hardcoded, but the values *are* the ratio-0.2 matrix) | **Fig 3d** |
+| `collate_seed_predictions.py:42` | wet-lab `model_TP` / `model_TN` rows |
+| `aux_seed_sensitivity_report.py:87` | seed-sensitivity table |
+
+This is the earlier stage of the analysis — the "does it look natural?" question — and it is
+what established the move to the stricter plain-argmax rule used everywhere downstream
+(Fig 4c, Fig 5e, Fig 6, `05`, `06`, the rescue pipeline, all of which re-run the models rather
+than reading either tree). See "## The Two NatFilter Decision Rules" in `CLAUDE.md`.
+
+It matters because the rule moves the result: **Fig 3e's double-pass bar is 23.97 %
+(p = 0.031, `*`) on ratio-0.2 and 29.66 % (p = 0.50, ns) on argmax**, against a 29.74 % base
+rate. No output column, filename or downstream table records which rule was applied, so the
+directory a script reads is the only evidence.
+
+**Fig 3d is hardcoded.** `render_confusion_matrices.py:275` carries the literal array
+`[[1322,22,0],[27,4678,905],[10,2360,7614]]`, so re-running 03 does not update the panel. The
+values were confirmed three ways — a crosstab of the thresh tree's
+`test_combined_all_predictions.csv`, the run's own `confusion_matrix_natfilter.audit.json`, and
+a from-scratch model re-derivation (any threshold in 0.1990–0.2033 reproduces it) — and the
+shipped `figures/main/fig3d_natfilter_cm.png` is byte-identical to that directory's PNG
+(md5 `79995007…`). The provenance comment at `:271` names `03_thresh_relock_0710/`, a directory
+that no longer exists; that comment is stale, the numbers are not.
+
+Do not compare Fig 3d against `02_train_natfilter.py`'s matrices: 02's argmax CM is
+`[[1331,13,0],…]` and its `outputs_02_natfilter_thresh_unused/` is a **0.15** run giving
+`[[1318,26,0],…]`. Neither is the panel.
+
 `render_confusion_matrices.py` renders all five CM panels from already-saved numbers —
 no model inference. Its palettes are locked in the CONFIG block at the top of the file
 (`TOX_PALETTE = "BuPu"`, shared by `tox` and `leah`; a cubehelix dict for `natgen`/
@@ -222,6 +259,7 @@ Fig 6 depends on a selection step that is easy to miss:
 | Replicate-correlation QC + 3-panel volcano overview, both libraries (`replicate_scatter_{7k,30k}`, `volcano_{7k,30k}_panel3`) | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426_{7k,30k}.R` → `deseq2_results_GSAF_{7k,30k}/<stamp>/{replicate_scatter_T2,volcano_panel_3}.png`; the collector takes the newest run dir | `R_scripts/Deseq2_pipeline/` |
 | IVTT toxicity vs NGS log2FC (`log2FC_by_ivtt`) | `validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py` — reads only `Kaci_ivtt_tox.csv` + the two DESeq2 CSVs + the reference FASTAs; **no model, no ToxFilter prediction**; writes `ToxNatFilterPipeline/outputs/KACI_IVTT_vs_NGS/` | repo root |
 | NatFilter-alone CAR-T enrichment | `figures/scripts/natfilter_alone_enrichment.py` | repo root |
+| Rescue monoculture by replicate (`..._bytrial_T01A1011_`, `..._bytrial_T01A1470_`) | `Rescue/plot_monoculture_rescue.py` — the same no-argument run that writes 6d; these two and 6d are all it emits | either (`__file__`-anchored) |
 
 **Do not move scripts out of `R_scripts/supplemental/`** — they resolve the repo root as
 `file.path(.here, "..", "..")`, so a change in depth breaks them.
@@ -259,7 +297,6 @@ All three `min_dist` conditions (0.01 / 0.1 / 0.5) are computed and kept in
 **The overlap report is an INPUT, not an output of that run.** The sweep script skips a
 report CSV when it already exists, because `summarize_overlap_report.py` →
 `analyze_lookalike_toxicity.py` and the `dist_log2FC_BC_lookalikes` supplemental are built
-| Rescue monoculture by replicate (`..._bytrial_T01A1011_`, `..._bytrial_T01A1470_`) | `Rescue/plot_monoculture_rescue.py` — the same no-argument run that writes 6d; these two and 6d are all it emits | either (`__file__`-anchored) |
 on it — regenerating it silently redefines the lookalike sets under figures that are
 already collected. `--force-report` overwrites deliberately.
 
