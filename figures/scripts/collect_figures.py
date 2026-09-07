@@ -150,6 +150,7 @@ PANELS = [
 SUPP_SHAP  = "PropertyAnalysis/outputs_shap_pc_property_0611/seed_5132030"
 SUPP_SEED  = f"{PIPE}/{SEED}"
 SUPP_DESEQ = "R_scripts/Deseq2_pipeline/deseq2_results_GSAF"
+KE_OUT     = "PropertyAnalysis/outputs_paper_comparison"
 
 SUPPLEMENTAL = [
     # SHAP -- BC head
@@ -280,6 +281,20 @@ SUPPLEMENTAL = [
     ("monoculture_sentinels_induction",
      f"{MONO}/sentinel_panel/sentinel_toxicity3_both_errorbar.png",
      "SD over 6 wells pooled across both replicates"),
+
+    # K+E cross-paper comparison. NOTE the producer is a NOTEBOOK, not a script -- the only
+    # such entry here. Run PropertyAnalysis/paper_comparison_summary_KE_ratios.ipynb top to
+    # bottom; it takes no arguments and writes into its own gitignored
+    # outputs_paper_comparison/, so --check reports MISSING until someone has run it. That is
+    # the same arrangement as the SHAP entries above, which read a gitignored outputs_* dir.
+    ("ke_aa_per_kb_cart_vs_bindcraft",
+     f"{KE_OUT}/cart_replication.png",
+     "AA dinucleotides per kb, CAR-T library vs BindCraft 7k; length-normalised because raw "
+     "counts are not comparable across libraries of different length"),
+    ("ke_per_residue_depletion",
+     f"{KE_OUT}/pc_per_residue.png",
+     "per-residue Spearman vs log2FC, with the Proteina-Complexa B.5 control groups "
+     "(charge R/D, A-rich codon N/Q, helix A/M/L) highlighted"),
 ]
 
 

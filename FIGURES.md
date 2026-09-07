@@ -260,6 +260,7 @@ Fig 6 depends on a selection step that is easy to miss:
 | IVTT toxicity vs NGS log2FC (`log2FC_by_ivtt`) | `validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py` — reads only `Kaci_ivtt_tox.csv` + the two DESeq2 CSVs + the reference FASTAs; **no model, no ToxFilter prediction**; writes `ToxNatFilterPipeline/outputs/KACI_IVTT_vs_NGS/` | repo root |
 | NatFilter-alone CAR-T enrichment | `figures/scripts/natfilter_alone_enrichment.py` | repo root |
 | Rescue monoculture by replicate (`..._bytrial_T01A1011_`, `..._bytrial_T01A1470_`) | `Rescue/plot_monoculture_rescue.py` — the same no-argument run that writes 6d; these two and 6d are all it emits | either (`__file__`-anchored) |
+| K+E cross-paper comparison (`ke_aa_per_kb_cart_vs_bindcraft`, `ke_per_residue_depletion`) | `PropertyAnalysis/paper_comparison_summary_KE_ratios.ipynb` — a **notebook**, not a script: run it top to bottom, no arguments. It writes into its own gitignored `outputs_paper_comparison/`, so `collect_figures.py --check` reports these MISSING until someone has run it | either (repo root found by marker search) |
 
 **Do not move scripts out of `R_scripts/supplemental/`** — they resolve the repo root as
 `file.path(.here, "..", "..")`, so a change in depth breaks them.
