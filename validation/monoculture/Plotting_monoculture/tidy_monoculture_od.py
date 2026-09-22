@@ -8,24 +8,29 @@ DESeq2 tables and stacked into one ID -> stats lookup before the join.
 
 Input  : plate-reader wide export(s) -- one row per timepoint, one column per well
          ("Time [s]", "Temp. [degC]", A1, A2, ... H12)
-Output : monoculture_od_tidy.csv        -- one row per (well, timepoint)
-         monoculture_od_well_summary.csv -- one row per well (growth metrics)
+Default input: metagenomic_first_try.csv.
+Output : <prefix>trial2_tidy.csv         -- one row per (well, timepoint)
+         <prefix>trial2_well_summary.csv -- one row per well (growth metrics)
+The default prefix is monoculture_od, giving monoculture_odtrial2_*.csv. The trial2
+suffix is a legacy filename convention; it does not select a plate map or input trial.
 
-Plate layout (96-well, two 6-column blocks; each block is M1 | M2 triplicates):
-example:
-              cols 1-3 (M1)  cols 4-6 (M2)   |   cols 7-9 (M1)  cols 10-12 (M2)
-    row A     T06A0377                       |   T03A0593
-    row B     T02A1985                       |   T08A0263
-    row C     T08A0444                       |   T04A0949
-    row D     T06A1103                       |   T02A0195
-    row E     T08A0153                       |   T04A0962
-    row F     T08A0122                       |   GFP
-    row G     T08A0445                       |   BLANK
-    row H     T08A0152                       |   BLANK
+Current fixed plate map (eight metagenomic constructs, two BindCraft, GFP and blanks):
+              cols 1-3 (M1), 4-6 (M2)       |   cols 7-9 (M1), 10-12 (M2)
+    row A     KLV09598.1_1                   |   T08A0122
+    row B     EOJ97614.1_1                   |   T04A0949
+    row C     EOJ57585.1_1                   |   GFP
+    row D     AUJI01000018.16164061954_4      |   BLANK
+    row E     KMV15954.1_8                   |   BLANK
+    row F     BAE46251.1_8                   |   BLANK
+    row G     EGG92674.1                     |   BLANK
+    row H     KMK52890.1                     |   BLANK
+
+Changing --od or --prefix does not change this map. This is not a regeneration recipe
+for the 13-construct BindCraft plate in Figure 1c; use that plate's matched tidy inputs.
 
 Usage:
     python tidy_monoculture_od.py
-    python tidy_monoculture_od.py --od entire_monoculture_dataset.csv --outdir .
+    python tidy_monoculture_od.py --od metagenomic_first_try.csv --outdir /tmp/metagenomic_tidy
 """
 
 from __future__ import annotations

@@ -207,8 +207,8 @@ def drop_wells(df: pd.DataFrame, wells: list[str]) -> pd.DataFrame:
 
 
 def report_blank_quality(df: pd.DataFrame) -> None:
-    """Flag any blank well that grew -- a contaminated blank inflates every OD600_corr in
-    its arm, silently, and no downstream plot would show it."""
+    """Flag blank growth for review. An elevated blank mean is subtracted from its arm
+    and therefore lowers OD600_corr; this warning does not drop wells automatically."""
     blanks = df[df["sample_type"] == "blank"]
     if blanks.empty:
         return
@@ -356,8 +356,9 @@ def main() -> None:
     report_blank_quality(df)
     df = blank_correct(df)
 
-    # `well` alone stops being a unique key the moment this table is concatenated with
-    # another plate's (every plate has an A1). well_uid stays unique.
+    # Identify a well within this dataset by trial + well. The identifier repeats across
+    # timepoints and can collide across datasets; combined analyses must also key on dataset.
+    # plot_monoculture_three_datasets.py includes dataset in its per-well AUC grouping.
     df["well_uid"] = "t" + df["trial"].astype(str) + "_" + df["well"]
 
     col_order = [

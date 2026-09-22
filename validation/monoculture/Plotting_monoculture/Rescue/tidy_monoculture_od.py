@@ -208,9 +208,9 @@ def parse_plate_csv(path: Path) -> pd.DataFrame:
     long["time_s"] = pd.to_numeric(long["time_s"], errors="coerce")
     long["OD600"] = pd.to_numeric(long["OD600"], errors="coerce")
     long["time_h"] = long["time_s"] / 3600.0
-    # Position of each timepoint in the read sequence. Plates read on different days land
-    # on time_s values that differ by ~0.06 s, so time_s is NOT a safe key for joining one
-    # plate's blanks onto another -- the index is.
+    # Retain each timepoint's position within this plate for provenance. Blank correction
+    # uses the same source_file/time_s only; pooled time_h is rounded later with TIME_ROUND.
+    # No cross-plate blank transfer uses this index.
     long["time_idx"] = long["time_s"].rank(method="dense").astype(int) - 1
     return long
 
@@ -294,8 +294,8 @@ def family_of(construct_id: str) -> str | None:
 def drop_rows(df: pd.DataFrame, rows: list[str], wells: list[str]) -> pd.DataFrame:
     """Remove whole plate rows and/or individual wells before anything reads them.
 
-    Both are for contamination: a row when a whole strip is gone (trial 1's row H), single
-    wells when the damage is scattered (trial 2's G7-G12 blanks).
+    Apply each current PLATES entry's exclusions: row H in the first plate, and
+    individual wells G4/H1/H12 in the third-run plate (pooled replicate 2).
     """
     rows = [r.strip().upper() for r in rows]
     wells = [w.strip().upper() for w in wells]
@@ -312,8 +312,8 @@ def drop_rows(df: pd.DataFrame, rows: list[str], wells: list[str]) -> pd.DataFra
 
 
 def report_blank_quality(df: pd.DataFrame) -> None:
-    """Flag any surviving blank well that grew -- a contaminated blank inflates every
-    OD600_corr in its arm, silently, and no downstream plot would show it."""
+    """Flag surviving blank growth for review. An elevated blank mean is subtracted
+    from its arm and therefore lowers OD600_corr; this warning does not drop wells."""
     blanks = df[df["sample_type"] == "blank"]
     if blanks.empty:
         return
@@ -340,7 +340,7 @@ def report_blank_quality(df: pd.DataFrame) -> None:
             print(f"           ... and {len(bad) - 12} more", file=sys.stderr)
         if len(bad) == len(final):
             print("           EVERY blank well on this plate grew -- there is no usable "
-                  "media baseline here. Use --blank-from to borrow one.", file=sys.stderr)
+                  "media baseline here. Review or exclude this plate in PLATES before using corrected OD; processing continues.", file=sys.stderr)
 
 
 def blank_correct(df: pd.DataFrame) -> pd.DataFrame:
@@ -489,8 +489,8 @@ def main() -> None:
         coverage_report(df, plate["drop_rows"])
         report_blank_quality(df)
         df = blank_correct(df)
-        # Well IDs repeat across plates (every plate has an A1), so `well` alone is not a
-        # unique key once the plates are concatenated. well_uid is.
+        # trial + well identifies each well across these two rescue plates, with repeated
+        # rows over time. Add a dataset key if combining this identifier with other assays.
         df["trial"] = plate["trial"]
         df["well_uid"] = f"t{plate['trial']}_" + df["well"]
         frames.append(df)

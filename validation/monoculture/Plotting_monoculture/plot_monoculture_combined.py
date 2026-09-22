@@ -3,7 +3,9 @@
 Combined-trial growth figures: the same two plots as plot_monoculture_growth.py, but
 averaging all 6 replicates (3 per trial x 2 trials) instead of 3 from a single trial.
 
-Reads monoculture_od_combined_tidy.csv from combine_trials.py.
+For the BindCraft/Figure 1c analysis, pass --tidy monoculture_od_combined_tidy.csv
+from combine_trials.py. The bare --tidy default currently targets the separate
+metagenomic plate and does not select the Figure 1c input.
 
 What changes versus the single-trial script:
   * every mean pools 6 wells across both trials, so SD/SEM now include between-trial
@@ -36,8 +38,8 @@ induced/uninduced ratio plots and build_ratio_bytrial) were removed 2026-08-09 -
 3-class error-bar pair is canonical. Recover from git if ever needed.
 
 Usage:
-    python plot_monoculture_combined.py
-    python plot_monoculture_combined.py --trials 2 --stem trial2 --outdir results_trial2
+    python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv
+    python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2
 """
 
 from __future__ import annotations

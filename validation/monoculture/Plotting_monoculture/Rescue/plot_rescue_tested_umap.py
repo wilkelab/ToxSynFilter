@@ -3,21 +3,18 @@
 Two-panel rescue UMAP: each toxic parent and the variants that were actually CLONED AND
 TESTED on the monoculture plate, coloured by MPNN temperature.
 
-This is the wet-lab counterpart of Fig 6b
-(ToxNatFilterPipeline/bindcraft_rescue_pipeline/07c_plot_temp_panels_umap_grouped.py).
-6b shows all ~2,000 MPNN variants per temperature bin; this shows the handful that were
-carried through to a growth assay -- one panel per parent, so each parent sits with its own
-descendants.
+This uncollected view shows the wet-lab subset of Figure 6b
+(ToxNatFilterPipeline/bindcraft_rescue_pipeline/07d_plot_temp_panels_viridis_variants.py,
+which drives 07c with the adopted viridis-damped palette). Figure 6b shows ~2,000 MPNN
+variants per temperature bin; this shows the handful carried through to a growth assay,
+one panel per parent.
 
-Everything visual is deliberately inherited from 6b so the two figures read as one pair:
-  * the same combined UMAP cache, so coordinates are identical (no re-fit)
-  * the same Designed / Natural backdrop colours (#DFBEED / #A0D6AD)
-  * the same white star for the parent binder
-  * the same plasma 6-bin temperature ramp, so a temperature keeps its colour across
-    figures. Only the temperatures actually tested get a legend key.
-The one deliberate difference: tested variants are drawn at the SAME marker size as the
-parent star (--point-size, default 120) rather than 6b's small dots, because there are
-~5 of them per panel rather than 2,000.
+It shares the combined UMAP cache, so coordinates are identical without a re-fit, but
+retains the older 07c appearance: Designed/Natural backdrop #DFBEED/#A0D6AD, a white
+parent star and the plasma six-bin temperature ramp. Current Figure 6b has a paler
+backdrop and viridis-damped temperatures; colours should not be equated between them.
+Only tested temperatures get a legend key. Tested variants use the same marker-size
+parameter as the parent star (--point-size, default 120), because there are ~5 per panel.
 
 Which variants were tested comes from the `mpnn_variant_id` column of
 pooled/rescue_pooled_tidy.csv (written by tidy_monoculture_od.py in this directory) -- the
@@ -54,7 +51,7 @@ from data_paths import RESCUE_UMAP_CACHE  # noqa: E402
 
 DEFAULT_TIDY = HERE / "pooled" / "rescue_pooled_tidy.csv"
 
-# Backdrop grouping and colours: identical to 07c's CONFIG["group_colors"].
+# Backdrop grouping/colours retain 07c's defaults; current Figure 6b uses 07d's paler overrides.
 GROUP_MEMBERS = [
     ("Designed", ["BindCraft", "Boltzgen", "RFDiffusion3"]),
     ("Natural",  ["Metagenomically mined", "Uniref50 (control)"]),
@@ -63,7 +60,7 @@ GROUP_COLORS = {"Designed": "#DFBEED", "Natural": "#A0D6AD"}
 BG_DRAW_ORDER = ["Natural", "Designed"]   # first = bottom layer
 PARENT_GROUP = "parent (control)"
 
-# plasma sampled at 6 even points -- the same ramp and slot order 07c uses for Fig 6b.
+# Legacy 07c plasma ramp in the six-bin slot order; current Figure 6b uses viridis-damped.
 TEMP_BINS = [0.3, 0.5, 0.7, 1.0, 10.0, 100.0]
 TEMP_LABELS = ["T=0.3", "T=0.5", "T=0.7", "T=1.0", "T=10", "T=100"]
 TEMP_COLORS = dict(zip(
