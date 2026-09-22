@@ -78,9 +78,9 @@ TOX_ORDER = ["Toxic", "Nontoxic"]
 #                    induction-dependent change (see the assay note in CLAUDE.md)
 # A 2-class panel folds Enriched into the grey; on the trial-2 set that hid 3 of 13
 # constructs, which is why that variant is gone.
-# Ordered negative -> neutral -> positive so the legend reads in the direction of the
-# effect. Named after what the NGS assay actually measures (read-count change after
-# induction), not after an interpretation: "Depleted" is the observation, "toxic" is the
+# Category order remains negative -> neutral -> positive; the display legend is reversed
+# to Enriched / Not significant / Depleted. Named after the NGS read-count change after
+# induction, not after an interpretation: "Depleted" is the observation, "toxic" is the
 # inference drawn from it.
 TOX3_ORDER = ["Depleted", "Not significant", "Enriched"]
 TOX3_COLORS = {"Depleted": TOXIC, "Not significant": NONTOXIC, "Enriched": ENRICHED}
@@ -271,7 +271,7 @@ def panel_toxicity(constructs, controls, args, ew, ylim, ylab,
     )
     p = add_controls(p, ctl, args, ew, legend=True)
     p += p9.scale_color_manual(values=TOX3_COLORS, limits=TOX3_ORDER,
-                               name=TOX3_LEGEND_TITLE)
+                               name=TOX3_LEGEND_TITLE, guide=p9.guide_legend(reverse=True))
     if args.logy:
         p += p9.scale_y_log10()
     # Facet only when there are two arms to tell apart. On the single (induced) panel

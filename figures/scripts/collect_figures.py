@@ -65,15 +65,18 @@ PANELS = [
     ("1b", "fig1b_volcano_T2_M1_vs_M2",
      "R_scripts/Deseq2_pipeline/deseq2_results_GSAF_7k/*/T2_M1_vs_M2_volcano.png",
      "capped + gold-highlighted volcano, NOT volcano_panel_3"),
-    # 1c is the BOTH-ARMS pair (uninduced | induced), not the induced-only panel it was
-    # until 2026-09-03. The uninduced arm is the control the depletion claim rests on.
+    # 1c is the INDUCED-ONLY single panel, with both legend blocks. It was the both-arms
+    # pair (uninduced | induced) from 2026-09-03 until 2026-09-08.
     #   producer: plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv
     #             --trials 2 --stem trial2 --outdir results_trial2
     #   NOTE the --tidy: the default tidy has no `trial` column, so --trials 2 exits 1
     #   without it. Error bars are SD over 3 wells, replicate 2 only.
+    #   The SAME run writes the both-arms pair; it is now shipped as the supplemental
+    #   `monoculture_induction_both_arms` so the uninduced control -- which is what the
+    #   induction-dependence claim rests on -- stays in the paper, just not in Fig 1.
     ("1c", "fig1c_monoculture_growth",
-     f"{MONO}/results_trial2/trial2_toxicity3_both_errorbar.png",
-     "3-class, both arms; SD over 3 wells (replicate 2 only)"),
+     f"{MONO}/results_trial2/trial2_toxicity3_errorbar.png",
+     "3-class, INDUCED arm only, single panel; SD over 3 wells (replicate 2 only)"),
     ("2a", "fig2a_toxicity_by_origin",    f"{PIPE}/outputs/toxicity_by_origin.png", ""),
     ("2b", "fig2b_pca_toxicity_origin",
      f"{PIPE}/outputs/Fig2_PCA_embeddings/pca_combined.png", "written by plot_Fig2_PCA.R"),
@@ -202,7 +205,7 @@ SUPPLEMENTAL = [
 
     # NatFilter bindcraft-vs-metagenomic ROC, representative seed. Re-rendered from the
     # saved CSV by figures/scripts/replot_natfilter_auroc.py -- no retraining. Single
-    # black curve: nothing is being contrasted, so no class colour.
+    # dark-blue curve (colors.NATFILTER_ROC); color does not encode a class contrast.
     ("natfilter_bc_vs_meta_auroc",
      f"{SUPP_SEED}/outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.png", ""),
 
@@ -276,8 +279,14 @@ SUPPLEMENTAL = [
     ("monoculture_rescue_moderate_by_replicate",
      f"{MONO}/Rescue/pooled/rescue_pooled_to12h_rescue_temperature_bytrial_T01A1470_errorbar.png",
      "rescue, T01A1470 family, both replicates"),
-    # Sentinel subset of the metagenomic plate: the four sentinels plus the two NGS-depleted
+    # Sentinel subset of the BindCraft plate: the four sentinels plus the two NGS-depleted
     # siblings T08A0444 / T08A0153. Depleted is the real NGS call, not a manual recolour.
+    # The uninduced|induced pair that was Fig 1c until 2026-09-08. Same no-extra-run
+    # output as 1c; retained because the depletion claim depends on the uninduced arm
+    # staying flat.
+    ("monoculture_induction_both_arms",
+     f"{MONO}/results_trial2/trial2_toxicity3_both_errorbar.png",
+     "3-class, uninduced | induced; the control arm for Fig 1c"),
     ("monoculture_sentinels_induction",
      f"{MONO}/sentinel_panel/sentinel_toxicity3_both_errorbar.png",
      "SD over 6 wells pooled across both replicates"),

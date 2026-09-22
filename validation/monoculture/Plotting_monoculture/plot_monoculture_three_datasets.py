@@ -219,6 +219,8 @@ def growth_figure(g: pd.DataFrame, args, ew, ylim, ylab) -> p9.ggplot:
     p += p9.scale_color_manual(values={CLASS_TOXIC: args.toxic_color,
                                        CLASS_SAFE: args.safe_color},
                                limits=CLASS_ORDER, name=CLASS_LEGEND_TITLE)
+    # Display Nontoxic and natural above Toxic without changing class or curve order.
+    p += p9.guides(color=p9.guide_legend(reverse=True))
     if args.xbreaks:
         p += p9.scale_x_continuous(breaks=list(args.xbreaks))
     p += p9.facet_wrap("~dataset", nrow=1)

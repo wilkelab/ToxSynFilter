@@ -12,7 +12,7 @@ colour scale:
   * This script cannot: the Rescue_* variants were never in the NGS pool and have no
     log2FoldChange. The question this plate answers is whether the rescued variants grow
     differently from the parents they came from, so the MPNN temperature IS the contrast.
-    Viridis, deliberately NOT Fig 6b's plasma -- see the note at TEMP_CMAP.
+    The temperature ramp is viridis; see TEMP_CMAP for its relation to Figure 6b.
 
 GFP (positive control) and the media Blank keep their fixed control colours and dashed
 linetypes, imported unchanged from ../plot_monoculture_growth.py, so this figure and the
@@ -89,20 +89,20 @@ CLASS_ORDER = [CLASS_PARENT, CLASS_RESCUED]
 # points -- one slot per rung -- so a temperature's colour does not shift when a plate
 # happens to test only some of the rungs. Only rungs actually present get a legend key.
 #
-# The ramp is `viridis`, NOT the `plasma` that 07c_plot_temp_panels_umap_grouped.py uses
-# for Fig 6b and that plot_rescue_tested_umap.py inherits. Plasma's warm end (#e16462 at
-# T=1.0, #fca636 at T=10) is the same red-orange as the parent line, and on this figure the
-# parent is drawn IN the panel rather than as a star, so the two were indistinguishable.
-# Viridis's four low slots -- #440154 / #414487 / #2a788e / #22a884 -- are dark, mutually
-# distinct, and clear of the parent red, the black GFP dash and the grey blank dash.
-# TRADEOFF, on purpose: a temperature no longer has the same colour here as on the rescue
-# UMAP. The two figures are read separately; legibility inside this one wins.
+# The ramp is `viridis`. Its four low slots -- #440154 / #414487 / #2a788e / #22a884 --
+# are distinct from the parent red, black GFP dash and grey blank dash. Current Figure 6b
+# uses 07d's viridis-damped palette: the same four low slots, with T=10/T=100 darkened.
+# This growth plot retains the unmodified viridis ramp. The uncollected
+# plot_rescue_tested_umap.py still uses the older plasma palette; its warm slots would
+# resemble the parent line here, so do not infer palette identity from the shared cache.
 TEMP_BINS = [0.3, 0.5, 0.7, 1.0, 10.0, 100.0]
 TEMP_LABELS = ["T=0.3", "T=0.5", "T=0.7", "T=1.0", "T=10", "T=100"]
 TEMP_CMAP = "viridis"
-TEMP_LEGEND_TITLE = "Design"
+TEMP_LEGEND_TITLE = "MPNN Temperature"
+# Display high-to-low temperature, then the parent, without changing colour assignments
+# or the categorical order used to draw the curves.
 # The parent gets its OWN colour, off the viridis ramp: the ramp already occupies that end
-# of the scale, so the parent has to sit outside it to read as "not a temperature".
+# of the scale, so the parent retains its separate colour at its original 0.1 temperature.
 TEMP_PARENT_COLOR = "#FC434F"
 
 # Per-family panel: strip label for facet_wrap. Family values are the parent IDs, written
@@ -141,7 +141,7 @@ FAMILY_LABEL = {
 _BASE = dict(
     value="OD600", error="sd",
     errorbars=True, errorbar_every=4, errorbar_width_frac=0.45, errorbar_alpha=0.75,
-    line_size=1.0, logy=False,
+    line_size=1.0, data_line_size=1.0, logy=False,
     temp_cmap=TEMP_CMAP, temp_cmap_lo=0.0, temp_cmap_hi=1.0,
     temp_parent_color=TEMP_PARENT_COLOR,
     xbreaks=None, x_expand_right=0.05, label_room_frac=0.62,
@@ -164,8 +164,9 @@ FIGURES = (
     dict(kind="bytrial", stem="rescue_pooled_to12h",
          over=dict(error="sd", xbreaks=[0, 3, 6, 9, 12],
                    font_scale=1.0, aspect=0.75)),
+    # Figure 6d: thicker parent/variant curves; controls and error bars use line_size.
     dict(kind="trialunit", stem="rescue_pooled_to12h_big",
-         over=dict(error="sem", xbreaks=[0, 5, 10],
+         over=dict(error="sem", data_line_size=1.5, xbreaks=[0, 4, 8, 12],
                    font_scale=1.5, aspect=0.675)),
 )
 
@@ -197,7 +198,7 @@ def x_scale(args, label_room: bool):
     label is centred ON its own border, so half of it always sits in the inter-panel gap
     no matter how small the type is; the collision is with whatever the LEFT panel puts
     near its right border. Naming breaks that stop short of the data end empties that
-    zone. Same trick 07c_plot_temp_panels_umap_grouped.py uses for Fig 6b.
+    zone. The 07c renderer driven by 07d for Figure 6b uses the same tick-spacing approach.
     """
     kw = {}
     if args.xbreaks:
@@ -347,12 +348,20 @@ def temp_label(t: float) -> str:
     raise ValueError(f"MPNN temperature {t} is not on the ladder {TEMP_BINS}")
 
 
+def temperature_legend_labels(levels) -> list[str]:
+    """Display numeric temperatures and the parent's original 0.1 temperature."""
+    return ["0.1 (Parent)" if key == CLASS_PARENT else key.removeprefix("T=")
+            for key in levels]
+
+
 def panel_temperature(constructs, controls, args, ew, ylim, ylab):
     """Induced arm only, per family, rescued variants coloured by MPNN temperature.
 
-    The parent keeps --parent-color and gets its own key at the head of the same discrete
-    scale, so one legend covers both. Returns None if no rescued variant has a temperature
-    (RESCUE_VARIANT empty in the tidy script), so the other figures still render.
+    The MPNN Temperature legend lists numeric temperatures in descending order, then
+    0.1 (Parent). These are display labels; the parent keeps its separate data key and
+    TEMP_PARENT_COLOR. Returns None if no rescued variant has
+    a temperature (RESCUE_VARIANT empty in the tidy script), so the other figures
+    still render.
     """
     induced = G.CONDITION_LABEL["M2"]
     con = constructs[constructs["condition"] == induced].copy()
@@ -391,10 +400,14 @@ def panel_temperature(constructs, controls, args, ew, ylim, ylab):
     p = G.add_uncertainty(p, con, args, ew, map_to="temp_key", group="construct_id")
     p += p9.geom_line(
         con, p9.aes("time_h", "od", color="temp_key", group="construct_id"),
-        size=args.line_size,
+        size=args.data_line_size,
     )
     p = G.add_controls(p, ctl, args, ew, legend=True)
-    p += p9.scale_color_manual(values=values, limits=levels, name=TEMP_LEGEND_TITLE)
+    p += p9.scale_color_manual(
+        values=values, limits=levels, name=TEMP_LEGEND_TITLE,
+        labels=temperature_legend_labels(levels),
+        guide=p9.guide_legend(reverse=True),
+    )
     if args.logy:
         p += p9.scale_y_log10()
     xs = x_scale(args, label_room=False)
@@ -426,7 +439,9 @@ def panel_temperature_bytrial(constructs, controls, args, ew, ylim, ylab, family
     wells of the pooled figures. Do not read a narrower bar here as better agreement --
     it is a different quantity.
 
-    Returns None if the family has no rescued variant carrying an MPNN temperature.
+    The legend matches panel_temperature: numeric temperatures descend to 0.1 (Parent)
+    under MPNN Temperature. Returns None if the family has no rescued variant carrying
+    an MPNN temperature.
     """
     con = constructs[constructs["family"] == family].copy()
     ctl = controls.copy()
@@ -462,7 +477,11 @@ def panel_temperature_bytrial(constructs, controls, args, ew, ylim, ylab, family
         size=args.line_size,
     )
     p = G.add_controls(p, ctl, args, ew, legend=True)
-    p += p9.scale_color_manual(values=values, limits=levels, name=TEMP_LEGEND_TITLE)
+    p += p9.scale_color_manual(
+        values=values, limits=levels, name=TEMP_LEGEND_TITLE,
+        labels=temperature_legend_labels(levels),
+        guide=p9.guide_legend(reverse=True),
+    )
     if args.logy:
         p += p9.scale_y_log10()
     # label_room=False: this grid draws no end-of-curve variant labels, so it needs no

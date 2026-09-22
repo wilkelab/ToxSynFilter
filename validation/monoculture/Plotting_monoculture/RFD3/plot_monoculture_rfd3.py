@@ -18,13 +18,17 @@ so this figure cannot drift away from the other monoculture panels. Two things c
     same reader, at the same time. Pooling them buys between-colony variance and nothing
     else; the by-trial figures are the honest way to show that the two colonies agree.
 
-Writes four figures:
+Writes six figures by default (--only selects one):
   <stem>_class_errorbar.png           induced arm only, single panel, both trials pooled
   <stem>_class_both_errorbar.png      uninduced | induced, both trials pooled
   <stem>_bytrial_errorbar.png         induced arm only, Trial 1 | Trial 2 panels
   <stem>_bytrial_both_errorbar.png    2x2 grid, trial (rows) x induction (columns)
 
-All four share one y range so they can be read against each other.
+  <stem>_trialunit_<error>_classgrid_errorbar.png   predicted group x induction grid
+  <stem>_trialunit_<error>_both_errorbar.png        uninduced | induced, groups overlaid
+
+The first four share one y range. The two trial-unit figures use their own shared range
+and compute the error across colony means, rather than across pooled wells.
 
 Usage:
     python plot_monoculture_rfd3.py
@@ -222,6 +226,8 @@ def panel(g, args, ew, ylim, ylab, both_conditions: bool, by_trial: bool,
     p += p9.scale_color_manual(values=class_colors(args), limits=CLASS_ORDER,
                                labels=[args.toxic_label, args.safe_label],
                                name=CLASS_LEGEND_TITLE)
+    # Put the safe group first in the legend without changing class/facet order.
+    p += p9.guides(color=p9.guide_legend(reverse=True))
     if args.logy:
         p += p9.scale_y_log10()
     if args.xbreaks:
@@ -341,7 +347,7 @@ def main() -> None:
     ap.add_argument("--only", nargs="+", default=None, metavar="FIG",
                     choices=["single", "both", "bytrial", "bytrial_both",
                              "trialunit_classgrid", "trialunit_both"],
-                    help="write only these figures (default: all four)")
+                    help="write only these figures (default: all six)")
     ap.add_argument("--line-size", type=float, default=1.0)
     ap.add_argument("--logy", action="store_true")
     ap.add_argument("--width-class", default="two_col",
