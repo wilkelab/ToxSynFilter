@@ -418,6 +418,79 @@ re-deriving them from scratch needs only the UniRef FASTA plus the normal consol
 
 ---
 
+## Part 4b — Reference library nucleotide provenance (ref7k / ref30k)
+
+Both GSAF reference libraries were codon-optimized with **DNAChisel**, through the Forsberg lab's
+`CodonOptimize.py` — recovered 2026-07-10 from `/home2/s224567/Github/ForsbergLabScripts/` and now
+shipped at `tools/codon_optimization/CodonOptimize.py`. The call is the one in
+`DARPA_bakeoff_optimize.py:29`:
+
+```python
+optimize(protein, "e_coli", "CACCTGC", 0.3, 0.7, 0.2)
+```
+
+species `e_coli`; avoid AarI/PaqCI `CACCTGC` (the `pacCl_site` variable name is a typo); GC window
+0.3–0.7 over 30 nt with a relaxed 0.2–0.9 retry; rare-codon floor 0.2; `numpy.random.seed(123)`.
+`AvoidPattern("AAAAA")` / `("TTTTT")` cap A and T runs at 4 — the G/C run cap is emergent, not enforced.
+`optimize()` reverse-translates then strips a leading ATG (`CodonOptimize.py:13-15`), so its output
+encodes the protein **minus** the start Met.
+
+**Evidence it is this tool.** Re-running that exact call on 12 random library sequences and comparing
+against the actual library nucleotides (measured 2026-09-11):
+
+| | ref7k | ref30k |
+|---|---|---|
+| bit-identical | 4 / 12 | 2 / 12 |
+| mean codon identity | 96.28 % | 94.03 % |
+
+A stochastic optimizer landing bit-exact on a quarter of the library is only possible if it is the
+same tool. The residual is DNAChisel **version** drift; both libraries predate 3.2.16.
+
+**Full-library constraint audit** (all 7,334 and 30,179 records, measured 2026-09-11):
+
+| | ref7k | ref30k |
+|---|---|---|
+| AarI sites | 0 | 0 |
+| BsaI sites | 107 | 0 |
+| insert starts `ATG` | 1.9 % | 100 % |
+| homopolymer run > 4 | 0.0 % | 0.0 % |
+| a 30-nt window outside GC 0.3–0.7 | 2.3 % | 87.2 % |
+| outside even the 0.2–0.9 fallback | 0.0 % | 9.6 % |
+
+**Three ways the two runs differ.** Same codon table, same homopolymer and AarI constraints, but:
+
+1. **ref30k had no `EnforceGCContent`.** 87.2 % of it violates the 0.3–0.7 window and 9.6 % violates
+   even the relaxed fallback, which that constraint cannot produce. ref7k's 2.3 % / 0.0 % is the
+   signature of the constraint with its fallback active.
+2. **ref30k inserts keep their start `ATG`; ref7k inserts omit it** (1.9 %, only where residue 2 is M).
+   This matches `00_consolidate_data.py` prepending M for 7k only, and it is why the 10 `reference30k`
+   order-list rows are stored as library nt **minus** the leading ATG, with the flank supplying it.
+3. **ref30k contains no BsaI sites; ref7k contains 107.** Scaling ref7k's density to ref30k's size
+   predicts several hundred, so this is not chance — the 30k run evidently also avoided BsaI.
+   *Not independently confirmed:* the 30k driver script has not been recovered, so the avoid-set is
+   inferred from the output, not read from source.
+
+Consequence for the order list: the 46 design rows were optimized with this same script and params
+(`tools/codon_optimization/run_dnachisel_optimize_designs.py`), which is what makes them consistent
+with the reference libraries. The 26 GSAF rows keep their exact assayed library nt and are
+deliberately not re-optimized.
+
+**Retired replica — do not resurrect.** `protein_to_dna_ref7k_optimizer.py` was a hand-rolled
+reverse-engineering of this scheme, written before the original was located. Its header claimed to
+reproduce the library scheme and excused its low bit-identity as inherent to a stochastic optimizer;
+both claims are wrong. On the full library it reached 2/7,334 bit-identical and 89.41 % codon
+identity, against DNAChisel's ~25 % and ~96 %. It also added BsaI avoidance, which ref7k never had.
+Retired 2026-09-11; recoverable with:
+
+```bash
+git checkout attic-retired-0911 -- attic/tools/codon_optimization/ref7k_optimizer/
+```
+
+Its derived 5.4 MB `ref7k_reoptimized_comparison.csv` was moved, not deleted, to
+`ToxicityFilter_archive/ref7k_optimizer_retired_20260911/`.
+
+---
+
 ## Part 5 — Reproduction blockers (as of 2026-08-04)
 
 1. ~~`biopython` absent from `requirements.txt`~~ — **FIXED 2026-08-04.** It is required by

@@ -299,9 +299,6 @@ ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated/*.pdf
 !ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/
 ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/predictions_all_bindcraft.csv
 ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/remaining_bindcraft.csv
-# Derived comparison output of the ref7k bit-identity experiment (5.4 MB);
-# regenerate with tools/codon_optimization/ref7k_optimizer/run_bit_identity_experiment.py
-tools/codon_optimization/ref7k_optimizer/ref7k_reoptimized_comparison.csv
 
 
 # Rendered monoculture / validation figure outputs (regenerate from the scripts in
