@@ -5,7 +5,8 @@ MPNN CAR-T designs.
 (Was panel_D_doublefilter.py. Renamed because the companion panels A-C are not used
 in the paper; the figure is assembled from other material.)
 
-Recovery rate for three nested groups, with error bars set by --errorbar:
+Recovery rate for three disjoint groups that partition the input sequences,
+with error bars set by --errorbar:
   1. Model-positive          (BC ToxFilter predicts toxic)
   2. ToxFilter-pass / BindCraft-like
   3. Double-pass             (ToxFilter-pass AND NatFilter-natural)
@@ -30,12 +31,11 @@ Error bars (--errorbar, default 'cluster'):
               take 2.5/97.5 percentiles. Treats TEAMS (design methods), not sequences,
               as the independent replication unit -- the honest primary error bar given
               within-team correlation. On this data it is ~4-11x wider than binomial SE
-              and the MARGINAL CIs overlap -- but that is not the test: because groups
-              share teams, a paired team-clustered bootstrap of the DIFFERENCES still
-              finds them significant (broad cut, seed 5132030: ToxFilter-pass vs
-              model-positive p=0.004; double vs model-positive p<2e-4; double vs
-              ToxFilter-pass p=0.03). Judge separation from the difference bootstrap,
-              not from marginal-CI overlap.
+              and the marginal CIs overlap. This script computes marginal intervals,
+              not a hypothesis test of between-group differences. Previously quoted
+              paired-bootstrap p-values had no reproducing implementation here and
+              are not reported as verified results. Marginal-CI overlap alone is not
+              a significance test.
   'se'      = binomial standard error sqrt(p(1-p)/n). ASSUMES sequences are independent
               (they are not) -> underestimates the uncertainty here.
   'sd'      = SD of per-team recovery rates: a team-to-team HETEROGENEITY measure, not
@@ -44,7 +44,7 @@ Rates are sequence-weighted (total recovered / total sequences). The team column
 joined from --results-csv; 'cluster'/'sd' need it, 'se' does not.
 
 Reads the existing 04b double-filter predictions (no re-inference). Embedding convention is
-whatever --input-dir points at (default = m_conditional).
+whatever --input-dir points at (default = the seed-5132030 outputs_04b_LEAH_mpnn_DoubleFilter tree).
 """
 from pathlib import Path
 

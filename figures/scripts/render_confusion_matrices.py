@@ -268,8 +268,9 @@ def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
 
 
 # ---------------- nattest : NatFilter test-set CM (Precision %) ----------
-# Counts from 03_thresh_relock_0710/confusion_matrix_natfilter (seed 5132030);
-# they reconcile exactly to the displayed column-normalized precision %.
+# Counts from seed_5132030/outputs_03_thresh_p75/test_combined_all_predictions.csv
+# (NatFilter ratio override 0.2); they reconcile to the column-normalized precision %.
+# These are literal counts, not dynamically loaded: re-check after an upstream refresh.
 def build_nattest(spec, fill_limits):
     labels = ["BindCraft", "Metagenomic", "Uniref50"]
     counts = np.array([[1322, 22, 0], [27, 4678, 905], [10, 2360, 7614]])

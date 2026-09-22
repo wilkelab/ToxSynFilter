@@ -58,7 +58,7 @@ FS = {
     "subtitle":    9,   # axis / short panel title
     "axis":        8,   # axis labels
     "cbar_label":  8,   # colorbar label
-    "cell":        8,   # heatmap / confusion-matrix cell text (7-8)
+    "cell":        8,   # heatmap / confusion-matrix cell text
     "tick":        8,   # tick labels
     "legend":      8,   # legend text + title
     "cbar_tick":   8,   # colorbar tick labels
@@ -112,7 +112,7 @@ def panel_label(target, letter, x=-0.18, y=1.02, **kw):
 
 
 def format_colorbar(cbar, label=None):
-    """Apply the colorbar typography (label 8 pt, ticks 7 pt)."""
+    """Apply the shared colorbar typography (label and ticks both 8 pt)."""
     if label is not None:
         cbar.set_label(label, fontsize=FS["cbar_label"])
     elif cbar.ax.get_ylabel():
@@ -245,12 +245,12 @@ def save_figure(fig, path_stem, width_class=None, target_w_in=None,
     PNG only by default. PDF emission was removed repo-wide on request; pass
     ``formats=("pdf", "png")`` explicitly if a vector copy is needed for a one-off.
 
-    The figure is scaled *uniformly* (aspect preserved) to hit ``target_w_in`` (or the
-    width for ``width_class``), so no data/marker distortion. ``tight`` is refused by
-    default because bbox_inches='tight' silently changes the saved width; if requested,
-    a warning is issued and the resulting width is reported.
+    The canvas is resized with its aspect preserved to hit ``target_w_in`` (or the
+    width for ``width_class``); text and marker sizes remain in points. ``tight=False``
+    preserves that canvas size. Explicit ``tight=True`` is accepted with a warning and
+    uses bbox_inches='tight', which may change the saved image dimensions.
 
-    Returns the final (width_in, height_in).
+    Returns the final canvas (width_in, height_in), not measured saved-image dimensions.
     """
     if target_w_in is None and width_class is not None:
         target_w_in = WIDTHS[width_class]

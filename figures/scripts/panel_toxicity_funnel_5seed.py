@@ -1,8 +1,8 @@
 """
 Double-filter toxicity-enrichment funnel across the 5 seed models.
 
-Same visual format as figures/scripts/cart_doublefilter_recovery.py (bars + CI +
-dashed base-rate line + n annotations, shared figure_style), but:
+Related visual format to figures/scripts/cart_doublefilter_recovery.py (bars +
+error bars + dashed base-rate line, shared figure_style), but:
   - HORIZONTAL bars, rooted at x=0 on the left and growing rightward; the
     measured axis is x = % TOXIC (ground-truth, labeled BindCraft), not
     recovery rate. Stages are stacked top-to-bottom in funnel order, so the
@@ -23,6 +23,7 @@ brackets, drawn to the right of the bars, carry
 one-sided paired Wilcoxon tests vs the unfiltered pool (H1: the filtered group
 has LOWER % toxic than "all"; direction fixed by the filters' design purpose,
 not chosen to minimise p): all -> ToxFilter pass, and all -> double-pass.
+Mean survivor counts are printed to stdout; they are not annotated on the figure.
 
 Data = the per-seed prediction CSVs written by 03_combined_inference.py:
     ToxNatFilterPipeline/outputs_model_training_0611/seed_{seed}/outputs_03_thresh_p75/
@@ -78,8 +79,7 @@ STAGE_LABEL = {
     "tox_pass": "ToxFilter pass\n(pred. non-toxic)",
     "double":   "Double-pass\n(Tox + Nat)",
 }
-# Fill carries the stage: unfiltered = neutral gray, one filter = BindCraft
-# salmon, both filters = metagenomic teal (mirrors panel_D's GENERATED/NATURAL).
+# All stages use neutral gray; stage identity comes from the y-axis labels.
 STAGE_FILL = {"all": "#9E9E9E", "tox_pass": "#9E9E9E", "double": "#9E9E9E"}
 STAGE_EDGE = {"all": "#6f6f6f", "tox_pass": "#6f6f6f", "double": "#6f6f6f"}
 

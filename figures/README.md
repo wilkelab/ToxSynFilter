@@ -7,7 +7,7 @@
 > The authoritative panel → script map is always the top-level [`FIGURES.md`](../FIGURES.md).
 
 *Writing or editing figure code? The rules live in [`CLAUDE.md`](CLAUDE.md) — style API,
-depth contract, what not to commit. This file is orientation: what is here and how to run it.*
+path resolution, tracked galleries and scratch outputs. This file is orientation: what is here and how to run it.*
 
 ## What is actually in here
 
@@ -24,7 +24,7 @@ figures/
   main/                      TRACKED gallery -- every main panel, paper-facing names
   supplemental/              TRACKED gallery -- unnumbered, filename carries the content
 
-  scripts/                   every panel-rendering script
+  scripts/                   figure-local panel renderers and the collector
     collect_figures.py             builds both galleries above (start here)
     render_confusion_matrices.py   the five manuscript CM panels
     replot_01_curves.py            step-01 PR/AUROC from saved CSVs, no retraining
@@ -68,8 +68,9 @@ Other manuscript panels are still produced by scripts elsewhere in the repo (pip
 
 ## Running them
 
-From the repo root (the scripts resolve the repo root from `__file__` and append literal
-subpaths, so the working directory matters):
+The commands below use the repo root as cwd. Current figure-local producers locate the
+repo using marker files, so their anchored defaults do not require this cwd; relative CLI
+paths do. Producers outside `figures/` can have other cwd requirements; see `FIGURES.md`:
 
 ```bash
 cd /stor/home/dhc837/ToxicityFilter_mfix
@@ -87,45 +88,45 @@ These are the shipped panels, not a playground.
 
 ## Tracked vs. generated
 
-Figure **code** is tracked; rendered **artifacts** are not (`.gitignore:245-252` and
-`.gitignore:300-302`):
+Figure code and the published PNG galleries are tracked. Generated scratch files are ignored:
 
 | Path | Status |
 |---|---|
 | `*.py`, `*.mplstyle`, `README.md` | tracked |
 | `CLAUDE.md` | ignored — agent instructions are local-only (`.gitignore:235`) |
-| `figures/*/panels/` | ignored |
 | `figures/_renders/**` | ignored (scratch renders) |
 | `figures/main/**`, `figures/supplemental/**` | **tracked** (the galleries) |
 | `figures/standardized/`, `figures/standardized_heavy/` | ignored (no longer produced) |
 | `__pycache__/` | ignored |
 
-So the rendered panels sitting in this directory are **local build products**. Anyone cloning
-the repo gets the scripts and must re-run them.
+A clone includes the published galleries and their scripts. Rebuilding a gallery also
+requires each producer's stored inputs; many large datasets live outside the repo. Scratch
+renders can be regenerated when those inputs are available.
 
 ## The typography / dimension convention
 
-What the shared package guarantees, for reference when placing panels in the manuscript:
+The shared package supplies these targets. Individual producers can override typography
+and dimensions, so this is a convention rather than certification of every shipped panel:
 
 - **Body text 8–9 pt**, inside a 2 pt band — tick / legend / annotation 8, axis-label /
   colorbar-label / cell 8, axis-title / panel-title / figure-title 9. Authoritative values are
-  the `FS` dict in `figure_style.py:40-51`.
+  the `FS` dict in `figure_style.py:55-66`.
 - **Panel letters** are bold, `FS["letter"]` = 9 pt, and are a **deck element** added in
   PowerPoint / Illustrator — exempt from the 2 pt-spread rule.
 - **Absolute range:** nothing outside **6–12 pt** at final size.
 - **Width classes:** `one_col` 8.7 cm (3.42 in), `intermediate` 11.4 cm (4.49 in), `two_col`
   17.8 cm (7.01 in). Each panel is rendered at the width it will be *placed* at.
 - **Output:** **600-dpi PNG**. PDF emission was removed repo-wide; pass `formats=("pdf", "png")`
-  explicitly for a one-off vector copy. `save_figure` scales
-  the figure uniformly to the exact target width rather than relying on `bbox_inches='tight'`,
-  which would silently change it.
+  explicitly for a one-off vector copy. With a target width and no tight cropping,
+  `save_figure` changes canvas dimensions proportionally while text retains its point size.
+  `save_plotnine` sets explicit width/height. Tight cropping changes the saved dimensions.
 
 **Known drift:** `paper.mplstyle` still carries the pre-bump rc defaults (`font.size 7`,
 `xtick/ytick.labelsize 7`, `legend.fontsize 7`, `figure.titlesize 10`) while `FS` was raised to
 8/9 on 2026-07-20. Text sized from `FS` is correct; text that falls through to the rc defaults
-renders a point small. The `cm_plotnine.py` comments carry the same stale "7 pt" next to
-`FS["annot"]`, now 8. Neither has been reconciled, because changing the mplstyle would alter
-existing renders.
+renders a point small. `cm_plotnine.py` now correctly documents 8 pt count/percentage
+constants. Changing the mplstyle would alter existing renders and requires an explicit
+style decision.
 
 ## History — the audit tooling is retired
 
@@ -138,8 +139,8 @@ audit notes were all retired on 2026-08-04 (commit `e288fc9`), because:
 - it scanned a separate `figures/standardized*` re-render tree rather than the shipped figures;
 - nothing loaded `figure_manifest.yaml`.
 
-`audit/` holds the CSVs and contact sheet that pass produced on 2026-07-14/15. Nothing reads or
-regenerates them; they are gitignored and kept only as a historical record.
+The retired `audit/` CSVs and contact sheet are absent from the current checkout. Any
+recovered copies describe that old pass; they do not certify the current gallery.
 
 The per-panel width map that was in `figure_manifest.yaml` now lives in
 [`FIGURES.md`](../FIGURES.md). Recover the retired tooling with
@@ -148,11 +149,11 @@ The per-panel width map that was in `figure_manifest.yaml` now lives in
 Two environment switches survive from that era:
 
 - `FIG_AUDIT=1` makes `save_figure` / `save_plotnine` emit `*.audit.json` sidecars next to the
-  outputs and warn inline. Advisory self-check only — nothing consumes them.
-- `FIG_STD_ROOT=<dir>` redirects every output stem into a parallel tree mirroring the
-  repo-relative path (`figure_style.py:60-75`), so a re-render never overwrites a script's
-  originals. This was the mechanism behind the retired `figures/standardized/` tree.
-
-One stale pointer worth knowing: the `.gitignore` comment above the figure rules
-(`.gitignore:264`) still says the outputs are "regenerable via `figures/render_all_figures.py`".
-That script no longer exists — regenerate by running the individual panel scripts above.
+  outputs and warn inline. Advisory self-check only; nothing consumes them. Draw matplotlib
+  figures first so tick text is included. Sidecars have no image hash and can be stale;
+  plotnine audits a separate draw, so neither path certifies the neighboring PNG.
+- `FIG_STD_ROOT=<dir>` redirects only saves routed through `std_stem` (including the two
+  shared save helpers). It mirrors repo-relative paths, but external paths collapse to their
+  basename (`figure_style.py:75`), which can collide. Direct saves and nonfigure outputs
+  such as tables are unaffected. Inspect a producer's writers or use its explicit output
+  arguments before assuming a scratch render cannot overwrite canonical files.
