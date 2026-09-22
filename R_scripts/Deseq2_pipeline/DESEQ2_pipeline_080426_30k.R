@@ -802,7 +802,7 @@ comparisons <- list(
 #            monoculture" key disappears from the legend (Status and Y-axis
 #            display remain). The ID list below is kept, just not used.
 #   TRUE  -> restores the highlighted points and the legend key.
-VOLCANO_SHOW_HIGHLIGHTS <- FALSE
+VOLCANO_SHOW_HIGHLIGHTS <- TRUE
 
 # IDs to emphasize as yellow points on every volcano plot.
 # Metagenomic accessions from the 30k library, verified present in all four
