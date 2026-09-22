@@ -1,7 +1,9 @@
 """
 PropertyAnalysis/_metrics_lib.py
 
-Shared physicochemical metric helpers used by 05b and 05c.
+Shared physicochemical metrics, association tests and plotting helpers.
+09_shap_pc_property_analysis.py uses compute_metrics and METRIC_COLS;
+09c_regenerate_heatmaps.py imports the same metric inventory.
 """
 
 import math

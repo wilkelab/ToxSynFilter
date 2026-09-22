@@ -1,27 +1,28 @@
 """
 PropertyAnalysis/09_shap_pc_property_analysis.py
 
-Single-seed prototype: SHAP + PC×property correlation analysis for the three
-filters (BC ToxFilter, META ToxFilter, NatFilter) on seed 5132027.
-
-USE 700 nsamples FOR BC!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+SHAP + PC×property correlation analysis for BC ToxFilter, META ToxFilter and
+NatFilter. Defaults to representative seed 5132030; --seed accepts multiple seeds.
+For the published BC analysis, pass --shap-nsamples 700 explicitly (default: 100).
 
 For each filter:
   1. Load the trained pkl bundle. Separate PCA + classifier.
   2. Load test sequences (filtered per-filter; see below) from the seed's
      Test_combined.csv split. Use its precomputed ESMC embeddings (column_0..959).
   3. Apply the bundle's PCA to obtain PC scores (the classifier's input space).
-  4. Run KernelSHAP on classifier.predict_proba (binary for BC/META; P(bindcraft)
-     for NatFilter via the bc_idx stored in the bundle).
+  4. Run KernelSHAP on classifier.predict_proba (P(toxic) for BC/META; P(bindcraft)
+     for NatFilter via bc_idx), or decision_function when requested and supported.
   5. Rank PCs by mean |SHAP|, take top-10.
   6. Compute physicochemical metrics on the same test sequences.
   7. Compute Spearman |rho| between top-10 PCs and the 47 deduplicated metrics.
   8. Save: SHAP beeswarm, |rho| heatmap, top-PC importance CSV, PC-prop corr CSV.
 
-Test populations per filter (single-seed, seed 5132027):
-  - BC ToxFilter:     1364 bindcraft test sequences
-  - META ToxFilter:   5608 metagenomic test sequences
-  - NatFilter:        1364 bindcraft + 5608 metagenomic = 6972 (uniref excluded)
+Test populations come from the requested seed: BindCraft for BC, metagenomic for
+META, and their union for NAT (UniRef excluded). --max-test optionally subsamples.
+
+The supplemental collector uses seed 5132030 BC probability beeswarm and NAT_dscore
+decision-score beeswarm. Run 09c_regenerate_heatmaps.py for their collected signed
+top-10-by-10 heatmaps; this script also writes an uncollected full |rho| heatmap.
 
 Usage:
     python PropertyAnalysis/09_shap_pc_property_analysis.py
@@ -66,12 +67,12 @@ DEFAULT_SEED      = 5132030   # representative (median) seed for the mfix0611 ru
 MODELS_ROOT       = _REPO / "models" / "mfix0611"
 OUTPUT_DIR        = Path(__file__).resolve().parent / "outputs_shap_pc_property_0611"
 
-# bundle values are GLOB patterns — the PCA winner varies per seed (e.g. BC pca200 on
-# seed 5132026, META pca200 on seed 5132029), so the actual filename is resolved at load.
+# Bundle values are glob patterns because the selected PCA dimension can vary by
+# seed and head; resolve the actual filename at load rather than assuming a winner.
 # decision_label      — axis/title text when the SHAP target is predict_proba
 # decision_label_df   — ...and when it is decision_function (--svm-decision-function).
 #                       These are DIFFERENT quantities: decision_function returns a raw
-#                       SVM margin, not a probability, so reusing the "P(...)" label
+#                       decision score, not a probability, so reusing the "P(...)" label
 #                       mislabels the panel. make_decision_fn() returns the matching
 #                       label alongside the function so the two cannot drift apart.
 FILTER_CONFIG = {
@@ -162,23 +163,23 @@ def make_decision_fn(clf, cfg: dict, extras: dict, use_decision_function: bool =
     label is the axis text describing exactly what fn returns.
 
     They are returned together on purpose. The label is not cosmetic: predict_proba
-    yields a probability and decision_function yields a raw SVM margin, so a single
-    hardcoded "P(...)" label silently mislabels every panel produced on the fast path.
+    yields a probability and decision_function yields an uncalibrated score
+    (SVM margin or LogisticRegression log-odds), so the target needs its own label.
 
-    use_decision_function: for SVM heads, use clf.decision_function (raw margin)
-    instead of predict_proba. Avoids the internal Platt 5-fold CV that makes
-    predict_proba on a probability=True SVC ~10-50x slower. PC rankings and
-    Spearman correlations are unchanged (only SHAP x-axis units differ: margin
-    vs probability). Falls back to predict_proba if clf has no decision_function
-    (e.g. MLP), so the flag is a no-op for non-SVM heads — and the label falls back
-    with it.
+    use_decision_function selects clf.decision_function whenever available, including
+    LogisticRegression. For SVC, predict_proba applies calibration learned during fit;
+    it does not rerun Platt cross-validation at prediction time. Changing the explained
+    score can change SHAP values, mean-|SHAP| rankings and the selected top PCs.
+    PC-property Spearman correlations for a fixed PC and population do not depend on
+    the SHAP target. Classifiers without decision_function (e.g. MLP) fall back to
+    predict_proba, including its label.
     """
     decision = cfg["decision"]
     can_df = use_decision_function and hasattr(clf, "decision_function")
     label = cfg["decision_label_df"] if can_df else cfg["decision_label"]
     if decision == "binary":
         if can_df:
-            # binary SVC.decision_function returns a 1D (n,) margin
+            # Binary decision_function returns a 1D (n,) score (SVC or LogReg).
             return (lambda X: np.asarray(clf.decision_function(X)).ravel()), label
         return (lambda X: clf.predict_proba(X)[:, 1]), label
     elif decision == "multiclass_bindcraft":
@@ -237,9 +238,8 @@ def plot_corr_heatmap(corr_df: pd.DataFrame, title: str, out_path: Path):
     # save_figure scales the canvas but text point sizes are absolute, so authoring at
     # max(10, n_cols*0.30) -- 14.1 in for the real 10x47 matrix -- and then rescaling to
     # one_col (3.425 in) shrank the canvas 4.1x while leaving 8 pt text at 8 pt. The 47
-    # property labels would collide into an unreadable band. (The heatmaps currently on
-    # disk predate save_figure adoption -- 200 dpi, 12.6 in -- so this never fired.)
-    # This matrix is genuinely wide; it belongs at two_col, not one_col.
+    # property labels would collide into an unreadable band. This full matrix uses
+    # two_col; the collector takes the separate top-10-by-10 render produced by 09c.
     _w_in = WIDTHS[HEATMAP_WIDTH_CLASS]
     fig, ax = plt.subplots(figsize=(_w_in, max(2.8, n_rows * 0.28 + 1.5)))
     sns.heatmap(
@@ -286,13 +286,12 @@ def analyze_filter(filter_name: str, seed: int, out_root: Path,
     # --svm-decision-function run silently overwrites the predict_proba panels.
     #
     # The suffix keys off what ACTUALLY ran, not off the flag: make_decision_fn() ignores
-    # --svm-decision-function for a classifier with no decision_function (:177), and a run
+    # --svm-decision-function for a classifier with no decision_function, and a run
     # that quietly fell back to predict_proba must not be labelled _dscore.
     #
-    # This is also what makes the NAT panels regenerable. The retired 09b wrote
-    # NAT_dscore/, which figures/scripts/collect_figures.py:119-120 still reads, but this
-    # script only ever wrote NAT/ -- so the documented command at FIGURES.md:216 updated a
-    # directory nothing collects, leaving the shipped NAT panels stale with no error.
+    # The supplemental collector reads BC/ for probability-target figures and
+    # NAT_dscore/ for decision-score figures. Pass --svm-decision-function for the
+    # published NAT analysis; 09c uses those same directories for signed heatmaps.
     used_decision_function = use_decision_function and hasattr(clf, "decision_function")
     out_name = f"{filter_name}_dscore" if used_decision_function else filter_name
     out_dir = out_root / f"seed_{seed}" / out_name
@@ -411,9 +410,9 @@ def main():
                     help="Subsample test set for prototyping (default: full).")
     ap.add_argument("--out-dir", type=Path, default=OUTPUT_DIR)
     ap.add_argument("--svm-decision-function", action="store_true",
-                    help="For SVM heads, use decision_function (margin) instead of predict_proba. "
-                         "~10-50x faster (skips Platt 5-fold CV per call); identical PC rankings "
-                         "and correlations. No-op for non-SVM heads (MLP/LogReg use predict_proba).")
+                    help="Explain decision_function scores instead of probabilities when supported "
+                         "(including SVM and LogisticRegression); otherwise use predict_proba. "
+                         "This changes the SHAP target and may change PC rankings; writes _dscore.")
     args = ap.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)

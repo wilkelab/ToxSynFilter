@@ -5,10 +5,12 @@ Regenerate the PC-property heatmaps using a signed RdYlBu_r colorscale
 from the existing pc_property_correlations.csv files.
 
 Reads, per filter:
-  outputs_shap_pc_property/seed_<S>/<FILTER>/pc_property_correlations.csv
+  outputs_shap_pc_property_0611/seed_<S>/<FILTER>/pc_property_correlations.csv
 
 Writes:
-  outputs_shap_pc_property/seed_<S>/<FILTER>/pc_property_heatmap_top10x10.png
+  outputs_shap_pc_property_0611/seed_<S>/<FILTER>/pc_property_heatmap_top<rows>x<cols>.png
+  Defaults: seed 5132030, filters BC/META/NAT_dscore, at most 10 PCs x 10 properties.
+  The supplemental collector takes the BC and NAT_dscore top10x10 PNGs.
 
 Usage:
     python PropertyAnalysis/09c_regenerate_heatmaps.py
@@ -143,7 +145,7 @@ def regenerate(
         linewidths=0,
     )
 
-    # Diagonal, matching 09_shap_pc_property_analysis.py:259. Vertical labels forced a
+    # Diagonal, matching 09_shap_pc_property_analysis.py. Vertical labels forced a
     # tall dead band under the panel and still clipped the long metric names.
     ax.set_xticklabels(
         ax.get_xticklabels(),
@@ -162,7 +164,7 @@ def regenerate(
     ax.set_xlabel("")
     ax.set_ylabel("")
 
-    format_colorbar(ax.collections[0].colorbar)  # cbar label 8 pt, ticks 7 pt
+    format_colorbar(ax.collections[0].colorbar)  # label and ticks use the shared 8 pt roles
 
     # One black box around the heatmap itself. seaborn hides all four spines; re-enable
     # them so the grid reads as a single bounded panel. The colorbar is a separate axes
