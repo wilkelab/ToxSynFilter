@@ -360,9 +360,18 @@ figures/standardized/
 # every prediction/embedding cache predict.py writes, stays local.
 inference/output/
 
+# One-off Twist order worked up at the repo root: a hand-written (id, protein) input and
+# the nt table optimize_csv_dnachisel.py derives from it. Not pipeline data, and the
+# output is regenerable from the script plus its input.
+inference/911_codon_twist_toxFilter.csv
+inference/911_codon_twist_toxFilter_dnachisel_nt.csv
+
 depleted_vs_enriched/
 
 # Figure-code audit brief (2026-09-06). Working notes for an external review pass, not
 # pipeline code and not a figure input — kept local rather than versioned.
 docs/FIGURE_CODE_AUDIT.md
 docs/figure_audit/
+
+# Scratch renders from one-off panel re-cuts. Not a published gallery.
+figures/temp/
