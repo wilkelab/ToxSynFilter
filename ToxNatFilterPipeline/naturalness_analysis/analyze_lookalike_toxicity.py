@@ -4,13 +4,24 @@ ToxNatFilterPipeline/naturalness_analysis/analyze_lookalike_toxicity.py
 Two analyses:
 
 1. BindCraft "natural-looking" lookalikes (synthetic_natural_lookalikes*.csv):
-   T0... BC designs whose UMAP neighbors are mostly natural sequences.
-   Joined against labeled BC split CSVs to compare toxicity vs the full pool.
+   T0... BC designs with at least 8 natural sequences among their 10 UMAP neighbors.
+   Joined against labeled BC split CSVs to compare toxicity vs other labeled BC designs.
 
 2. Metagenomic "synthetic-looking" lookalikes (natural_synthetic_lookalikes*.csv):
-   Metagenomic sequences whose UMAP neighbors are mostly BindCraft/synthetic.
-   Joined against labeled metagenomic split CSVs to compare toxicity vs the
-   full labeled metagenomic pool.
+   Metagenomic sequences with at least 8 synthetic sequences among their 10 UMAP neighbors.
+   Joined against labeled metagenomic split CSVs to compare toxicity vs other labeled
+   metagenomic sequences.
+
+The author-selected display uses the same two labels and colors in both panels:
+"Natural-like" (green, left) and "Synthetic-like" (purple, right). The figure caption
+explains that these labels compare each selected lookalike set with its library remainder:
+  * BC "Natural-like" is the selected lookalike set; BC "Synthetic-like" is all other
+    labeled BC designs, including eight held-out sentinel-cluster IDs absent from this UMAP.
+  * Metagenomic "Synthetic-like" is the selected lookalike set; metagenomic "Natural-like"
+    is all other labeled metagenomic sequences.
+The remainder is the labeled library minus that draw's lookalikes, not an affirmative
+classification into the opposite UMAP neighborhood. Preserve this display convention;
+use the caption and these definitions when interpreting the complement bars.
 
 Both are run over REPORT_SEEDS replicate UMAP draws (n_neighbors=15, seeds 0-9, written by
 umap_neighbors_sweep.py --report-only). Seed 0 is canonical; the rest measure how much the
@@ -103,19 +114,16 @@ META_SPLIT_FILES = {
 # CLAUDE.md: 1 = toxic (depleted in M2), 0 = nontoxic
 LABEL_NAMES = {0: "nontoxic", 1: "toxic"}
 
-# Both panels carry the SAME two categories, so a bar sits in the same place and the same
-# colour in each: left/green = looks natural, right/purple = looks synthetic. Which of the two
-# is the lookalike minority flips between panels (natural-like is rare among BindCraft,
-# synthetic-like is rare among metagenomic) -- that flip is the finding, and holding the axis
-# fixed is what makes it readable. Shared categories also mean the x scale need not be freed.
+# Author-selected display convention: both panels retain the same two labels/colors.
+# Only BC Natural-like and metagenomic Synthetic-like are affirmative lookalike sets.
+# The other bar in each panel is its labeled-library complement, as the caption explains.
 BC_PANEL, META_PANEL = "BindCraft designs", "Metagenomic-mined"
 NATURAL_LIKE, SYNTHETIC_LIKE = "Natural-like", "Synthetic-like"
 GROUP_ORDER = [NATURAL_LIKE, SYNTHETIC_LIKE]
 PANEL_ORDER = [BC_PANEL, META_PANEL]
 
-# Fill encodes WHERE A GROUP SITS IN UMAP SPACE, not which library it came from -- that is the
-# whole point of the lookalike analysis. Hexes come from colors.py, which carries the pair
-# actually rendered in Fig 6b.
+# Green/purple follow the shared display labels, including the complement bars;
+# they do not assert that every remainder member satisfies an opposite-neighbor cutoff.
 SPACE_OF = {NATURAL_LIKE: "natural", SYNTHETIC_LIKE: "synthetic"}
 
 # Vertical layout above each bar, in data units (% points). The significance bracket has to
@@ -236,14 +244,12 @@ def mean_pairwise_jaccard(id_sets: dict) -> float:
 
 
 def build_stats(name, records, id_sets, pool_toxic, pool_n) -> list[dict]:
-    """Fisher on the canonical counts, one-sample t over replicates, Jaccard stability."""
+    """Canonical Fisher test, per-draw significance counts, and Jaccard stability."""
     canon = next(r for r in records if r["seed"] == CANONICAL_SEED)
     k, n = canon["toxic"], canon["n_labeled"]
     pool_pct = pool_toxic / pool_n * 100
 
-    # Disjoint 2x2: lookalikes vs the REST of the pool. The figure's reference bar is the
-    # full pool (which contains the lookalikes); the difference is numerically trivial here
-    # but the disjoint table is what makes the test valid.
+    # Disjoint 2x2: lookalikes vs the REST of the pool, matching the two plotted bars.
     rest_tox, rest_non = pool_toxic - k, (pool_n - n) - (pool_toxic - k)
     odds, p_fisher = stats.fisher_exact([[k, n - k], [rest_tox, rest_non]])
 
@@ -321,9 +327,8 @@ def build_plot_frames(bc_records, meta_records, pools):
     are read off the canonical draw, so the panel is reproducible from one table.
     """
     bars = []
-    # Which category the lookalike set maps to flips between panels: a BindCraft lookalike is
-    # the natural-like one, a metagenomic lookalike is the synthetic-like one. The remainder
-    # takes the other label in each case.
+    # Each lookalike set is compared with its labeled-library complement. The shared
+    # display label on that complement is intentional, with its meaning given in the caption.
     specs = [
         (BC_PANEL,   NATURAL_LIKE,   SYNTHETIC_LIKE, bc_records,   *pools["bc"]),
         (META_PANEL, SYNTHETIC_LIKE, NATURAL_LIKE,   meta_records, *pools["meta"]),
@@ -382,9 +387,8 @@ def build_brackets(bar_df, fisher_p: dict):
 def plot_panels(bar_df, seg_df, lab_df, stem: Path):
     p = (
         ggplot(bar_df, aes("group", "pct"))
-        # Fill = which region of UMAP space the group occupies (green natural / purple
-        # synthetic), so each panel pairs a group against its own complement and the colour
-        # says why they were split. Palette matches Fig 6b.
+        # Preserve the author-selected green/purple label mapping in both panels.
+        # Complement membership is defined by subtraction, as documented in the caption.
         + geom_col(aes(fill="space"), width=0.68, color="black", size=0.25,
                    show_legend=False)
         + scale_fill_manual(values={"natural": UMAP_GROUP_NATURAL,
@@ -392,7 +396,7 @@ def plot_panels(bar_df, seg_df, lab_df, stem: Path):
         + geom_errorbar(aes(ymin="ci_lo", ymax="ci_hi"), width=0.18, size=0.35)
         + geom_text(aes("group", f"ci_hi + {N_LABEL_OFFSET}", label="label"),
                     inherit_aes=False, size=FS["annot"], va="bottom")
-        # Pairwise comparison, lookalike vs its own pool. Bracket + Fisher significance;
+        # Pairwise comparison, lookalike vs the rest of its pool. Bracket + Fisher significance;
         # 'ns' is drawn rather than left blank so the metagenomic null is stated outright
         # instead of being inferred from an absent mark. Exact p is in the stats CSV.
         + geom_segment(aes(x="x", xend="xend", y="y", yend="yend"), data=seg_df,
@@ -403,12 +407,9 @@ def plot_panels(bar_df, seg_df, lab_df, stem: Path):
         # 5% headroom for the n labels (CLAUDE.md bar convention).
         + scale_y_continuous(limits=(0, 40), breaks=[0, 10, 20, 30, 40],
                              expand=(0, 0, 0.05, 0))
-        # Both scales fixed: the panels share the same two categories, and a shared y keeps the
-        # real library-level contrast (BindCraft ~30% vs metagenomic ~8%) from being flattened.
+        # Shared labels and scales preserve the selected layout and library-level contrast.
+        # The x title describes selection of lookalikes; the caption defines the remainders.
         + facet_wrap("~pool")
-        # The UMAP attribution belongs on x, which is what UMAP actually determines. Toxicity
-        # is the DESeq2 call from the NGS depletion screen and is independent of the
-        # embedding -- putting "based on UMAP neighbors" on y read as if it were not.
         + labs(x="Grouped by UMAP neighbors", y="% Toxic")
         + theme_bw() + paper_theme() + _no_minor_x()
     )

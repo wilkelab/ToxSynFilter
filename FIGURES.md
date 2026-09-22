@@ -9,9 +9,14 @@ full input → output record from raw Illumina FASTQ through NGS trimming, DESeq
 toxicity labels, embeddings, splits and models. This file answers "what made this plot";
 that one answers "what would I have to possess, and run, to rebuild everything".
 
-**Read the `cwd` column.** Several scripts use *relative* output paths, so they write
-wherever you launch them. When a row says `cwd = repo root`, that is load-bearing —
-launching from elsewhere silently writes where nothing reads.
+This file reflects the resolutions of the 2026-09-07 figure-code audit. The audit's own
+status tracker and evidence report are local working notes, kept out of the repo like the
+earlier audit brief — they are not needed to read or rerun anything below.
+
+**Read the `cwd` column.** Script paths in the table identify files relative to the repo;
+when running from a script directory, use its basename. Several inputs/outputs remain
+cwd-relative, while marker-anchored scripts are independent of cwd. The explicit recipes
+below state their working directory and all required input flags.
 
 ## Shared dependencies
 
@@ -66,7 +71,8 @@ An absolute source is used as-is — that is how the rescue UMAP grids are reach
 
 The collector **copies**, so it moves no cwd contract and no consumer path. It is
 producer-agnostic by necessity: 1b and 2b are drawn by R, 4b calls plotnine's `.save()`
-directly and 6c uses a local save helper, so `FIG_STD_ROOT` can never capture them.
+directly, so `FIG_STD_ROOT` does not capture those panels. Figure 6c uses a local save
+helper that calls `std_stem`, so its output **is** redirected by `FIG_STD_ROOT`.
 `FIG_STD_ROOT` remains an audit mirror; `figures/standardized/` is **not** tracked,
 `figures/main/` is.
 
@@ -82,26 +88,65 @@ this repo** and have no producing script — do not go looking for one.
 |---|---|---|---|---|---|
 | **1a** | Schematic — assay / study design | **none — drawn outside the repo** | — | — | — |
 | **1b** | Volcano, T2 M1 vs M2 (7k), gold tested-in-monoculture points | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426_7k.R` → `deseq2_results_GSAF_7k/<stamp>/T2_M1_vs_M2_volcano.png` | `R_scripts/Deseq2_pipeline/` | `GSAF_data_7k/` (15 count CSVs) | ~1 min |
-| **1c** | Monoculture growth, NGS read-change call | `validation/monoculture/Plotting_monoculture/plot_monoculture_combined.py --trials 2 --stem trial2 --outdir results_trial2` → `results_trial2/trial2_toxicity3_errorbar.png` (induced arm only) **or** `trial2_toxicity3_both_errorbar.png` (uninduced ǀ induced) | its own dir | `tidy_monoculture_od.py` → `combine_trials.py` | cheap |
+| **1c** | Monoculture growth, NGS read-change call | `validation/monoculture/Plotting_monoculture/plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2` → `results_trial2/trial2_toxicity3_errorbar.png` — **induced arm only, single panel; this is 1c as of 2026-09-08**. The same run also writes `trial2_toxicity3_both_errorbar.png` (uninduced ǀ induced), which was 1c from 2026-09-03 and is now shipped as the supplemental `monoculture_induction_both_arms` | its own dir | `tidy_monoculture_od.R` for each original plate → `combine_trials.py` (recipe below) | cheap |
 | **2a** | Toxicity by library origin (pies) | `ToxNatFilterPipeline/naturalness_analysis/makePieChart.py` | any (repo-anchored) | `splits_mfix0611_seed5132026` | cheap |
 | **2b** | PCA, toxicity + library origin | **two steps**: `ToxNatFilterPipeline/naturalness_analysis/aux_compute_PCA_embeddings.py` → `Rscript R_scripts/plot_Fig2_PCA.R` | any (both repo-anchored) | `splits_mfix0611_seed5132026` | cheap |
 | **3a** | Schematic — ToxFilter / NatFilter design | **none — drawn outside the repo** | — | — | — |
-| **3b** | PR overlay, matched tests | `ToxNatFilterPipeline/train/01b_crosscheck_toxfilter.py`, restyled by `figures/scripts/aux_replot_pr_overlay_matched.py` | repo root | `orchestrate_seed_sensitivity.py` | cheap (replot) |
+| **3b** | PR overlay, matched tests | `ToxNatFilterPipeline/train/01b_crosscheck_toxfilter.py` (`plot_matched_model_overlay`); the optional `aux_replot_pr_overlay_matched.py` uses a different palette | repo root | `orchestrate_seed_sensitivity.py` | cheap (replot) |
 | **3c** | ToxFilter CM, BC head / BindCraft split (BuPu) | `figures/scripts/render_confusion_matrices.py` → key `tox` | repo root | `01b_crosscheck_toxfilter.py` | cheap |
 | **3d** | NatFilter CM, held-out test set | `figures/scripts/render_confusion_matrices.py` → key `nattest` — **counts are hardcoded at `:275`** | repo root | `03_combined_inference.py` → `seed_5132030/outputs_03_thresh_p75/confusion_matrix_natfilter` (ratio-0.2) — **not** `02_train_natfilter.py` | cheap |
 | **3e** | % toxic funnel, 5 seeds, grey bars | `figures/scripts/panel_toxicity_funnel_5seed.py` | repo root | `seed_*/outputs_03_thresh_p75/test_combined_all_predictions.csv` (ratio-0.2, hardcoded at `:90`) | cheap |
 | **4a** | Schematic — generated-design evaluation | **none — drawn outside the repo** | — | — | — |
 | **4b** | UMAP, all 5 datasets | `ToxNatFilterPipeline/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py` | any (repo-anchored) | `embeddings_PCA_UMAP*`; caches coords | heavy first run |
 | **4c** | NatFilter CM on generated designs | `figures/scripts/render_confusion_matrices.py` → key `natgen` | repo root | `eval_natfilter_3class_on_generated.py` | cheap |
-| **4d** | Mean BC score distribution (BoltzGen) | `ToxNatFilterPipeline/inference/05b_venn_unanimous_per_seed.py --out-dir …/outputs/untested_BoltzGen` | repo root | `05_predict_general_DF_inference_multiseed.py` | cheap |
+| **4d** | Mean BC score distribution (BoltzGen) | `ToxNatFilterPipeline/inference/05b_venn_unanimous_per_seed.py --input-csv ToxNatFilterPipeline/outputs/untested_BoltzGen/predictions_per_seed.csv --out-dir ToxNatFilterPipeline/outputs/untested_BoltzGen` | repo root | `05_predict_general_DF_inference_multiseed.py` | cheap |
+| **4e** | Growth across BindCraft, RFdiffusion3 and BoltzGen; trial 1 | `validation/monoculture/Plotting_monoculture/plot_monoculture_three_datasets.py --only growth` → `combined/three_datasets_growth_trial1.png` | its own dir | `BC/`, `RFD3/`, `BoltzGen/` tidy tables | cheap; SD over wells within trial 1 |
 | **5a** | Schematic — CAR-T / cross-kingdom transfer | **none — drawn outside the repo** | — | — | — |
 | **5b** | ToxFilter CM on Leah CAR-T set | `figures/scripts/render_confusion_matrices.py` → key `leah` | repo root | `04_predict_leah.py` | cheap |
 | **5c** | K+E, predicted toxic vs non-toxic | `ToxNatFilterPipeline/inference/04_predict_leah.py` | repo root | `prepare_leah_embeddings.py` | cheap |
+| **5d** | Leah monoculture, 0–12 h | `RFD3/plot_monoculture_rfd3.py` with Leah flags below | `validation/monoculture/Plotting_monoculture/RFD3/` | `LEAH/leah_monoculture_od_tidy.csv` | cheap; SD over four pooled wells |
 | **5e** | Double-filter recovery, CAR-T | `figures/scripts/cart_doublefilter_recovery.py` | repo root | `04b_predict_leah_double_filter.py` | cheap |
 | **6a** | Schematic — rescue workflow | **none — drawn outside the repo** | — | — | — |
-| **6b** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07d_plot_temp_panels_viridis_variants.py --variants damped` (drives 07c; plasma until 2026-09-03) | its own dir | `07_plot_rescue_umap.py` (writes `umap_cache.npz`) | cheap |
-| **6c** | Rescue survival bars | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel all` | its own dir | `06_summarize_rescue_funnel.py` | cheap, but reads 6 hardcoded paths across the `bindcraft_rescue_mfix*` run dirs — **not reproducible outside a full rescue run** |
+| **6b** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07d_plot_temp_panels_viridis_variants.py --variants damped` (drives 07c; plasma until 2026-09-03) | its own dir | combined `umap_cache.npz` under `RESCUE_UMAP_CACHE`; assembled by the external `combine_final_umap.sh` route | cheap |
+| **6c** | Rescue survival bars, unanimous 5/5 | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel bars` | its own dir | `06_summarize_rescue_funnel.py` → three `summary_unan5/funnel_per_temperature.csv` files | cheap; renders stored counts, no inference or AF2 rerun |
 | **6d** | Rescue monoculture, MPNN-temperature palette | `validation/monoculture/Plotting_monoculture/Rescue/tidy_monoculture_od.py` then `plot_monoculture_rescue.py` in the same directory — **both take no arguments** | either (`__file__`-anchored) | `rescue_trial_1.csv` + `rescue_trial_3/Rescue trial 3.csv` (plate-reader exports) | cheap |
+
+**Growth-panel legend order (top to bottom).** Figure **1c**: Enriched → Not
+significant → Depleted; **4e**: Nontoxic and natural → Toxic; **5d**: TN: Nontoxic →
+TP: Toxic. The **6d** and rescue replicate supplement legends are titled **MPNN
+Temperature** and read **1.0 → 0.7 → 0.5 → 0.3 → 0.1 (Parent)**, omitting temperatures
+absent from a panel. The other monoculture supplements use the same enriched-first or
+safe-first order as their main-panel counterparts.
+These are display labels and orders; category order, curve colours and control keys
+stay independent of them. Figure **6d** uses x-axis ticks at **0, 4, 8 and 12 h** and
+50% thicker parent and rescued-variant curves (`data_line_size=1.5`); controls retain
+`line_size=1.0` and error-bar widths retain the shared 0.45 fraction of that base width.
+
+**Figure 1c raw-data recipe.** From `validation/monoculture/Plotting_monoculture/`:
+
+```bash
+Rscript tidy_monoculture_od.R --outdir .
+Rscript tidy_monoculture_od.R --od entire_monoculture_dataset_trial2.csv --prefix monoculture_odtrial2 --outdir .
+python combine_trials.py
+python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2
+```
+
+The audit ran this R→combine→plot route and reproduced Figure 1c. The similarly named
+Python tidy script now maps a different plate (8 metagenomic and 2 BindCraft constructs),
+while retaining a legacy `trial2_tidy.csv` suffix; it is not the Figure 1c input producer.
+
+**Figure 5d replot recipe.** From `validation/monoculture/Plotting_monoculture/RFD3/`:
+
+```bash
+python plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv \
+  --outdir ../LEAH --stem leah_monoculture_to12h_purple --tmax 12 --only single \
+  --toxic-color '#650762' --safe-color '#92A3CD' \
+  --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'
+```
+
+This reproduces the shipped panel from its stored tidy table. Its growth control is the
+shared plotting code's GFP row, excluded from TP/TN group means and drawn as a separate
+control layer; display labels do not redefine the underlying construct classes.
 
 **1c comes in a 1-panel and a 2-panel layout; pick one.** Both are written by the same
 command, from the same data, on the same 3-class colouring, and differ only in whether the
@@ -125,9 +170,9 @@ and a 2-class Toxic/Nontoxic panel hid them inside the middle class. Enriched is
 identically in **1b** and **1c**. Note `ENRICHED` is deliberately not `NATURAL` (`#547D31`)
 — the palette carries both, for different meanings.
 
-The 3-class error-bar pair above is the **only** thing `plot_monoculture_growth.py` and
-`plot_monoculture_combined.py` emit; earlier colour/layout variants were deleted and are
-recoverable from git. `plot_monoculture_subset.py` (sibling-family panel, not a manuscript
+The 3-class error-bar pair above is the default output of `plot_monoculture_growth.py`
+and `plot_monoculture_combined.py`. The combined script also emits two replicate layouts
+with `--by-trial`; earlier color/layout variants are recoverable from git. `plot_monoculture_subset.py` (sibling-family panel, not a manuscript
 figure) still colours by the binary call.
 
 **Class names describe the observation, not the inference.** The 3-class panel and every
@@ -158,9 +203,10 @@ and `tidy_monoculture_od.py`.
 
 **1b is a by-product of the label run.** `T2_M1_vs_M2_volcano.png` comes out of the same
 DESeq2 script that writes `T2_M1_vs_M2_DESeq2_shrunken.csv` — the toxicity labels — into a
-**timestamped** directory, so the panel and the labels always agree by construction. Take
-the volcano from whichever run you promoted the labels from (`promote_deseq2_labels.py`
-names it). This is the **capped, highlighted** volcano: `y_cap = 70`, off-scale points as
+**timestamped** directory. Use the same run for the panel and promoted labels; the collector
+chooses the newest matching PNG by mtime and does not validate that correspondence.
+`promote_deseq2_labels.py` records a run only when it actually copies changed labels;
+a same-label return does not create a missing `LABELS_PROVENANCE.json`. This is the **capped, highlighted** volcano: `y_cap = 70`, off-scale points as
 triangles, gold points for the sequences tested in monoculture. Do not confuse it with
 `volcano_panel_3.png` from the same run, which is the uncapped, unhighlighted 1×3 overview.
 
@@ -207,8 +253,9 @@ values were confirmed three ways — a crosstab of the thresh tree's
 `test_combined_all_predictions.csv`, the run's own `confusion_matrix_natfilter.audit.json`, and
 a from-scratch model re-derivation (any threshold in 0.1990–0.2033 reproduces it) — and the
 shipped `figures/main/fig3d_natfilter_cm.png` is byte-identical to that directory's PNG
-(md5 `79995007…`). The provenance comment at `:271` names `03_thresh_relock_0710/`, a directory
-that no longer exists; that comment is stale, the numbers are not.
+(md5 `79995007…`). The source comment now names the surviving
+`seed_5132030/outputs_03_thresh_p75/` input and its ratio-0.2 decision rule. The literal
+matrix still needs an explicit update if those upstream counts change.
 
 Do not compare Fig 3d against `02_train_natfilter.py`'s matrices: 02's argmax CM is
 `[[1331,13,0],…]` and its `outputs_02_natfilter_thresh_unused/` is a **0.15** run giving
@@ -219,22 +266,58 @@ no model inference. Its palettes are locked in the CONFIG block at the top of th
 (`TOX_PALETTE = "BuPu"`, shared by `tox` and `leah`; a cubehelix dict for `natgen`/
 `nattest`/`nat5`). Edit that block to re-tune, then re-run. It writes into `figures/`.
 
+### Figure 4b UMAP cache membership
+
+The stored `outputs/PCA_UMAP/umap_coords_cache.csv` has **6,759 BindCraft IDs**;
+current `embeddings_PCA_UMAP_mfix/GSAF_bindcraft.csv` has **6,751**. The eight cache-only
+IDs are the four designated sentinels and their four cluster mates:
+
+| Designated sentinel | Held-out cluster mate |
+|---|---|
+| T03A0593 | T03A0594 |
+| T08A0152 | T08A0153 |
+| T08A0263 | T08A0264 |
+| T08A0445 | T08A0444 |
+
+Verified against `sentinel_ids.csv` and all five `splits_mfix0611_seed<S>/cluster_assignments.csv`
+files on 2026-09-07: these eight exactly equal each split's sentinel set, with no current-input-only
+IDs. `data_prep/00_cluster_and_split.py` holds out entire sentinel clusters before train/test
+assignment. The cache retains the earlier full labeled pool; current embedding inputs exclude
+those held-out clusters. The cache coordinates have not been refit to change membership.
+
 ### Figure 6 provenance — the rescue parents
 
-Fig 6 depends on a selection step that is easy to miss:
+The automatic selector and the published experiment use different first parents:
 
 ```
-06_filter_unanimous_toxic_bindcraft.py            (writes removed_unanimous_toxic.csv)
-  -> bindcraft_rescue_pipeline/02_select_parent_designs.py   (its hardcoded DEFAULT_TOXIC)
-  -> selected_parent_designs.csv                  (T01A1279, T01A1470)
-  -> 03_generate_mpnn_variants.py -> 05_run_bindcraft_af2_validation.py
-  -> 06_summarize_rescue_funnel.py -> 09_plot_rescue_temperature_panels.py   (Fig 6c)
-  -> combined UMAP cache            -> 07d_plot_temp_panels_viridis_variants.py -> 07c  (Fig 6b)
+06_filter_unanimous_toxic_bindcraft.py -> 02_select_parent_designs.py
+  -> automatic selected_parent_designs.csv: T01A1279, T01A1470
+
+Figure 6 experiment: T01A1011, T01A1470 (separate T01A1011 rescue run)
+  -> 03_generate_mpnn_variants.py -> 04_predict_doublefilter_from_fasta.py
+  -> 05_run_bindcraft_af2_validation.py -> 06_summarize_rescue_funnel.py
+  -> summary_unan5 tables -> 09_plot_rescue_temperature_panels.py (Fig 6c)
+  -> combined UMAP cache -> 07d_plot_temp_panels_viridis_variants.py -> 07c (Fig 6b)
 ```
+
+T01A1011 is measured depleted and predicted toxic by **4/5** models. It does not pass the
+unanimous-toxic selector, so the published pair cannot be described as its automatic output.
+The stored experiment establishes the substitution; its rationale is not recorded in the
+available selection artifacts.
+
+**Figure 6c uses unanimous votes**, with parents `T01A1011` and `T01A1470` selected by
+the plotting script. Its defaults read `summary_unan5/funnel_per_temperature.csv` from
+`bindcraft_rescue_mfix_T01A1011/`, `bindcraft_rescue_mfix/`, and `bindcraft_rescue_mfix_T10/`
+under `ToxFilter_data`. ToxFilter requires 5/5 nontoxic votes; double-filter survival requires
+5/5 same-seed ToxFilter-and-NatFilter passes. `Tox+Nat+AF2` adds the Tier-1 confidence gate.
+The bars use generated variants as the denominator, with mean ± SD over the two parents.
+Run `09_plot_rescue_temperature_panels.py --panel bars` to reproduce the panel from these
+three stored tables. The ordinary `summary/` tables retain historical vote settings and are
+not the Figure 6c inputs.
 
 `bindcraft_rescue_pipeline/configs/rescue_default.yaml` documents the canonical run but is
 **not read by any script** — they take CLI args. Its `out_dir` and `toxic_csv` mirror
-`02_select_parent_designs.py:35`; keep them in sync by hand.
+`02_select_parent_designs.py` (`DEFAULT_TOXIC`); keep these examples in sync by hand.
 
 ---
 
@@ -243,27 +326,84 @@ Fig 6 depends on a selection step that is easy to miss:
 | Output | Script | cwd |
 |---|---|---|
 | Per-seed PR curves, seed-sensitivity report | `ToxNatFilterPipeline/qc/aux_seed_sensitivity_report.py` | repo root |
-| Step-01 PR / AUROC curves (per head, per seed) | `figures/scripts/replot_01_curves.py` — **re-render only, no retraining**; reads `OOF_CV/{pr_curves,auroc_curves,auroc_summary,thresholds_summary}_<head>.csv` | repo root |
-| Dataset-ablation QC (all seeds) | `ToxNatFilterPipeline/qc/aux_matched_hyperparam_comparison.py --seed <S>` | repo root |
+| Step-01 PR / AUROC curves (per head, per seed) | `figures/scripts/replot_01_curves.py` — **re-render only, no retraining**; reads `OOF_CV/{pr_curves,auroc_curves,auroc_summary,thresholds_summary}_<head>.csv`; META deployed markers additionally use `mcc_summary_meta.json` and cached `outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv` | repo root |
+| Dataset-ablation QC (all seeds) | `ToxNatFilterPipeline/qc/aux_matched_hyperparam_comparison.py --seed <S> --splits-dir <data-root>/splits_mfix0611_seed<S> --output-dir ToxNatFilterPipeline/outputs_model_training_0611/seed_<S>/outputs_dataset_ablation_QC` | repo root |
 | 5-seed test-set overlap Venn | `ToxNatFilterPipeline/inference/05c_venn_testset_overlap.py` | repo root |
 | Untested-design panels (BindCraft / BoltzGen / RFdiffusion3) | `05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` | repo root |
 | 5-class NatFilter CM | `figures/scripts/render_confusion_matrices.py` → key `nat5` (re-render only; the counts come from `02_train_natfilter_5class.py`) | repo root |
-| 3-class NatFilter on generated designs | `ToxNatFilterPipeline/inference/eval_natfilter_3class_on_generated.py` | **`ToxNatFilterPipeline/`** — its `OUTPUT_DIR` is cwd-relative, but `render_confusion_matrices.py:80` reads a `__file__`-anchored path. Run from the repo root it writes where nothing reads. |
+| 3-class NatFilter on generated designs | `ToxNatFilterPipeline/inference/eval_natfilter_3class_on_generated.py` | **`ToxNatFilterPipeline/`** — its `OUTPUT_DIR` is cwd-relative, but `render_confusion_matrices.py` (`NATGEN_CSV`) reads a `__file__`-anchored path. Run from the repo root it writes where nothing reads. |
 | SHAP PC↔property analysis | `PropertyAnalysis/09_shap_pc_property_analysis.py` (NatFilter needs `--filters NAT --svm-decision-function`, which writes `NAT_dscore/` — a `_dscore` suffix is added whenever `decision_function` actually ran, so it cannot overwrite the `predict_proba` panels); heatmap re-render `09c_regenerate_heatmaps.py` | repo root |
 | NatFilter BC-vs-meta ROC | `figures/scripts/replot_natfilter_auroc.py` — **re-render only, no retraining**; reads `outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.csv` written by `02_train_natfilter.py` | repo root |
 | UMAP neighbours sweep (`min_dist = 0.1`) | `ToxNatFilterPipeline/naturalness_analysis/umap_neighbors_sweep.py` | any (repo-anchored) |
-| UMAP lookalikes (`lookalike_toxicity_panels`) | `umap_neighbors_sweep.py --report-only` → `summarize_overlap_report.py --report-csv ... --out-suffix _nn15_rs{S}` (once per seed) → `analyze_lookalike_toxicity.py`. Also writes `lookalike_toxicity_stats.csv` | `ToxNatFilterPipeline/` |
+| UMAP lookalikes (`lookalike_toxicity_panels`) | `umap_neighbors_sweep.py --report-only` → `summarize_overlap_report.py --report-csv ... --out-suffix _nn15_rs{S}` (once per seed) → `analyze_lookalike_toxicity.py`. Also writes `lookalike_toxicity_stats.csv` | any (repo-anchored) |
 | UMAP before/after clustering | `ToxNatFilterPipeline/naturalness_analysis/umap_before_after_clustering.py` | any (repo-anchored) |
-| log2FC densities, read-count distributions | `R_scripts/log2fold-toxic-nontoxic.R`, `PlotDistribution.R`, `plot_tox_score_dist.R` | `R_scripts/` |
+| log2FC densities, read-count distributions | `R_scripts/log2fold-toxic-nontoxic.R`, `PlotDistribution.R` | `R_scripts/` |
 | log2FC densities for UMAP lookalikes | `R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R` | `R_scripts/supplemental/` |
 | Replicate-correlation QC + 3-panel volcano overview, both libraries (`replicate_scatter_{7k,30k}`, `volcano_{7k,30k}_panel3`) | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426_{7k,30k}.R` → `deseq2_results_GSAF_{7k,30k}/<stamp>/{replicate_scatter_T2,volcano_panel_3}.png`; the collector takes the newest run dir | `R_scripts/Deseq2_pipeline/` |
 | IVTT toxicity vs NGS log2FC (`log2FC_by_ivtt`) | `validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py` — reads only `Kaci_ivtt_tox.csv` + the two DESeq2 CSVs + the reference FASTAs; **no model, no ToxFilter prediction**; writes `ToxNatFilterPipeline/outputs/KACI_IVTT_vs_NGS/` | repo root |
+| Leah PR/ROC and no-MPNN controls | `ToxNatFilterPipeline/inference/04_predict_leah.py` → `seed_5132030/outputs_04_LEAH_{mpnn,no_mpnn}/`; collector takes MPNN PR/ROC and no-MPNN BC CM/ROC | repo root |
 | NatFilter-alone CAR-T enrichment | `figures/scripts/natfilter_alone_enrichment.py` | repo root |
+| RFdiffusion3, BindCraft, BoltzGen and Leah monoculture by replicate | `RFD3/plot_monoculture_rfd3.py --only bytrial_both` with the per-plate flags below | `validation/monoculture/Plotting_monoculture/RFD3/` |
+| Sentinel monoculture, both induction arms | `plot_monoculture_combined.py` with the six-construct subset below | `validation/monoculture/Plotting_monoculture/` |
 | Rescue monoculture by replicate (`..._bytrial_T01A1011_`, `..._bytrial_T01A1470_`) | `Rescue/plot_monoculture_rescue.py` — the same no-argument run that writes 6d; these two and 6d are all it emits | either (`__file__`-anchored) |
+| Monoculture induction control (`monoculture_induction_both_arms`) | same `plot_monoculture_combined.py` run as Fig 1c — no extra invocation; it writes both the single-panel and the two-panel PNG | its own dir |
 | K+E cross-paper comparison (`ke_aa_per_kb_cart_vs_bindcraft`, `ke_per_residue_depletion`) | `PropertyAnalysis/paper_comparison_summary_KE_ratios.ipynb` — a **notebook**, not a script: run it top to bottom, no arguments. It writes into its own gitignored `outputs_paper_comparison/`, so `collect_figures.py --check` reports these MISSING until someone has run it | either (repo root found by marker search) |
+
+**Canonical monoculture supplements (seven panels).** These recipes read the existing
+tidy tables. The four design-plate supplements show both induction arms and both
+replicates over the full recorded time range. From
+`validation/monoculture/Plotting_monoculture/RFD3/`:
+
+```bash
+python plot_monoculture_rfd3.py --only bytrial_both --outdir .
+python plot_monoculture_rfd3.py --tidy ../BC/bc_monoculture_od_tidy.csv \
+  --stem bc_monoculture --outdir ../BC --only bytrial_both
+python plot_monoculture_rfd3.py --tidy ../BoltzGen/boltzgen_monoculture_od_tidy.csv \
+  --stem boltzgen_monoculture --outdir ../BoltzGen --only bytrial_both
+python plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv \
+  --stem leah_monoculture_purple_colony --outdir ../LEAH --only bytrial_both \
+  --toxic-color '#650762' --safe-color '#92A3CD' \
+  --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'
+```
+
+For the sentinel supplement, from `validation/monoculture/Plotting_monoculture/`:
+
+```bash
+python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv \
+  --stem sentinel --outdir sentinel_panel \
+  --exclude T02A0195 T02A1985 T04A0949 T04A0962 T06A0377 T06A1103 T08A0122
+```
+
+The collected sentinel output is `sentinel_toxicity3_both_errorbar.png`; the same run
+also writes its induced-only companion. For both rescue family supplements, run
+`python Rescue/plot_monoculture_rescue.py` from that same directory. It also renders
+main Figure 6d. Rescue supplements keep their existing three-hour tick spacing and
+base curve width; Figure 6d retains its four-hour ticks and thicker data curves.
+`figures/scripts/collect_figures.py` maps these seven source PNGs to the
+`figures/supplemental/monoculture_*.png` gallery names.
+
+`R_scripts/plot_tox_score_dist.R` is an uncollected legacy output, not a manuscript
+supplement. The collected metagenomic log2FC-density PNG has no identified current producer;
+the artifact is kept, and this provenance gap is unresolved.
+
+The five-class CM restyler writes `figures/_renders/cm_playground_nat5.png`, while the
+collector reads the trainer-side `outputs/5class/outputs_natfilter_5class_mfix/confusion_matrix.png`.
+A restyle is therefore not automatically collected; these are distinct output paths.
+
+The default PR operating points follow deployment: **BC uses the 75% precision target;
+META uses its OOF-selected MCC threshold**, not the 20% precision sweep row. META's OOF
+point comes from the exact saved ROC threshold and class counts; its test point is recomputed
+from the saved 01b probabilities at that same threshold. For seed 5132030, the threshold is
+0.11635930179258544 and held-out precision/recall are 19.53%/49.88%. The markers are labeled
+`Deployed (MCC)` to identify the selection rule.
 
 **Do not move scripts out of `R_scripts/supplemental/`** — they resolve the repo root as
 `file.path(.here, "..", "..")`, so a change in depth breaks them.
+
+The before/after-clustering supplemental fits PCA and UMAP separately for each panel;
+its coordinates do not support cross-panel movement or distance comparisons. Existing
+coordinates are reused even if `--input` or `--uniref` changes; use `--recompute` when
+intentionally rebuilding from different inputs.
 
 ### The three UMAPs share one palette
 
@@ -281,7 +421,9 @@ legend text. The three synthetic sets are a purple ramp, the two natural sets gr
 
 **`colors.py` is the only place to edit these.** The hexes above were recovered by sampling
 the legend swatches of the shipped `figures/main/fig4b_umap_all5.png`, not copied from
-source, so the scripts reproduce Fig 4b rather than restyling it. A stale colour here
+source, so the palettes match Fig 4b. This does not establish pixel reproduction: the shipped
+Figure 4b uses point size 0.1 and draw order UniRef→metagenomic→BoltzGen→BindCraft→RFD3,
+while current code uses size 0.2 and places RFD3 below BoltzGen/BindCraft. A stale colour here
 re-renders a published main figure with no error and no diff to notice — **if you re-render
 4b, diff the legend colours against this table before trusting the result.**
 
@@ -304,7 +446,23 @@ already collected. `--force-report` overwrites deliberately.
 **The report UMAP uses `n_neighbors=15`**, matching every other UMAP that feeds a
 manuscript figure (Fig 4b, the rescue panels, `umap_before_after_clustering.py`). Published
 numbers: natural-like BindCraft **20.2% toxic** (n=114, Fisher p=0.023); the metagenomic
-side is null. The legacy nn=10 files keep their unsuffixed names and are never rewritten.
+side is null. The legacy nn=10 files use unsuffixed names. Preserve them by passing both
+`--report-csv` and `--out-suffix _nn15_rs<S>` to the summarizer; its bare defaults still
+target the legacy files and can overwrite those subsets.
+
+**Author-approved lookalike presentation (2026-09-07):** retain the original shared
+**Natural-like / Synthetic-like** labels, green/purple colors and panel layout. The author
+reports that the manuscript caption explains the labels. Their exact meanings are:
+
+| Library panel | Natural-like bar | Synthetic-like bar |
+|---|---|---|
+| BindCraft | Selected natural-neighbor lookalikes (n=114) | Remaining labeled BindCraft (n=6,645) |
+| Metagenomic | Remaining labeled metagenomic (n=28,091) | Selected synthetic-neighbor lookalikes (n=92) |
+
+The two remainder groups are complements, not independently classified opposite-neighbor
+sets. The BindCraft remainder includes the eight sentinel-cluster records absent from the
+lookalike UMAP. Retain that clarification when reusing the panel or caption. The producer
+now reproduces the author's restored gallery PNG byte-for-byte.
 
 The lookalike chain runs on **ten seeded draws**, `umap_overlap_report_nn15_rs{0..9}.csv`
 (`umap_neighbors_sweep.py --report-only`), with `rs0` canonical and 1–9 quantifying how much
@@ -387,7 +545,8 @@ rows. `_v2` is retained byte-untouched as the backup.
 ## `tools/` — utilities, not paper figures
 
 `codon_optimization/` (order-list nucleotide provenance — DNAChisel, the Forsberg
-`CodonOptimize.py`, plus the ref7k bit-identity experiment), `cluster_csv.py`,
+`CodonOptimize.py`; both GSAF reference libraries were optimized with it, see
+**PROVENANCE.md Part 4b**), `cluster_csv.py`,
 `download_Uniref50_filter.py`, `make_lite_csv.py`, `cluster_downsample.sh`.
 
 `cluster_csv.py` is an MMseqs2 easy-cluster wrapper (adds a `cluster_rep` column).
@@ -413,7 +572,8 @@ at line 145) and `filter_syntheticPDB.py`.
 | Location | Convention | Safe to move? |
 |---|---|---|
 | `ToxNatFilterPipeline/` (except the rescue pipeline) | marker search for `data_paths.py` + `colors.py` | yes |
-| `ToxNatFilterPipeline/bindcraft_rescue_pipeline/`, `figures/` | fixed `parents[N]` hops (`figures/__init__.py` documents this) | **no** |
+| `figures/scripts/` | most use marker search; inspect each resolver | usually, if its own-directory outputs also remain correct |
+| Rescue scripts and some shared helpers | fixed `parents[N]` hops remain in several files | check and adjust before moving |
 
 Moving a fixed-hop script between directory levels silently retargets its `_REPO`, so it
 reads and writes the wrong tree with no error and no exception. Check before relocating.
@@ -427,32 +587,35 @@ figure code reads them, and deleting them breaks a figure:
 
 | Directory | Read by | Breaks |
 |---|---|---|
-| `ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated/` | `figures/scripts/render_confusion_matrices.py:80` (`confusion_matrix_summary.csv`) | **Figure 4c** |
-| `ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/` | `bindcraft_rescue_pipeline/02_select_parent_designs.py:35` — hardcoded `DEFAULT_TOXIC` = `removed_unanimous_toxic.csv` | **Figure 6** (both panels; this is what makes the rescue parents T01A1279 / T01A1470) |
+| `ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated/` | `figures/scripts/render_confusion_matrices.py` (`NATGEN_CSV`, `confusion_matrix_summary.csv`) | **Figure 4c** |
+| `ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/` | `bindcraft_rescue_pipeline/02_select_parent_designs.py` — `DEFAULT_TOXIC` = `removed_unanimous_toxic.csv` | Automatic parent-selection provenance (T01A1279 / T01A1470); the published T01A1011 substitution and cached panels require the separate rescue runs |
 
 Model bundles: `models/mfix0611/` (canonical, 5 seeds) and `models/5class_run_mfix/`
 (backs the 5-class CM). `0513_run`, `mfix0603`, `optuna_5132030`, `5class_run` and
 `layer_sweep` are archived. The default model paths in `03_combined_inference.py` and
 `01b_crosscheck_toxfilter.py` now point at mfix0611 seed 5132030; the *write* defaults in
-`01_train_toxfilter.py` / `02_train_natfilter.py` still say `models/0513_run/` on purpose,
+`01_train_toxfilter.py` / `02_train_natfilter.py` use `models/outputs_replication/single_seed_replica/`,
 so a standalone training run cannot overwrite the canonical bundles.
 
-To deliberately reproduce a canonical bundle, pass `--regenerate-canonical`. It retargets
-the seed, `--models-dir` and `--output-dir` at the seed-5132030 tree and prints the three
-paths before training starts. `01` needs a single `--head bc` or `--head meta` (the two
-heads live in separate directories). Anything you pass explicitly still wins over the flag.
+`--regenerate-canonical` retargets the seed and model/output directories to seed 5132030;
+it does **not** restore the training search grids. For the recorded BC training specification,
+pass the orchestrator's PCA and precision grids explicitly (training overwrites the named
+canonical destination):
 
 ```bash
-python ToxNatFilterPipeline/train/01_train_toxfilter.py --regenerate-canonical --head bc
+python ToxNatFilterPipeline/train/01_train_toxfilter.py --regenerate-canonical --head bc \
+  --pca-components 20 50 100 125 200 300 \
+  --precision-targets 0.05 0.10 0.15 0.20 0.25 0.30 0.35 0.40 0.45 0.50 0.55 0.60 0.65 0.70 0.75 0.80 0.85 0.90 0.95 \
+  --refit-metric ap --min-support 20 --n-jobs 1
 python ToxNatFilterPipeline/train/02_train_natfilter.py --regenerate-canonical
 ```
 
-Every other stage already regenerates seed 5132030 from bare defaults.
-
-Superseded output trees (`outputs_0513`, `outputs_layer_sweep`, `outputs_mfix0603`,
-`outputs_optuna_5132030`, `scratch_scaling_ab3`) are archived at
-`/stor/work/Ellington/DougC/ToxicityFilter_archive/outputs_retired_20260804/` — 5.9 GB,
-no code references them.
+For the META training specification, use the same explicit grid with `--head meta`.
+These are training specifications, not a claim of bit-identical model reproduction.
+The standalone defaults of other stages vary; the orchestrator passes seed-specific paths
+explicitly. In particular, QC needs `--splits-dir` and `--output-dir` as well as `--seed`.
+Some defaults still reference archived trees such as `outputs_0513`; those paths are not
+canonical paper inputs.
 
 ## Retired code
 
@@ -469,6 +632,7 @@ git show --stat scratch-rescue           # the pre-reorg scratch/ snapshot
 |---|---|
 | `scratch-rescue` | every `scratch/` code file, committed verbatim at its original path before any move |
 | `attic-retired` | the 44 retired files, at their original paths under `attic/` |
+| `attic-retired-0911` | the retired ref7k replica codon-optimizer (3 files) under `attic/`; superseded by `CodonOptimize.py` — see PROVENANCE.md Part 4b |
 
 Non-code `scratch/` contents (manuscript `.pptx`/`.docx`, PDFs, large embedding CSVs)
 were **moved, not deleted**, to

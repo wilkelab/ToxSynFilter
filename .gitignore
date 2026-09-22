@@ -287,14 +287,15 @@ figures/_renders/
 ToxNatFilterPipeline/outputs/*
 
 # Figure 4c — NatFilter 3-class CM on generated designs
-#   producer: cd ToxNatFilterPipeline && python eval_natfilter_3class_on_generated.py
+#   producer: from ToxNatFilterPipeline, python inference/eval_natfilter_3class_on_generated.py
 #   consumer: figures/render_confusion_matrices.py:80  (key `natgen`)
 !ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated/
 ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated/*.png
 ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated/*.pdf
 
 # Figure 6 — rescue parents. removed_unanimous_toxic.csv IS the hardcoded DEFAULT_TOXIC
-#   of bindcraft_rescue_pipeline/02_select_parent_designs.py:35 (→ T01A1279, T01A1470).
+#   of bindcraft_rescue_pipeline/02_select_parent_designs.py (automatic pair T01A1279/T01A1470).
+#   Published Figure6 uses a separately recorded T01A1011 run in place of T01A1279.
 #   producer: ToxNatFilterPipeline/06_filter_unanimous_toxic_bindcraft.py
 !ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/
 ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/predictions_all_bindcraft.csv
@@ -372,6 +373,12 @@ depleted_vs_enriched/
 # pipeline code and not a figure input — kept local rather than versioned.
 docs/FIGURE_CODE_AUDIT.md
 docs/figure_audit/
+# Same for the 2026-09-07 pass: an internal status tracker plus a 336 KB evidence report.
+# Their resolutions are written into FIGURES.md / PROVENANCE.md, which is what a clone needs.
+# The .ipynb is the report's text minus its pointer banner, so it adds nothing.
+docs/FIGURE_CODE_AUDIT_STATUS.md
+docs/FIGURE_CODE_AUDIT_REPORT.md
+docs/audit report figures 090726.ipynb
 
 # Scratch renders from one-off panel re-cuts. Not a published gallery.
 figures/temp/
