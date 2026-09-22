@@ -43,7 +43,7 @@ import sys as _sys                                        # noqa: E402
 _sys.path.insert(0, str(_REPO))
 from data_paths import CANONICAL_SPLITS                    # noqa: E402
 SPLITS_DIR   = str(CANONICAL_SPLITS)   # was splits_mfix_real (did not exist)
-OUTPUT_DIR   = "outputs_replication/single_seed_replica" # Single_seed_replica as placeholder; use regenerate-canonical to get the canonical seed 5132030 results.
+OUTPUT_DIR   = "outputs_replication/single_seed_replica" # Standalone sink; regenerate-canonical retargets paths/seed, not the search grids.
 MODELS_DIR   = str(_REPO / "models/outputs_replication/single_seed_replica")
 SEED         = 5132026
 N_CV_FOLDS   = 5
@@ -119,7 +119,8 @@ _parser.add_argument("--svm-probability", action="store_true",
                      help="Use calibrated SVC predict_proba. Slower; decision_function scores are the default.")
 _parser.add_argument("--regenerate-canonical", action="store_true",
                      help="Retarget seed/--models-dir/--output-dir at the canonical "
-                          "mfix0611 seed 5132030 tree, to reproduce the shipped bundle. "
+                          "mfix0611 seed 5132030 tree. Search grids are unchanged; pass the "
+                          "orchestrator's PCA/precision flags to match its specification. "
                           "OVERWRITES models/mfix0611/seed_5132030/. Any of those three "
                           "flags passed explicitly still wins.")
 _args, _ = _parser.parse_known_args()
@@ -127,7 +128,8 @@ _args, _ = _parser.parse_known_args()
 # ── --regenerate-canonical ────────────────────────────────────────────────────
 # The bare defaults above deliberately write to models/outputs_replication/single_seed_replica so a stray run cannot
 # clobber the canonical bundles. That safety makes `python 01_train_toxfilter.py`
-# non-reproducing, so this flag is the documented way back.
+# target a separate run. This flag retargets paths/seed only; it does not restore
+# the canonical PCA/precision search grids.
 
 if _args.regenerate_canonical:
     _canon_head = "both" if _args.include_metagenomic else _args.head

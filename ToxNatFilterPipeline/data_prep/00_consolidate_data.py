@@ -1,10 +1,10 @@
 """
-holdoutDoubleFilter/00_consolidate_data.py
+ToxNatFilterPipeline/data_prep/00_consolidate_data.py
 
-Processes DESeq2 output CSVs (bindcraft + metagenomic) into ESMC embeddings, ready for 01_prepare_splits.py.
+Processes DESeq2 output CSVs (bindcraft + metagenomic) into ESMC embeddings, ready for 00_cluster_and_split.py.
 
 Pipeline per input CSV:
-  1. Filter rows with baseMean < BASECOUNT_MIN
+  1. Drop rows with baseMean < BASECOUNT_MIN
   2. Metagenomic only: drop rows whose ID contains 'mpnn.' Some were included in order by accident, but are in the BindCraft library
   3. Match IDs against the reference FASTA to retrieve Protein_Sequence
   4. Assign label: padj < PADJ_THRESHOLD AND log2FoldChange < L2FC_THRESHOLD → 1, else 0
@@ -12,7 +12,12 @@ Pipeline per input CSV:
 
 Then concatenate both batches, save the pre-embedding CSV (analogous to
 Round1AcrToxData.csv, with labels and source_class added), and extract ESMC
-embeddings via embed_sequences.py to produce the final df_original.csv.
+embeddings via embed_sequences.py to produce a datestamped df_original_<YYYYMMDD>.csv.
+
+With the default relative DESeq2 paths, run from ToxNatFilterPipeline:
+    python data_prep/00_consolidate_data.py
+From the repo root, pass --bindcraft-deseq data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv
+and --metagenomic-deseq data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv explicitly.
 
 """
 
@@ -40,7 +45,7 @@ METAGENOMIC_REF_FASTA = str(GSAF_REF_30K)   # fill in or pass via --metagenomic-
 # Output paths — datestamped by default so each run lives alongside the old files.
 # When you're satisfied with the results, rename to the canonical names:
 #   combined_labeled.csv  →  used as reference / analogous to Round1AcrToxData.csv
-#   df_original.csv       →  fed into 01_prepare_splits.py
+#   df_original_mfix0603.csv → canonical input to 00_cluster_and_split.py
 # The _YYYYMMDD suffix is filled in at runtime (see main()).
 DATA_DIR   = str(DATA_ROOT / "MMseqs2_output")
 

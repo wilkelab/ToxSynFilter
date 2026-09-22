@@ -15,9 +15,12 @@ That copy-and-rename used to be done by hand, so nothing recorded which run prod
 labels. This script does it and writes `data/LABELS_PROVENANCE.json` alongside: source run
 directory, mtime, md5, row count and toxic-call count for each library.
 
-By default it refuses to overwrite existing labels. Pass --force to replace them; the
-comparison against the current labels is printed either way, so you can see exactly what
-would change before you commit to it.
+By default it refuses to overwrite existing labels. --force permits copying when the
+comparator detects a change. That comparator uses the toxic-ID sets; row counts are reported
+but do not change its result. It does not compare all nontoxic identities or numerical
+DESeq2 values. If it reports matching labels, the
+script returns before copying or writing provenance, even with --force; it therefore
+does not backfill a missing LABELS_PROVENANCE.json in that case.
 
 Usage
 -----
@@ -82,11 +85,11 @@ def summarise(path: Path, want_ids: bool = False) -> dict:
 
 
 def compare_labels(src: Path, tgt: Path) -> tuple[str, bool]:
-    """Do the two tables assign the SAME toxic label to the same IDs?
+    """Compare toxic-ID sets; this is not full equality of the labeled populations.
 
-    md5 equality is too strict to be useful here: re-running DESeq2 perturbs the last
-    couple of decimal places, so a byte comparison reports a difference even when not a
-    single training label moves. What matters downstream is the toxic-call set.
+    Nontoxic identities, row counts and numerical DESeq2 values are not part of
+    labels_changed. The byte check supplies extra reporting only. A matching toxic-ID
+    set therefore does not establish equal training inputs or numeric results.
 
     Returns (human summary, labels_changed).
     """

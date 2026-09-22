@@ -4,7 +4,7 @@ data_paths.py — Single source of truth for external data paths.
 To reproduce this work, set these environment variables:
 
     export TOXFILTER_DATA_ROOT=/path/to/ToxFilter_data
-    export BITS_TO_BINDERS_DATA=/path/to/bits-to-binders/data   # only for 04/04b
+    export BITS_TO_BINDERS_DATA=/path/to/bits-to-binders/data   # CAR-T results consumers
 
 Expected layout under TOXFILTER_DATA_ROOT:
     splits_mfix0611_seed{5132026..5132030}/      train/test splits (13 CSVs each)
@@ -44,8 +44,9 @@ def splits_dir(seed: int = CANONICAL_SEED) -> Path:
 CANONICAL_SPLITS = splits_dir()
 
 # Consolidated + ESMC-embedded table written by 00_consolidate_data.py.
-# 'mfix0603' carries the BindCraft start-codon (MM -> M) fix; do not substitute a
-# pre-mfix df_original here.
+# BindCraft sequences translate ATG + reference DNA, matching the assay's unconditional
+# added start codon; a reference already starting ATG retains the resulting MM prefix.
+# Metagenomic sequences retain their native start. Do not substitute a pre-mfix table.
 DF_ORIGINAL = DATA_ROOT / "MMseqs2_output/df_original_mfix0603.csv"
 
 # The 'natural' class of the NatFilter: 50,000 UniRef50 sequences, ESMC-embedded.
@@ -70,9 +71,11 @@ EXTERNAL_DATA = Path(os.environ.get(
     _EXTERNAL_DATA_SIBLING if _EXTERNAL_DATA_SIBLING.is_dir() else DATA_ROOT.parent))
 
 # ── Directories under DATA_ROOT that more than one script names ──────────────
-# WARNING: 4 of the 6 CSVs in EMBEDDINGS_PCA_UMAP are symlinks made by
-# external_data/setup_links.sh. Loaders glob this dir, so skipping that script
-# silently trains/plots on 2 classes instead of 5.
+# Three of the six CSVs in EMBEDDINGS_PCA_UMAP are joint-embedding symlinks:
+# BindCraft, Boltzgen and RFDiffusion3. Delivery setup_links.sh creates them.
+# The regular CSVs contain GSAF BindCraft, GSAF metagenomic and UniRef inputs.
+# Consumers may skip the untested BindCraft joint file; missing links can omit
+# generated libraries from plots, so preserve or recreate these links when relocating.
 EMBEDDINGS_PCA_UMAP = DATA_ROOT / "embeddings_PCA_UMAP_mfix"
 JOINT_UNTESTED      = DATA_ROOT / "joint_untested_csvs_BC_BG_RF3"
 

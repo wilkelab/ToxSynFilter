@@ -111,7 +111,7 @@ DATASET_LABELS = {
     "uniref50_sample_embeddings": "Uniref50 (control)",
 }
 
-# ID column name per file stem (fallback: f"{label}_{i}")     "merged_BindCraft":           "ID",
+# ID column name per file stem (fallback: f"{label}_{i}").
 ID_COLS = {
     "GSAF_bindcraft":             "ID",
     "boltzgen_joint_embeddings":          "design_id",
@@ -134,8 +134,8 @@ POINT_ALPHA = 0.35
 # canonical UMAP used for the overlap report (separate from the sweep)
 #
 # n_neighbors was 10 until 2026-08-16. Every *other* UMAP feeding a manuscript figure uses
-# 15 -- Fig 4b (PlotEmbeddingsPCA_UMAP.py:204), the rescue UMAPs (07_plot_rescue_umap.py:68)
-# and umap_before_after_clustering.py:71 -- so the lookalike sets were the one analysis built
+# 15 -- Fig 4b (PlotEmbeddingsPCA_UMAP.py), the rescue UMAPs (07_plot_rescue_umap.py)
+# and umap_before_after_clustering.py -- so the lookalike sets were the one analysis built
 # on a tighter neighbourhood than everything they are read against. Raised to 15 for
 # consistency. The old nn=10 outputs keep their unsuffixed filenames as the historical record;
 # everything written at nn=15 is parameter-tagged (see _report_tag).
