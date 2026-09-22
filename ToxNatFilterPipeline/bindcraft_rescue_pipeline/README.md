@@ -7,10 +7,11 @@ away everything that our sequence-level filters predict is still toxic or still 
 and finally re-fold the survivors with AlphaFold2 to check the binder still folds and still
 docks. What comes out is a short list of variants worth ordering.
 
-**Will you reproduce my exact sequences? No.** SolubleMPNN sampling is stochastic and unseeded,
-so your variants will differ from mine. What *should* reproduce is the shape of the funnel — the
-pass rates at each stage, and the monotone trend across the temperature ladder. If your pass
-rates land in the same ballpark as the table below, you have reproduced this work.
+**Sampling and replay.** Stage 03 passes `--seed` to SolubleMPNN (default **42**). Sampling is
+stochastic but seeded; exact sequence replay also depends on the upstream revision, weights,
+structure inputs and execution environment. Keep the saved variant FASTA and embeddings when
+reproducing the published downstream counts and plots. A similar funnel trend alone does not
+establish exact reproduction.
 
 ---
 
@@ -31,9 +32,10 @@ variant is scored by all five, and the passes are counted. All three rules requi
 > sets of models. Do not "simplify" it to the conjunction of the two marginals.
 
 > **History.** These defaults were **≥4/5 tox, ≥3/5 nat, ≥3/5 double** until 2026-08-16. The
-> looser rule was never load-bearing: on the two figure parents it admitted only 4.0% more
-> variants (6,659 vs 6,393), and all 10 rescue variants on the wet-lab order list were already
-> unanimous. Tightening to 5/5 moved the final Tier-2 candidate counts from 27 → 20 and 63 → 48.
+> historical comparison reported 6,659 versus 6,393 double-filter variants for the then
+> compared inputs; this is not a total for the expanded current Figure 6 temperature grid.
+> All 10 rescue variants on the wet-lab order list were already unanimous. Reconstructing
+> the stored runs at 5/5 moved Tier-2 candidate counts from 27 → 20 and 63 → 48.
 > The `--min-*-seeds` flags still accept any threshold if you want to reproduce the old runs.
 
 Per-seed calls, before the vote:
@@ -42,7 +44,7 @@ Per-seed calls, before the vote:
   of 0.75**, read from the model bundle (the threshold differs per seed — it is not a fixed number;
   the five land between 0.687 and 0.832).
 - **natural** if the 3-class NatFilter argmax is `metagenomic` or `uniref`. Plain argmax — the
-  0.15 ratio override used elsewhere in this project is **not** applied here.
+  ratio-0.2 override used for Figure 3d/e is **not** applied here.
 
 ### What an "AF2 passer" is — specifically
 
@@ -78,35 +80,50 @@ geometry terms that need a scored structure:
 | `Binder_pLDDT` | ≥ 0.80 | | `Binder_Loop%` | ≤ 90 |
 
 **The final rescue candidates are Tier 2** — `08_export_rescue_candidates.py` selects
-`pass_all_filters == True`. Tier-1 passers are an intermediate: 499 became 20, so Tier 2 is
-about 25× stricter.
+`pass_all_filters == True`. Tier-1 passers are an intermediate: in the historical
+`bindcraft_rescue_mfix` run reconstructed at 5/5, 499 Tier-1 passers yielded 20 Tier-2 candidates.
+
+**Figure 6c uses unanimous 5/5 votes.** Run
+`python 09_plot_rescue_temperature_panels.py --panel bars` to render it from the stored
+`summary_unan5/funnel_per_temperature.csv` tables in `bindcraft_rescue_mfix_T01A1011`,
+`bindcraft_rescue_mfix`, and `bindcraft_rescue_mfix_T10`. These tables require all five
+ToxFilter seeds to call nontoxic and all five same-seed ToxFilter/NatFilter pairs to pass
+for double-filter survival. The plot selects parents `T01A1011` and `T01A1470`; its bars
+are mean percent generated ± SD over the two parents. The ordinary `summary/` tables
+retain historical vote settings and are not the plotting defaults.
 
 > **Read the axis before comparing numbers.** The survival figure (Fig 6c,
-> `09_plot_rescue_temperature_panels.py:400`) plots `n_af2_pass / n_generated` — its
+> `09_plot_rescue_temperature_panels.py`, `build_funnel`) plots `n_af2_pass / n_generated` — its
 > `Tox+Nat+AF2` bar is **Tier 1 only**, the AF2 confidence gate. The exported candidate list is
-> Tier 2. The two differ by roughly 20×, so the bar height is not the rescue yield.
+> Tier 2. Their relationship depends on the parent and run; the bar height is not the
+> final Tier-2 candidate yield.
 
 ---
 
-## What my run produced
+## Historical `bindcraft_rescue_mfix` run
 
-Two parent designs (`T01A1279`, `T01A1470`), 5 temperatures × 1000 sequences each.
+This stored run used `T01A1279` and `T01A1470`, with 5 temperatures × 1,000 sampled
+sequences per parent plus parent controls. The table is its **5/5 reconstruction**, from
+`summary_unan5/funnel_summary_global.csv`; it is not the combined Figure 6 dataset.
+Figure 6 uses `T01A1011` and `T01A1470`, combining the three run directories named above.
+The current automatic stage-02 input selects `T01A1279`/`T01A1470`; it does not recover the
+separately included `T01A1011` parent from the manuscript.
 
-| Stage | Count | Of previous |
+| Stage | Count | Rate (denominator) |
 |---|---:|---:|
 | MPNN variants generated | 10,002 | — |
-| unique | 9,999 | 100% |
-| ToxFilter pass (5/5) | 8,373 | 83.7% |
-| NatFilter pass (5/5) | 3,599 | 36.0% |
-| **Double-filter pass (5/5)** | **3,553** | 35.5% |
-| submitted to AF2 | 3,248 | 91.4% |
-| **Tier-1 AF2 pass** | **499** | 15.4% |
-| Tier-2 scored | 499 | 100% |
-| **Tier-2 all-filters pass** | **20** | 4.0% |
+| unique | 9,999 | 100.0% of generated (rounded) |
+| ToxFilter pass (5/5) | 8,373 | 83.7% of unique |
+| NatFilter pass (5/5) | 3,599 | 36.0% of unique |
+| **Double-filter pass (5/5)** | **3,553** | 35.5% of unique |
+| submitted to AF2 | 3,248 | 91.4% of double passers |
+| **Tier-1 AF2 pass** | **499** | 15.4% of submitted |
+| Tier-2 scored | 499 | 100% of Tier-1 passers |
+| **Tier-2 all-filters pass** | **20** | 4.0% of Tier-2 scored |
 
-Final deliverable: **20 rescue candidates**, all from `T01A1470`. `T01A1279` produced Tier-1
-passers but **zero** survived Tier-2 — it hit a shape-complementarity wall. Expect one of your
-parents to fail completely; that is a real outcome, not a bug.
+This run produced **20 unanimous rescue candidates**, all from `T01A1470`. `T01A1279`
+produced Tier-1 passers but **zero** survived Tier-2. Parent-dependent failure is an observed
+outcome here, not a guaranteed outcome for a new run.
 
 Under the pre-2026-08-16 majority rule the same run gave 3,873 double-filter passers, 601 Tier-1
 passers and **27** Tier-2 candidates; the 20 unanimous candidates are a strict subset of those 27.
@@ -140,16 +157,18 @@ export BINDCRAFT_REPO=/path/to/your/BindCraft
 export BINDCRAFT_PYTHON=/path/to/conda/envs/BindCraft/bin/python
 ```
 
-Two paths in `05_run_bindcraft_af2_validation.py` are hardcoded to my install and **must** be
-changed: `DEFAULT_BC_PYTHON` (line 48) and `DEFAULT_FILTERS` (line 57), which points at
-`$BINDCRAFT_REPO/settings_filters/default_filters.json`. Keep the default filters file unless you
-mean to change the acceptance criteria — the numbers above assume it.
+Stage 05 defaults to this machine's interpreter and filters paths. Override them with
+`--bindcraft-python "$BINDCRAFT_PYTHON"` and
+`--filters-json "$BINDCRAFT_REPO/settings_filters/default_filters.json"`; the exported
+variables are not read automatically by stage 05. Its subprocess environment also uses the
+hardcoded `CONDA_BASE/lib` for `LD_LIBRARY_PATH`, which must match the target installation.
+Keep the same filters file when reproducing the reported acceptance criteria.
 
 ### 2. LigandMPNN / SolubleMPNN
 
 From <https://github.com/dauparas/LigandMPNN>. Run its weight-download script. This pipeline calls
-`run.py --model_type soluble_mpnn`; update the interpreter and `run.py` paths at the top of
-`03_generate_mpnn_variants.py`.
+`run.py --model_type soluble_mpnn`; select your install using
+`--ligandmpnn-python` and `--ligandmpnn-run` in stage 03.
 
 ### 3. ESMC embeddings
 
@@ -170,16 +189,19 @@ before the sequence filters.
 
 ## Running it
 
-Everything writes to one `--out-dir`, outside the repo (the tables are large). Stages are strictly
-linear. Stages 4 and 6 **default to a dry run** — they print the exact GPU commands without
-launching anything, so check them before committing compute.
+The stage defaults share a run root outside the repo, with separate paths for variants,
+predictions, AF2 and summaries. When using another run, pass each stage's input and output
+arguments explicitly; there is no single global `--out-dir` switch. **Scripts 03 and 05**
+default to dry runs that write command/selection files without launching their GPU jobs.
+Stage 04 runs inference immediately and encodes if its embedding cache is missing
+(`--device cpu` by default; request a CUDA device for GPU encoding). Stage 06 writes summaries.
 
 ```bash
 cd ToxNatFilterPipeline/bindcraft_rescue_pipeline
 
 python 00_make_mega_metadata_final_design_stats.py     # CPU, merge design stats
 python 01_build_bindcraft_design_index.py              # CPU, index Accepted PDBs
-python 02_select_parent_designs.py --top-n 3           # CPU, pick parents by depletion
+python 02_select_parent_designs.py --top-n 5           # CPU; current input yields 1279/1470
 
 python 03_generate_mpnn_variants.py                    # dry run — inspect the commands
 python 03_generate_mpnn_variants.py --run              # GPU, SolubleMPNN
@@ -198,12 +220,13 @@ python 06_summarize_rescue_funnel.py                   # CPU, the funnel table
 python 08_export_rescue_candidates.py                  # CPU, final FASTA + CSV
 ```
 
-**Budget.** AF2 dominates. Stage 05 takes `--af2-budget` (default 30) so you can cap it; my full
-run submitted 3,594 sequences. Do a pilot first: `03 --n-per-temp 20 --temps 0.5` then `04`, and
-read the double-filter pass rate before scaling.
+**Budget.** AF2 dominates. Stage 05 takes `--af2-budget` (default 30 per parent). The
+historical 4/3/3 run submitted 3,594 sequences; its 5/5 reconstruction retains 3,248. For a
+pilot, run stage 03 with `--n-per-temp 20 --temps 0.5`, then stage 04, and read the
+double-filter pass rate before scaling.
 
-**Do not parallelise the GPU stages.** They are launched one at a time as separate `conda run`
-subprocesses, deliberately. Wrapping them in joblib or multiprocessing will hang the GPU.
+**Do not parallelise the GPU stages.** They are launched one at a time as subprocesses
+using the selected environment's Python executable. Wrapping them in joblib or multiprocessing will hang the GPU.
 
 ---
 
@@ -216,8 +239,11 @@ subprocesses, deliberately. Wrapping them in joblib or multiprocessing will hang
 - **`_bindcraft_af2_driver.py` mirrors BindCraft's validation path but was written against one
   revision of it.** Confirm the `mk_afdesign_model` / `predict_binder_complex` signatures and the
   AF2 weights directory against your BindCraft checkout before trusting a large run.
-- **The Fig 6b UMAP needs a script that is not in this repo** (`combine_final_umap.sh`, which lives
-  in the data tree). The funnel table and Fig 6c do not.
+- **Figure 6b can be redrawn from the existing combined cache** with
+  `python 07d_plot_temp_panels_viridis_variants.py --variants damped --parent all`. This
+  drives 07c without fitting UMAP. Rebuilding the combined cache has additional provenance
+  requirements: the historical `combine_final_umap.sh` lives outside this repo and its saved
+  command is stale. See `FIGURES.md`; the funnel table and Figure 6c do not use that cache.
 - Non-toxic here means "no detected induction-dependent fitness defect in the pooled assay". It
   says nothing about expression, folding *in vivo*, solubility or binding. See the assay semantics
   in the repo root `CLAUDE.md`.
@@ -234,7 +260,7 @@ subprocesses, deliberately. Wrapping them in joblib or multiprocessing will hang
 | 05 | `05_run_bindcraft_af2_validation.py` + `_bindcraft_af2_driver.py` | **GPU** (BindCraft) |
 | 05b | `05b_bindcraft_tier2_scoring.py` | **GPU** + PyRosetta |
 | 06 | `06_summarize_rescue_funnel.py` | CPU |
-| 07 | `07_plot_rescue_umap.py`, `07b/07c_plot_temp_panels_umap*.py` | CPU |
+| 07 | `07_plot_rescue_umap.py` (fit/cache); `07b/07c_plot_temp_panels_umap*.py`, `07d_plot_temp_panels_viridis_variants.py` (cached panels; 07d damped is Fig 6b) | CPU |
 | 08 | `08_export_rescue_candidates.py` | CPU |
 | 09 | `09_plot_rescue_temperature_panels.py` | CPU (Fig 6c) |
 

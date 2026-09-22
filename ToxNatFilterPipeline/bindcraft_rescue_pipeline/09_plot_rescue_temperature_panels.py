@@ -14,21 +14,27 @@ Panels
            (T=0.3, T=1.0, T=100 no-fix control); paper-theme fonts.
   bars   : cumulative filter-survival, 3 bars/temperature (ToxFilter -> Tox+Nat ->
            Tox+Nat+AF2) as % of the ~1000 generated; bar = mean over the 2 parents,
-           error = +/-SD, individual parent points overlaid. AF2-covered temps only.
+           error = +/-SD, individual parent points overlaid. The default summary_unan5
+           inputs require all 5 seeds to pass ToxFilter and the same 5 seeds to pass
+           both ToxFilter and NatFilter. AF2 is the Tier-1 confidence gate.
 
-Significance (written to rescue_panel_stats.csv; a compact set annotated on-figure)
+Significance (written to rescue_panel_stats.csv; violin comparisons annotated on-figure,
+              bars have no significance annotations)
   violin : Kruskal-Wallis omnibus + pairwise Mann-Whitney U (BH) vs T=0.3, with
            Cliff's delta effect size (n~1e3/rung makes p-values saturate).
   bars   : Cochran-Armitage trend test over ordered temps + pairwise Fisher's exact
            vs T=0.3, on pooled raw counts (not the n=2 parent means).
 
 CPU only, n_jobs=1, no GPU. Run with the repo .venv:
+  python 09_plot_rescue_temperature_panels.py --panel bars  # Fig 6c; stored unanimous counts
   python 09_plot_rescue_temperature_panels.py --panel all
 Outputs -> ./outputs_rescue_figure/ (gitignored).
 
 NOTE: must run from THIS (mfix) pipeline copy — its rescue_lib.MODELS_ROOT_DEFAULT points
 at models/mfix0611, the models that generated the rescue data. The pre-mfix copy resolves
-different (0513_run) models and would break the "recomputed tox matches stored" check.
+different (0513_run) models. Recomputed-versus-stored toxicity is a diagnostic comparison,
+not an enforced equality check: historical stored means can differ (about 0.019 maximum
+in the 2026-09-07 audit). The violin uses freshly recomputed probabilities.
 """
 import argparse
 import os
@@ -70,9 +76,9 @@ COMBINED_EMB = DATA / "bindcraft_rescue_mfix_T10" / "combined_final" / "combined
 NOFIX_EMB = DATA / "bindcraft_rescue_mfix_T100_nofix" / "mpnn_variants" / "mpnn_variants_embeddings.csv"
 NOFIX_META = DATA / "bindcraft_rescue_mfix_T100_nofix" / "mpnn_variants" / "mpnn_variants_metadata.csv"
 FUNNELS = [
-    DATA / "bindcraft_rescue_mfix_T01A1011" / "summary" / "funnel_per_temperature.csv",
-    DATA / "bindcraft_rescue_mfix" / "summary" / "funnel_per_temperature.csv",
-    DATA / "bindcraft_rescue_mfix_T10" / "summary" / "funnel_per_temperature.csv",
+    DATA / "bindcraft_rescue_mfix_T01A1011" / "summary_unan5" / "funnel_per_temperature.csv",
+    DATA / "bindcraft_rescue_mfix" / "summary_unan5" / "funnel_per_temperature.csv",
+    DATA / "bindcraft_rescue_mfix_T10" / "summary_unan5" / "funnel_per_temperature.csv",
 ]
 OUTDIR = HERE / "outputs_rescue_figure"
 STATS_CSV = OUTDIR / "rescue_panel_stats.csv"
@@ -223,7 +229,8 @@ def build_prob_df():
     df = df[df["parent_identifier"].isin(PARENTS)].copy()
     df["temperature"] = df["temperature"].astype(str)
 
-    # sanity: recomputed tox must reproduce the stored 5-seed mean on the non-nofix rungs
+    # Diagnostic comparison with historical stored means; equality is not asserted.
+    # The plotted violin uses the recomputed values, not these stored means.
     chk = df[df["bc_tox_prob_mean"].notna()]
     if len(chk):
         d = float(np.nanmax(np.abs(chk["tox_prob_mean"] - chk["bc_tox_prob_mean"])))
@@ -472,7 +479,8 @@ def main():
     ap.add_argument("--panel", choices=["violin", "aa", "aa_grouped", "bars", "all"], default="all")
     ap.add_argument("--funnels", type=Path, nargs="+", default=None,
                     help="Override the funnel_per_temperature.csv inputs for panel 3 (e.g. a re-run "
-                         "under a different seed-vote rule). Default: the three canonical run dirs.")
+                         "under a different seed-vote rule). Default: summary_unan5 in the three "
+                         "canonical run dirs (unanimous 5/5 ToxFilter and double-filter votes).")
     ap.add_argument("--pred-csv", type=Path, default=None,
                     help="Override the combined doublefilter_predictions.csv (panels 1 and 2).")
     ap.add_argument("--out-dir", type=Path, default=None,
