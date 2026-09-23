@@ -7,10 +7,9 @@ exact file that goes in and the exact file that comes out.
 **Scope note.** `FIGURES.md` answers "what made this plot". This file answers "what would I have
 to possess, and run, in what order, to rebuild everything from the sequencer".
 
-Initially compiled 2026-08-04; current paths and claims refreshed after the 2026-09-07 audit.
-Claims marked **[V]** record execution/checksums at the stated historical date, not a fresh
-full-pipeline rerun; **[R]** denotes source inspection. The audit's status tracker and
-evidence report are local working notes and are deliberately not versioned.
+Initially compiled 2026-08-04; paths and claims last refreshed 2026-09-07.
+Claims marked **[V]** record execution or checksums at the stated date, not a fresh
+full-pipeline rerun; **[R]** denotes source inspection.
 
 ---
 
@@ -386,7 +385,9 @@ default. **[V]** verified by `--force --dry-run` on seed 5132030: all `--splits-
 ## Part 4 — Recovered upstream producers
 
 These are the "missing scripts" — inputs that no repo script produces, traced to a real producer
-by following references. **This is the section that did not exist before.**
+by following references. The **Where** column records the location each producer was recovered
+from; those are lab machines and archives **outside the published repo and data bundle**, listed
+so the lineage is on record, not as paths a reader can open.
 
 | Dangling input | Producer — RECOVERED | Where |
 |---|---|---|
@@ -518,74 +519,42 @@ reverse-engineering of this scheme, written before the original was located. Its
 reproduce the library scheme and excused its low bit-identity as inherent to a stochastic optimizer;
 both claims are wrong. On the full library it reached 2/7,334 bit-identical and 89.41 % codon
 identity, against DNAChisel's ~25 % and ~96 %. It also added BsaI avoidance, which ref7k never had.
-Retired 2026-09-11; recoverable with:
-
-```bash
-git checkout attic-retired-0911 -- attic/tools/codon_optimization/ref7k_optimizer/
-```
-
-Its derived 5.4 MB `ref7k_reoptimized_comparison.csv` was moved, not deleted, to
-`ToxicityFilter_archive/ref7k_optimizer_retired_20260911/`.
+Retired 2026-09-11 and not shipped. Use `CodonOptimize.py` (above) as the reference
+implementation; the numbers here are recorded so the replica is not rebuilt by mistake.
 
 ---
 
-## Part 5 — Reproduction limitations and historical fixes
+## Part 5 — Reproduction limitations
 
-Original verification dates are retained below; current status was checked against the
-2026-09-07 audit. Documentation corrections are separate from unresolved code/data gaps.
+Known gaps between what this repository contains and what a third party could reproduce
+unaided. Verification dates record when each check was run.
 
-1. ~~`biopython` absent from `requirements.txt`~~ — **FIXED 2026-08-04.** It is required by
-   `00_consolidate_data.py:53-54` (`from Bio import SeqIO`), the pipeline's first step.
-2. ~~`outputs/eval_natfilter_3class_on_generated/` missing → Figure 4c unbuildable~~ —
-   **REGENERATED 2026-08-04, and it reproduced the published panel exactly** (all 9 counts and all
-   9 recall ± SD values identical to the prior render). **[V]** Two things this exposed:
-
-   - **The inference producer has a cwd contract.** From `ToxNatFilterPipeline/`, run
-     `python inference/eval_natfilter_3class_on_generated.py`; its output is cwd-relative.
-     The confusion-matrix renderer is a separate repo-root command and reads the canonical
-     pipeline CSVs. `FIGURES.md` now distinguishes those two routes.
-   - **Clone survival — FIXED.** `**/outputs_*/` was swallowing both of the directories
-     `FIGURES.md` declares to be *inputs*, and everything upstream of them lives outside the repo,
-     so a fresh clone could not build **Figure 4c or Figure 6 at all** — not even by re-running the
-     code. `.gitignore` now re-includes the small tables and keeps ignoring the bulk dumps and
-     rendered panels, which *are* regenerable from them:
-
-     | Now tracked | Size | Unblocks |
-     |---|---|---|
-     | `outputs/eval_natfilter_3class_on_generated/{confusion_matrix_summary,confusion_matrix_counts_per_seed,nonbindcraft_pct_by_class}.csv` | 2.4 KB | Figure 4c |
-     | `outputs/unanimous_tox_BC_GSAF/{removed_unanimous_toxic.csv,summary.csv,run_args.json}` | 38 KB | Automatic rescue-parent selection (T01A1279 / T01A1470); actual Figure6 uses the separate T01A1011 run |
-
-     Still ignored, deliberately: `confusion_matrix.{png,pdf}`, `figures/_renders/cm_playground_*`, the two
-     ~3 MB per-sequence prediction dumps, and all of `outputs_model_training_0611/` (18 GB).
-
-     **[V] Verified by actually cloning**: a fresh `git clone` (172 MB) contains both input sets,
-     omits `outputs_model_training_0611/`, and renders Figure 4c correctly with no access to `ToxFilter_data`.
-
-     Rebuild from scratch (needs `ToxFilter_data`); rendering alone needs only the clone:
-     ```bash
-     cd ToxNatFilterPipeline
-     python inference/eval_natfilter_3class_on_generated.py   # cwd matters
-     cd ..
-     python figures/scripts/render_confusion_matrices.py
-     ```
-
-   **Version-robustness note [V]:** the seed bundles were pickled under scikit-learn 1.8.0 and this
-   run used 1.9.0. sklearn raised `InconsistentVersionWarning` for every PCA and SVC, but every
-   predicted count was identical — so the NatFilter argmax predictions are stable across that
-   version step. `sklearn` is deliberately left unpinned in `requirements.txt` (only `esm` and
-   `plotnine` are pinned there, both load-bearing), so this is worth re-checking after any sklearn
-   upgrade; it is not guaranteed in general.
-3. **The promotion tool does not backfill missing provenance on a same-label return.**
+1. **Model bundles are pickled under a specific scikit-learn.** The seed bundles were pickled
+   under scikit-learn 1.8.0. Loading them under 1.9.0 raises `InconsistentVersionWarning` for
+   every PCA and SVC, but every predicted count was identical **[V]**, so NatFilter argmax
+   predictions are stable across that step. `sklearn` is deliberately left unpinned in
+   `requirements.txt` (only `esm` and `plotnine` are pinned, both load-bearing), so this is
+   worth re-checking after any sklearn upgrade; it is not guaranteed in general.
+2. **Two `outputs/` directories are tracked figure INPUTS, not renders**, and everything
+   upstream of them lives outside the repo — clearing them breaks Figure 4c and the rescue
+   parent-selection provenance even on a fresh clone. `.gitignore` re-includes the small
+   tables and keeps ignoring the bulk dumps. See the table in `FIGURES.md`. **[V]** A fresh
+   `git clone` (172 MB) contains both input sets, omits `outputs_model_training_0611/`, and
+   renders Figure 4c with no access to `ToxFilter_data`.
+3. **Two figure producers have a cwd contract** — their outputs are cwd-relative while their
+   consumers read `__file__`-anchored paths, so running them from the wrong directory writes
+   where nothing reads, silently. `FIGURES.md` records the required cwd per figure.
+4. **The promotion tool does not backfill missing provenance on a same-label return.**
    `promote_deseq2_labels.py` exists; its early return and limited comparator are described
    in Stage 1 above.
-4. **`df_original` / `combined_labeled` filenames are datestamped**, and the canonical `mfix0603`
+5. **`df_original` / `combined_labeled` filenames are datestamped**, and the canonical `mfix0603`
    names are manual renames. Re-running produces files nothing consumes.
-5. **MMseqs2 runs unseeded** — splits are not bit-reproducible (~4.6% cluster-rep churn).
-6. **The BaseSpace `-ds.<hash>` filenames are not reproducible** — a fresh download renames every
+6. **MMseqs2 runs unseeded** — splits are not bit-reproducible (~4.6% cluster-rep churn).
+7. **The BaseSpace `-ds.<hash>` filenames are not reproducible** — a fresh download renames every
    count CSV, and the DESeq2 script parses group/replicate out of those filenames.
-7. **Rescue Fig 6b cannot be rebuilt from the repo** — `combine_final_umap.sh` and the AF2 sharding
+8. **Rescue Fig 6b cannot be rebuilt from the repo** — `combine_final_umap.sh` and the AF2 sharding
    scripts are untracked files inside the data tree.
-8. **KernelSHAP is not deterministic run-to-run**, despite `RNG_SEED = 0` being defined in
+9. **KernelSHAP is not deterministic run-to-run**, despite `RNG_SEED = 0` being defined in
    `PropertyAnalysis/09_shap_pc_property_analysis.py`. **[V]** Two identical invocations of the
    same script on the same 60-sequence subsample gave Pearson 0.999 on `mean_abs_shap` but a
    **different top-10 PC ordering**. The leading PCs are stable (top-6 agreed to within 1.6%);
@@ -595,10 +564,10 @@ Original verification dates are retained below; current status was checked again
    explanation, whereas `--max-test` controls explained sequences. The historical 60-sequence
    probe is not directly comparable to `--shap-nsamples 100`, and does not prove smaller noise
    at the production setting. Ranking stability needs its own repeated-run assessment.
-9. **No end-to-end orchestration or automated scientific replay gate.**
+10. **No end-to-end orchestration or automated scientific replay gate.**
    `orchestrate_seed_sensitivity.py` covers the middle of the chain; individual upstream and
-   figure branches need their own commands and inputs. The audit's successful probes/rerenders
-   are verification evidence, not a continuously enforced pipeline test suite.
+   figure branches need their own commands and inputs. The probes and re-renders recorded
+   here are verification evidence, not a continuously enforced pipeline test suite.
 
 ---
 

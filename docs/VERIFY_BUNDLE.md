@@ -33,15 +33,15 @@ out close but not identical.
 ```bash
 ls -d ToxicityFilter_mfix external_data
 find external_data -type f | wc -l
-cd ToxicityFilter_mfix && git log --oneline -1 && git branch -a | wc -l && git tag | wc -l
+cd ToxicityFilter_mfix && git log --oneline -1
 ```
 
-**Expect:** both folders present, **82** files under `external_data`, and inside the repo a
-readable `git log`, **14** branches and **7** tags.
+**Expect:** both folders present, **82** files under `external_data`, and a readable
+`git log` inside the repo.
 
-If `git log` fails, the `.git` directory did not survive the upload — the working tree alone
-is not enough, because the `adaptyv` branch and the `attic-retired` / `scratch-rescue` tags
-carry code referenced elsewhere in these docs. Re-upload as a zip in that case.
+If `git log` fails the `.git` directory did not survive the upload. Nothing in these docs
+depends on git history, so the working tree is still usable; re-upload as a zip if you want
+history back.
 
 ---
 

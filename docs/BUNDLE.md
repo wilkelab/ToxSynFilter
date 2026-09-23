@@ -25,20 +25,16 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt         # + MMseqs2 on PATH for stage 00
 ```
 
-`requirements.txt` is the direct dependency list and is deliberately loose — only `esm` and
-`plotnine` are pinned, both load-bearing (the header comment in the file says why). Everything
-else floats, and transitive packages resolve on their own.
+`requirements.txt` lists direct dependencies. Only `esm` and `plotnine` are pinned;
+other packages and transitive dependencies are not locked.
 
-Those two variables are the whole configuration. `data_paths.py` derives every external
-path from them, so nothing else needs editing for the training pipeline.
+These variables configure the main data directories. Review the LAB/BUNDLE assignments
+in `data_paths.py` for reference FASTAs, rescue inputs, and supplemental tables; those
+paths still depend on the delivery layout. `TOXFILTER_EXTERNAL_DATA` sets the bundle root.
 
-`ToxicityFilter_mfix/` is a real git repository with full history — `git log`, `git branch -a`
-and `git tag` all work offline. That matters: several things referenced elsewhere in these
-docs exist only in history (the `adaptyv` branch, the `attic-retired` and `scratch-rescue`
-tags, and files deleted in later commits). Keep the `.git` directory.
-
-The 16 trained model bundles are inside the repo (`models/mfix0611/`), so inference and every
-figure work immediately — `external_data/` is needed only to retrain or to rebuild upstream.
+The trained model bundles are inside the repo (`models/mfix0611/`). New-sequence inference
+does not require this bundle; figure regeneration requires each producer's stored inputs,
+including external data. Rendered galleries are included in the repository.
 
 **No raw FASTQ in this delivery.** The earliest entry point is DESeq2, whose inputs (the 30
 read-count CSVs) are committed inside the repo. Re-running the NGS alignment is out of scope

@@ -9,10 +9,6 @@ full input → output record from raw Illumina FASTQ through NGS trimming, DESeq
 toxicity labels, embeddings, splits and models. This file answers "what made this plot";
 that one answers "what would I have to possess, and run, to rebuild everything".
 
-This file reflects the resolutions of the 2026-09-07 figure-code audit. The audit's own
-status tracker and evidence report are local working notes, kept out of the repo like the
-earlier audit brief — they are not needed to read or rerun anything below.
-
 **Read the `cwd` column.** Script paths in the table identify files relative to the repo;
 when running from a script directory, use its basename. Several inputs/outputs remain
 cwd-relative, while marker-anchored scripts are independent of cwd. The explicit recipes
@@ -94,8 +90,8 @@ this repo** and have no producing script — do not go looking for one.
 | **3a** | Schematic — ToxFilter / NatFilter design | **none — drawn outside the repo** | — | — | — |
 | **3b** | PR overlay, matched tests | `ToxNatFilterPipeline/train/01b_crosscheck_toxfilter.py` (`plot_matched_model_overlay`); the optional `aux_replot_pr_overlay_matched.py` uses a different palette | repo root | `orchestrate_seed_sensitivity.py` | cheap (replot) |
 | **3c** | ToxFilter CM, BC head / BindCraft split (BuPu) | `figures/scripts/render_confusion_matrices.py` → key `tox` | repo root | `01b_crosscheck_toxfilter.py` | cheap |
-| **3d** | NatFilter CM, held-out test set | `figures/scripts/render_confusion_matrices.py` → key `nattest` — **counts are hardcoded at `:275`** | repo root | `03_combined_inference.py` → `seed_5132030/outputs_03_thresh_p75/confusion_matrix_natfilter` (ratio-0.2) — **not** `02_train_natfilter.py` | cheap |
-| **3e** | % toxic funnel, 5 seeds, grey bars | `figures/scripts/panel_toxicity_funnel_5seed.py` | repo root | `seed_*/outputs_03_thresh_p75/test_combined_all_predictions.csv` (ratio-0.2, hardcoded at `:90`) | cheap |
+| **3d** | NatFilter CM, held-out test set | `figures/scripts/render_confusion_matrices.py` → key `nattest` — **counts are hardcoded in `build_nattest`** | repo root | `03_combined_inference.py` → `seed_5132030/outputs_03_thresh_p75/confusion_matrix_natfilter` (ratio-0.2) — **not** `02_train_natfilter.py` | cheap |
+| **3e** | % toxic funnel, 5 seeds, grey bars | `figures/scripts/panel_toxicity_funnel_5seed.py` | repo root | `seed_*/outputs_03_thresh_p75/test_combined_all_predictions.csv` (ratio-0.2, hardcoded in `predictions_path`) | cheap |
 | **4a** | Schematic — generated-design evaluation | **none — drawn outside the repo** | — | — | — |
 | **4b** | UMAP, all 5 datasets | `ToxNatFilterPipeline/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py` | any (repo-anchored) | `embeddings_PCA_UMAP*`; caches coords | heavy first run |
 | **4c** | NatFilter CM on generated designs | `figures/scripts/render_confusion_matrices.py` → key `natgen` | repo root | `eval_natfilter_3class_on_generated.py` | cheap |
@@ -131,7 +127,7 @@ python combine_trials.py
 python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2
 ```
 
-The audit ran this R→combine→plot route and reproduced Figure 1c. The similarly named
+This R→combine→plot route was run and reproduced Figure 1c. The similarly named
 Python tidy script now maps a different plate (8 metagenomic and 2 BindCraft constructs),
 while retaining a legacy `trial2_tidy.csv` suffix; it is not the Figure 1c input producer.
 
@@ -232,8 +228,8 @@ override at threshold **0.2**:
 
 | Consumer | Panel / number |
 |---|---|
-| `panel_toxicity_funnel_5seed.py:90` | **Fig 3e** |
-| `render_confusion_matrices.py:275` (hardcoded, but the values *are* the ratio-0.2 matrix) | **Fig 3d** |
+| `panel_toxicity_funnel_5seed.py` (`predictions_path`) | **Fig 3e** |
+| `render_confusion_matrices.py` (`build_nattest`; hardcoded, but the values *are* the ratio-0.2 matrix) | **Fig 3d** |
 | `collate_seed_predictions.py:42` | wet-lab `model_TP` / `model_TN` rows |
 | `aux_seed_sensitivity_report.py:87` | seed-sensitivity table |
 
@@ -247,7 +243,7 @@ It matters because the rule moves the result: **Fig 3e's double-pass bar is 23.9
 rate. No output column, filename or downstream table records which rule was applied, so the
 directory a script reads is the only evidence.
 
-**Fig 3d is hardcoded.** `render_confusion_matrices.py:275` carries the literal array
+**Fig 3d is hardcoded.** `render_confusion_matrices.py` (`build_nattest`) carries the literal array
 `[[1322,22,0],[27,4678,905],[10,2360,7614]]`, so re-running 03 does not update the panel. The
 values were confirmed three ways — a crosstab of the thresh tree's
 `test_combined_all_predictions.csv`, the run's own `confusion_matrix_natfilter.audit.json`, and
@@ -525,7 +521,8 @@ script**, so no code trace can recover this mapping. That is why it is written d
 **Three traps, all verified:**
 
 1. **`aux_select_for_testing.py` is the ancestor, not the generator.** Its pre-mfix outputs
-   live at `ToxicityFilter_archive/outputs_retired_20260804/old_repo_rescue/outputs_select_for_testing/`.
+   live at `ToxicityFilter_archive/outputs_retired_20260804/old_repo_rescue/outputs_select_for_testing/`,
+   which is a lab archive outside the published repo and bundle.
    The ordered rows were re-derived after the Met fix: 22/30 overlap by ID but **0/22 scores
    match**, and 13 of the 22 older sequences are the ordered sequence *minus the leading M*.
    Treat it as documentation of the method (mmseqs cluster at 30 % identity, most extreme
@@ -616,24 +613,3 @@ The standalone defaults of other stages vary; the orchestrator passes seed-speci
 explicitly. In particular, QC needs `--splits-dir` and `--output-dir` as well as `--seed`.
 Some defaults still reference archived trees such as `outputs_0513`; those paths are not
 canonical paper inputs.
-
-## Retired code
-
-Everything with no kept output was moved to `attic/` and then removed from the tree.
-Nothing was lost — including scripts that had never been committed before.
-
-```bash
-git show --stat attic-retired            # list everything retired
-git checkout attic-retired -- attic/<path>   # restore one file
-git show --stat scratch-rescue           # the pre-reorg scratch/ snapshot
-```
-
-| Tag | Contents |
-|---|---|
-| `scratch-rescue` | every `scratch/` code file, committed verbatim at its original path before any move |
-| `attic-retired` | the 44 retired files, at their original paths under `attic/` |
-| `attic-retired-0911` | the retired ref7k replica codon-optimizer (3 files) under `attic/`; superseded by `CodonOptimize.py` — see PROVENANCE.md Part 4b |
-
-Non-code `scratch/` contents (manuscript `.pptx`/`.docx`, PDFs, large embedding CSVs)
-were **moved, not deleted**, to
-`/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804/`.
