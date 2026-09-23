@@ -382,3 +382,7 @@ docs/audit report figures 090726.ipynb
 
 # Scratch renders from one-off panel re-cuts. Not a published gallery.
 figures/temp/
+
+# Internal working notes — not part of the published repo.
+TODO.md
+ToxNatFilterPipeline/bindcraft_rescue_pipeline/AGENTS.md
