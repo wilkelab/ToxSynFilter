@@ -1,20 +1,8 @@
 #!/usr/bin/env python3
-"""
-Sibling-family version of the toxicity-coloured growth figure.
+"""Plot induced growth for two construct families, colored by binary NGS toxicity.
 
-Two panels, one per family of consecutively-numbered constructs. Each family contains
-one construct the NGS assay calls toxic and one it calls nontoxic, so each panel is a
-matched within-family comparison rather than a pool of unrelated designs. Induced arm
-only; lines coloured by the binary NGS toxicity call; GFP and the media Blank are drawn
-in BOTH panels as a shared reference.
-
-Plotting machinery (replicate averaging, blank handling, control layers, palette, paper
-theme) is imported from plot_monoculture_growth rather than copied, so the figures cannot
-drift apart. Only the family grouping and the CLI differ.
-
-Usage:
-    python plot_monoculture_subset.py
-    python plot_monoculture_subset.py --error sem --width-class two_col
+Each panel contains toxic and nontoxic siblings with GFP and blank controls.
+Uses replicate averaging and styles from plot_monoculture_growth.py.
 """
 
 from __future__ import annotations

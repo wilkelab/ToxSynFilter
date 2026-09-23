@@ -1,24 +1,14 @@
-"""
-ToxNatFilterPipeline/inference/05_predict_general_DF_inference_multiseed.py
+"""Apply BC ToxFilter and NatFilter bundles across seeds to precomputed embeddings.
 
-Label-free double-filter inference across multiple seed models.
-Applies BC ToxFilter + NatFilter for each seed and emits:
-  - predictions_per_seed.csv  (all input metadata + per-seed prediction columns + final_verdict)
-  - summary_per_seed.csv      (counts per seed)
-  - bundle_summary.csv
+Writes predictions_per_seed.csv, summary_per_seed.csv, and bundle_summary.csv.
+--config accepts a saved JSON configuration; explicit CLI options take precedence.
 
-Usage:
-    python 05_predict_general_DF_inference_multiseed.py --embeddings path/to/embeddings.csv --output-dir path/to/out/
-    python 05_predict_general_DF_inference_multiseed.py --embeddings ... --output-dir ... --seeds 5132026 5132027
-    python 05_predict_general_DF_inference_multiseed.py --embeddings ... --output-dir ... --bc-precision-target 0.5
-    # Drive the whole run from a JSON (e.g. a prior run_args.json); CLI flags still override:
-    python 05_predict_general_DF_inference_multiseed.py --config my_run_args.json
-    python 05_predict_general_DF_inference_multiseed.py --config my_run_args.json --bc-precision-target 0.5
+    python 05_predict_general_DF_inference_multiseed.py --embeddings input.csv --output-dir out/
 """
 from pathlib import Path
 
 def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
+    """Locate the repository by its data_paths.py and colors.py markers."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():

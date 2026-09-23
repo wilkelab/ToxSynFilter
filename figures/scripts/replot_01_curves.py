@@ -1,35 +1,9 @@
 #!/usr/bin/env python
-"""
-figures/scripts/replot_01_curves.py
+"""Replot ToxFilter PR and ROC curves from saved OOF_CV tables and test scores.
 
-Re-render step 01's PR and AUROC curves from saved pipeline outputs.
-NO retraining, no model loading, no embeddings -- the curve points, the AUCs,
-operating thresholds and cached test scores are all on disk.
-
-Why this exists
----------------
-01_train_toxfilter.py draws these panels as a side effect of a full GridSearchCV +
-cross_val_predict run that takes hours. Restyling a figure must not require that. Every
-number these panels show is saved next to them:
-
-    OOF_CV/pr_curves_<head>.csv          precision, recall, curve
-    OOF_CV/auroc_curves_<head>.csv       fpr, tpr, threshold, curve, roc_auc
-    OOF_CV/auroc_summary_<head>.csv      split, roc_auc, n, n_toxic
-    OOF_CV/thresholds_summary_<head>.csv target_p, oof_prec/rec, test_prec/rec, ...
-    OOF_CV/mcc_summary_meta.json        best_oof_threshold (META deployment)
-    Relative to the training outputs root:
-    seed_<S>/outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv
-                                       cached META test labels, scores and threshold
-
-The default marks BC's 75% precision target and META's OOF-MCC-selected deployment
-threshold on both OOF and test curves. The training script's full precision-sweep
-annotations remain available with --annotate all; they are not deployment labels.
-
-Usage
------
-    python figures/scripts/replot_01_curves.py                       # seed 5132030, both heads
-    python figures/scripts/replot_01_curves.py --seeds 5132026 ...   # any subset
-    python figures/scripts/replot_01_curves.py --heads bc            # one head
+Defaults to seed 5132030 and both heads. Marks BC's 75%-precision target and
+META's OOF-MCC deployment threshold; --annotate all shows the precision sweep.
+META test points use cached stage-01b crosscheck_predictions.csv.
 """
 from pathlib import Path
 
@@ -82,12 +56,10 @@ def _curve_scales(main_color, with_baseline: bool):
 
 
 def deployed_meta_points(cv_dir: Path, pr: pd.DataFrame) -> pd.DataFrame:
-    """Recover exact deployed PR points without loading or running a model.
+    """Recover deployed META PR points from the MCC threshold and cached test scores.
 
-    The training run writes the same MCC threshold to this JSON and the bundle.
-    Require its exact OOF ROC row: ROC CSVs prune intermediate thresholds, so a
-    nearest-threshold lookup is not valid. Test scores from 01b preserve every
-    threshold decision, including points omitted from its ROC CSV.
+    Require the exact OOF ROC threshold: pruned ROC rows cannot support a nearest
+    threshold approximation. Test scores preserve all threshold decisions.
     """
     threshold = float(json.loads((cv_dir / "mcc_summary_meta.json").read_text())[
         "best_oof_threshold"
@@ -211,7 +183,7 @@ def replot_roc(cv_dir: Path, head: str, out_dir: Path):
         + pln.scale_color_manual(values=colors)
         + pln.scale_linetype_manual(values=lines)
         + pln.xlim(0, 1)              # y left free, matching the PR panel
-        # AUCs top-LEFT, legend bottom-RIGHT. Both used to sit bottom-right and collided.
+        # Place AUCs top-left and the legend bottom-right to avoid overlap.
         + pln.annotate("text", x=0.03, y=0.97, ha="left", va="top", size=FS["annot"],
                        label=f"OOF AUC = {oof:.3f}")
         + pln.annotate("text", x=0.03, y=0.89, ha="left", va="top", size=FS["annot"],

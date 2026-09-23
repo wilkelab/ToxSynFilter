@@ -1,9 +1,6 @@
-"""Shared plotnine theme + save helpers for ToxSynFilter manuscript figures.
+"""Shared plotnine typography and export at manuscript column widths.
 
-plotnine does not read matplotlib rcParams / paper.mplstyle, so it needs its own theme
-that mirrors the same typography hierarchy and the same standard physical widths used by
-``figures.figure_style``. Use ``+ paper_theme()`` on any plotnine figure destined for the
-manuscript, and ``save_plotnine(...)`` to write it at an exact column width.
+Use paper_theme() and save_plotnine(); matplotlib rcParams do not style plotnine.
 """
 from __future__ import annotations
 import os
@@ -36,15 +33,9 @@ def paper_theme(base=None, figure_size=None):
 
 
 def legend_inside(x=0.98, y=0.98, xj=1.0, yj=1.0, box=True):
-    """Anchor the legend inside the panel at a corner (default upper-right).
+    """Anchor a legend at panel-relative (x, y), using box justification (xj, yj).
 
-    x, y  : legend anchor position in panel-relative coords (0-1).
-    xj, yj: which point of the legend box is pinned to (x, y); (1, 1) = its top-right
-            corner, so the legend sits flush in the upper-right of the panel.
-    box   : draw a light white background so the legend stays legible over gridlines.
-
-    Add on top of the visual theme (e.g. ``... + paper_theme() + legend_inside()``);
-    this only overrides legend placement, not text sizes.
+    box adds a light background. Apply after paper_theme() to override placement.
     """
     kw = dict(
         legend_position="inside",
@@ -66,18 +57,10 @@ def figure_size_for(width_class=None, width_in=None, aspect=0.72):
 
 def save_plotnine(p, path_stem, width_class=None, width_in=None, aspect=0.72,
                   dpi=600, formats=("png",), bbox_inches=None):
-    """Save a plotnine figure at an exact physical width (600-dpi PNG).
+    """Save at an explicit physical size, defaulting to 600-dpi PNG.
 
-    PNG only by default. PDF emission was removed repo-wide on request; pass
-    ``formats=("pdf", "png")`` explicitly if a vector copy is needed for a one-off.
-
-    Sets width/height explicitly (so plotnine's default/theme figure_size cannot override
-    the intended column width). Returns (width_in, height_in).
-
-    ``bbox_inches`` is opt-in and off by default (the width guarantee above holds). Pass
-    "tight" to crop to the drawn content so fixed-size text is never clipped when a figure
-    is deliberately shrunk below its label footprint; the saved width is then content-driven
-    (no longer exactly ``width_in``).
+    Returns (width_in, height_in). formats selects exports; bbox_inches="tight"
+    crops to content, so the saved width can differ from the requested width.
     """
     from .figure_style import std_stem
     w, h = figure_size_for(width_class=width_class, width_in=width_in, aspect=aspect)

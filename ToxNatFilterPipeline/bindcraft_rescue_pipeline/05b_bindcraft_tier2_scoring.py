@@ -1,37 +1,13 @@
 #!/usr/bin/env python3
-"""
-05b_bindcraft_tier2_scoring.py  — Tier-2 BindCraft interface scoring for rescue variants.
+"""Score Tier-1 rescue structures with BindCraft AF2 and PyRosetta (Tier 2).
 
-Runs DOWNSTREAM of 05_run_bindcraft_af2_validation.py (which handles Tier-1: base AF2
-pLDDT/pTM/i_pTM/pAE/i_pAE filtering and writes relaxed PDBs).
+Computes binder-alone predictions, interface metrics, secondary structure, RMSDs,
+and clashes in the BindCraft environment. Caches per-design rows; --recompute
+replaces them. Optional --filters-json adds pass_all_filters without removing rows.
 
-What this adds (mirrors bindcraft.py:247-393):
-  - Binder-alone AF2 prediction    (GPU, BindCraft env)
-  - PyRosetta interface scoring    (CPU: dG, ShapeComplementarity, PackStat, dSASA, hbonds,
-                                    hydrophobicity, n_InterfaceResidues, unsatisfied hbonds)
-  - Secondary structure breakdown  (CPU: Binder_Helix%, BetaSheet%, Loop%, i_pLDDT, ss_pLDDT)
-  - RMSD to parent pose            (CPU: Hotspot_RMSD via unaligned_rmsd, Target_RMSD)
-  - Clash counting                 (CPU: Unrelaxed_Clashes, Relaxed_Clashes)
-  - Full metric row assembled in generate_dataframe_labels() 'design_labels' format
-  - Restartable (caches per-design rows; --recompute to force)
-  - Report-only: compute and save all metrics, no hard accept/reject
-  - Optional --filters-json: informational 'pass_all_filters' column via check_filters()
-
---reconcile-existing (CPU-only, runs from any Python env):
-  For each PDB under <parent>/MPNN/ and <parent>/MPNN/Relaxed/,
-  parse its chain-B sequence, compare to mpnn_variants_metadata.csv:
-    match  → rename to safe_design_name scheme
-    buggy  → quarantine to <parent>/MPNN/_stale_buggy_seqs/
-  Rebuilds af2_design_index.csv. Dry-run by default; --apply executes.
-
-GPU invocation (BindCraft env):
-  CUDA_VISIBLE_DEVICES=1 XLA_PYTHON_CLIENT_PREALLOCATE=false \\
-  LD_LIBRARY_PATH=/stor/work/Ellington/drg3433/Global_Conda/lib \\
-  /stor/work/Ellington/drg3433/Global_Conda/envs/BindCraft/bin/python \\
-    05b_bindcraft_tier2_scoring.py [--af2-validation-dir ...]
-
-CPU reconcile (any env):
-  python 05b_bindcraft_tier2_scoring.py --reconcile-existing [--apply]
+--reconcile-existing checks PDB sequences against variant metadata, renames matches,
+and quarantines mismatches. This CPU-only mode is a dry-run unless --apply is set.
+See README.md in this directory for environment setup and commands.
 """
 
 import argparse
@@ -51,9 +27,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from data_paths import RESCUE_OUT  # noqa: E402
 
 BASE = RESCUE_OUT
-BINDCRAFT_FOLDER = "/stor/work/Ellington/DougC/BindCraft"
+BINDCRAFT_FOLDER = "/stor/work/Ellington/DougC/BindCraft"  # site-specific: replace with your own BindCraft checkout
 DEFAULT_FILTERS = Path(BINDCRAFT_FOLDER) / "settings_filters/default_filters.json"
-CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"
+CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"  # site-specific: replace with your own conda prefix (needs a BindCraft env)
 DEFAULT_BC_PYTHON = f"{CONDA_BASE}/envs/BindCraft/bin/python"
 
 
@@ -538,16 +514,7 @@ def _write_bindcraft_final_stats(all_rows, final_labels, out_csv):
 
 
 def _resolve_accepted_pdb(parent_dir, val_dir):
-    """Look up accepted_pdb from af2_design_index.csv, or fall back to jobs CSV.
-
-    Both recorded values are absolute DARPA-RIDDL paths, which do not exist in a
-    delivered bundle — there, the only copy is the mirror under
-    data_paths.RESCUE_PARENT_STRUCTURES. A bare Path(p).exists() therefore returned
-    None on every bundle, and the caller turned that into a printed
-    "cannot resolve - skipping" and exit 0: a whole parent's Tier-2 scoring vanished,
-    indistinguishable from a genuine zero-passers result. RL.resolve_parent_pdb()
-    prefers the recorded path and falls back to the mirror.
-    """
+    """Resolve a parent PDB from the design index or jobs CSV, including the bundle mirror."""
     def _try(val):
         if not pd.notna(val):
             return None
@@ -596,15 +563,8 @@ def _lookup_seq(safe_name, parent_dir):
     return None, None
 
 
-# ---- BindCraft-adherent head-field reconstruction ---------------------------
-# The rescue tier-2 row only carries the metric body; the 10 BindCraft head fields
-# (Design, Protocol, Length, Seed, Helicity, Target_Hotspot, Sequence, InterfaceResidues,
-# MPNN_score, MPNN_seq_recovery) plus Rank must be reconstructed from provenance:
-#   - Protocol/Seed/Helicity/Target_Hotspot/TargetSettings inherited from the PARENT
-#     BindCraft run's final_design_stats.csv (the variant has no trajectory of its own)
-#   - MPNN_score/MPNN_seq_recovery from mpnn_variants_metadata.csv (this variant's MPNN run)
-#   - InterfaceResidues computed by tier-2 PyRosetta (stored in the row above)
-#   - Length from the sequence; Design from safe_name; Rank assigned at final merge.
+# Reconstruct BindCraft head fields from parent stats, variant MPNN metadata,
+# and Tier-2 interface residues. Derive length/name here; rank at final merge.
 
 _SOURCE_RE = re.compile(r"source=([^|]+)\.pdb\s*$")
 _parent_stats_cache = {}   # parent_run_dir -> {design_name: {Protocol,Seed,Helicity,...}}

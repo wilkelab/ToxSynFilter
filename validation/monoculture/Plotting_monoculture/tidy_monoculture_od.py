@@ -1,36 +1,13 @@
 #!/usr/bin/env python3
-"""
-Tidy monoculture OD600 growth-curve data and join NGS DESeq2 log2FoldChange.
+"""Tidy the mixed-library monoculture plate and join both DESeq2 label tables.
 
-The plate mixes both NGS libraries -- the left block is metagenomic (30k library)
-and the right block is BindCraft (7k library) -- so stats are pulled from BOTH
-DESeq2 tables and stacked into one ID -> stats lookup before the join.
+Uses the fixed map below: eight metagenomic constructs on the left, two
+BindCraft constructs plus GFP/blanks on the right; each has M1/M2 triplicates.
+Changing --od or --prefix does not change this map. Figure 1c uses a different
+BindCraft plate and requires its matched tidy inputs.
 
-Input  : plate-reader wide export(s) -- one row per timepoint, one column per well
-         ("Time [s]", "Temp. [degC]", A1, A2, ... H12)
-Default input: metagenomic_first_try.csv.
-Output : <prefix>trial2_tidy.csv         -- one row per (well, timepoint)
-         <prefix>trial2_well_summary.csv -- one row per well (growth metrics)
-The default prefix is monoculture_od, giving monoculture_odtrial2_*.csv. The trial2
-suffix is a legacy filename convention; it does not select a plate map or input trial.
-
-Current fixed plate map (eight metagenomic constructs, two BindCraft, GFP and blanks):
-              cols 1-3 (M1), 4-6 (M2)       |   cols 7-9 (M1), 10-12 (M2)
-    row A     KLV09598.1_1                   |   T08A0122
-    row B     EOJ97614.1_1                   |   T04A0949
-    row C     EOJ57585.1_1                   |   GFP
-    row D     AUJI01000018.16164061954_4      |   BLANK
-    row E     KMV15954.1_8                   |   BLANK
-    row F     BAE46251.1_8                   |   BLANK
-    row G     EGG92674.1                     |   BLANK
-    row H     KMK52890.1                     |   BLANK
-
-Changing --od or --prefix does not change this map. This is not a regeneration recipe
-for the 13-construct BindCraft plate in Figure 1c; use that plate's matched tidy inputs.
-
-Usage:
-    python tidy_monoculture_od.py
-    python tidy_monoculture_od.py --od metagenomic_first_try.csv --outdir /tmp/metagenomic_tidy
+Default input is metagenomic_first_try.csv. Writes <prefix>trial2_tidy.csv and
+<prefix>trial2_well_summary.csv; trial2 is a filename suffix, not a map selector.
 """
 
 from __future__ import annotations

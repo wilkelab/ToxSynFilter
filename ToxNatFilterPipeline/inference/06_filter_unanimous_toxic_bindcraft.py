@@ -1,37 +1,14 @@
-"""
-ToxNatFilterPipeline/inference/06_filter_unanimous_toxic_bindcraft.py
+"""Partition labeled BindCraft designs using five-seed toxicity and naturalness votes.
 
-Filter the full GSAF BindCraft library (train + test) down to the set of designs
-that are confidently AND ground-truth toxic AND look synthetic, using the 5 seed
-BC ToxFilters @ P0.75 plus the per-seed NatFilters.
-
-A bindcraft sequence is REMOVED only if ALL THREE conditions hold:
-  1. unanimous_toxic         — all 5 seed BC ToxFilters predict toxic (score >= P0.75 threshold)
-  2. actually_toxic          — ground-truth label == 1 (true positive)
-  3. unanimous_nat_bindcraft — all 5 seed NatFilters predict class "bindcraft"
-
-Outputs (to --output-dir):
-  - removed_unanimous_toxic.csv      (the removed true-positive toxic designs)
-  - remaining_bindcraft.csv          (the complement / ELSE set)
-  - predictions_all_bindcraft.csv    (every bindcraft row, lossless)
-  - summary.csv                      (tidy metric,value counts)
-  - run_args.json
-
-CPU-only: reads precomputed embeddings from the split CSVs, loads pickled sklearn
-bundles, calls predict. No GPU, no joblib parallelism, no ESMC re-embedding.
-
-Bundle/threshold/seed helpers are copied verbatim from
-05_predict_general_DF_inference_multiseed.py (same convention 05 used from 04b).
-
-Usage:
-    python 06_filter_unanimous_toxic_bindcraft.py --output-dir path/to/out/
-    python 06_filter_unanimous_toxic_bindcraft.py --output-dir ... --bc-precision-target 0.7
-    python 06_filter_unanimous_toxic_bindcraft.py --output-dir ... --seeds 05132026 5132027
+A design enters removed_unanimous_toxic.csv only when its label is toxic, all
+ToxFilters call toxic at their P0.75 thresholds, and all NatFilters call BindCraft.
+Writes the complement, all predictions, summary counts, and run arguments to
+--output-dir. Uses precomputed train/test embeddings and CPU inference.
 """
 from pathlib import Path
 
 def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
+    """Locate the repository by its data_paths.py and colors.py markers."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():

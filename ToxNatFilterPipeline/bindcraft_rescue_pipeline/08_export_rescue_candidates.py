@@ -1,26 +1,8 @@
 #!/usr/bin/env python3
-"""
-08_export_rescue_candidates.py
+"""Export Tier-2 pass_all_filters candidates as ranked FASTA and CSV files.
 
-Export the final rescue candidates as:
-  A. rescue_candidates.fasta  — FASTA ranked by Average_i_pTM descending (BindCraft convention)
-  B. rescue_candidates.csv    — full table with BindCraft metrics + tox/nat probabilities
-
-Reads rescue_final_design_stats.csv (built by 06_summarize_rescue_funnel.py), which carries:
-  - All Tier-2 interface metrics (dG, ShapeComplementarity, Binder_RMSD, etc.)
-  - pass_all_filters (from 05b check_filters — BindCraft's own filter function)
-  - bc_tox_prob_mean, bc_tox_prob_std, naturalness_pass, doublefilter_pass (from Stage 04)
-  - BindCraft head cols: Rank, Design, Protocol, Seed, Helicity, Target_Hotspot, MPNN_score, etc.
-
-Run 06_summarize_rescue_funnel.py before this script to regenerate rescue_final_design_stats.csv.
-
-Optional:
-  --copy-to-accepted  — copy best-model relaxed PDB to Accepted/ for each passing design.
-
-Usage:
-  python 08_export_rescue_candidates.py
-  python 08_export_rescue_candidates.py --copy-to-accepted
-  python 08_export_rescue_candidates.py --input-csv /path/to/rescue_final_design_stats.csv
+Reads rescue_final_design_stats.csv from stage 06 and ranks by Average_i_pTM.
+--copy-to-accepted also copies each candidate's best-model relaxed PDB to Accepted/.
 """
 
 import argparse

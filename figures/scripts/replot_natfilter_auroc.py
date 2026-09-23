@@ -1,31 +1,8 @@
 #!/usr/bin/env python
-"""
-figures/scripts/replot_natfilter_auroc.py
+"""Replot the NatFilter BC-versus-metagenomic ROC from natfilter_bc_vs_meta_auroc.csv.
 
-Re-render the NatFilter BC-vs-metagenomic ROC from the CSV the training run already
-wrote. NO retraining, no model loading, no embeddings.
-
-Why this exists
----------------
-02_train_natfilter.py draws this panel at the very end of a full PCA + SVM fit, after
-loading the 960-column split CSVs. Restyling it must not require that. Every number the
-panel shows is on disk next to it:
-
-    outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.csv    fpr, tpr, threshold, roc_auc
-
-so this script reproduces the panel byte-for-byte in content and applies the current
-styling. Keep it in sync with the AUROC block at the end of 02_train_natfilter.py -- if
-you change one, change the other, or the next training run will silently undo this.
-
-The Test curve is drawn in colors.NATFILTER_ROC. Only one curve is measured on this panel,
-so its colour carries no class information; the repo's GENERATED purple would read as "the
-bindcraft series" alongside the two-colour ToxFilter curves and imply a contrast that is
-not there.
-
-Usage
------
-    python figures/scripts/replot_natfilter_auroc.py                     # seed 5132030
-    python figures/scripts/replot_natfilter_auroc.py --seeds 5132026 ... # any subset
+Defaults to seed 5132030; --seeds selects other runs. Uses the shared figure style
+and NATFILTER_ROC color without retraining or inference.
 """
 from pathlib import Path
 
@@ -75,10 +52,7 @@ def replot(nat_dir: Path):
         + pln.scale_linetype_manual(values={"Test": "solid",
                                             "Random classifier": "dashed"})
         + pln.xlim(0, 1)
-        # AUC as an in-panel annotation, not a title -- same convention as
-        # aux_matched_hyperparam_comparison and replot_01_curves. Top-LEFT, legend
-        # bottom-right: at bottom-right (where 02_train_natfilter.py used to put it) the
-        # legend's white background paints straight over the text and the AUC vanishes.
+        # Place AUC top-left and the legend bottom-right to avoid overlap.
         + pln.annotate("text", x=0.03, y=0.97, ha="left", va="top", size=FS["annot"],
                        label=f"AUC = {auc:.3f}")
         + pln.labs(x="False positive rate  (metagenomic predicted as bindcraft)",

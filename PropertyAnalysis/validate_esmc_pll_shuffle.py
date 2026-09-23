@@ -1,16 +1,7 @@
 #!/usr/bin/env python
-"""
-PropertyAnalysis/validate_esmc_pll_shuffle.py
+"""Compare ESM-C pseudo-log-likelihood for sequences and composition-matched shuffles.
 
-Shuffle control for the masked-marginal PLL in compute_esmc_pll.py.
-
-A composition-preserving shuffle keeps every amino-acid count identical and destroys only
-residue ORDER. A pseudo-likelihood that is working should therefore score the real sequence
-above its own shuffle. If it does not, the number is a composition readout with no order
-information in it, and every downstream comparison against composition baselines is moot.
-
-Persists sample IDs, the RNG seed and both PLL values so the claim is checkable. Runs on CPU
-in a few minutes; --device cuda:N if a GPU is free.
+Saves sample IDs, RNG seed, and paired scores to assess sensitivity to residue order.
 
     python PropertyAnalysis/validate_esmc_pll_shuffle.py --n 15 --seed 0 --device cpu
 """

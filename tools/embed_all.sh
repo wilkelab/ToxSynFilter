@@ -1,34 +1,14 @@
 #!/usr/bin/env bash
-# tools/embed_all.sh
+# Regenerate embeddings from tools/embeddings_manifest.json.
+# The manifest records input paths and start-Met policy per artifact.
+# Dry-run by default; --run executes, --force replaces existing outputs.
+# Device precision can change embeddings; preserve published inputs for replay.
 #
-# The ONE entry point for regenerating ESMC embeddings in this project.
+# Usage: bash tools/embed_all.sh --list
+#        bash tools/embed_all.sh --show uniref
+#        bash tools/embed_all.sh --run --device cuda:1 uniref
 #
-# Every embedding artifact is declared in tools/embeddings_manifest.json, including the
-# --prepend-m policy it was built with. That policy is load-bearing and differs per
-# artifact; the manifest is the single source of truth for it. This script does nothing
-# but expand a manifest entry into an embed_sequences.py invocation.
-#
-# Usage:
-#   bash tools/embed_all.sh --list                  # show every target and its status
-#   bash tools/embed_all.sh --show uniref           # print one target's full record
-#   bash tools/embed_all.sh --all                   # dry-run everything (default is dry-run)
-#   bash tools/embed_all.sh uniref joint_boltzgen   # dry-run two targets
-#   bash tools/embed_all.sh --run uniref            # actually embed
-#   bash tools/embed_all.sh --run --force uniref    # re-embed even if the output exists
-#   bash tools/embed_all.sh --run --device cuda:1 --all
-#
-# SAFETY. --dry-run is the default and you must pass --run to touch anything, because
-# re-embedding is not bit-reproducible ACROSS DEVICES: esmc.py:87-88 rounds the weights to
-# bfloat16 on GPU but not on CPU, so a CPU re-embed of a GPU-built file lands ~5e-3
-# relative-L2 away at any package version. The esm pin fixes which model runs, not the
-# arithmetic precision. Same-device re-embedding does reproduce, but a stored CSV does not
-# record its device, so assume it differs. Regenerating a published artifact silently moves
-# the numbers behind a figure. Existing outputs are skipped unless --force. Read the
-# target's "warning" field before using --force.
-#
-# Environment (see data_paths.py — same two variables, same defaults):
-#   TOXFILTER_DATA_ROOT   default /stor/home/dhc837/ToxFilter_data
-#   BITS_TO_BINDERS_DATA  default /home/dhc837/bits-to-binders/data
+# Paths use TOXFILTER_DATA_ROOT and BITS_TO_BINDERS_DATA; see data_paths.py.
 
 set -euo pipefail
 
@@ -50,7 +30,7 @@ TARGETS=()
 # ── manifest access (python3 only — no jq, to avoid an undeclared system dependency) ──
 mf() { python3 "${REPO}/tools/_manifest_query.py" "$MANIFEST" "$@"; }
 
-usage() { sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0; }
+usage() { awk 'NR>1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; exit 0; }
 
 while [[ $# -gt 0 ]]; do
     case "$1" in

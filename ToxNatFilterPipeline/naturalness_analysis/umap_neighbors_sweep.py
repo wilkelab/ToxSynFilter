@@ -1,61 +1,13 @@
-"""
-ToxNatFilterPipeline/naturalness_analysis/umap_neighbors_sweep.py
+"""Render UMAP neighborhood sweeps and generate seeded overlap reports.
 
-Sweeps UMAP n_neighbors over [4, 5, 6, 8, 10, 12, 16, 20] for three min_dist
-values (0.01, 0.1, 0.5), producing one 2x4 panel figure per min_dist.
+Sweeps eight n_neighbors values at min_dist 0.01, 0.1, and 0.5; the 0.1 panel is
+the manuscript supplemental. Sweep fits are unseeded: preserve coordinate caches
+for exact replay. --replot uses caches; --recompute refits.
 
-The **min_dist = 0.1 panel is the canonical supplemental**; the other two are kept as
-the sensitivity context it is read against. All three use the shared library palette
-(colors.UMAP_DATASET_COLORS), so a dataset is the same colour here, in Fig 4b and in
-umap_before_after_clustering.py.
-
-Data: identical to the UMAP section of PlotEmbeddingsPCA_UMAP.py —
-      additional embedding CSVs only (embeddingsNaturalness.csv excluded).
-
-Coordinate cache
-----------------
-Every (min_dist, n_neighbors) UMAP is cached under CACHE_DIR as an N x 2 .npy next to
-one meta.csv holding the sequence IDs and dataset labels. A cached sweep replots in
-seconds and never touches the ~1 GB of embedding CSVs:
-
-    python umap_neighbors_sweep.py --replot                 # figures only, from cache
-    python umap_neighbors_sweep.py --min-dist 0.1           # compute/plot one condition
-    python umap_neighbors_sweep.py --recompute              # ignore the cache, refit all
-
-UMAP is run **unseeded** here (as it always has been), so it is multi-threaded and the
-coordinates are not bit-reproducible across runs. The cache is what makes the published
-panel reproducible: keep it, and the figure can always be redrawn from the exact
-coordinates it was made from.
-
-Overlap report
---------------
-Separate from the sweep: one seeded UMAP at REPORT_N_NEIGHBORS_UMAP (15, matching every
-other manuscript UMAP) whose 2-D kNN table defines the "lookalike" sets. It is an *input*
-to summarize_overlap_report.py -> analyze_lookalike_toxicity.py and to the lookalike log2FC
-supplemental, so an existing CSV is never silently recomputed -- pass --force-report.
-
-Written one per seed as umap_overlap_report_nn15_rs{S}.csv (rs=0 canonical, 1-9 replicates
-quantifying how much the UMAP draw moves the lookalike sets). Each report embedding is also
-cached, so the sets can be re-derived without a refit.
-
-    python umap_neighbors_sweep.py --report-only                    # all 10 seeds
-    python umap_neighbors_sweep.py --report-only --report-seeds 0   # just the canonical
-
-The legacy nn=10 report keeps the bare name umap_overlap_report.csv and is never written by
-this code path; it is retained so the figures built on it stay reproducible.
-
-Seeding forces UMAP single-threaded, so each report fit uses one core. Run the seeds as
-parallel single-threaded processes (pin OMP_NUM_THREADS=1) rather than sequentially.
-
-Usage (from repo root or script directory):
-    python ToxNatFilterPipeline/naturalness_analysis/umap_neighbors_sweep.py
-
-Output: ToxNatFilterPipeline/outputs/neighbors_sweep/
-    umap_sweep_mindist0p01.png
-    umap_sweep_mindist0p1.png      <- canonical supplemental
-    umap_sweep_mindist0p5.png
-
-24 UMAP runs total on a cold cache — expect hours, so launch it in tmux.
+--report-only produces nn15 reports for seeds 0-9 (seed 0 is canonical), used by
+summarize_overlap_report.py and analyze_lookalike_toxicity.py. Existing reports
+require --force-report to replace. The unsuffixed legacy nn10 report is retained.
+Outputs are under ToxNatFilterPipeline/outputs/neighbors_sweep/.
 """
 
 import argparse
@@ -66,7 +18,7 @@ import time
 from pathlib import Path
 
 def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
+    """Locate the repository by its data_paths.py and colors.py markers."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
@@ -131,14 +83,8 @@ LEGEND_ORDER = ["BindCraft", "Boltzgen", "RFDiffusion3",
 POINT_SIZE  = 0.6
 POINT_ALPHA = 0.35
 
-# canonical UMAP used for the overlap report (separate from the sweep)
-#
-# n_neighbors was 10 until 2026-08-16. Every *other* UMAP feeding a manuscript figure uses
-# 15 -- Fig 4b (PlotEmbeddingsPCA_UMAP.py), the rescue UMAPs (07_plot_rescue_umap.py)
-# and umap_before_after_clustering.py -- so the lookalike sets were the one analysis built
-# on a tighter neighbourhood than everything they are read against. Raised to 15 for
-# consistency. The old nn=10 outputs keep their unsuffixed filenames as the historical record;
-# everything written at nn=15 is parameter-tagged (see _report_tag).
+# Use nn=15 for manuscript overlap reports. Parameter-tagged filenames
+# keep these separate from the retained, unsuffixed nn=10 reports.
 REPORT_N_NEIGHBORS_UMAP = 15
 REPORT_MIN_DIST_UMAP    = 0.1
 REPORT_RANDOM_STATE     = 0    # seeded so the CSV is reproducible
@@ -419,9 +365,7 @@ def main():
         print(f"Using cached coordinates for {len(all_labels):,} sequences "
               f"(no embedding CSVs read).\n")
 
-    # ── sweep ─────────────────────────────────────────────────────────────────
-    # Unseeded on purpose: random_state forces UMAP single-threaded, and on 91k x 960
-    # that turns a sweep into an overnight job. The cache carries reproducibility.
+    # Unseeded UMAP enables multithreading; preserve caches for exact figure replay.
     for md, nn in tqdm(todo, desc="UMAP fits"):
         emb = UMAP(n_components=2, n_neighbors=nn, min_dist=md, verbose=False)\
             .fit_transform(all_feats)

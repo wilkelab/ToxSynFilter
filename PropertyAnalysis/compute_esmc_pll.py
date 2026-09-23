@@ -1,28 +1,12 @@
 #!/usr/bin/env python
-"""
-PropertyAnalysis/compute_esmc_pll.py
+"""Compute ESM-C masked-marginal pseudo-log-likelihood, masking one residue at a time.
 
-Score how "expected" each sequence looks to ESM-C.
+Writes pll_mean (per-residue mean, comparable across lengths) and pll_sum
+(length-dependent total). Uses esmc_300m in float32, sequence cleaning, and
+conditional start-Met prepending to match the NatFilter sequence convention.
 
-For each position, hide that residue, ask the model to predict it from the rest of
-the sequence, and record the log-probability it gives the true residue. One forward
-pass per position, run as a single batch per sequence.
-
-Output columns
---------------
-  pll_mean : average score per residue -- use this one (comparable across lengths)
-  pll_sum  : the total. Longer sequences always score lower, so don't rank on it.
-
-Settings match embed_sequences.py so the score describes the same sequence the
-NatFilter embeddings were built from: esmc_300m in float32, the same
-clean_protein_seqs() cleaning step, and the same m_conditional start-Met rule
-(only 20-41% of the stored untested sequences already start with M, so this matters).
-
-Usage
------
-    python PropertyAnalysis/compute_esmc_pll.py --input <csv> --id-col <c> --seq-col <c> \
-        --output <csv> --device cuda:0
-    ... --limit 20 --device cpu        # dry run
+    python PropertyAnalysis/compute_esmc_pll.py --input seqs.csv --id-col ID \
+        --seq-col sequence --output pll.csv --device cpu
 """
 # CUDA_VISIBLE_DEVICES must be set before torch is imported (same pattern as
 # embed_sequences.py:35-45), otherwise --device cuda:1 still initialises cuda:0.

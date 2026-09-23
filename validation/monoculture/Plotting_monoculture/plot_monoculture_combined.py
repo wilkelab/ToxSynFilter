@@ -1,45 +1,11 @@
 #!/usr/bin/env python3
-"""
-Combined-trial growth figures: the same two plots as plot_monoculture_growth.py, but
-averaging all 6 replicates (3 per trial x 2 trials) instead of 3 from a single trial.
+"""Plot pooled or separate-trial growth curves using the shared monoculture style.
 
-For the BindCraft/Figure 1c analysis, pass --tidy monoculture_od_combined_tidy.csv
-from combine_trials.py. The bare --tidy default currently targets the separate
-metagenomic plate and does not select the Figure 1c input.
-
-What changes versus the single-trial script:
-  * every mean pools 6 wells across both trials, so SD/SEM now include between-trial
-    variance as well as within-trial variance. Error bars are legitimately wider; that is
-    reproducibility being measured, not noise being added.
-  * T08A0122 and T04A0949 rest on 3 replicates (trial 2 only) because their trial-1 wells
-    held the wrong samples. They are plotted alongside everything else, and the reduced n
-    is reported on stdout at every run. Nothing on the figure marks them.
-  * no trial-offset correction is applied: means are the raw pooled values.
-  * --trials 2 restricts to trial 2, which is how the manuscript panel is rendered.
-
-Plotting machinery (panels, palette, control layers, paper theme) is imported from
-plot_monoculture_growth rather than copied, so the single-trial and combined figures
-cannot drift apart. Only the input table and the reporting differ.
-
-Writes the two canonical figures, same names as the single-trial script:
-  <stem>_toxicity3_errorbar.png       induced arm only, single panel
-  <stem>_toxicity3_both_errorbar.png  uninduced | induced, two panels
-
-With --by-trial, two more that keep the trials in separate panels instead of pooling
-their wells (re-added 2026-09-03; an earlier by-trial variant was removed 2026-08-09):
-  <stem>_toxicity3_bytrial_errorbar.png       induced arm only, Trial 1 | Trial 2
-  <stem>_toxicity3_bytrial_both_errorbar.png  2x2, trial (rows) x induction (columns)
-These carry WITHIN-trial error bars and take their y limits from their own means frame,
-so they are NOT axis-comparable with the pooled pair above.
-
-The colour-scheme and layout variants this script used to emit (continuous log2FC
-colourbar, diverging / symmetric / dead-zone ramps, slide figures, 2-class panels, the
-induced/uninduced ratio plots and build_ratio_bytrial) were removed 2026-08-09 -- the
-3-class error-bar pair is canonical. Recover from git if ever needed.
-
-Usage:
-    python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv
-    python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2
+For Figure 1c, use --tidy monoculture_od_combined_tidy.csv --trials 2.
+The default tidy input is the separate metagenomic plate. Pooled error bars
+include between-trial variation; T08A0122/T04A0949 have only trial-2 wells.
+Writes induced-only and both-arm panels; --by-trial adds separate-trial panels
+with within-trial errors and their own axis limits. No offset correction is applied.
 """
 
 from __future__ import annotations

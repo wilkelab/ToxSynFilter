@@ -1,34 +1,9 @@
 #!/usr/bin/env python3
-"""
-Two-panel rescue UMAP: each toxic parent and the variants that were actually CLONED AND
-TESTED on the monoculture plate, coloured by MPNN temperature.
+"""Plot tested rescue variants and parents in the cached Figure 6b UMAP coordinates.
 
-This uncollected view shows the wet-lab subset of Figure 6b
-(ToxNatFilterPipeline/bindcraft_rescue_pipeline/07d_plot_temp_panels_viridis_variants.py,
-which drives 07c with the adopted viridis-damped palette). Figure 6b shows ~2,000 MPNN
-variants per temperature bin; this shows the handful carried through to a growth assay,
-one panel per parent.
-
-It shares the combined UMAP cache, so coordinates are identical without a re-fit, but
-retains the older 07c appearance: Designed/Natural backdrop #DFBEED/#A0D6AD, a white
-parent star and the plasma six-bin temperature ramp. Current Figure 6b has a paler
-backdrop and viridis-damped temperatures; colours should not be equated between them.
-Only tested temperatures get a legend key. Tested variants use the same marker-size
-parameter as the parent star (--point-size, default 120), because there are ~5 per panel.
-
-Which variants were tested comes from the `mpnn_variant_id` column of
-pooled/rescue_pooled_tidy.csv (written by tidy_monoculture_od.py in this directory) -- the
-same table the growth-curve figures use, so the two cannot disagree about what was on the
-plate. It was the per-plate rescue_monoculture_od_tidy.csv until 2026-09-07, when the tidy
-script stopped writing per-plate tables; the pooled table covers both replicates, and the
-tested set is the same either way (the same 10 variants are on both plates).
-
-Writes:
-  <stem>.png   two panels, one per parent
-
-Usage:
-    python plot_rescue_tested_umap.py
-    python plot_rescue_tested_umap.py --point-size 160 --bg-subsample 20000
+Reads mpnn_variant_id from pooled/rescue_pooled_tidy.csv and writes one PNG
+with a panel per parent. This uncollected view retains the plasma palette;
+Figure 6b uses viridis-damped. --point-size controls variant and parent markers.
 """
 
 from __future__ import annotations

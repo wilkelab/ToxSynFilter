@@ -1,19 +1,6 @@
-"""
-rescue_lib.py — shared helpers for the BindCraft toxic-design rescue pipeline.
+"""Shared PDB parsing, parent-structure resolution, and CPU model-bundle helpers.
 
-Groups two concerns used across stages:
-  1. PDB chain parsing (Stage 2 indexer, Stage 4/6 sanity).
-  2. Double-filter bundle helpers (Stage 5) — copied verbatim from
-     05_predict_general_DF_inference_multiseed.py so this package is self-contained
-     and a later edit to 05 cannot silently change rescue behavior.
-
-Embedding is NOT here any more. esmc_embed() was removed 2026-08-18; every embedding in
-the project now runs through ToxNatFilterPipeline/data_prep/embed_sequences.py, declared
-in tools/embeddings_manifest.json. See the note at the bottom of this file.
-
-GPU note: nothing in this module touches CUDA/torch any more — the bundle helpers are
-CPU sklearn, and embedding happens in a separate embed_sequences.py subprocess, which is
-also what keeps the GPU work isolated from joblib.
+Embedding runs separately through data_prep/embed_runner.py and embed_sequences.py.
 """
 
 import pickle
@@ -72,12 +59,10 @@ def parse_seq_id(seq_id):
 
 
 def safe_design_name(seq_id):
-    """Deterministic filesystem-safe design name from a seq_id (no '|', '=', '.').
+    """Convert a provenance seq_id to a deterministic filesystem-safe name.
 
-    'T01A1011|temp=0.3|mpnn_sample=000167|...'  -> 'T01A1011_t0p3_n000167'
-    'T01A1011|temp=control|mpnn_sample=000000|...' -> 'T01A1011_control'
-    Deterministic so it both names new outputs and renames existing files identically.
-    Falls back to scrubbing non-alphanumerics if the id doesn't parse.
+    Example: T01A1011|temp=0.3|mpnn_sample=000167|... -> T01A1011_t0p3_n000167.
+    Control IDs map to <parent>_control; unparsed IDs are scrubbed of punctuation.
     """
     parent, temp, sample = parse_seq_id(seq_id)
     if temp is None or sample is None:
@@ -90,13 +75,9 @@ def safe_design_name(seq_id):
 # ==================== PDB parsing ====================
 
 def resolve_parent_pdb(pdb_path):
-    """Locate a parent Accepted complex named by selected_parent_designs.csv.
+    """Locate a parent Accepted complex using its recorded path or bundled mirror.
 
-    That CSV stores absolute paths into the DARPA-RIDDL campaign tree, which is not
-    part of the release; the two parents it selects are mirrored in the bundle at
-    rescue_inputs/parent_structures/<run_dir>/Accepted/<file>. Prefer the recorded
-    path when it exists (unchanged behaviour where the campaign tree is present),
-    otherwise fall back to the shipped mirror.
+    Fallback: RESCUE_PARENT_STRUCTURES/<run_dir>/Accepted/<filename>.
     """
     p = Path(pdb_path)
     if p.exists():
@@ -218,18 +199,3 @@ def resolve_seed_paths(seed, models_root):
         bc_path = _glob_single(bc_dir_orig, "toxfilter_bc_pca*_oof.pkl", seed)
     nat_path = _glob_single(nat_dir, "natfilter_pca*.pkl", seed)
     return bc_path, nat_path
-
-
-# ==================== ESMC embedding — MOVED ====================
-#
-# esmc_embed() and ensure_leading_met() lived here until 2026-08-18. They were a
-# second, independent implementation of the embedding loop already in
-# ToxNatFilterPipeline/data_prep/embed_sequences.py, which meant two copies of the
-# tokenise -> forward -> mean-pool-tokens[1:-1] contract could drift apart silently.
-#
-# Everything now goes through embed_sequences.py, driven by tools/embeddings_manifest.json.
-# ensure_leading_met() was exactly the --prepend-m m_conditional policy (prepend M only
-# where absent), so 04_predict_doublefilter_from_fasta.py passes that value and the
-# rescue behaviour is unchanged. Verified on the 10,002-variant rescue FASTA:
-# embed_sequences.py's extra clean_protein_seqs() step is a no-op there (no '*', no
-# whitespace, no lowercase), so the sequences reaching the model are byte-identical.

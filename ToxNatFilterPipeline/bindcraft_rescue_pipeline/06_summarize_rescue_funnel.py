@@ -1,36 +1,11 @@
 #!/usr/bin/env python3
-"""
-06_summarize_rescue_funnel.py
+"""Merge rescue predictions, Tier-1 AF2 results, and Tier-2 interface scores.
 
-Stage 6 of the rescue pipeline — merge all upstream outputs and report funnel statistics.
-CPU only.
-
-Builds the everything-merged table (rescue_final_design_stats.csv) from:
-  - Per-parent Tier-1 AF2 final_design_stats.csv files
-  - doublefilter_predictions.csv (upstream tox/naturalness columns)
-  - Tier-2 tier2_interface_stats.csv (interface metrics + pass_all_filters)
-
-Then reports, per parent design and per temperature, how many sequences survive each stage:
-  generated -> unique -> ToxFilter-pass -> naturalness-pass -> double-filter-pass
-  -> AF2-submitted -> AF2-pass -> Tier-2-scored -> Tier-2-all-filters-pass
-
-NOTE: pass_all_filters is computed by 05b using BindCraft's check_filters (including
-InterfaceAAs K/M rules). It is NOT recomputed here — consume the column as-is.
-
-Inputs (all optional; missing ones are reported as such):
-  --mpnn-meta     mpnn_variants_metadata.csv        (Stage 03)
-  --pred-csv      doublefilter_predictions.csv       (Stage 04)
-  --af2-dir       af2_validation/                   (Stage 05 per-parent dirs)
-  --tier2-csv     af2_validation/tier2_interface_stats.csv  (Stage 05b)
-
-Outputs (to --out-dir):
-  rescue_final_design_stats.csv  — everything merged (written to --af2-dir)
-  tier1_design_passers.csv       — rows where pass_af2_filters == True
-  funnel_summary_global.csv, funnel_per_parent.csv, funnel_per_temperature.csv,
-  final_merged_designs.csv, run_manifest.json
-
-Usage:
-  python 06_summarize_rescue_funnel.py
+Writes rescue_final_design_stats.csv under --af2-dir and funnel counts by parent
+and temperature under --out-dir, with merged designs and Tier-1 passers.
+Missing inputs are reported. Tier-1 pass_af2_filters and Tier-2 pass_all_filters
+are separate gates; the latter is read from stage 05b, not recomputed here.
+Stored structural results are restricted to the current double-filter survivors.
 """
 
 import argparse
@@ -153,14 +128,9 @@ def _grouped_counts(df, group_cols, col, predicate=None):
 
 
 def _restrict_to_survivors(df, pred, id_col, label):
-    """Drop rows whose seq_id is not a current double-filter survivor.
+    """Keep structural results only for current double-filter survivors.
 
-    The AF2 and Tier-2 tables record whatever was actually submitted, which is the survivor
-    set of the vote rule in force AT RUN TIME. In the forward pipeline that equals the
-    current survivor set and this is a no-op. When the funnel is rebuilt under a STRICTER
-    rule (e.g. unanimous 5/5 instead of >=3/5), the stored AF2 rows are a superset, and
-    counting them unfiltered would credit the stricter rule with structures that only the
-    looser rule ever submitted.
+    Stored AF2/Tier-2 rows may include sequences submitted under a looser vote rule.
     """
     if df is None or pred is None or id_col not in df.columns or id_col not in pred.columns:
         return df

@@ -1,42 +1,11 @@
 #!/usr/bin/env python3
-"""
-07d_plot_temp_panels_viridis_variants.py
+"""Render viridis palette variants of the cached rescue UMAP through stage 07c.
 
-Colour variants of the Fig-6b temperature-panel UMAP: viridis instead of plasma, no black
-outline on the temperature points, and a paler Designed/Natural backdrop.
+Writes the viridis, damped and graytop variants under viridis/. The damped palette
+darkens T=10 and T=100 for contrast against the pale background and is used in
+Figure 6b. Overrides 07c settings in memory.
 
-Renders THREE colour variants of every figure 07c makes, into a `viridis/` subdirectory
-beside the plasma originals:
-
-  umap_temp_grid_grouped_viridis*.png          full viridis ladder
-  umap_temp_grid_grouped_viridis_damped*.png   T=10 / T=100 darkened, hues kept
-  umap_temp_grid_grouped_viridis_graytop*.png  T=10 / T=100 recoloured gray
-
-WHY THIS EXISTS INSTEAD OF FLAGS ON 07c
----------------------------------------
-07c_plot_temp_panels_umap_grouped.py is the registered producer of main panel 6b
-(see FIGURES.md), and the knobs these variants need -- fg_edge_color, group_colors,
-temp_colors -- live in its CONFIG with no CLI exposure. Rather than edit a manuscript
-figure's producer, this imports it and overrides CONFIG in memory. Importing does not run
-07c's main(), so its own behaviour and its plasma outputs are untouched. If these variants
-are ever adopted for the paper, the right move is to fold the settings into 07c's CONFIG
-and retire this script.
-
-WHY THE TWO VARIANTS
---------------------
-Neither variant outlines its points. That is fine for the four low rungs, whose viridis
-colours are dark against the pale backdrop (11.8:1 down to 2.3:1 contrast against
-Natural). It is NOT fine at the top of the ramp: viridis ends yellow-green/yellow, and
-T=100 (#fde725) sits at 1.02:1 against Natural -- effectively invisible without a ring.
-The graytop variant replaces just those two rungs with grays at 4.44:1 and 2.47:1, kept
-ordered lighter-as-T-rises like the ramp they stand in for, so no outline is needed.
-Compare the two before choosing; the pure-viridis set is only fully legible for T<=1.0.
-
-Usage:
-    python 07d_plot_temp_panels_viridis_variants.py
-    python 07d_plot_temp_panels_viridis_variants.py --designed-color '#DFBEED' \
-        --natural-color '#A0D6AD'          # repo-default backdrop instead of the pale one
-    python 07d_plot_temp_panels_viridis_variants.py --variants graytop --parent all
+    python 07d_plot_temp_panels_viridis_variants.py --variants damped --parent all
 """
 
 from __future__ import annotations
@@ -73,13 +42,8 @@ NATURAL = "#C1EDCC"
 # four low rungs are viridis unchanged; only the top two differ.
 GRAYTOP = ["#440154", "#414487", "#2a788e", "#22a884", "#666666", "#909090"]
 
-# DAMPED: keeps the ramp's hues but drops the luminance of the top two rungs so they read
-# unaided. Viridis ends near-white in luminance terms -- #fde725 is 1.02:1 against the
-# Natural backdrop and #7ad151 is 1.47:1, i.e. the two brightest rungs are the two least
-# visible. A yellow cannot be both bright and legible on a light ground, so T=100 becomes
-# a dark gold; T=10 follows it down to stay ordered. Both now clear 2:1 on both backdrops,
-# comparable to the T=1.0 green (2.32:1) they sit above, and stay >45 dE apart from each
-# other so the rungs remain tellable apart.
+# Darken the top two viridis rungs for contrast on pale backgrounds,
+# retaining hue differences and luminance order.
 DAMPED = ["#440154", "#414487", "#2a788e", "#22a884", "#4FA32F", "#B8960C"]
 
 VARIANTS = {"viridis": None, "damped": DAMPED, "graytop": GRAYTOP}
@@ -100,14 +64,9 @@ LEGEND_GROUP_EDGE_WIDTH = 0.5
 
 
 def patch_hardcoded(m, parent_color, parent_edge, legend_edge, legend_edge_width):
-    """Override the two things 07c hardcodes in render() rather than reading from CONFIG:
-    the white parent star, and the edgeless Designed/Natural legend chips.
+    """Override 07c's parent-star and background-legend styles in memory.
 
-    Both are literals inside render(), so cfg cannot reach them. The star is patched at
-    Axes.scatter (keyed on marker="*", which nothing else uses) and the chips at the
-    module's own Line2D reference -- 07c did `from matplotlib.lines import Line2D`, so
-    the name must be rebound on the module, not on matplotlib. Neither patch touches
-    07c on disk; both die with this process.
+    Patches Axes.scatter for star markers and 07c's module-local Line2D reference.
     """
     import matplotlib.axes as maxes
 
@@ -154,7 +113,7 @@ def main() -> None:
     ap.add_argument("--natural-color", default=NATURAL, metavar="HEX")
     ap.add_argument("--variants", nargs="+", default=list(VARIANTS),
                     choices=list(VARIANTS),
-                    help="which colour variants to render (default: both)")
+                    help="which colour variants to render (default: all three)")
     ap.add_argument("--parent", nargs="+", default=["all", "T01A1011", "T01A1470"],
                     metavar="ID", help="'all' pools both parents; an ID renders just that "
                                        "one. Default renders all three figures")

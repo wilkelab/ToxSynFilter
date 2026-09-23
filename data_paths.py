@@ -1,21 +1,9 @@
-"""
-data_paths.py — Single source of truth for external data paths.
+"""Shared external-data paths for training, analysis, and figure reproduction.
 
-To reproduce this work, set these environment variables:
-
-    export TOXFILTER_DATA_ROOT=/path/to/ToxFilter_data
-    export BITS_TO_BINDERS_DATA=/path/to/bits-to-binders/data   # CAR-T results consumers
-
-Expected layout under TOXFILTER_DATA_ROOT:
-    splits_mfix0611_seed{5132026..5132030}/      train/test splits (13 CSVs each)
-    MMseqs2_output/df_original_mfix0603.csv       consolidated ESMC embeddings
-    Naturalness_classification/embeddings/uniref50_sample_embeddings.csv
-    12k_esmc_embeddings_mpnn.csv                  Leah transfer dataset (MPNN subset)
-    12k_esmc_embeddings_no_mpnn.csv               Leah control (non-MPNN)
-    bindcraft_rescue_mfix/                        rescue pipeline inputs/outputs
-
-Defaults above are set for the lab layout. See README_EXTERNAL_DATA.md for the
-two-folder delivery layout (comment/uncomment LAB vs BUNDLE lines below).
+Set TOXFILTER_DATA_ROOT and BITS_TO_BINDERS_DATA for the main data directories.
+TOXFILTER_EXTERNAL_DATA sets the delivery root. Some constants below have separate
+LAB/BUNDLE paths; select the appropriate layout when relocating those inputs.
+See docs/BUNDLE.md for the expected contents.
 """
 import os
 from pathlib import Path
@@ -79,14 +67,9 @@ EXTERNAL_DATA = Path(os.environ.get(
 EMBEDDINGS_PCA_UMAP = DATA_ROOT / "embeddings_PCA_UMAP_mfix"
 JOINT_UNTESTED      = DATA_ROOT / "joint_untested_csvs_BC_BG_RF3"
 
-# ═════════════════════════════════════════════════════════════════════════════
-# LAYOUT TOGGLE — this checkout is in LAB layout (no external_data/ sibling).
-#
-# Every constant below has two spellings: LAB (active) and BUNDLE (commented,
-# for the delivered two-folder checkout). The subpaths differ, so one root
-# cannot serve both. To cut a release: comment each LAB line, uncomment each
-# BUNDLE line. Always keep both spellings present.
-# ═════════════════════════════════════════════════════════════════════════════
+# Layout selection: LAB assignments are active; BUNDLE alternatives follow.
+# For a delivered bundle, replace each LAB assignment with its BUNDLE alternative.
+# Keep both spellings documented because their relative subpaths differ.
 
 # ── BaseSpace: NGS reference FASTAs (stage 00 + two validation/codon tools) ──
 # BUNDLE: GSAF_REFS = EXTERNAL_DATA / "BaseSpace/FirstToxGSAFrun/References"

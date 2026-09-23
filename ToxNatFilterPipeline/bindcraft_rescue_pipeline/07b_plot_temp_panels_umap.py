@@ -1,23 +1,8 @@
 #!/usr/bin/env python3
-"""
-Non-interactive multi-panel UMAP = a TRUE DECONSTRUCTION of the combined figure's
-left ("By temperature") panel. Reads the EXACT SAME UMAP coordinates the combined
-figure used (combined_final/umap_cache.npz, produced by 07_plot_rescue_umap.py) and
-just splits the rescue points by temperature into one panel each. Because it reuses
-those coordinates (rather than re-fitting UMAP), the union of the 7 panels reproduces
-the combined left panel exactly, and the gray "all temps" bridge context is identical
-to the combined bridge.
+"""Plot rescue UMAP panels by temperature from combined_final/umap_cache.npz.
 
-Backdrop (from the combined cache's background points), two groups (colors.py):
-  synthetic (shades of GENERATED salmon): BindCraft, Boltzgen, RFDiffusion3
-  natural   (shades of NATURAL teal):     Metagenomically mined, Uniref50 (control)
-Foreground: MPNN rescue variants (both parents T01A1011 + T01A1470), temps
-  0.3, 0.5, 0.7, 1.0, 10, 100(fix), 100(no-fix) -> one panel each, black-outlined,
-  drawn over a faint gray "all temps" bridge context. Renders several colormap options.
-The two parent binder sequences are overlaid on every panel as white/black-outlined
-stars (matching 07_plot_rescue_umap.py's parent marker) and appear in the legend as
-"Parent Sequences".
-CPU only.
+Reuses cached coordinates, with natural/designed backgrounds, a faint all-temperature
+context, and parent stars. Renders alternative colormaps without refitting UMAP.
 """
 import sys, colorsys
 from pathlib import Path

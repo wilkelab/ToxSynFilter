@@ -1,25 +1,11 @@
 #!/usr/bin/env python3
-"""
-04_predict_doublefilter_from_fasta.py
+"""Apply the five-seed BC ToxFilter and NatFilter to rescue variants.
 
-Two phases:
-  1. ENCODE (GPU): ESMC mean-pool embeddings (esmc_300m, tokens[1:-1]) -> column_0..959,
-     via embed_sequences.py --prepend-m m_conditional, exactly as the models were
-     trained. (Replaced rescue_lib.esmc_embed 2026-08-18 — same contract.)
-  2. DOUBLE-FILTER (CPU, sklearn, n_jobs=1): the same 5-seed BC ToxFilter @ P0.75 +
-     NatFilter logic as 05_predict_general_DF_inference_multiseed.py, via rescue_lib.
-
-To keep the CPU path runnable without a GPU, pass --embeddings-csv (a CSV with an id
-column + column_0..column_959); encoding is then skipped. Otherwise the FASTA is encoded
-(GPU) and the embeddings are cached to --embeddings-csv if given.
-
-Output: doublefilter_predictions.csv (retains all provenance columns from --meta-csv).
-
-Usage:
-  # full (GPU encode + CPU filter):
-  python 04_predict_doublefilter_from_fasta.py --fasta variants.fasta --meta-csv mpnn_variants_metadata.csv
-  # reuse precomputed embeddings (CPU only):
-  python 04_predict_doublefilter_from_fasta.py --embeddings-csv emb.csv --meta-csv meta.csv
+Loads an existing --embeddings-csv or embeds --fasta with conditional start-Met
+prepending (--device cpu by default). Uses each bundle's P0.75 toxicity threshold
+and NatFilter argmax; natural means metagenomic or UniRef. Default pass rules
+require 5/5 votes, including simultaneous nontoxic-and-natural votes per seed.
+Writes doublefilter_predictions.csv with metadata from --meta-csv.
 """
 
 import argparse
@@ -45,7 +31,7 @@ FEATURE_COLS = [f"column_{i}" for i in range(RL.N_EMBED_DIMS)]
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="FASTA -> ESMC -> 5-seed double-filter (Stage 5; reusable).")
+    p = argparse.ArgumentParser(description="FASTA -> ESMC -> 5-seed double-filter (reusable).")
     p.add_argument("--fasta", type=Path, default=DEFAULT_FASTA)
     p.add_argument("--meta-csv", type=Path, default=None, help="Provenance CSV with an id col to merge back.")
     p.add_argument("--embeddings-csv", type=Path, default=None,
@@ -70,14 +56,7 @@ def parse_args():
 
 
 def get_embeddings(args):
-    """Return (ids, X[n,960]). Load from --embeddings-csv if it exists, else encode the FASTA.
-
-    Encoding goes through embed_sequences.py (via embed_runner), which replaced this
-    package's own esmc_embed() on 2026-08-18. --prepend-m m_conditional reproduces the
-    old ensure_leading_met() behaviour exactly: prepend M only where absent. The extra
-    clean_protein_seqs() step embed_sequences.py applies is a verified no-op on the
-    rescue FASTA (no '*', no whitespace, no lowercase across all 10,002 variants).
-    """
+    """Return (ids, X[n, 960]) from a cache or FASTA with conditional start-Met prepending."""
     if args.embeddings_csv and args.embeddings_csv.exists():
         print(f"Loading precomputed embeddings: {args.embeddings_csv}")
         ids, X, _ = ER.load_embeddings_csv(args.embeddings_csv, id_col=args.id_col)

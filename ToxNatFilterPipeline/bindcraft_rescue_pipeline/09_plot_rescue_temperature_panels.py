@@ -1,40 +1,16 @@
 #!/usr/bin/env python3
-"""
-09_plot_rescue_temperature_panels.py — three manuscript panels for the MPNN
-temperature-ladder rescue figure (parents T01A1011 + T01A1470, pooled).
+"""Render rescue temperature panels for parents T01A1011 and T01A1470.
 
-Panels
-------
-  violin : P(toxic) and P(natural) per-variant distributions vs temperature (7 rungs:
-           0.3/0.5/0.7/1.0/10/100 + "100 no-fix"). Toxicity uses the 5-seed ToxFilter
-           probability; naturalness is RECOMPUTED as P(natural)=P(meta)+P(uniref)=1-P(bc)
-           averaged over the 5 NatFilter seeds (not stored on disk). Both are recomputed
-           from cached ESMC embeddings so the two axes are self-consistent.
-  aa     : per-sequence amino-acid composition, figure-panel version, 3 rungs
-           (T=0.3, T=1.0, T=100 no-fix control); paper-theme fonts.
-  bars   : cumulative filter-survival, 3 bars/temperature (ToxFilter -> Tox+Nat ->
-           Tox+Nat+AF2) as % of the ~1000 generated; bar = mean over the 2 parents,
-           error = +/-SD, individual parent points overlaid. The default summary_unan5
-           inputs require all 5 seeds to pass ToxFilter and the same 5 seeds to pass
-           both ToxFilter and NatFilter. AF2 is the Tier-1 confidence gate.
+--panel violin recomputes five-seed toxicity and P(natural)=P(meta)+P(uniref)
+from cached embeddings using models/mfix0611; stored toxicity is diagnostic only.
+--panel aa shows amino-acid composition for selected temperatures.
+--panel bars (Figure 6c) uses summary_unan5 counts: unanimous double-filter
+survival followed by Tier-1 AF2 confidence. Bars show parent means +/- SD.
 
-Significance (written to rescue_panel_stats.csv; violin comparisons annotated on-figure,
-              bars have no significance annotations)
-  violin : Kruskal-Wallis omnibus + pairwise Mann-Whitney U (BH) vs T=0.3, with
-           Cliff's delta effect size (n~1e3/rung makes p-values saturate).
-  bars   : Cochran-Armitage trend test over ordered temps + pairwise Fisher's exact
-           vs T=0.3, on pooled raw counts (not the n=2 parent means).
-
-CPU only, n_jobs=1, no GPU. Run with the repo .venv:
-  python 09_plot_rescue_temperature_panels.py --panel bars  # Fig 6c; stored unanimous counts
-  python 09_plot_rescue_temperature_panels.py --panel all
-Outputs -> ./outputs_rescue_figure/ (gitignored).
-
-NOTE: must run from THIS (mfix) pipeline copy — its rescue_lib.MODELS_ROOT_DEFAULT points
-at models/mfix0611, the models that generated the rescue data. The pre-mfix copy resolves
-different (0513_run) models. Recomputed-versus-stored toxicity is a diagnostic comparison,
-not an enforced equality check: historical stored means can differ (about 0.019 maximum
-in the 2026-09-07 audit). The violin uses freshly recomputed probabilities.
+Writes panels and rescue_panel_stats.csv to outputs_rescue_figure/.
+Violin tests: Kruskal-Wallis and BH-adjusted Mann-Whitney versus T=0.3, with
+Cliff's delta. Bar tests: trend and Fisher tests on pooled counts, not parent means.
+Run from this directory; --panel all renders all panels.
 """
 import argparse
 import os

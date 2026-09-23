@@ -1,37 +1,9 @@
 #!/usr/bin/env python
-"""
-MANUSCRIPT CONFUSION MATRICES  (5 matrices, each independently colored)
-======================================================================
-Renders the five confusion-matrix panels used in the paper, each with its own
-seaborn palette. Nothing is re-computed from models — each CM is rebuilt from
-already-saved numbers, so this is fast and safe to run repeatedly.
+"""Render five manuscript confusion matrices from saved counts and summaries.
 
-The five matrices  (see FIGURES.md for where each one lands)
------------------
-  tox      2x2 ToxFilter, BC head on the Bindcraft split       -> Figure 3c
-  natgen   3x3 NatFilter on generated designs (Recall %)       -> Figure 4c
-  nattest  3x3 NatFilter on the held-out test set (Precision %)-> Figure 3d
-  leah     2x2 ToxFilter (BC) on the Leah cross-kingdom set    -> Figure 5b
-  nat5     5x5 NatFilter, 5-class (Precision %)                -> supplemental
-
-The CONFIG block below holds the palettes as published; it doubles as the place
-to re-tune them. Was scratch/cm_palette_playground.py; kept at figures/ top level
-(depth 1) on purpose, because REPO = HERE.parent must resolve to the repo root.
-
-HOW TO USE
-----------
-1. Edit the CONFIG block below — each CM has its OWN palette + fill-range.
-2. Run:   python figures/scripts/render_confusion_matrices.py
-3. Open the printed .png paths (written into figures/). Repeat.
-
-Each palette can be given two ways (both seaborn):
-  * a cubehelix-kwargs dict :  dict(start=0.5, rot=-0.75, hue=0.8, ...)
-        -> sns.cubehelix_palette(**dict, as_cmap=True)
-  * a seaborn palette string:  "ch:s=.5,r=-.75"  or  "mako" / "rocket" / "crest" / "flare"
-        -> sns.color_palette(string, as_cmap=True)
-
-Text color (black/white) is auto-chosen per cell from its brightness, so labels
-stay readable for any palette or direction.
+Panels: tox (3c), natgen (4c), nattest (3d), leah (5b), and nat5 (supplemental).
+natgen uses row-normalized recall; nattest and nat5 use precision normalization.
+CONFIG supplies palettes and fill ranges. See FIGURES.md for input provenance.
 """
 
 # ======================================================================

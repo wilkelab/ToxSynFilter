@@ -1,25 +1,14 @@
-"""
-ToxNatFilterPipeline/train/02_train_natfilter.py
+"""Train a three-class PCA/RBF-SVC NatFilter on balanced training splits.
 
-Trains a 3-class NatFilter (metagenomic vs bindcraft vs uniref) classifier:
-  1. Loading Train_metagenomic.csv + Train_bindcraft.csv + Train_uniref.csv
-  2. Downsampling all classes to minority size (train only)
-  3. Training an RBF SVC on PCA-reduced embeddings
-  4. Evaluating on Test_combined.csv with a 3-class confusion matrix
-     - Standard run:    argmax of predicted probabilities  → OUTPUT_DIR
-     - Thresholded run: predict metagenomic if P(metagenomic) >= THRESHOLD,
-                        else argmax over all classes       → OUTPUT_DIR_THRESH
-
-Saved model: natfilter_pca{N_PCA}.pkl  (contains pca + clf)
-
-Usage:
-    python 02_train_natfilter.py
-    python 02_train_natfilter.py --regenerate-canonical #to regenerate the canonical seed run training
+Classes are BindCraft, metagenomic, and UniRef. Evaluates Test_combined.csv with
+argmax and a ratio override: change BindCraft to metagenomic when
+P(meta)/(P(meta)+P(bc)) meets the threshold. Saves natfilter_pca<N_PCA>.pkl
+with PCA and classifier. --regenerate-canonical targets the canonical seed run.
 """
 from pathlib import Path
 
 def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
+    """Locate the repository by its data_paths.py and colors.py markers."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():

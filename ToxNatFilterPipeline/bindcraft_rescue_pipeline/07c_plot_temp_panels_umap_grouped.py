@@ -1,31 +1,10 @@
 #!/usr/bin/env python3
-"""
-Gap-free 2x3 temperature-panel UMAP (a restyle of 07b) built for fast color iteration.
+"""Render a 2x3 temperature-panel rescue UMAP from the combined coordinate cache.
 
-Same data as 07b: reads the EXACT UMAP coordinates the combined figure used
-(combined_final/umap_cache.npz, from 07_plot_rescue_umap.py) and splits the rescue
-points by temperature into one panel each -- no UMAP re-fit.
-
-Differences from 07b (all driven by the CONFIG block below so you can iterate freely):
-  * Background is REGROUPED into two classes and drawn with a single HSL-DESATURATED color
-    each, so the temperature points pop:
-        Designed = BindCraft + Boltzgen + RFDiffusion3   (colors.GENERATED)
-        Natural  = Metagenomically mined + Uniref50      (colors.NATURAL)
-  * Panels are packed FLUSH (no gaps); the per-panel temperature title moves into a small
-    in-corner label so hspace can be 0.
-  * A separate DISCRETE temperature legend (T=0.3 ... T=100) sits beside the group legend.
-The parent binders are overlaid on every panel as white/black stars ("Parent Sequences").
-
-By default both parents' variants are pooled into each panel (the original figure). Use
---parent to split the SAME figure per parent binder: only that parent's MPNN siblings are
-drawn, and only that parent's star. The background and axis limits are identical across
-parents, so the per-parent figures are directly comparable.
-
-CPU only. Edit CONFIG or override the common knobs on the CLI (see argparse at bottom):
-    python 07c_plot_temp_panels_umap_grouped.py --cmap plasma --bg-sat 0.35 --bg-light 1.12
-    python 07c_plot_temp_panels_umap_grouped.py --sweep plasma,viridis,cividis
-    python 07c_plot_temp_panels_umap_grouped.py --parent each        # one figure per parent
-    python 07c_plot_temp_panels_umap_grouped.py --parent T01A1011    # just that parent
+Groups backgrounds as Designed and Natural and overlays parent stars.
+--parent each renders separate parents with shared background and axis limits;
+the default pools parents. CONFIG and CLI options control styling.
+The Figure 6b palette is applied by 07d_plot_temp_panels_viridis_variants.py.
 """
 import sys, colorsys, argparse
 from pathlib import Path

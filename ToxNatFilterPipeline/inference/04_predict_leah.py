@@ -1,20 +1,13 @@
-"""
-ToxNatFilterPipeline/inference/04_predict_leah.py
+"""Evaluate BC and metagenomic ToxFilters on Leah 12k embeddings.
 
-Applies the current OOF-trained BindCraft and metagenomic ToxFilter bundles to
-the Leah 12k embeddings. The bundles contain fitted sklearn Pipelines, including
-the selected PCA step, so this script scores raw embedding columns directly.
-
-Operating points:
-  - BC:   CV threshold for 75% precision
-  - META: OOF threshold giving highest MCC, read from the META bundle's own
-          meta_mcc_threshold key (or --meta-threshold). No precision-target
-          fallback for META.
+Scores raw embeddings through each bundle's fitted PCA/classifier pipeline.
+BC uses its 75%-precision threshold; META uses meta_mcc_threshold from its bundle
+or --meta-threshold, with no precision-target fallback.
 """
 from pathlib import Path
 
 def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
+    """Locate the repository by its data_paths.py and colors.py markers."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
@@ -400,8 +393,7 @@ def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
         + pln.theme_bw()
         + paper_theme()
     )
-    # Figure 5c. bbox_inches='tight' dropped -- figures/CLAUDE.md forbids it because it
-    # silently changes the physical width, which is the whole point of a width class.
+    # Preserve Figure 5c physical dimensions by saving without tight cropping.
     save_plotnine(p, os.path.join(output_dir, "ke_predicted_toxic_vs_nontoxic_BC"),
                   width_class="one_col", aspect=1.0)
     print("  Saved: ke_predicted_toxic_vs_nontoxic_BC.png")
@@ -416,16 +408,7 @@ CURVE_W_IN, CURVE_ASPECT = 3.6, 0.875
 
 
 def _metric_labels(curve_df, metric_col, metric_name, extra=None):
-    """Legend labels with each model's headline metric folded in.
-
-    The number goes in the legend rather than in a corner annotation. A ROC curve hugs the
-    top-left and a PR curve occupies the middle band, so a free-floating text block in any
-    corner collides with the data as soon as the numbers change -- which is exactly what
-    happened when these AUCs were annotated at the top left. The legend is the one box on
-    the panel that is reserved and guaranteed curve-free.
-
-    Both metrics are constant per model in the CSVs, so .first() is the whole value.
-    """
+    """Build per-model legend labels from the constant metric values in the curve table."""
     if metric_col not in curve_df.columns:
         return dict(extra or {})
     labels = {m: f"{MODEL_DISPLAY.get(m, m)} ({metric_name} = {v:.3f})"
@@ -435,17 +418,7 @@ def _metric_labels(curve_df, metric_col, metric_name, extra=None):
 
 
 def _roc_legend_corner(output_dir):
-    """Where the ROC legend goes, as legend_inside() kwargs.
-
-    Bottom-right everywhere EXCEPT the no-MPNN arm. That arm's curves sit at or below the
-    diagonal (BC AUC 0.342, META 0.469), so both of them plus the random-classifier line
-    run straight through the bottom-right corner and the legend lands on top of the data.
-    Top-LEFT is the corner they leave empty -- top-right is not, because every curve
-    converges on (1, 1) there. The MPNN arm's curves bow above the diagonal and leave the
-    bottom-right empty, which is why it keeps the repo-standard placement. Keyed off the
-    output directory because the two arms are the same script invoked twice with a
-    different --output-dir.
-    """
+    """Place the ROC legend top-left for the no-MPNN arm, bottom-right otherwise."""
     if "no_mpnn" in os.path.basename(os.path.normpath(output_dir)):
         return dict(x=.02, y=.98, xj=0, yj=1)   # top-left
     return dict(x=.98, y=.02, xj=1, yj=0)       # bottom-right

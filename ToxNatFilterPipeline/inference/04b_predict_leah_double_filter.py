@@ -1,21 +1,12 @@
-"""
-ToxNatFilterPipeline/inference/04b_predict_leah_double_filter.py
+"""Apply the BC ToxFilter and argmax NatFilter to Leah 12k MPNN embeddings.
 
-Double-filter (focused BC ToxFilter + NatFilter, standard argmax) applied to the
-Leah-12k MPNN embedding set. Writes predictions.csv and bundle_summary.csv, plus
-venn_region_recovery_counts.csv when recovery labels are available. No Venn or
-barplot is rendered here; figures/scripts/cart_doublefilter_recovery.py consumes
-these predictions for Figure 5e.
-
-Usage:
-    python ToxNatFilterPipeline/inference/04b_predict_leah_double_filter.py
-    python ToxNatFilterPipeline/inference/04b_predict_leah_double_filter.py --no-twist-filter
-    python ToxNatFilterPipeline/inference/04b_predict_leah_double_filter.py --bc-precision-target 0.50
+Writes predictions.csv, bundle_summary.csv, and recovery counts when labels exist.
+figures/scripts/cart_doublefilter_recovery.py uses these predictions for Figure 5e.
 """
 from pathlib import Path
 
 def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
+    """Locate the repository by its data_paths.py and colors.py markers."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
@@ -45,11 +36,7 @@ from colors import GENERATED, NATURAL, NONTOXIC, TOXIC  # noqa: E402
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-# Figure 5e uses LEAH_MPNN_EMBEDDINGS (12k_esmc_embeddings_mpnn.csv), the same
-# input used by 04_predict_leah.py and passed by orchestrate_seed_sensitivity.py.
-# The default here used to be LEAH_GLOBALID_EMBEDDINGS, so a bare `python 04b_...py` scored
-# a different embedding set than the shipped figure. Confirmed against the recorded CMD in
-# outputs_model_training_0611/seed_5132030/logs/04b_predict_leah_double_filter.log.
+# Use the same Leah MPNN embeddings as stage 04 and the orchestrator.
 from data_paths import LEAH_MPNN_EMBEDDINGS, LEAH_RESULTS   # noqa: E402
 EMBEDDINGS_CSV = str(LEAH_MPNN_EMBEDDINGS)
 RESULTS_CSV = str(LEAH_RESULTS)
@@ -58,10 +45,7 @@ BC_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter
 
 NAT_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/natfilter_pca20.pkl")
 
-# No "_addM" suffix: that directory has never existed on disk, while
-# figures/scripts/cart_doublefilter_recovery.py and natfilter_alone_enrichment.py
-# both read the un-suffixed dir. With the old default a bare run produced a fresh tree that
-# Figure 5e would never read, leaving its actual input untouched.
+# Figure 5e renderers consume this output directory.
 OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter")
 ID_COL = "global_id"
 LABEL_COL = "leah_12k_detected"
@@ -204,9 +188,9 @@ def main():
     bc_scores = predict_scores(bc_bundle, X)
     pred_tox_bc = (bc_scores >= bc_threshold).astype(int)
     pred_nat = predict_class(nat_bundle, X)
-    # metagenomic OR uniref -- both are natural sources. This read == META_IDX until
-    # 2026-09-03, which scored uniref (a NATURAL class) as a naturalness failure. On this
-    # CAR-T set that misfiled 2,692 sequences recovering at 55.6%, above the 45.0% base.
+    # metagenomic OR uniref -- both are natural sources, so naturalness is "not
+    # BindCraft" rather than "metagenomic". On this CAR-T set 2,692 sequences are
+    # uniref-called, so the distinction moves the panel.
     natfilter_pass = pred_nat != BC_IDX
 
     n_nontox = int((pred_tox_bc == 0).sum())

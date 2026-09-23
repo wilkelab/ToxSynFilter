@@ -1,22 +1,8 @@
 #!/usr/bin/env bash
-# cluster_downsample.sh
-#
-# For each filtered FASTA (uniref50_70_140.fasta, mgnify_70_140.fasta):
-#   1. Run MMseqs2 linclust at 30% sequence identity (adjust --min-seq-id)
-#   2. Extract representative sequences (one per cluster)
-#   3. Randomly downsample to a target number of sequences
-#
-# Usage:
-#   bash cluster_downsample.sh                          # defaults
-#   bash cluster_downsample.sh --target 50000           # target sequences per dataset
-#   bash cluster_downsample.sh --min-seq-id 0.5         # 50% identity cutoff
-#   bash cluster_downsample.sh --dataset uniref50       # only one dataset
-#
-# Outputs:
-#   uniref50_reps.fasta         all cluster reps
-#   uniref50_sample.fasta       downsampled reps
-#   uniref50_sample.csv         ready for compute_esmc_ll.py
-#   (same pattern for mgnify)
+# Cluster filtered FASTAs with MMseqs2 linclust and sample representatives.
+# Defaults to 30% identity; --target sets count and --dataset selects an input.
+# Writes <dataset>_reps.fasta, <dataset>_sample.fasta, and <dataset>_sample.csv.
+# Usage: bash tools/cluster_downsample.sh --target 50000
 
 set -euo pipefail
 
@@ -50,7 +36,7 @@ cluster_one() {
     local CLUST="${DIR}/mmseqs_clust_${NAME}"
 
     if [[ ! -f "$FASTA" ]]; then
-        echo "[${NAME}] ${FASTA} not found — run download_filter.py first"
+        echo "[${NAME}] ${FASTA} not found — run tools/download_Uniref50_filter.py first"
         return 1
     fi
 
@@ -120,7 +106,7 @@ print(f"  Wrote {len(sampled)} sequences to {Path(out_fasta).name}")
 PYEOF
     fi
 
-    # ── 5. Convert to CSV for compute_esmc_ll.py ───────────────────────────
+    # ── 5. Convert to CSV for PropertyAnalysis/compute_esmc_pll.py ───────────────────────────
     echo "[${NAME}] Converting to CSV..."
     python3 - "$SAMPLE" "$CSV" "$NAME" <<'PYEOF'
 import sys, csv
@@ -168,6 +154,5 @@ for DS in $DATASETS; do
 done
 
 echo ""
-echo "All clustering done. Next step:"
-echo "  python run_esmc_pipeline.py --dataset uniref50"
-echo "  python run_esmc_pipeline.py --dataset mgnify"
+echo "All clustering done. The *_sample.csv files are ready for"
+echo "PropertyAnalysis/compute_esmc_pll.py — see its --help for inputs."

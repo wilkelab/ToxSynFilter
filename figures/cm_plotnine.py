@@ -1,13 +1,6 @@
-"""Shared confusion-matrix typography for the plotnine CM renderers.
+"""Shared plotnine confusion-matrix sizes and theme.
 
-Used by the ToxFilter trainer and crosscheck, both NatFilter trainers, combined
-inference, Leah inference, and figures/scripts/render_confusion_matrices.py.
-Each consumer constructs its own matrix and chooses its colormap, axis labels and
-class names; these shared constants and ``cm_style()`` supply cell sizes and theme.
-This module does not enforce styling in scripts that do not import it.
-
-Calibration: in plotnine 0.15, geom_text ``size`` maps 1:1 to matplotlib points, so
-CM_COUNT_SIZE / CM_PCT_SIZE are plain point values.
+Consumers supply counts, palettes, and class labels. Text sizes are in points.
 """
 from __future__ import annotations
 import plotnine as pln

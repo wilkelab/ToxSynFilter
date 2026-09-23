@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
+    """Locate the repository by its data_paths.py and colors.py markers."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
@@ -30,9 +30,7 @@ from umap import UMAP
 # ==================== SETUP ====================
 RUN_PCA = False  # set True to also produce PCA plots
 
-# Repo-anchored: see the note in makePieChart.py. FIGURES.md used to say this one runs
-# from the repo root, which would have put Fig 4b in <repo>/outputs/PCA_UMAP/ while the
-# real file -- and collect_figures.py -- expect ToxNatFilterPipeline/outputs/PCA_UMAP/.
+# Anchor outputs to the pipeline directory expected by the figure collector.
 OUT_DIR = str(_find_repo_root() / "ToxNatFilterPipeline/outputs/PCA_UMAP")
 UMAP_COORDS_CACHE = os.path.join(OUT_DIR, "umap_coords_cache.csv")  # fit-once UMAP coords
 os.makedirs(OUT_DIR, exist_ok=True)

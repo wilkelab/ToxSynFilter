@@ -1,25 +1,7 @@
-"""
-figures/scripts/aux_replot_pr_overlay_matched.py
+"""Restyle matched-test PR curves from cached pr_curves_crosscheck.csv.
 
-Standalone replot of `pr_overlay_matched_tests` (matched-test PR overlay) from the
-cached `pr_curves_crosscheck.csv` written by 01b_crosscheck_toxfilter.py. No models,
-embeddings, or re-scoring required — the curve points are already on disk.
-
-This is an optional restyling of Figure 3b's cached numerical curves. The shipped
-panel uses the upstream plot_matched_model_overlay() palette from
-01b_crosscheck_toxfilter.py. The typography/layout here use theme_bw() + paper_theme(),
-no title, geom_line(size=1.1), legend_inside(), save_plotnine(width_in=2.56,
-aspect=0.875).
-
-Moved here from ToxNatFilterPipeline/ on 2026-08-08: it renders a manuscript panel
-from cached numbers, which is what figures/ is for, and it runs no inference. The move
-uses the marker-based root finder below, and its default input path is built from _REPO.
-
-KNOWN PALETTE DIVERGENCE (unresolved, deliberate): MODEL_COLORS below overrides the
-repo palette with darker literals (#6D2C81 / #3C611A) instead of colors.py's
-GENERATED / NATURAL (#9a4cb2 / #547D31), which 01b_crosscheck_toxfilter.py:89 uses for
-the same curves. The shipped Fig 3b uses the shared palette; this optional replot
-changes its appearance while retaining its numerical curves.
+Uses a darker palette than the shipped Figure 3b, whose producer is
+01b_crosscheck_toxfilter.py. Numerical curves are reused without inference.
 """
 from pathlib import Path
 

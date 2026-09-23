@@ -1,9 +1,5 @@
-# The two pins below must not be relaxed casually:
-#   esm      — supplies ESM-C, and therefore decides the 960-d embeddings EVERY model was
-#              trained on. A different esm version silently invalidates every bundle in
-#              models/. Re-embed a small set and compare if this ever changes; gate on relative
-#              L2, never cosine (stored embeddings came from bf16-rounded GPU weights and
-#              sit ~5e-3 rel-L2 from any CPU re-embed regardless of version).
+# esm pins the embedding implementation; plotnine pins figure rendering.
+# Before upgrading esm, compare embeddings using relative L2 on the same device.
 polars
 plotnine==0.15.7
 numpy

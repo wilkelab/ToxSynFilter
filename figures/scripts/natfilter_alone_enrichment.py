@@ -1,17 +1,9 @@
-"""
-NatFilter-alone enrichment on MPNN CAR-T sequences (no ToxFilter).
+"""Compare CAR-T recovery between natural-like and BindCraft-like MPNN designs.
 
-Question: without the toxicity filter, does the naturalness classifier by itself separate
-recovered from non-recovered MPNN CAR-T sequences? The 3-class NatFilter
-(bindcraft / metagenomic / uniref) is applied by argmax. The two natural-source classes
-(uniref + metagenomic) are merged into a single "Natural-like" group and contrasted against
-the synthetic "BindCraft-like" group. We compare recovery rate across these two groups, with
-team-clustered bootstrap 95% CIs and the overall MPNN recovery base rate.
-
-Reads the NatFilter predictions already produced by 04b_predict_leah_double_filter.py
-(guaranteed identical to the double-filter panel). No re-inference. Default input is the
-m_conditional double-filter output (canonical). Also prints how NatFilter-alone compares to
-the full double filter, to show how much (little) ToxFilter adds to recovery enrichment.
+Reads saved stage-04b argmax predictions; natural combines metagenomic and UniRef.
+Plots sequence-weighted recovery with team-clustered bootstrap 95% CIs and the
+overall recovery rate. No ToxFilter column is read and no double-filter
+comparison is computed.
 """
 from pathlib import Path
 

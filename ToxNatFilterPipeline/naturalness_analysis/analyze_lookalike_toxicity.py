@@ -1,70 +1,23 @@
-"""
-ToxNatFilterPipeline/naturalness_analysis/analyze_lookalike_toxicity.py
+"""Compare labeled toxicity in UMAP lookalike sets and their library remainders.
 
-Two analyses:
+Lookalikes have at least 8 opposite-origin neighbors among 15 UMAP neighbors
+(REPORT_TAG = "nn15"; the reports on disk are *_nn15_rs0..9.csv).
+BindCraft Natural-like and metagenomic Synthetic-like bars are selected sets;
+their opposite bars are library remainders, not independent UMAP classifications.
+Only labeled rows enter rates; the BC remainder includes held-out sentinels.
 
-1. BindCraft "natural-looking" lookalikes (synthetic_natural_lookalikes*.csv):
-   T0... BC designs with at least 8 natural sequences among their 10 UMAP neighbors.
-   Joined against labeled BC split CSVs to compare toxicity vs other labeled BC designs.
-
-2. Metagenomic "synthetic-looking" lookalikes (natural_synthetic_lookalikes*.csv):
-   Metagenomic sequences with at least 8 synthetic sequences among their 10 UMAP neighbors.
-   Joined against labeled metagenomic split CSVs to compare toxicity vs other labeled
-   metagenomic sequences.
-
-The author-selected display uses the same two labels and colors in both panels:
-"Natural-like" (green, left) and "Synthetic-like" (purple, right). The figure caption
-explains that these labels compare each selected lookalike set with its library remainder:
-  * BC "Natural-like" is the selected lookalike set; BC "Synthetic-like" is all other
-    labeled BC designs, including eight held-out sentinel-cluster IDs absent from this UMAP.
-  * Metagenomic "Synthetic-like" is the selected lookalike set; metagenomic "Natural-like"
-    is all other labeled metagenomic sequences.
-The remainder is the labeled library minus that draw's lookalikes, not an affirmative
-classification into the opposite UMAP neighborhood. Preserve this display convention;
-use the caption and these definitions when interpreting the complement bars.
-
-Both are run over REPORT_SEEDS replicate UMAP draws (n_neighbors=15, seeds 0-9, written by
-umap_neighbors_sweep.py --report-only). Seed 0 is canonical; the rest measure how much the
-UMAP draw moves the lookalike sets.
-
-Two uncertainties, deliberately kept apart
-------------------------------------------
-  * SAMPLING  — the lookalike sets are small (order 1e2), so a rate carries a wide binomial
-    CI. This is the uncertainty the Fisher p-value reflects, and it is the one that limits
-    the analysis.
-  * DEFINITIONAL — which sequences land in the set depends on the UMAP draw (membership is
-    only ~0.6-0.8 Jaccard-stable). Every drawn number comes from the CANONICAL draw
-    (seed 0); the other nine are printed to the console and summarised in the stats CSV as
-    `fisher_seeds_significant`, which is where across-draw robustness belongs.
-
-The figure draws the binomial CI as the whisker. Replicate spread is several times tighter
-and is deliberately NOT drawn as an error bar, nor tested: the ten draws re-analyse ONE
-dataset (same sequences, same labels), so a t-test over them is pseudoreplication -- its
-p-value scales with how *unstable* UMAP is, not with effect size. Across-draw robustness is
-reported as `fisher_seeds_significant` (how many draws individually clear p<0.05) instead.
-
-Caveats:
-  * Not all lookalikes have toxicity labels (failed DESeq2/embedding inclusion). The
-    no_label count is printed per replicate; rates use labeled rows only.
-  * Split source breakdown (Train/Test/missing) is printed for transparency.
-
-Sources joined:
-  $TOXFILTER_DATA_ROOT/splits_mfix0611_seed5132026/
-    sentinel.csv, Test_bindcraft.csv, Train_bindcraft.csv  (BC analysis)
-    Test_metagenomic.csv, Train_metagenomic.csv            (meta analysis)
-
-Outputs (in ToxNatFilterPipeline/outputs/neighbors_sweep/):
-  lookalike_toxicity_labels.csv          — BC lookalike join result (canonical seed)
-  meta_lookalike_toxicity_labels.csv     — metagenomic lookalike join result (canonical seed)
-  lookalike_toxicity_panels.png          — 2-panel bar figure
-  lookalike_toxicity_stats.csv           — Fisher, per-seed significance, Jaccard stability
+Seed 0 determines plotted rates, Wilson intervals, counts, and Fisher tests.
+Seeds 1-9 assess membership stability and per-draw significance; they are repeated
+analyses of the same data, not independent biological replicates.
+Writes label joins, panels, and statistics under
+ToxNatFilterPipeline/outputs/neighbors_sweep/.
 """
 
 import sys
 from pathlib import Path
 
 def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
+    """Locate the repository by its data_paths.py and colors.py markers."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
@@ -142,18 +95,7 @@ def _lookalike_path(kind: str, seed: int) -> Path:
 
 
 def wilson_ci(p: float, n: int, z: float = 1.96) -> tuple[float, float]:
-    """Wilson score interval for a binomial proportion, in percent.
-
-    ``p`` is the proportion itself (0-1), NOT a success count -- the formula does not need an
-    integer numerator, and rounding a mean rate to a whole count before calling this shifted
-    the interval off the value it was supposed to describe (~0.3 pt on the small groups, in
-    opposite directions for the two panels).
-
-    Wilson rather than normal-approximation because these counts are small and near-ish the
-    boundary, where the normal interval misbehaves (and can leave [0, 1]). Note the interval
-    is NOT symmetric about p: its centre is (p + z^2/2n)/(1 + z^2/n), shrunk toward 0.5. That
-    shift scales with z^2/n, so it is ~1 pt on n=116 and invisible on n=6,643.
-    """
+    """Return a Wilson interval in percent; p is a proportion in [0, 1], not a count."""
     if n == 0:
         return (0.0, 0.0)
     denom = 1 + z * z / n
@@ -303,15 +245,7 @@ def remainder_records(records, pool_toxic, pool_n):
 
 
 def _bar_row(panel, label, records):
-    """Canonical-seed rate + its Wilson CI, from that one draw's integer counts.
-
-    Bars used to be the 10-draw mean, which made every number on the panel a derived
-    quantity: a non-integer n, a rate that matched no actual draw, and a CI that had to be
-    evaluated at a rate/n pair no 2x2 ever produced. Reading off seed 0 instead means the bar
-    height, the n label, the whisker and the bracket's Fisher test all come from the same
-    table. The other nine draws remain in the console tables and in
-    `fisher_seeds_significant`, which is where across-draw robustness belongs.
-    """
+    """Compute the canonical-seed rate and Wilson interval from that draw's counts."""
     canon = next(r for r in records if r["seed"] == CANONICAL_SEED)
     k, n = canon["toxic"], canon["n_labeled"]
     lo, hi = wilson_ci(k / n, n)

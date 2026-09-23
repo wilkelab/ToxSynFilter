@@ -1,39 +1,13 @@
-"""
-PropertyAnalysis/09_shap_pc_property_analysis.py
+"""Compute SHAP importance and PC-property correlations for BC, META, and NatFilter.
 
-SHAP + PC×property correlation analysis for BC ToxFilter, META ToxFilter and
-NatFilter. Defaults to representative seed 5132030; --seed accepts multiple seeds.
-For the published BC analysis, pass --shap-nsamples 700 explicitly (default: 100).
+Reads model bundles and precomputed embeddings from each seed's test split.
+Uses BC sequences for BC, metagenomic sequences for META, and their union for NAT.
+Writes beeswarms, importance tables, correlations, and full absolute-rho heatmaps.
+KernelSHAP uses test-PC k-means centers as its background (default k=50).
 
-For each filter:
-  1. Load the trained pkl bundle. Separate PCA + classifier.
-  2. Load test sequences (filtered per-filter; see below) from the seed's
-     Test_combined.csv split. Use its precomputed ESMC embeddings (column_0..959).
-  3. Apply the bundle's PCA to obtain PC scores (the classifier's input space).
-  4. Run KernelSHAP on classifier.predict_proba (P(toxic) for BC/META; P(bindcraft)
-     for NatFilter via bc_idx), or decision_function when requested and supported.
-  5. Rank PCs by mean |SHAP|, take top-10.
-  6. Compute physicochemical metrics on the same test sequences.
-  7. Compute Spearman |rho| between top-10 PCs and the 47 deduplicated metrics.
-  8. Save: SHAP beeswarm, |rho| heatmap, top-PC importance CSV, PC-prop corr CSV.
-
-Test populations come from the requested seed: BindCraft for BC, metagenomic for
-META, and their union for NAT (UniRef excluded). --max-test optionally subsamples.
-
-The supplemental collector uses seed 5132030 BC probability beeswarm and NAT_dscore
-decision-score beeswarm. Run 09c_regenerate_heatmaps.py for their collected signed
-top-10-by-10 heatmaps; this script also writes an uncollected full |rho| heatmap.
-
-Usage:
-    python PropertyAnalysis/09_shap_pc_property_analysis.py
-    python PropertyAnalysis/09_shap_pc_property_analysis.py --filters BC
-    python PropertyAnalysis/09_shap_pc_property_analysis.py --seed 5132028 --shap-nsamples 200
-
-Notes:
-  - KernelSHAP scales poorly. For ~6000 sequences × 300 PCs, expect ~30-60 min CPU.
-  - For prototyping, use --max-test N to subsample test sequences.
-  - Background dataset for KernelSHAP: k-means cluster centers of the test PCs
-    (shap.kmeans), default k=50.
+Published supplemental: seed 5132030, BC with --shap-nsamples 700, and NAT with
+--svm-decision-function. Run 09c_regenerate_heatmaps.py for the signed heatmaps;
+see FIGURES.md for full commands.
 """
 
 import argparse
@@ -67,14 +41,8 @@ DEFAULT_SEED      = 5132030   # representative (median) seed for the mfix0611 ru
 MODELS_ROOT       = _REPO / "models" / "mfix0611"
 OUTPUT_DIR        = Path(__file__).resolve().parent / "outputs_shap_pc_property_0611"
 
-# Bundle values are glob patterns because the selected PCA dimension can vary by
-# seed and head; resolve the actual filename at load rather than assuming a winner.
-# decision_label      — axis/title text when the SHAP target is predict_proba
-# decision_label_df   — ...and when it is decision_function (--svm-decision-function).
-#                       These are DIFFERENT quantities: decision_function returns a raw
-#                       decision score, not a probability, so reusing the "P(...)" label
-#                       mislabels the panel. make_decision_fn() returns the matching
-#                       label alongside the function so the two cannot drift apart.
+# Bundle globs allow PCA dimensions to vary by seed/head.
+# Decision functions and probability predictions require different axis labels.
 FILTER_CONFIG = {
     "BC":   {
         "bundle":  "AP-based_BC/toxfilter_bc_pca*_oof.pkl",
@@ -139,15 +107,7 @@ def load_bundle(filter_name: str, seed: int):
 
 
 def load_test(seed: int, src_class_subset: list[str]) -> pd.DataFrame:
-    """Load test sequences (with embeddings, labels, source_class) from the split.
-
-    Read the split, NOT 03's test_combined_all_predictions.csv. That file is an
-    output of a sibling analysis which happened to forward the embeddings verbatim
-    from this same CSV; 03 stopped emitting them (ce95042) and the implicit
-    dependency broke. Nothing here reads a prediction column — only source_class,
-    the embeddings, ID and sequence — so the split is the correct upstream source,
-    and it is the same file 03 itself reads and the bundles were trained on.
-    """
+    """Load IDs, sequences, source classes, labels, and embeddings from the test split."""
     path = splits_dir(seed) / "Test_combined.csv"
     df = pd.read_csv(path)
     df = df[df["source_class"].isin(src_class_subset)].reset_index(drop=True)
@@ -159,20 +119,10 @@ def load_test(seed: int, src_class_subset: list[str]) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 
 def make_decision_fn(clf, cfg: dict, extras: dict, use_decision_function: bool = False):
-    """Return (fn, label): fn maps pc_scores -> 1D decision values for SHAP, and
-    label is the axis text describing exactly what fn returns.
+    """Return a PC-score prediction function and its matching probability/score label.
 
-    They are returned together on purpose. The label is not cosmetic: predict_proba
-    yields a probability and decision_function yields an uncalibrated score
-    (SVM margin or LogisticRegression log-odds), so the target needs its own label.
-
-    use_decision_function selects clf.decision_function whenever available, including
-    LogisticRegression. For SVC, predict_proba applies calibration learned during fit;
-    it does not rerun Platt cross-validation at prediction time. Changing the explained
-    score can change SHAP values, mean-|SHAP| rankings and the selected top PCs.
-    PC-property Spearman correlations for a fixed PC and population do not depend on
-    the SHAP target. Classifiers without decision_function (e.g. MLP) fall back to
-    predict_proba, including its label.
+    Uses decision_function when requested and available, otherwise predict_proba.
+    The target affects SHAP values and rankings, but not fixed-PC property correlations.
     """
     decision = cfg["decision"]
     can_df = use_decision_function and hasattr(clf, "decision_function")
@@ -281,17 +231,8 @@ def analyze_filter(filter_name: str, seed: int, out_root: Path,
     pca, clf, extras = load_bundle(filter_name, seed)
     print(f"  Bundle: PCA n_components={pca.n_components_}, clf={type(clf).__name__}")
 
-    # SHAP over decision_function explains a different quantity than SHAP over
-    # predict_proba, so the two runs must not share an output directory -- otherwise a
-    # --svm-decision-function run silently overwrites the predict_proba panels.
-    #
-    # The suffix keys off what ACTUALLY ran, not off the flag: make_decision_fn() ignores
-    # --svm-decision-function for a classifier with no decision_function, and a run
-    # that quietly fell back to predict_proba must not be labelled _dscore.
-    #
-    # The supplemental collector reads BC/ for probability-target figures and
-    # NAT_dscore/ for decision-score figures. Pass --svm-decision-function for the
-    # published NAT analysis; 09c uses those same directories for signed heatmaps.
+    # Separate outputs by the score actually explained, including probability fallbacks.
+    # The supplemental uses BC probability and NAT_dscore decision-score outputs.
     used_decision_function = use_decision_function and hasattr(clf, "decision_function")
     out_name = f"{filter_name}_dscore" if used_decision_function else filter_name
     out_dir = out_root / f"seed_{seed}" / out_name

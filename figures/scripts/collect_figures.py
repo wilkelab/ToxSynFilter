@@ -1,36 +1,9 @@
 #!/usr/bin/env python
-"""
-figures/scripts/collect_figures.py
+"""Copy manuscript panels into figures/main/ and figures/supplemental/.
 
-Gather the manuscript's main-figure panels into ONE tracked directory with
-paper-facing names, so `figures/main/` answers "show me the paper" without a
-reader having to walk the pipeline output tree.
-
-Why a copy step and not FIG_STD_ROOT
------------------------------------
-`FIG_STD_ROOT` (figure_style.std_stem) mirrors a script's own output path under one
-root, which is useful for auditing a whole run. It cannot serve as the gallery here
-for two reasons:
-
-  1. It only sees panels that go through save_figure / save_plotnine. Four main
-     panels do not: 1b and 2b are drawn by R, 4b calls plotnine's .save() directly,
-     and 6c uses a local save_fig in the rescue package.
-  2. It reproduces repo-relative paths, so Figure 5c lands at
-     .../ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/
-     outputs_04_LEAH_mpnn/ke_predicted_toxic_vs_nontoxic_BC.png
-     which is tracked but unrecognisable as "Figure 5c".
-
-Copying after the fact is producer-agnostic (R, matplotlib, plotnine, anything) and
-touches no upstream script, so no cwd contract and no consumer path moves. The cost
-is that the gallery can go stale; --check reports that instead of hiding it.
-
-Panels 1a / 3a / 4a / 5a are schematics drawn outside this repo and have no source
-here, so they are listed as EXTERNAL and skipped, not reported as missing.
-
-Usage
------
-    python figures/scripts/collect_figures.py            # copy into figures/main/
-    python figures/scripts/collect_figures.py --check    # report only, copy nothing
+Resolves saved producer outputs using the mappings below. Externally drawn
+schematics are listed but skipped. --check reports missing or stale copies
+without writing. See FIGURES.md for producer commands and working directories.
 """
 from pathlib import Path
 
@@ -65,15 +38,10 @@ PANELS = [
     ("1b", "fig1b_volcano_T2_M1_vs_M2",
      "R_scripts/Deseq2_pipeline/deseq2_results_GSAF_7k/*/T2_M1_vs_M2_volcano.png",
      "capped + gold-highlighted volcano, NOT volcano_panel_3"),
-    # 1c is the INDUCED-ONLY single panel, with both legend blocks. It was the both-arms
-    # pair (uninduced | induced) from 2026-09-03 until 2026-09-08.
-    #   producer: plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv
-    #             --trials 2 --stem trial2 --outdir results_trial2
-    #   NOTE the --tidy: the default tidy has no `trial` column, so --trials 2 exits 1
-    #   without it. Error bars are SD over 3 wells, replicate 2 only.
-    #   The SAME run writes the both-arms pair; it is now shipped as the supplemental
-    #   `monoculture_induction_both_arms` so the uninduced control -- which is what the
-    #   induction-dependence claim rests on -- stays in the paper, just not in Fig 1.
+    # Figure 1c: induced-only trial 2, SD across three wells. Produce with:
+    # plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv
+    #     --trials 2 --stem trial2 --outdir results_trial2
+    # The same run produces the supplemental both-arm control panel.
     ("1c", "fig1c_monoculture_growth",
      f"{MONO}/results_trial2/trial2_toxicity3_errorbar.png",
      "3-class, INDUCED arm only, single panel; SD over 3 wells (replicate 2 only)"),
@@ -101,8 +69,7 @@ PANELS = [
     ("5b", "fig5b_leah_cm",               "figures/_renders/cm_playground_leah.png", ""),
     ("5c", "fig5c_ke_toxic_vs_nontoxic",
      f"{PIPE}/{SEED}/outputs_04_LEAH_mpnn/ke_predicted_toxic_vs_nontoxic_BC.png", ""),
-    # 5d: LEAH plate, purple/blue TP-TN palette, truncated at 12 h. Reproduced exactly
-    # 2026-09-03 from:
+    # 5d: LEAH plate, purple/blue TP-TN palette, truncated at 12 h. Reproduced from:
     #   RFD3/plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv
     #     --stem leah_monoculture_to12h_purple --tmax 12 --only single
     #     --toxic-color '#650762' --safe-color '#92A3CD'
@@ -113,43 +80,23 @@ PANELS = [
     ("5e", "fig5e_doublefilter_recovery",
      "figures/_renders/cart_doublefilter_recovery.png", ""),
     ("6a", None,                          EXTERNAL, "schematic - rescue workflow"),
-    # 6b is the one panel whose producer writes OUTSIDE the repo: 07c anchors its
-    # out_dir to RESCUE_UMAP_CACHE, which lives under TOXFILTER_DATA_ROOT.
-    # Palette switched plasma -> viridis-DAMPED 2026-09-03, together with the two
-    # per-parent supplementals below so the whole rescue-UMAP family matches.
-    #   producer: 07d_plot_temp_panels_viridis_variants.py --variants damped
-    # Damped, not plain viridis: the ramp ends near-white, and unoutlined #fde725 sits
-    # at 1.02:1 against the Natural backdrop. The top two rungs are darkened to clear
-    # 2:1 while keeping ramp order. Verified byte-identical on a 2026-09-03 re-render.
+    # Figure 6b is written beside RESCUE_UMAP_CACHE, outside the repo.
+    # Producer: 07d_plot_temp_panels_viridis_variants.py --variants damped.
     ("6b", "fig6b_rescue_umap_grouped",
      str(RESCUE_UMAP_CACHE.parent
          / "temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped.png"),
      "produced under TOXFILTER_DATA_ROOT, not in the repo"),
     ("6c", "fig6c_rescue_survival",       f"{RESCUE}/panel3_survival_bars.png", ""),
-    # 6d: rescue monoculture, both surviving plates, temperature palette.
-    # PROVENANCE RESOLVED 2026-09-07. Rebuilt by two no-argument scripts, in this order:
-    #   validation/monoculture/Plotting_monoculture/Rescue/tidy_monoculture_od.py
-    #   validation/monoculture/Plotting_monoculture/Rescue/plot_monoculture_rescue.py
-    # Both hold their settings as module constants rather than CLI flags, so this panel has
-    # no invocation to record -- that is the point. It replaces the old trial-2 panel, which
-    # was never reproducible (the closest invocation still differed in ~7% of pixels) and
-    # which sat on a plate whose blanks were all contaminated; that plate was retired and
-    # its PNG deleted in the same pass.
+    # Figure 6d: both retained rescue runs. In Plotting_monoculture/Rescue,
+    # run tidy_monoculture_od.py, then plot_monoculture_rescue.py (no arguments).
     ("6d", "fig6d_rescue_monoculture",
      f"{MONO}/Rescue/pooled/rescue_pooled_to12h_big_rescue_temperature_trialunit_sem_errorbar.png",
      "mean of 2 per-replicate means; SEM ACROSS replicates (n=2, 1 d.f.)"),
 ]
 
 
-# ── Supplemental ──────────────────────────────────────────────────────────────
-# Supplementals move around freely between drafts, so these are NOT numbered -- the
-# destination name describes the content and nothing depends on the ordering.
-#
-# Three source forms:
-#   "path"          one file
-#   ("newest", g)   glob, newest mtime wins  -- for the timestamped DESeq2 run dirs
-#   ("all", g)      glob, copy every match   -- for whole directories of panels
-#                   (destination gets the source filename appended)
+# Supplementals use descriptive names. Sources can be a path,
+# ("newest", glob) for timestamped runs, or ("all", glob) for panel groups.
 SUPP_SHAP  = "PropertyAnalysis/outputs_shap_pc_property_0611/seed_5132030"
 SUPP_SEED  = f"{PIPE}/{SEED}"
 SUPP_DESEQ = "R_scripts/Deseq2_pipeline/deseq2_results_GSAF"
@@ -279,11 +226,7 @@ SUPPLEMENTAL = [
     ("monoculture_rescue_moderate_by_replicate",
      f"{MONO}/Rescue/pooled/rescue_pooled_to12h_rescue_temperature_bytrial_T01A1470_errorbar.png",
      "rescue, T01A1470 family, both replicates"),
-    # Sentinel subset of the BindCraft plate: the four sentinels plus the two NGS-depleted
-    # siblings T08A0444 / T08A0153. Depleted is the real NGS call, not a manual recolour.
-    # The uninduced|induced pair that was Fig 1c until 2026-09-08. Same no-extra-run
-    # output as 1c; retained because the depletion claim depends on the uninduced arm
-    # staying flat.
+    # The both-arm companion to Figure 1c retains the uninduced control.
     ("monoculture_induction_both_arms",
      f"{MONO}/results_trial2/trial2_toxicity3_both_errorbar.png",
      "3-class, uninduced | induced; the control arm for Fig 1c"),
@@ -315,14 +258,9 @@ def _glob(pattern: str):
 
 
 def resolve(src):
-    """Return [source paths] for one entry.
+    """Resolve source paths from a path, ("newest", glob), or ("all", glob) entry.
 
-    src forms:
-      "path"           -> [path]              (repo-relative, or absolute as-is)
-      ("newest", glob) -> [newest match]      timestamped run dirs
-      ("all", glob)    -> [every match]       whole directories of panels
-    Absolute sources are used as-is, which is how the panels produced under
-    TOXFILTER_DATA_ROOT are reached.
+    Relative paths use the repo root; absolute paths are preserved.
     """
     if isinstance(src, tuple):
         mode, pattern = src

@@ -1,32 +1,13 @@
 #!/usr/bin/env python3
-"""
-05_run_bindcraft_af2_validation.py
+"""Prepare or run Tier-1 AF2 validation of double-filter survivors.
 
-AF2/BindCraft-style structural revalidation of the double-filter survivors. 
-GPU step (colabdesign/JAX + PyRosetta in the BindCraft env).
-DEFAULTS TO --dry-run.
+Deduplicates and ranks survivors by toxicity/naturalness, then samples across
+temperatures within each parent's budget. Writes manifests and driver commands;
+--run launches sequential GPU jobs in the BindCraft environment.
 
-Design (mirrors bindcraft.py's validation path): for each parent, the Accepted complex
-PDB provides BOTH the target (chain A) and the binder template (chain B), so
-mk_afdesign_model(protocol="binder") + prep_inputs(pdb_filename=<accepted>, chain='A',
-binder_chain='B', use_binder_template=True) revalidates a given binder sequence WITHOUT a
-separate target settings JSON. The actual AF2 calls run in the companion driver
-(_bindcraft_af2_driver.py) inside `conda run -n BindCraft` on a GPU node.
-
-This script (CPU, testable):
-  1. reads double-filter survivors, downselects per parent to an AF2 budget,
-  2. writes per-parent job manifests (binder sequences + Accepted PDB + chains),
-  3. emits the driver command (dry-run) or launches it (--run).
-
-After this stage, run 05b (Tier-2 PyRosetta scoring), then 06 (which builds the
-merged rescue_final_design_stats.csv from all stage outputs — no --collate step needed).
-
-Downselection ranks survivors by low bc_tox_prob_mean, then high naturalness, dedups
-identical sequences, and round-robins across temperatures for coverage.
-
-Usage:
-  python 05_run_bindcraft_af2_validation.py                         # dry-run
-  python 05_run_bindcraft_af2_validation.py --run                   # launch driver (GPU)
+The default uses the Accepted parent complex as an initial-guess template.
+This tests confidence in that pose; use --advanced-json for de novo settings.
+Run 05b for Tier-2 interface scoring, then 06 to merge results and count survivors.
 """
 
 import argparse
@@ -48,21 +29,16 @@ DEFAULT_OUT = RESCUE_OUT / "af2_validation"
 DEFAULT_DRIVER = HERE / "_bindcraft_af2_driver.py"
 # `conda run -n BindCraft` mis-resolves to the repo .venv when it's active, so invoke the
 # env python by absolute path with LD_LIBRARY_PATH set (as DougC/BindCraft/bindcraft.slurm does).
-CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"
+CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"  # site-specific: replace with your own conda prefix (needs a BindCraft env)
 DEFAULT_BC_PYTHON = f"{CONDA_BASE}/envs/BindCraft/bin/python"
-# Advanced-settings JSON for revalidation. SpCas9 run dirs don't preserve theirs; the original
-# protocol used predict_initial_guess=False (de-novo docking) for DESIGN-time validation, but that
-# does NOT reproduce a known binder's pose at re-score time (parent T01A1011 re-scored i_pTM 0.12
-# vs original 0.81). With predict_initial_guess=True (binder-template path, using the Accepted
-# complex as the starting pose) the parent reproduces i_pTM ~0.83 ✓. For RESCUE re-scoring we want
-# the template path, so the default is a copy of the SpCas9 beta settings with initial_guess=True.
-# (Switch to de-novo with --advanced-json for a stricter, independent re-docking test.)
+# Default to parent-template rescoring (predict_initial_guess=True).
+# Use --advanced-json with de novo settings for independent redocking.
 DEFAULT_ADVANCED = HERE / "configs" / "bindcraft_advanced_rescue.json"
-DEFAULT_FILTERS = Path("/stor/work/Ellington/DougC/BindCraft/settings_filters/default_filters.json")
+DEFAULT_FILTERS = Path("/stor/work/Ellington/DougC/BindCraft/settings_filters/default_filters.json")  # site-specific: point at your own BindCraft checkout
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="AF2/BindCraft revalidation of double-filter survivors (Stage 6, GPU).")
+    p = argparse.ArgumentParser(description="AF2/BindCraft revalidation of double-filter survivors (GPU).")
     p.add_argument("--pred-csv", type=Path, default=DEFAULT_PRED)
     p.add_argument("--parents-csv", type=Path,
                    default=RESCUE_PARENTS_CSV)
@@ -160,13 +136,8 @@ def main():
     manifests = []
     with open(cmd_log, "w") as log:
         for pid, grp in sel.groupby(args.parent_col):
-            # Both sources must go through resolve_parent_pdb(): the recorded paths are
-            # absolute DARPA-RIDDL locations that do not exist in a delivered bundle, and
-            # the mirror under RESCUE_PARENT_STRUCTURES is the only copy there.
-            # 03_generate_mpnn_variants.py fills parent_pdb_path straight from
-            # accepted_pdb_path, so the fallback needs the same mapping as the primary.
-            # pd.notna, not 'is not None': a missing cell is NaN, and NaN reaches
-            # Path(nan) as a TypeError instead of the guarded FileNotFoundError.
+            # Resolve both recorded paths through the bundle mirror fallback.
+            # Reject missing pandas cells before constructing a Path.
             cand = None
             if parents is not None:
                 row = parents[parents.get("ID", parents.get("identifier")) == pid]

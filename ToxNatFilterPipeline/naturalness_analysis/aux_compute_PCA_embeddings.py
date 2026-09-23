@@ -1,22 +1,7 @@
-"""
-ToxNatFilterPipeline/naturalness_analysis/aux_compute_PCA_embeddings.py
+"""Compute the two PCA coordinates used by Figure 2b.
 
-Figure 2b, step 1 of 2 — COMPUTE ONLY.
-
-Loads the split CSVs, drops uniref and unlabeled rows, fits PCA over the 960-d ESMC
-embeddings, and writes the first two components plus the two labellings to a small CSV.
-The figure itself is rendered by R:
-
-    python ToxNatFilterPipeline/naturalness_analysis/aux_compute_PCA_embeddings.py   # this script -> pca_coords.csv
-    Rscript R_scripts/plot_Fig2_PCA.R                           # -> pca_combined.png
-
-Why the split: PCA stays in Python so the published coordinates are unchanged (re-running
-prcomp in R risks component sign flips and LAPACK differences), and R only has to read a
-~2 MB coordinate table instead of ~380 MB of 960-column embeddings.
-
-History: this script used to render the figure itself, first via plotly (dropped 2026-08-04
-— plotly's static export needs kaleido, which since v1 drives a real headless Chrome and
-hung indefinitely at 0% CPU on this host) and then briefly via plotnine.
+Reads labeled BindCraft/metagenomic split rows, fits PCA on ESMC embeddings,
+and writes pca_coords.csv. Run R_scripts/plot_Fig2_PCA.R to render the panel.
 """
 
 import argparse
@@ -24,7 +9,7 @@ import os
 from pathlib import Path
 
 def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
+    """Locate the repository by its data_paths.py and colors.py markers."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
@@ -40,9 +25,7 @@ _sys.path.insert(0, str(_REPO))
 from data_paths import splits_dir  # noqa: E402
 
 SPLITS_DIR = str(splits_dir(5132026))
-# Anchored to the repo root on purpose, NOT relative to cwd: R_scripts/plot_Fig2_PCA.R has
-# to find this directory too, and a cwd-relative default silently put the two steps in
-# different places (which is also how earlier figures ended up in the wrong checkout).
+# Use the same repository-relative output path as R_scripts/plot_Fig2_PCA.R.
 OUTPUT_DIR = str(_find_repo_root() / "ToxNatFilterPipeline" / "outputs/Fig2_PCA_embeddings")
 SEED       = 5022026
 N_PCA      = 20

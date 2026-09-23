@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
+    """Locate the repository by its data_paths.py and colors.py markers."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
@@ -26,9 +26,7 @@ apply_style()
 
 # ==================== CONFIGURATION ====================
 SPLITS_DIR = str(splits_dir(5132026))
-# Repo-anchored, not cwd-relative. As a bare "outputs" this wrote into whatever
-# directory you launched from, so running it from the repo root silently produced a
-# SECOND copy at <repo>/outputs/ that nothing reads and that drifts from the real one.
+# Anchor outputs to the pipeline directory expected by the figure collector.
 OUTPUT_DIR = str(_find_repo_root() / "ToxNatFilterPipeline/outputs")
 # =======================================================
 

@@ -1,31 +1,10 @@
 #!/usr/bin/env python3
-"""
-Monoculture growth curves (plotnine): replicate-averaged OD600 vs time, coloured by the
-3-class NGS read-change call, with error bars.
+"""Plot replicate-averaged monoculture OD600 colored by NGS depletion class.
 
-Reads the tidy table from tidy_monoculture_od.py.
-
-Design choices baked in:
-  * replicates (n=3) averaged per construct x condition x timepoint; error bars = SD
-    (or SEM via --error sem), drawn every --errorbar-every timepoints to stay readable
-  * lines only -- no point markers
-  * colour = the 3-class DESeq2 call (Depleted / Not significant / Enriched) from
-    colors.py. Named after what the NGS assay measures, not after the inference.
-  * NO per-construct legend. Legend is the 3-class key plus two control keys.
-  * GFP and the media Blank are drawn in their own fixed colours.
-
-Writes two figures -- the only two monoculture curves this project keeps:
-  <stem>_toxicity3_errorbar.png       induced arm only, single panel
-  <stem>_toxicity3_both_errorbar.png  uninduced | induced, two panels
-
-Everything else this script used to emit (the continuous log2FC colourbar, the diverging /
-symmetric / dead-zone ramps, the slide variants, the 2-class Toxic/Nontoxic panels, the
-induced/uninduced ratio plots) was colour-scheme and layout exploration and was removed
-2026-08-09: the 3-class error-bar pair is canonical. Recover from git if ever needed.
-
-Usage:
-    python plot_monoculture_growth.py
-    python plot_monoculture_growth.py --logy --error sem --value OD600_corr
+Reads tidy_monoculture_od.py output. Writes induced-only and both-arm PNGs
+(<stem>_toxicity3_errorbar.png and <stem>_toxicity3_both_errorbar.png).
+Error bars are SD by default (--error sem for SEM); GFP and blanks have separate
+control colors. --value selects raw or blank-corrected OD.
 """
 
 from __future__ import annotations
@@ -70,18 +49,8 @@ CTRL_ORDER = ["GFP", "Blank (media)"]
 # `tox` column and plot_monoculture_subset.py's family panels colour by it.
 TOX_ORDER = ["Toxic", "Nontoxic"]
 
-# Three-class call, the canonical colouring. Same depletion rule as the binary call, plus
-# its mirror on the enrichment side:
-#   Depleted         padj < 0.05 AND log2FC < -1     (depleted after induction)
-#   Enriched         padj < 0.05 AND log2FC > +1     (enriched after induction)
-#   Not significant  everything else -- NOT evidence of good behaviour, just no detected
-#                    induction-dependent change (see the assay note in CLAUDE.md)
-# A 2-class panel folds Enriched into the grey; on the trial-2 set that hid 3 of 13
-# constructs, which is why that variant is gone.
-# Category order remains negative -> neutral -> positive; the display legend is reversed
-# to Enriched / Not significant / Depleted. Named after the NGS read-count change after
-# induction, not after an interpretation: "Depleted" is the observation, "toxic" is the
-# inference drawn from it.
+# NGS classes: padj < 0.05 with log2FC < -1 is Depleted, > +1 is Enriched;
+# all other rows are Not significant. Legend labels describe read-count changes.
 TOX3_ORDER = ["Depleted", "Not significant", "Enriched"]
 TOX3_COLORS = {"Depleted": TOXIC, "Not significant": NONTOXIC, "Enriched": ENRICHED}
 TOX3_LEGEND_TITLE = "NGS read change"
@@ -97,15 +66,10 @@ TRIAL_STRIP = "Replicate {trial}"
 
 def build_means(tidy: pd.DataFrame, value: str, error: str,
                 by_trial: bool = False) -> pd.DataFrame:
-    """Average replicates per construct x condition x timepoint.
+    """Average wells per construct, condition, and timepoint.
 
-    by_trial=True adds `trial` to the groupby key and a `trial_panel` strip column, so the
-    trials stay apart instead of being pooled. Its error bars are therefore WITHIN-trial;
-    the pooled default's additionally carry between-trial variance. Build whichever frame
-    the figure needs -- one cannot be filtered into the other.
-
-    by_trial=False is the default and is byte-for-byte the pre-2026-09-03 behaviour, so
-    Fig 1c and the metagenomic-plate figures are unaffected.
+    by_trial adds trial grouping and trial_panel labels. Its errors describe
+    within-trial spread; pooled errors also include between-trial variation.
     """
     keys = ["condition", "construct_id", "sample_type", "time_h"]
     if by_trial:
@@ -162,15 +126,9 @@ def classify_three(df: pd.DataFrame) -> np.ndarray:
 
 
 def add_controls(p, controls, args, ew, legend: bool, yvar="od", group_col="display"):
-    """GFP + Blank layers. `legend` controls which panel carries the Control key.
+    """Add GFP and blank curves, with legend keys only for controls present.
 
-    Only controls actually present in `controls` get a legend key.
-
-    group_col is the column that separates one drawn control CURVE from another; the
-    legend still keys off `display`. It only ever needs overriding on a frame that holds
-    more than one row per (display, timepoint) inside a single panel -- a by-trial frame
-    whose trials are drawn together, where the default would connect trial 1's GFP to
-    trial 2's and zigzag. Default "display" is the pre-existing behaviour.
+    group_col distinguishes curves sharing a display label, such as separate trials.
     """
     present = [k for k in CTRL_ORDER if not controls[controls["display"] == k].empty]
     for name in present:
@@ -205,17 +163,9 @@ def thin(d, args):
 
 def add_uncertainty(p, d, args, ew, ymin="ymin", ymax="ymax",
                     map_to=None, fixed=None, group=None):
-    """Draw the uncertainty on a series as error bars, thinned by --errorbar-every.
+    """Draw thinned error bars before lines, using series colors or fixed control colors.
 
-    Bars map to `color`, so they inherit each series' own class colour; controls pass
-    `fixed` instead and keep their CTRL colour. Call this before the matching geom_line so
-    the line is drawn on top of its own bars.
-
-    Stroke width is line_size * args.errorbar_width_frac (default 0.45, tuned for the 8 pt
-    manuscript figures); args.errorbar_alpha (default 0.75) sets opacity independently, so
-    a bar at equal stroke width still reads as fainter than its own fully-opaque line.
-    Both are read with getattr because plot_monoculture_subset.py's CLI does not define
-    them.
+    Reads optional width/alpha settings with defaults for the subset-script caller.
     """
     if not args.errorbars:
         return p
@@ -249,13 +199,7 @@ def base_theme(args, ylim, ylab):
 def panel_toxicity(constructs, controls, args, ew, ylim, ylab,
                    both_conditions: bool = False,
                    by_trial: bool = False) -> p9.ggplot:
-    """Growth curves coloured by the 3-class NGS read-change call.
-
-    Default is the induced arm alone, since that is where the depletion phenotype shows.
-    both_conditions=True keeps the uninduced arm too and lets facet_wrap lay them out
-    side by side -- the uninduced panel is the control, because a construct that already
-    differs from GFP WITHOUT induction is not showing an induction-dependent burden.
-    """
+    """Plot growth by NGS read-change class, optionally including the uninduced control arm."""
     if both_conditions:
         con, ctl = constructs, controls
     else:
@@ -274,13 +218,8 @@ def panel_toxicity(constructs, controls, args, ew, ylim, ylab,
                                name=TOX3_LEGEND_TITLE, guide=p9.guide_legend(reverse=True))
     if args.logy:
         p += p9.scale_y_log10()
-    # Facet only when there are two arms to tell apart. On the single (induced) panel
-    # the strip labels the one facet it contains, so it carries no information -- it
-    # just puts a grey "Induced" bar across the top of the figure.
-    #
-    # by_trial adds the trial dimension: with both arms that is a trial x condition grid,
-    # without them a single row of trial panels. `trial_panel` is required on the frame --
-    # build_means(by_trial=True) is what puts it there.
+    # Facet by induction only when both arms are present. Trial facets require
+    # the trial_panel column generated by build_means(by_trial=True).
     if by_trial and both_conditions:
         p += p9.facet_grid("trial_panel ~ condition")
     elif by_trial:
@@ -293,12 +232,7 @@ def panel_toxicity(constructs, controls, args, ew, ylim, ylab,
 
 
 def make_plots(g: pd.DataFrame, args):
-    """The two canonical figures: induced-only single panel, and both arms side by side.
-
-    They are NOT composed: plotnine's Beside forces equal grid cells and Compose.save()
-    ignores width/height, so a 1-panel + 2-panel composition cannot be given matching
-    panel widths or an exact physical size. Shared y limits keep the two files directly
-    comparable."""
+    """Write induced-only and both-arm figures at explicit sizes with shared y limits."""
     constructs, controls = split_series(g)
     ew = (g["time_h"].max() - g["time_h"].min()) * 0.012  # error-bar cap width
     pad = 0.04 * (g["ymax"].max() - g["ymin"].min())

@@ -1,50 +1,12 @@
-"""
-CAR-T transfer: naturalness filtering further enriches recovered sequences among
-MPNN CAR-T designs.
+"""Plot CAR-T recovery for model-positive, ToxFilter-only, and double-pass groups.
 
-(Was panel_D_doublefilter.py. Renamed because the companion panels A-C are not used
-in the paper; the figure is assembled from other material.)
+Reads saved stage-04b MPNN predictions. Natural means metagenomic or UniRef argmax;
+the three groups partition the input. Rates are sequence-weighted.
 
-Recovery rate for three disjoint groups that partition the input sequences,
-with error bars set by --errorbar:
-  1. Model-positive          (BC ToxFilter predicts toxic)
-  2. ToxFilter-pass / BindCraft-like
-  3. Double-pass             (ToxFilter-pass AND NatFilter-natural)
-A dashed reference line marks the overall MPNN recovery base rate.
-
-NatFilter axis: natural is the union of BOTH natural classes, metagenomic + uniref,
-by argmax on pred_nat_str. Matches natfilter_alone_enrichment.py.
-
-  This used to be selectable. It is not any more. The pre-2026-09-01 cut scored
-  naturalness as `natfilter_pass_strict` (metagenomic argmax only), which counted
-  uniref -- the other NATURAL class -- as a naturalness failure. That is a conceptual
-  error, not a stricter setting: it routed 2,692 uniref-called sequences recovering at
-  55.6% into the "fail" group, pulling that group onto the base-rate line (42.6% vs a
-  45.0% base) and shrinking the apparent naturalness increment. A --nat-def flag that
-  reproduced it was added and then removed on 2026-09-03; there is no reason to plot
-  the old grouping, so the option is gone rather than deprecated. Recover from git if
-  the old numbers are ever needed for a rebuttal.
-
-Error bars (--errorbar, default 'cluster'):
-  'cluster' = 95% CI from a TEAM-clustered bootstrap: resample whole teams (with all
-              their sequences), recompute all three group rates jointly per resample,
-              take 2.5/97.5 percentiles. Treats TEAMS (design methods), not sequences,
-              as the independent replication unit -- the honest primary error bar given
-              within-team correlation. On this data it is ~4-11x wider than binomial SE
-              and the marginal CIs overlap. This script computes marginal intervals,
-              not a hypothesis test of between-group differences. Previously quoted
-              paired-bootstrap p-values had no reproducing implementation here and
-              are not reported as verified results. Marginal-CI overlap alone is not
-              a significance test.
-  'se'      = binomial standard error sqrt(p(1-p)/n). ASSUMES sequences are independent
-              (they are not) -> underestimates the uncertainty here.
-  'sd'      = SD of per-team recovery rates: a team-to-team HETEROGENEITY measure, not
-              an uncertainty interval for the pooled rate.
-Rates are sequence-weighted (total recovered / total sequences). The team column is
-joined from --results-csv; 'cluster'/'sd' need it, 'se' does not.
-
-Reads the existing 04b double-filter predictions (no re-inference). Embedding convention is
-whatever --input-dir points at (default = the seed-5132030 outputs_04b_LEAH_mpnn_DoubleFilter tree).
+Default error bars are marginal 95% CIs from whole-team bootstrap resampling.
+--errorbar se assumes independent sequences; sd shows between-team rate spread.
+Cluster/SD modes join team labels from --results-csv. Marginal CIs are not a test
+of between-group differences. The dashed line marks overall MPNN recovery.
 """
 from pathlib import Path
 
@@ -121,13 +83,10 @@ def assign_group(df):
 
 
 def team_clustered_ci(df, teamcol, n_boot=N_BOOT, seed=RNG_SEED):
-    """95% CI on each group's recovery rate by resampling clusters (teams).
+    """Return {group: (lo, hi)} marginal 95% recovery CIs as absolute rates.
 
-    Resamples whole TEAMS with replacement (keeping all their sequences),
-    recomputes all group rates jointly per resample (preserving the correlation
-    between groups that share teams), and returns 2.5/97.5 percentiles. Teams --
-    not individual sequences -- are the independent replication unit. Rates are
-    sequence-weighted. Returns {group: (lo, hi)} as absolute rates.
+    Resamples whole teams with replacement and computes all sequence-weighted group
+    rates jointly, preserving within-team dependence. Uses percentile intervals.
     """
     rng = np.random.default_rng(seed)
     stat = (df.assign(rec=(df["label"] == 0).astype(int))
@@ -155,12 +114,9 @@ def team_clustered_ci(df, teamcol, n_boot=N_BOOT, seed=RNG_SEED):
 
 
 def per_group_error(df, teamcol, mode):
-    """Return {group: (lo, hi)} error-bar half-widths on each recovery rate.
+    """Return {group: (lo, hi)} error-bar half-widths, clamped at zero below.
 
-    mode='sd': SD of per-team recovery rates (team-to-team spread; teams are the
-               clustering unit, so this respects within-team non-independence).
-    mode='se': binomial standard error of the pooled proportion, sqrt(p(1-p)/n).
-    Lower half-width is clamped so the bar cannot dip below 0.
+    sd uses between-team rate spread; se uses the pooled binomial standard error.
     """
     err = {}
     for g in GROUP_ORDER:

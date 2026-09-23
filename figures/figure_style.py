@@ -1,13 +1,7 @@
-"""Shared typography + physical-dimension helpers for ToxSynFilter manuscript figures.
+"""Shared matplotlib typography, physical dimensions, and manuscript figure export.
 
-Design goal: every Python-generated panel is rendered at the *physical width it will be
-placed at* (one of three standard column widths) with a single typography hierarchy, so
-that when the user assembles panels in PowerPoint/Illustrator at ~100% scale, all text
-reads consistently at 6-12 pt. Covers matplotlib/seaborn figures; plotnine figures use
-``figures.plotnine_style``.
-
-Nothing here changes data, colors, labels, limits, or ordering — only fonts, physical
-size, and save behavior.
+Render at the intended column width to preserve point-sized text and markers.
+For plotnine, use figures.plotnine_style.
 """
 from __future__ import annotations
 import json
@@ -240,17 +234,11 @@ def audit_pdf_fontsizes(pdf_path):
 # --------------------------------------------------------------------------- #
 def save_figure(fig, path_stem, width_class=None, target_w_in=None,
                 formats=("png",), dpi=600, tight=False):
-    """Render ``fig`` at an exact physical width and save a 600-dpi PNG.
+    """Save at the requested physical width, preserving aspect ratio and point sizes.
 
-    PNG only by default. PDF emission was removed repo-wide on request; pass
-    ``formats=("pdf", "png")`` explicitly if a vector copy is needed for a one-off.
-
-    The canvas is resized with its aspect preserved to hit ``target_w_in`` (or the
-    width for ``width_class``); text and marker sizes remain in points. ``tight=False``
-    preserves that canvas size. Explicit ``tight=True`` is accepted with a warning and
-    uses bbox_inches='tight', which may change the saved image dimensions.
-
-    Returns the final canvas (width_in, height_in), not measured saved-image dimensions.
+    Defaults to 600-dpi PNG; formats can request additional formats.
+    tight=True crops to content and may change saved dimensions.
+    Returns canvas (width_in, height_in), not measured saved-image dimensions.
     """
     if target_w_in is None and width_class is not None:
         target_w_in = WIDTHS[width_class]

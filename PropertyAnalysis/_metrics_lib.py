@@ -1,10 +1,4 @@
-"""
-PropertyAnalysis/_metrics_lib.py
-
-Shared physicochemical metrics, association tests and plotting helpers.
-09_shap_pc_property_analysis.py uses compute_metrics and METRIC_COLS;
-09c_regenerate_heatmaps.py imports the same metric inventory.
-"""
+"""Shared physicochemical metrics, association tests, and plotting helpers."""
 
 import math
 from collections import Counter

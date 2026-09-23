@@ -1,57 +1,12 @@
-"""
-ToxNatFilterPipeline/data_prep/prepare_leah_embeddings.py
+"""Build the Leah 12k CAR-T embeddings and split them by MPNN use.
 
-Reproduces the Leah 12k ESMC embedding CSVs consumed by 04_predict_leah.py
-(no_mpnn) and 04b_predict_leah_double_filter.py (mpnn).
+Uses --prepend-m never: these binders were internal fusion domains without an
+added start Met. Joins the committed data_refs/12k_mpnn_used_map.csv on global_id.
+Writes 12k_esmc_embeddings.csv and its _mpnn/_no_mpnn subsets under --out-dir.
+Replaces existing outputs; device-dependent precision can change embeddings.
+See PROVENANCE.md for the historical inputs used in the published figures.
 
-Provenance / why --prepend-m never:
-  The Leah 12k library is a CAR-T / cytotoxicity screen (bits-to-binders project),
-  NOT the GSAF E. coli depletion assay. Each 80-aa designed binder was cloned as an
-  INTERNAL fusion domain — "between the CD8α leader sequence and the Whitlow 218
-  linker" — via Twist oligo-pool cloning. The translation start Met sits on the CD8α
-  leader far upstream; the binder's N-terminus is preceded by CD8α leader residues,
-  NOT a prepended Met. So the binder sequences are embedded AS-IS (no M prepend).
-  This differs from the BindCraft GSAF training data, where the binder was the
-  expressed protein and cloning added an N-terminal Met (--prepend-m always there).
-  Cross-assay representation difference is acknowledged in the methods.
-
-Source (external working dir, not in this repo):
-  /home/dhc837/bits-to-binders/data/12k_all_results.csv
-  Columns used: global_id, sequence, leah_12k_detected
-
-mpnn_used provenance:
-  mpnn_used is a derived bits-to-binders annotation NOT present in the source CSV
-  (it was computed in an external notebook). To keep this repo self-contained, the
-  stable global_id → mpnn_used mapping is committed at
-  data_refs/12k_mpnn_used_map.csv (9,156 True / 2,844 False) and joined here.
-
-Pipeline:
-  1. Embed all 12,000 sequences with embed_sequences.py --prepend-m never.
-  2. Join mpnn_used from data_refs/12k_mpnn_used_map.csv on global_id.
-  3. Split by mpnn_used → _mpnn.csv (True) / _no_mpnn.csv (False).
-
-Outputs (default --out-dir = DATA_ROOT). Basenames are derived from
-data_paths.LEAH_MPNN_EMBEDDINGS, so they always match what 04_predict_leah.py reads:
-  12k_esmc_embeddings.csv          — all 12,000
-  12k_esmc_embeddings_mpnn.csv     — mpnn_used == True   <- LEAH_MPNN_EMBEDDINGS, Fig 5b/5b
-  12k_esmc_embeddings_no_mpnn.csv  — mpnn_used == False
-
-WARNING — re-running this OVERWRITES the file Fig 5b/5b is built on. The current
-12k_esmc_embeddings_mpnn.csv dates from 2026-04-27 and was verified consistent with
---prepend-m never (9,156 rows; 1,441 M-initial, only 21 MM — an always-prepend run would
-show ~9,156 M-initial and ~1,441 MM). Re-embedding needs the GPU env and will not be
-bit-identical to it. Only run this if you intend to replace those inputs.
-
-Note: 12k_mpnn_global_id_sequence_embeddings.csv (LEAH_GLOBALID_EMBEDDINGS) is NOT produced
-here, and as of 2026-08-18 is read by NOTHING — 04b was repointed to LEAH_MPNN_EMBEDDINGS.
-It was embedded with --prepend-m always (15.5% MM-led, out-of-distribution), which is why it
-disagreed with the shipped Fig 5d. See target `leah_globalid` in tools/embeddings_manifest.json.
-
-GPU note: embedding runs via .venv_cuda (ESMC on GPU). The split is CPU/polars.
-
-Usage:
-    python prepare_leah_embeddings.py --device cuda:1
-    python prepare_leah_embeddings.py --device cpu --out-dir /tmp/leah_test
+    python prepare_leah_embeddings.py --device cpu --out-dir /tmp/leah_embeddings
 """
 
 import argparse
@@ -60,7 +15,7 @@ import sys
 from pathlib import Path
 
 def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
+    """Locate the repository by its data_paths.py and colors.py markers."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
@@ -80,11 +35,7 @@ from data_paths import DATA_ROOT, LEAH_MPNN_EMBEDDINGS, LEAH_RESULTS  # noqa: E4
 
 SOURCE_CSV = LEAH_RESULTS
 
-# Output basenames are DERIVED from data_paths so this generator and the scripts that read
-# its output cannot drift apart. They had: this script wrote
-# 12k_esmc_embeddings_mfix{,_mpnn,_no_mpnn}.csv, which NOTHING reads, while
-# 04_predict_leah.py reads LEAH_MPNN_EMBEDDINGS (12k_esmc_embeddings_mpnn.csv). Re-running
-# it therefore refreshed nothing — silently, because both names look equally plausible.
+# Derive basenames from the paths used by downstream inference scripts.
 MPNN_NAME     = LEAH_MPNN_EMBEDDINGS.name                       # 12k_esmc_embeddings_mpnn.csv
 COMBINED_NAME = MPNN_NAME.replace("_mpnn.csv", ".csv")          # 12k_esmc_embeddings.csv
 NO_MPNN_NAME  = MPNN_NAME.replace("_mpnn.csv", "_no_mpnn.csv")  # ..._no_mpnn.csv

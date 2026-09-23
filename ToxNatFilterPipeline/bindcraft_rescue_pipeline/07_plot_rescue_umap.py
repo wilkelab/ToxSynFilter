@@ -1,30 +1,9 @@
 #!/usr/bin/env python3
-"""
-07_plot_rescue_umap.py
+"""Project rescue variants into a shared UMAP with natural and designed backgrounds.
 
-Stage 7b — place the MPNN rescue variants in the SAME UMAP space as the datasets
-previously plotted by ToxNatFilterPipeline/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py.
-
-Produces two side-by-side panels saved as a single PNG + interactive HTML:
-  Left  — MPNN variants colored by temperature (T=100.0/1.0/0.7/0.5/0.3 + parent control).
-          T=100.0 (infinite-temp / randomize rung) is drawn FIRST so it sits UNDERNEATH
-          the lower-temperature points (in particular underneath T=1.0).
-  Right — MPNN variants colored by funnel stage:
-            "not passed" (gray), "Tier-1 pass (AF2)" (orange), "Tier-2 pass" (red star)
-
-Two figures are written:
-  umap_rescue_funnel_temp_reverse.{png,html}  — ALL variants (every parent)
-  umap_rescue_funnel_final.{png,html}         — ONLY parents with >=1 Tier-2 passer
-                                                (their variants + parent control)
-
-Background: same datasets from PlotEmbeddingsPCA_UMAP.py, fitted with UMAP once and
-shared across both panels.
-
-CPU only; no GPU. Use --subsample-bg to cap background rows for a faster preview.
-
-Usage:
-  python 07_plot_rescue_umap.py
-  python 07_plot_rescue_umap.py --subsample-bg 20000
+Writes PNG/HTML panels colored by temperature and funnel stage, for all parents
+and for parents with Tier-2 passers. Caches coordinates for the temperature-panel
+scripts. CPU only; --subsample-bg limits background rows for previews.
 """
 
 import argparse
@@ -57,7 +36,7 @@ SKIP_BG_STEMS = {"bindcraft_joint_embeddings"}
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="Project MPNN variants (by temperature) into the background UMAP (Stage 7b).")
+    p = argparse.ArgumentParser(description="Project MPNN variants (by temperature) into the background UMAP.")
     p.add_argument("--rescue-embeddings", type=Path, default=DEFAULT_MPNN_EMB)
     p.add_argument("--embed-dir", type=Path, default=DEFAULT_EMBED_DIR)
     p.add_argument("--bg-files", nargs="*", default=None, help="Background CSV names in --embed-dir (default: all).")

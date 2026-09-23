@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""
-Driver that ran the ORIGINAL CodonOptimize.py (DNAChisel) on the 46 design rows of the order list.
-Exact call = the DARPA_bakeoff_optimize.py params: species e_coli, avoid_pattern "CACCTGC" (AarI/PaqCI),
-GC 0.3-0.7, rare-codon-min-freq 0.2. The 26 GSAF reference7k/30k rows are left on their authentic library nt.
+"""Codon-optimize the 46 designed order-list sequences with DNAChisel 3.2.16.
 
-Env: mfix .venv with `pip install dnachisel` (3.2.16). Run:  python run_dnachisel_optimize_designs.py
-Output: designs_dnachisel_optimized.csv
+Uses E. coli codons, avoids CACCTGC, and sets GC 0.3-0.7 and minimum codon
+frequency 0.2. Keeps the 26 GSAF reference nucleotide sequences unchanged.
+Writes designs_dnachisel_optimized.csv.
 """
 import sys, itertools, re, os, contextlib
 _HERE = os.path.dirname(os.path.abspath(__file__))

@@ -1,33 +1,10 @@
 #!/usr/bin/env python3
-"""
-_bindcraft_af2_driver.py  — Stage 6 worker, runs INSIDE the BindCraft conda env (GPU).
+"""Run Tier-1 AF2 rescue validation inside the BindCraft GPU environment.
 
-Invoked by 05_run_bindcraft_af2_validation.py (or directly for a smoke test).
-Mirrors the validation path of DougC/BindCraft `bindcraft.py` (lines ~26-239):
-
-  from functions import *                      # load_json_settings, load_af2_models, etc.
-  target_settings, advanced_settings, filters = load_json_settings(target, filters, advanced)
-  advanced_settings = perform_advanced_settings_check(advanced_settings, bindcraft_folder)
-  design_models, prediction_models, multimer_validation = load_af2_models(use_multimer_design)
-  design_paths = generate_directories(target_settings["design_path"])
-  complex_prediction_model = mk_afdesign_model(protocol="binder", ...)
-  complex_prediction_model.prep_inputs(pdb_filename=<accepted complex>, chain='A', binder_len=L, ...)
-  for seq: predict_binder_complex(model, seq, name, target_pdb, 'A', len, traj_pdb,
-                                  prediction_models, advanced_settings, filters, design_paths, failure_csv)
-
-The Accepted complex PDB (chain A = target, chain B = binder) serves as BOTH the
-target template and the trajectory_pdb, so no separate target structure is needed.
-
-Writes <out-dir>/final_design_stats.csv (one row per validated sequence; seq_id kept).
-
-GPU: set CUDA_VISIBLE_DEVICES + XLA_PYTHON_CLIENT_PREALLOCATE=false before invoking.
-
-Usage (smoke test, one sequence):
-  CUDA_VISIBLE_DEVICES=1 XLA_PYTHON_CLIENT_PREALLOCATE=false \
-  conda run -n BindCraft python _bindcraft_af2_driver.py \
-      --jobs jobs.csv --accepted-pdb <accepted.pdb> \
-      --advanced-json .../settings_advanced/default_4stage_multimer.json \
-      --filters-json  .../settings_filters/default_filters.json --out-dir <dir>
+Invoked by 05_run_bindcraft_af2_validation.py. The Accepted complex supplies
+target chain A and binder chain B as templates. Writes one row per sequence to
+<out-dir>/final_design_stats.csv, retaining seq_id.
+Set CUDA_VISIBLE_DEVICES and XLA_PYTHON_CLIENT_PREALLOCATE=false before launch.
 """
 
 import argparse
@@ -36,7 +13,7 @@ import os
 import sys
 from pathlib import Path
 
-BINDCRAFT_FOLDER = "/stor/work/Ellington/DougC/BindCraft"
+BINDCRAFT_FOLDER = "/stor/work/Ellington/DougC/BindCraft"  # site-specific: replace with your own BindCraft checkout
 
 
 def parse_args():
@@ -129,13 +106,8 @@ def main():
     idx_csv = os.path.join(args.out_dir, "af2_design_index.csv")
 
     def _append_row(csv_path, rec):
-        # Align columns BY NAME so the file can never become ragged. rec's schema
-        # varies per design (base-only / base+model1 / base+model1+model2 / averaged
-        # stats), and a raw mode="a" append writes values positionally with no header
-        # reconciliation -> rows of differing width that pandas later refuses to parse.
-        # Read-concat-rewrite unions columns (NaN-filling) and leaves a valid CSV after
-        # every design, preserving resume-after-interrupt. O(n^2) over a run but trivial
-        # next to AF2 inference (~1.3k rows rewrite in well under a second).
+        # Union columns by name because metric fields vary by design.
+        # Positional appends can produce ragged CSVs and break resumed runs.
         df_new = pd.DataFrame([rec])
         if os.path.exists(csv_path) and os.path.getsize(csv_path) > 0:
             df_new = pd.concat([pd.read_csv(csv_path), df_new], ignore_index=True)

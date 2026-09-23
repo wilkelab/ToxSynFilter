@@ -1,12 +1,6 @@
-"""
-ToxNatFilterPipeline/cluster_csv.py
+"""Run MMseqs2 easy-cluster on a CSV and append a cluster_rep column.
 
-Run MMseqs2 easy-cluster on a CSV and append cluster_rep column to output.
-
-Usage:
-    python cluster_csv.py input.csv output.csv
-    python cluster_csv.py input.csv output.csv --id-col ID --seq-col Protein_Sequence
-    python cluster_csv.py input.csv output.csv --min-seq-id 0.5 --coverage 0.8
+    python tools/cluster_csv.py input.csv output.csv --min-seq-id 0.5 --coverage 0.8
 """
 
 import argparse

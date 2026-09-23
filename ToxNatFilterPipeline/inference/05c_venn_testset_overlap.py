@@ -1,15 +1,7 @@
-"""
-ToxNatFilterPipeline/inference/05c_venn_testset_overlap.py
+"""Plot the overlap of BindCraft test IDs across the five canonical seed splits.
 
-Plots a 5-set Venn diagram showing overlap of sequence IDs in each seed's
-Test_bindcraft.csv across the 5 splits_mfix0611_seed* splits.
-
-Inputs:
-  $TOXFILTER_DATA_ROOT/splits_mfix0611_seed{SEED}/Test_bindcraft.csv
-  (one per seed, 5 total)
-
-Outputs:
-  outputs/testset_overlap/venn_testset_overlap.png
+Reads Test_bindcraft.csv from each splits_mfix0611_seed<SEED> directory.
+Writes outputs/testset_overlap/venn_testset_overlap.png.
 """
 from __future__ import annotations
 
@@ -17,7 +9,7 @@ import sys
 from pathlib import Path
 
 def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
+    """Locate the repository by its data_paths.py and colors.py markers."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():

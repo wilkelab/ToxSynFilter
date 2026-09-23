@@ -1,29 +1,10 @@
 #!/usr/bin/env python3
-"""
-03_generate_mpnn_variants.py
+"""Generate SolubleMPNN binder variants across a temperature ladder.
 
-For each selected parent (Stage 3 output), run SolubleMPNN on the Accepted complex
-PDB, redesigning the binder chain (B) while keeping the target chain (A) fixed and
-fixing the binder INTERFACE residues (from the Stage 2 index) so binding is preserved
-(i.e. the binder is diversified, not fully redesigned). A temperature ladder is swept
-and the original accepted sequence is kept as a control.
-
-GPU: parents x temperatures are run STRICTLY SEQUENTIALLY (one MPNN process at a
-time) via `conda run -n <env>`. 
-
-Outputs (to --out-dir):
-  mpnn_raw/<identifier>/temp_<T>/seqs/<pdb_stem>.fa   raw LigandMPNN output
-  mpnn_variants.fasta                                 collated, provenance IDs
-  mpnn_variants_metadata.csv                          one row per generated sequence
-  commands.log
-
-Provenance FASTA id: parentIdentifier|temp=0.7|mpnn_sample=000123|source=<acceptedPDBbasename>
-
-Usage:
-  python 03_generate_mpnn_variants.py                      # dry-run, pilot (1000/temp)
-  python 03_generate_mpnn_variants.py --run                # actually launch MPNN (GPU)
-  python 03_generate_mpnn_variants.py --run --n-per-temp 10000     # expansion
-  python 03_generate_mpnn_variants.py --collate-only       # parse existing .fa outputs
+Keeps the target chain and indexed binder-interface residues fixed; includes the
+parent sequence as a control. Sampling defaults to seed 42. GPU jobs run sequentially.
+Dry-run by default; --run launches MPNN and --collate-only parses existing outputs.
+Writes mpnn_variants.fasta, mpnn_variants_metadata.csv, and commands.log to --out-dir.
 """
 
 import argparse
@@ -43,15 +24,15 @@ from rescue_lib import resolve_parent_pdb  # noqa: E402
 
 DEFAULT_PARENTS = RESCUE_PARENTS_CSV
 DEFAULT_OUT = RESCUE_OUT / "mpnn_variants"
-LIGANDMPNN_RUN = Path("/stor/work/Ellington/drg3433/LigandMPNN/run.py")
+LIGANDMPNN_RUN = Path("/stor/work/Ellington/drg3433/LigandMPNN/run.py")  # site-specific: replace with your own LigandMPNN checkout
 # Invoke the env python by abs path (conda run mis-resolves to the repo .venv when it's active).
-CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"
+CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"  # site-specific: replace with your own conda prefix (needs a ligandmpnn_env)
 DEFAULT_LIGANDMPNN_PYTHON = f"{CONDA_BASE}/envs/ligandmpnn_env/bin/python"
 DEFAULT_TEMPS = [0.3, 0.5, 0.7, 1.0, 100.0]  # 100.0 = "infinite" temp (randomize)
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="Generate SolubleMPNN variants for selected parents (Stage 4, GPU).")
+    p = argparse.ArgumentParser(description="Generate SolubleMPNN variants for selected parents (GPU).")
     p.add_argument("--parents-csv", type=Path, default=DEFAULT_PARENTS)
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
     p.add_argument("--temps", type=float, nargs="+", default=DEFAULT_TEMPS)

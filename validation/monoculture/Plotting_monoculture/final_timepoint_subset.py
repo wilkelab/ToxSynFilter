@@ -1,26 +1,8 @@
 #!/usr/bin/env python3
-"""
-Slice a monoculture tidy OD600 table down to one row per well at the FINAL timepoint,
-optionally restricted to a set of plate rows, keeping only KEEP_COLS.
+"""Keep the last OD600 reading per (trial, well_uid), optionally selecting plate rows.
 
-Works on any of the *_monoculture_od_tidy.csv files in this tree (BC, BoltzGen, LEAH,
-RFD3, Rescue) -- they all carry trial / well_uid / row_letter / time_idx / construct_id /
-OD600_corr, which is everything this needs.
-
-"Final timepoint" is taken per (trial, well_uid), not as one global max, so a plate whose
-wells were read for different durations still yields each well's own last reading.
-
-CAVEAT on --rows: on these plates the row letter encodes plate geometry, not biology, and
-the encoding differs per plate. On the BC/BoltzGen/LEAH row-block layout, rows A-D are
-trial 1 and E-H are trial 2, and treatment (M1 uninduced / M2 induced) also varies by row
--- so e.g. `--rows B C` keeps one uninduced and one induced replicate of trial 1 only, not
-a matched pair. On the RFD3 layout the map is transposed again (construct by column, row
-PAIRS = colony x induction). Check the plate map in the relevant tidy_monoculture_od.py
-before reading anything into a row subset.
-
-Usage:
-    python final_timepoint_subset.py --od BC/bc_monoculture_od_tidy.csv --rows B C
-    python final_timepoint_subset.py --od RFD3/rfd3_monoculture_od_tidy.csv   # all rows
+Works with the tidy monoculture tables and retains KEEP_COLS. --rows selects
+plate geometry; consult that plate's tidy script for condition/colony assignments.
 """
 from __future__ import annotations
 

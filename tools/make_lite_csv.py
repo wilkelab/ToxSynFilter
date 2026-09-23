@@ -1,14 +1,7 @@
-"""
-make_lite_csv.py
+"""Downsample *_sample.csv inputs for embedding trials.
 
-Randomly downsample an existing *_sample.csv to a smaller CSV for quick
-testing of the ESMC pipeline before committing to the full run.
-
-Usage:
-    python make_lite_csv.py                          # both datasets, 500 seqs each
-    python make_lite_csv.py --n 1000                 # 1000 seqs each
-    python make_lite_csv.py --dataset uniref50       # one dataset only
-    python make_lite_csv.py --dataset uniref50 --n 200
+Defaults to 500 sequences from each dataset. --n sets sample size and --dataset
+selects one dataset.
 """
 
 import argparse

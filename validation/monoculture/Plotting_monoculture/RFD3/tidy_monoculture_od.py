@@ -1,64 +1,14 @@
 #!/usr/bin/env python3
-"""
-Tidy monoculture OD600 growth-curve data for the RFdiffusion3 (RFD3) double-filter plate.
+"""Tidy OD600 exports for the RFD3-style prediction-validation plate.
 
-RFD3 variant of ../tidy_monoculture_od.py. Three differences, all deliberate:
+Columns 1-5 hold Tox_1..5, 6-10 Safe_1..5, 11 GFP, and 12 blanks.
+Rows A/B and C/D are uninduced/induced colony 1; E/F and G/H are colony 2.
+Each condition has two technical wells per colony, four when pooled.
+trial denotes colony within one plate run. construct_class records predicted
+groups; no NGS depletion labels are joined.
 
-  * TRANSPOSED plate map. The metagenomic and Rescue plates put one construct per ROW and
-    split M1 | M2 by column block. This plate is the other way round: one construct per
-    COLUMN, and the four ROW PAIRS are (colony x induction). Nothing in the row-block
-    scripts can be reused for the map, so it is written out fresh below.
-  * NO DESeq2 join. The RFD3 designs were never in the NGS pool, so there is no
-    log2FoldChange for any of them -- every NGS_* column would be NaN. The comparison
-    this plate is for is predicted-toxic vs predicted-nontoxic GROWTH, not growth-vs-NGS.
-    Consequence: the output does NOT carry the NGS_* columns, so it is NOT readable by
-    ../plot_monoculture_growth.py or ../plot_monoculture_combined.py. Use
-    plot_monoculture_rfd3.py in this directory.
-  * A `construct_class` column replaces the NGS call as the thing figures colour by, read
-    straight off the plate label: "Toxic" for Tox_*, "Nontoxic and natural" for Safe_*,
-    "control" for GFP and the media blank.
-
-    IMPORTANT -- what that class is and is not. It is the double-filter PREDICTION on an
-    RFD3 design (ToxFilter for the toxicity axis, NatFilter for the naturalness axis --
-    hence "and natural" on the Safe group, which the toxicity head alone cannot say);
-    growth on this plate is the OUTCOME being tested against it. It is not a measured
-    depletion label and must never be plotted as one -- figures label the legend
-    "Predicted groups" for exactly that reason. And per the assay note in CLAUDE.md the
-    comparison is asymmetric: a Tox_ construct that crushes growth after induction
-    confirms an induction-dependent host-fitness burden, but a Safe_ construct that grows
-    normally only means no burden was detected -- it says nothing about whether the
-    protein was expressed, folded or functional.
-
-`trial` here means COLONY, not a repeated experiment: rows A-D and rows E-H are two
-colonies of the same 12 constructs, picked separately but grown side by side in the same
-wells of the same plate in the same run. Pooling them therefore carries between-colony
-variance but NO between-run or between-day variance. The user asked for them to be
-labelled as trials 1 and 2, so that is what the column is called; this note is the caveat
-that goes with it.
-
-Input  : plate-reader wide export -- one row per timepoint, one column per well
-         ("Time [s]", "Temp. [degC]", A1, A2, ... H12)
-Output : rfd3_monoculture_od_tidy.csv         -- one row per (well, timepoint)
-         rfd3_monoculture_od_well_summary.csv -- one row per well (growth metrics)
-
-Plate layout (96-well; construct by COLUMN, colony x induction by ROW PAIR):
-
-              col 1-5        col 6-10       col 11   col 12
-    row A     Tox_1..Tox_5   Safe_1..Safe_5   GFP     BLANK   | M1 uninduced, colony 1
-    row B          "               "           "       "      | M1 uninduced, colony 1
-    row C          "               "           "       "      | M2 induced,   colony 1
-    row D          "               "           "       "      | M2 induced,   colony 1
-    row E          "               "           "       "      | M1 uninduced, colony 2
-    row F          "               "           "       "      | M1 uninduced, colony 2
-    row G          "               "           "       "      | M2 induced,   colony 2
-    row H          "               "           "       "      | M2 induced,   colony 2
-
-so each (trial, treatment, construct) cell has n=2 technical wells (the two rows of its
-pair), and n=4 once the two trials are pooled.
-
-Usage:
-    python tidy_monoculture_od.py
-    python tidy_monoculture_od.py --od "rfd3 trial 1 and 2.csv" --outdir .
+Writes rfd3_monoculture_od_tidy.csv and rfd3_monoculture_od_well_summary.csv.
+Use plot_monoculture_rfd3.py for these tables.
 """
 
 from __future__ import annotations
@@ -90,12 +40,13 @@ ROW_MAP = {
     "E": (2, "M1", 1), "F": (2, "M1", 2),
     "G": (2, "M2", 1), "H": (2, "M2", 2),
 }
-N_REPLICATE_WELLS = 2  # per (trial, treatment, construct); see the docstring
+N_REPLICATE_WELLS = 2  # technical wells per (trial, treatment, construct); 4 when colonies pool
 
 # --- predicted-group split -------------------------------------------------
-# Read off the plate label, which records the double-filter call. See the docstring for
-# why the Safe group is named "Nontoxic and natural" and why figures call the legend
-# "Predicted groups" rather than stating these as measurements.
+# Read off the plate label, which records the double-filter call. These are MODEL
+# PREDICTIONS, not measurements: the Safe group is named "Nontoxic and natural" (what
+# the filters predicted) and figures title the legend "Predicted groups" for the same
+# reason. Growth is the measured outcome; the group is the prediction being tested.
 TOXIC_PREFIX = "TOX_"
 SAFE_PREFIX = "SAFE_"
 CLASS_TOXIC = "Toxic"

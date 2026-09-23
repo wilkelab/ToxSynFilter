@@ -1,28 +1,9 @@
-"""
-ToxNatFilterPipeline/train/01_train_toxfilter.py
+"""Train BC or metagenomic ToxFilters with grouped cross-validation and OOF thresholds.
 
-OOF-driven precision-sweep ToxFilter training with multi-metric model selection.
-
-Pipeline per head (bc / meta):
-  1. Stage-1 GridSearchCV: 5 model families x coarse grid, 5-fold StratifiedGroupKFold.
-  2. Stage-2 GridSearchCV: top-2 families from Stage 1 x expanded grid.
-  3. cross_val_predict (OOF) on train with Stage-2 winner.
-  4. Refit on full train; score test once.
-  5. Score sentinel.csv (BC head only).
-  6. Sweep precision targets [10..90]% on OOF scores; write per-target outputs.
-  7. Save model bundle with all thresholds.
-
-Model selection refits on AP by default, or on recall at a required precision
-target via --refit-metric:
-  --refit-metric ap        (default)
-  --refit-metric recall_at_p60
-  --refit-metric recall_at_p65
-    ...
-  --refit-metric recall_at_p80
-
-Usage:
-    python 01_train_toxfilter.py
-    python 01_train_toxfilter.py --regenerate-canonical #to regenerate the canonical seed run training
+Searches five model families, refines the best two, refits the winner, and evaluates
+the held-out test set (plus sentinels for BC). Selects by AP unless --refit-metric
+specifies recall at a precision target. Saves model bundles and thresholds across
+the OOF precision sweep. --regenerate-canonical targets the canonical seed run.
 """
 from pathlib import Path
 
@@ -1062,7 +1043,7 @@ def train_head(head_name, splits_dir):
             "Random classifier": "dashed",
         })
         + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
-        # AUCs top-LEFT, legend bottom-RIGHT. Both used to sit bottom-right and collided.
+        # Place AUCs top-left and the legend bottom-right to avoid overlap.
         + pln.annotate("text", x=0.03, y=0.97, ha="left", va="top", size=FS["annot"],
                        label=f"OOF AUC = {auc_oof_f:.3f}")
         + pln.annotate("text", x=0.03, y=0.89, ha="left", va="top", size=FS["annot"],
