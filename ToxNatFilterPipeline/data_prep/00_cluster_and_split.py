@@ -1,18 +1,14 @@
 """Build homology-aware 80/20 train/test splits after holding out sentinel clusters."""
 
 import sys as _sys
-from pathlib import Path as _Path
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = _Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
-_sys.path.insert(0, str(_find_repo_root()))
+_sys.path.insert(0, str(_REPO))
 from data_paths import DF_ORIGINAL, UNIREF_EMBEDDINGS, STANDALONE_SPLITS_SINK
 
 # ==================== CONFIGURATION ====================

@@ -10,14 +10,10 @@ import argparse
 import sys
 from pathlib import Path
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
-
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
 import matplotlib.pyplot as plt
@@ -25,7 +21,7 @@ import pandas as pd
 import plotnine as pln
 from venn import venn
 
-REPO_ROOT = _find_repo_root()
+REPO_ROOT = _REPO
 sys.path.insert(0, str(REPO_ROOT))
 from colors import TOXIC, NATURAL  # noqa: E402
 from figures.figure_style import apply_style, FS, save_figure  # noqa: E402

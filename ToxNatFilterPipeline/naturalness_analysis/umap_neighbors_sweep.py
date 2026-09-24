@@ -17,13 +17,10 @@ import sys
 import time
 from pathlib import Path
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
 import matplotlib
@@ -36,7 +33,6 @@ from sklearn.neighbors import NearestNeighbors
 from tqdm import tqdm
 from umap import UMAP
 
-_REPO = _find_repo_root()
 sys.path.insert(0, str(_REPO))
 from colors import UMAP_DATASET_COLORS  # noqa: E402
 from data_paths import EMBEDDINGS_PCA_UMAP  # noqa: E402

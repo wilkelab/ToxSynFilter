@@ -7,17 +7,11 @@ the OOF precision sweep. --regenerate-canonical targets the canonical seed run.
 """
 from pathlib import Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts
-    """
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-_REPO = _find_repo_root()
 
 # ==================== CONFIGURATION ====================
 import sys as _sys                                        # noqa: E402
@@ -46,11 +40,11 @@ import shlex
 import sys
 from datetime import datetime
 
-sys.path.insert(0, str(_find_repo_root()))
+sys.path.insert(0, str(_REPO))
 from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP
 from figures.figure_style import FS                                          # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # noqa: E402
-from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE          # noqa: E402
+from figures.cm_plotnine import cm_style          # noqa: E402
 
 import numpy as np
 import pandas as pd

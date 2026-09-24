@@ -6,23 +6,17 @@ false-toxic calls. Inputs must use the META OOF-MCC threshold in stages 01b and 
 """
 from pathlib import Path
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-_REPO = _find_repo_root()
 
 import argparse
 import glob
 import re
 import sys
 
-import numpy as np
 import pandas as pd
 import plotnine as pln
 
@@ -30,7 +24,7 @@ sys.path.insert(0, str(_REPO))
 from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # noqa: E402
 
 SCRIPT_DIR   = Path(__file__).resolve().parent
-REPO_ROOT    = _find_repo_root()
+REPO_ROOT    = _REPO
 OUTPUTS_ROOT = Path(str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611"))
 MODELS_ROOT  = Path(str(_REPO / "models/mfix0611"))
 

@@ -6,27 +6,22 @@ or --meta-threshold, with no precision-target fallback.
 """
 from pathlib import Path
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-_REPO = _find_repo_root()
 
 import argparse
 import os
 import pickle
 import sys
 
-sys.path.insert(0, str(_find_repo_root()))
+sys.path.insert(0, str(_REPO))
 from colors import GENERATED, NATURAL, TOXIC, NONTOXIC, TOX_CM_CMAP, META_CM_CMAP
 from figures.figure_style import FS
 from figures.plotnine_style import paper_theme, save_plotnine, legend_inside
-from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE
+from figures.cm_plotnine import cm_style
 
 import numpy as np
 import pandas as pd

@@ -15,16 +15,13 @@ N_EMBED_DIMS = 960
 EMB_COLS = [f"column_{i}" for i in range(N_EMBED_DIMS)]
 
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
-EMBED_SCRIPT = _find_repo_root() / "ToxNatFilterPipeline" / "data_prep" / "embed_sequences.py"
+EMBED_SCRIPT = _REPO / "ToxNatFilterPipeline" / "data_prep" / "embed_sequences.py"
 
 
 def embed_to_csv(input_path, output_csv, prepend_m, device="cpu", input_type="auto",

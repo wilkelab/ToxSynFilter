@@ -13,14 +13,10 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
-
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
 import numpy as np
@@ -39,7 +35,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.svm import SVC
 
 # Allow `from colors import ...` when running from this directory or repo root.
-_REPO_ROOT = _find_repo_root()
+_REPO_ROOT = _REPO
 sys.path.insert(0, str(_REPO_ROOT))
 from colors import GENERATED, NATURAL  # noqa: E402
 from figures.figure_style import FS  # noqa: E402
@@ -56,7 +52,7 @@ N_EMBED_DIMS  = 960
 
 from data_paths import CANONICAL_SPLITS  # noqa: E402
 SPLITS_DIR_DEFAULT = CANONICAL_SPLITS   # was holdoutDoubleFilter_splits_revamped_OOF_0513 (did not exist)
-OUT_DIR_DEFAULT    = _find_repo_root() / "ToxNatFilterPipeline" / "outputs_0513/outputs_matched_hyperparam_pca20"
+OUT_DIR_DEFAULT    = _REPO / "ToxNatFilterPipeline" / "outputs_0513/outputs_matched_hyperparam_pca20"
 
 _parser = argparse.ArgumentParser(description=__doc__)
 _parser.add_argument("--seed",        type=int, default=SEED_DEFAULT)
@@ -76,7 +72,6 @@ MODEL_COLORS = {
 }
 # Short prefixes for the in-panel metric annotation ("BC AUROC = ...").
 MODEL_SHORT = {"BC-trained": "BC", "Meta-trained": "Meta"}
-
 
 
 # ── Data helpers ──────────────────────────────────────────────────────────────

@@ -14,21 +14,15 @@ See README.md for data setup and reproduction limits.
 from __future__ import annotations
 from pathlib import Path
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-_REPO = _find_repo_root()
 
 import argparse
 import glob
 import importlib
-import os
 import shutil
 import subprocess
 import sys
@@ -136,7 +130,6 @@ def glob_one(pattern: str) -> Path:
     if len(matches) > 1:
         raise RuntimeError(f"Expected exactly 1 match for {pattern}, got {len(matches)}: {matches}")
     return Path(matches[0])
-
 
 
 def read_meta_threshold_from_bundle(bundle_path) -> float:

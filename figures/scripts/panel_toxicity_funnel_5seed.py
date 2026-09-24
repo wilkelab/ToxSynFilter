@@ -9,22 +9,11 @@ Seed spread describes split/model sensitivity on this dataset.
 from pathlib import Path
 
 
-def _find_repo_root():
-    """Repo root, located by marker files rather than a fixed number of parent hops.
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-    Both markers are tracked at the repo root and ship in the release bundle, so this
-    keeps resolving correctly if the script moves between directory levels. The old
-    fixed-hop form silently retargeted every path it built, with no error.
-    """
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
-
-
-
-_REPO = _find_repo_root()
 
 import argparse
 import sys
@@ -39,7 +28,6 @@ from scipy import stats
 
 sys.path.insert(0, str(_REPO))
 from figures.figure_style import apply_style, FS, save_figure
-from colors import GENERATED, NATURAL
 
 OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611"
 DEF_OUT = _REPO / "figures/_renders"

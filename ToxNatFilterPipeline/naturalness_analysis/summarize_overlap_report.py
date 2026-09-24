@@ -9,18 +9,15 @@ import argparse
 from pathlib import Path
 
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
 import polars as pl
 
-REPORT_CSV = _find_repo_root() / "ToxNatFilterPipeline" / "outputs" / "neighbors_sweep" / "umap_overlap_report.csv"
+REPORT_CSV = _REPO / "ToxNatFilterPipeline" / "outputs" / "neighbors_sweep" / "umap_overlap_report.csv"
 OUT_DIR    = REPORT_CSV.parent
 
 NATURAL   = ["Metagenomically mined", "Uniref50 (control)"]

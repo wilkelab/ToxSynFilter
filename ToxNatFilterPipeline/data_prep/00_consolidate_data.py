@@ -10,18 +10,14 @@ From the repo root, pass --bindcraft-deseq and --metagenomic-deseq explicitly.
 """
 
 import sys as _sys
-from pathlib import Path as _Path
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = _Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
-_sys.path.insert(0, str(_find_repo_root()))
+_sys.path.insert(0, str(_REPO))
 from data_paths import GSAF_REF_7K, GSAF_REF_30K, DATA_ROOT  # noqa: E402
 
 # ==================== CONFIGURATION ====================
@@ -134,7 +130,7 @@ def run_embeddings(labels_csv, output_csv, id_col, seq_col, model, device):
     """Run embed_sequences.py via subprocess (GPU work isolated).
     Uses --prepend-m never because find_and_translate already applied the correct
     M-prepend to all sequences before writing labels_csv."""
-    extractor = _find_repo_root() / "ToxNatFilterPipeline" / "data_prep" / "embed_sequences.py"
+    extractor = _REPO / "ToxNatFilterPipeline" / "data_prep" / "embed_sequences.py"
     if Path(output_csv).exists():
         Path(output_csv).unlink()
         print(f"  Removed existing file at {output_csv} to force fresh extraction.")

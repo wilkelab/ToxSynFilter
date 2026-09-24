@@ -16,14 +16,10 @@ ToxNatFilterPipeline/outputs/neighbors_sweep/.
 import sys
 from pathlib import Path
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
-
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
 import math
@@ -38,14 +34,14 @@ from plotnine import (aes, element_blank, facet_wrap, geom_col, geom_errorbar, g
                       theme_bw)
 from scipy import stats
 
-_repo_root = _find_repo_root()
+_repo_root = _REPO
 sys.path.insert(0, str(_repo_root))
 from colors import UMAP_GROUP_DESIGNED, UMAP_GROUP_NATURAL  # noqa: E402
 from figures.figure_style import FS  # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 from data_paths import splits_dir  # noqa: E402
 
-OUT_DIR = _find_repo_root() / "ToxNatFilterPipeline" / "outputs" / "neighbors_sweep"
+OUT_DIR = _REPO / "ToxNatFilterPipeline" / "outputs" / "neighbors_sweep"
 
 # Replicate UMAP draws written by umap_neighbors_sweep.py --report-only. Must match
 # REPORT_N_NEIGHBORS_UMAP / REPORT_SEEDS there.

@@ -14,23 +14,19 @@ import subprocess
 import sys
 from pathlib import Path
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
-
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
 import polars as pl
 
 HERE          = Path(__file__).resolve().parent
-EMBED_SCRIPT  = _find_repo_root() / "ToxNatFilterPipeline" / "data_prep" / "embed_sequences.py"
-MPNN_MAP_CSV  = _find_repo_root() / "ToxNatFilterPipeline" / "data_refs" / "12k_mpnn_used_map.csv"
+EMBED_SCRIPT  = _REPO / "ToxNatFilterPipeline" / "data_prep" / "embed_sequences.py"
+MPNN_MAP_CSV  = _REPO / "ToxNatFilterPipeline" / "data_refs" / "12k_mpnn_used_map.csv"
 
-sys.path.insert(0, str(_find_repo_root()))
+sys.path.insert(0, str(_REPO))
 from data_paths import DATA_ROOT, LEAH_MPNN_EMBEDDINGS, LEAH_RESULTS  # noqa: E402
 
 SOURCE_CSV = LEAH_RESULTS

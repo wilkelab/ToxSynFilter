@@ -8,25 +8,20 @@ import argparse
 import os
 from pathlib import Path
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
-
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
 # ==================== CONFIGURATION ====================
-_REPO = _find_repo_root()
 import sys as _sys
 _sys.path.insert(0, str(_REPO))
 from data_paths import splits_dir  # noqa: E402
 
 SPLITS_DIR = str(splits_dir(5132026))
 # Use the same repository-relative output path as R_scripts/plot_Fig2_PCA.R.
-OUTPUT_DIR = str(_find_repo_root() / "ToxNatFilterPipeline" / "outputs/Fig2_PCA_embeddings")
+OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline" / "outputs/Fig2_PCA_embeddings")
 SEED       = 5022026
 N_PCA      = 20
 N_EMBED_DIMS = 960
@@ -49,7 +44,7 @@ np.random.seed(SEED)
 
 feature_cols = [f'column_{i}' for i in range(N_EMBED_DIMS)]
 
-_sentinel_csv = _find_repo_root() / "ToxNatFilterPipeline" / "sentinel_ids.csv"
+_sentinel_csv = _REPO / "ToxNatFilterPipeline" / "sentinel_ids.csv"
 HIT_IDS = set(pl.read_csv(_sentinel_csv)['ID'].to_list())
 
 DISPLAY_NAMES = {
