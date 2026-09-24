@@ -1,7 +1,11 @@
 ############################################################
-# 30k library twin of DESEQ2_pipeline_080426_7k.R.
-# Identical apart from the input directory, the output directory and the
-# volcano highlight list. Keep the two files in sync.
+# DESeq2 pipeline for both GSAF libraries.
+#
+#   Rscript DESEQ2_pipeline_080426.R 7k     # BindCraft library
+#   Rscript DESEQ2_pipeline_080426.R 30k    # metagenomic library
+#
+# The library argument is required; it selects the input directory, the
+# output directory and the volcano highlight list (config block in section 8).
 ############################################################
 
 ############################################################
@@ -567,18 +571,9 @@ plot_volcano <- function(res_df, comparison_name = "",
 # 7b. RUN-LEVEL PANELS  (added 2026-08-08)
 ############################################################
 
-# 2x3 replicate-correlation scatter for the T2 contrast.
-#
-# Rows    = group (T2M1 = Uninduced, T2M2 = Induced); columns = replicate pair
-#           (R1vR2, R1vR3, R2vR3).
-# Values  = log10(normalized count + 1).
-#
-# Normalized counts come from the FITTED dds of the T2_M1_vs_M2 contrast, which
-# already holds exactly these six columns and whose size factors are the ones behind
-# the T2 volcano. DESeq() estimates them internally with sfType = "poscounts". Using
-# the contrast's own dds keeps the QC panel on the same normalization as the figure it
-# sits beside -- an all-sample DESeqDataSet would use different size factors and the
-# numbers would not match the volcano.
+# T2 replicate correlations: rows = induction, columns = replicate pairs.
+# Use log10(normalized count + 1) from this contrast's fitted dds, preserving
+# the poscounts normalization used by its volcano plot.
 AXIS_MIN <- 0   # fixed replicate-scatter axis range, shared by 7k and 30k
 AXIS_MAX <- 5
 
@@ -776,7 +771,15 @@ run_comparison_pipeline <- function(count_mat, coldata, comparisons,
 # 8. MAIN EXECUTION
 ############################################################
 
-dir_path  <- "GSAF_data_30k"
+# Library selection. Required, with no default: the two libraries are not
+# interchangeable, and a silent fallback would read one library's counts while
+# the caller expected the other.
+lib <- commandArgs(trailingOnly = TRUE)[1]
+if (!isTRUE(lib %in% c("7k", "30k"))) {
+  stop("Usage: Rscript DESEQ2_pipeline_080426.R <7k|30k>", call. = FALSE)
+}
+
+dir_path  <- paste0("GSAF_data_", lib)
 legend    <- build_legend(dir_path)
 all_counts <- build_all_counts(legend)
 inputs    <- build_count_mat_and_coldata(all_counts, legend)
@@ -797,25 +800,28 @@ comparisons <- list(
 )
 
 
-# Master switch for the gold monoculture points.
-#   FALSE -> no yellow dots on any volcano, and the "Sequences tested in
-#            monoculture" key disappears from the legend (Status and Y-axis
-#            display remain). The ID list below is kept, just not used.
-#   TRUE  -> restores the highlighted points and the legend key.
-VOLCANO_SHOW_HIGHLIGHTS <- FALSE
+# Toggle gold monoculture points and their legend key on volcano plots.
+VOLCANO_SHOW_HIGHLIGHTS <- TRUE
 
-# IDs to emphasize as yellow points on every volcano plot.
-# Metagenomic accessions from the 30k library, verified present in all four
-# comparisons. The 7k script highlights BindCraft design IDs instead; the two
-# lists are disjoint, so each script carries its own.
-volcano_highlight_ids <- c(
-  "KLV09598.1_1", "EOJ97614.1_1", "EOJ57585.1_1",
-  "AUJI01000018.16164061954_4", "KMV15954.1_8", "BAE46251.1_8",
-  "EGG92674.1", "KMK52890.1"
-)
+# IDs to emphasize as yellow points on every volcano plot, per library.
+# 7k = BindCraft design IDs; 30k = metagenomic accessions, verified present in
+# all four comparisons. The two lists are disjoint.
+volcano_highlight_ids <- list(
+  "7k" = c(
+    "T06A0377", "T02A1985", "T08A0444",
+    "T06A1103", "T08A0153", "T08A0122",
+    "T08A0445", "T08A0152", "T03A0593",
+    "T08A0263", "T04A0949", "T02A0195", "T04A0962"
+  ),
+  "30k" = c(
+    "KLV09598.1_1", "EOJ97614.1_1", "EOJ57585.1_1",
+    "AUJI01000018.16164061954_4", "KMV15954.1_8", "BAE46251.1_8",
+    "EGG92674.1", "KMK52890.1"
+  )
+)[[lib]]
 
 # Timestamped output directory
-output_dir <- file.path("deseq2_results_GSAF_30k", format(Sys.time(), "%Y%m%d_%H%M%S"))
+output_dir <- file.path(paste0("deseq2_results_GSAF_", lib), format(Sys.time(), "%Y%m%d_%H%M%S"))
 
 all_results <- run_comparison_pipeline(
   count_mat             = count_mat,

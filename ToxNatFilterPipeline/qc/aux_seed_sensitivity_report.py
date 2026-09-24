@@ -1,45 +1,22 @@
-"""
-ToxNatFilterPipeline/qc/aux_seed_sensitivity_report.py
+"""Aggregate five-seed metrics and plot BC performance and precision-recall curves.
 
-Aggregates per-seed metrics across the 5-seed sweep and produces:
-  seed_metrics_per_seed.csv   — one row per seed, all metrics
-  seed_metrics_aggregate.csv  — mean ± SD across all 5 seeds, publication-ready labels
-  representative_seed.txt     — which seed is the median representative and why
-  strip_bc_metrics.png        — strip plot of key metrics per seed with median bar
-  pr_curves_bc_seeds.png      — Test PR curves for BC ToxFilter, all 5 seeds overlaid
-
-Representative-seed rule (locked before looking at the data):
-  Seed whose bc_test_ap (at the 75% precision operating point) is closest to
-  the median. Tiebreak: lower sentinel_n_false_toxic.
-
-NOTE on META threshold: 01b_crosscheck already used max-OOF-MCC META threshold
-selection (--meta-threshold-csv) before the sweep ran. 04_predict_leah.py had
-the fix applied after the sweep — rerun those steps before running this script.
-
-Usage:
-    python aux_seed_sensitivity_report.py
-    python aux_seed_sensitivity_report.py --output-dir /path/to/out
-    python aux_seed_sensitivity_report.py --seeds 5132026 5132027 5132028 5132029 5132030
+Writes per-seed and aggregate tables plus representative_seed.txt.
+Selects the seed closest to median bc_test_ap, breaking ties by fewer sentinel
+false-toxic calls. Inputs must use the META OOF-MCC threshold in stages 01b and 04.
 """
 from pathlib import Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-_REPO = _find_repo_root()
 
 import argparse
 import glob
 import re
 import sys
 
-import numpy as np
 import pandas as pd
 import plotnine as pln
 
@@ -47,7 +24,7 @@ sys.path.insert(0, str(_REPO))
 from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # noqa: E402
 
 SCRIPT_DIR   = Path(__file__).resolve().parent
-REPO_ROOT    = _find_repo_root()
+REPO_ROOT    = _REPO
 OUTPUTS_ROOT = Path(str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611"))
 MODELS_ROOT  = Path(str(_REPO / "models/mfix0611"))
 
@@ -148,9 +125,7 @@ def load_seed_row(seed, fm):
         if not t.empty:
             row["natfilter_bc_vs_meta_auroc"] = float(t["roc_auc"].iloc[0])
 
-    # Double-filter pass counts. The group was called "strict" until 2026-09-03, when the
-    # metagenomic-only naturalness cut was removed; "strict" is accepted as a fallback so
-    # a pre-fix summary_counts.csv still reports instead of silently yielding blanks.
+    # Accept the legacy "strict" group name when reading older summary tables.
     df = _read(fm["inference_counts"])
     if df is not None:
         s = df[df["group"] == "double_pass"]

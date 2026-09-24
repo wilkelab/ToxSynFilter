@@ -1,43 +1,14 @@
 #!/usr/bin/env python3
-"""
-predict.py — score your own protein sequences with the ToxFilter + NatFilter double filter.
+"""Score protein sequences with the five-seed ToxFilter and NatFilter ensemble.
 
-This is the public entry point. It needs nothing but a clone of this repo: the 5 trained
-seed bundles live in models/mfix0611/, so no external data download is required.
+    python predict.py --fasta inference/input/example_seqs.fasta
+    python predict.py --csv designs.csv --id design_id --seq sequence
+    python predict.py --embeddings-csv precomputed.csv
 
-    python predict.py --fasta inference/input/my_seqs.fasta
-    python predict.py --csv my_designs.csv --id design_id --seq sequence
-    python predict.py --fasta seqs.fasta --device cuda:1        # GPU encode
-    python predict.py --embeddings-csv precomputed.csv          # skip encoding entirely
-
-Two stages:
-  1. ENCODE  — ESMC mean-pool embeddings via embed_sequences.py (--prepend-m m_conditional,
-               the inference convention: prepend M only where absent). GPU optional.
-  2. SCORE   — all 5 seed models vote. CPU sklearn, n_jobs=1.
-
-WHAT THE TOXICITY CALL MEANS — read this before acting on the output.
-The models were trained on an inducible pooled NGS growth-depletion assay in E. coli, so
-"toxic" means "predicted to cause an induction-dependent host-fitness burden", NOT intrinsic
-toxicity and NOT an expression measurement. The assay is ASYMMETRIC: depletion is strong
-evidence of burden, but the absence of depletion is NOT evidence of good behaviour. A
-non-toxic call means only "no detected induction-dependent fitness defect" — it says nothing
-about whether the sequence expresses, folds, is soluble, binds, or functions.
-
-READING THE OUTPUT.
-Rows are sorted by n_seeds_toxic, highest first, so the designs to worry about are at the top.
-  toxic                 YES only when all 5 seeds agree. See tox_confidence for the rest.
-  n_seeds_toxic         0-5. This is the decision; the probabilities are a ranking aid.
-  tox_prob_mean         Mean of the 5 per-seed probabilities. NOT comparable to any single
-                        threshold — each seed has its own operating point (0.687-0.832 at the
-                        75%-precision target), so a row can sit above the mean and still be
-                        voted non-toxic by every seed. Never threshold this column.
-  n_seeds_natural       0-5. The naturalness decision: a seed votes natural when its NatFilter
-                        calls metagenomic OR uniref — both are natural classes.
-  nat_prob_mean         Mean over the 5 seeds of P(natural) = P(metagenomic) + P(uniref)
-                        = 1 - P(bindcraft). 
-  nat_prob_std          Spread of P(natural) across the 5 seeds.
-  passes_double_filter  YES only when all 5 seeds say non-toxic AND all 5 say natural. This is
-                        strictly stronger than `toxic == NO`, which merely means "not unanimous".
+Uses the bundled models and ESMC embeddings with conditional start-Met prepending.
+Encoding defaults to CPU; --device cuda:N selects a GPU. Results are written to
+inference/output/predictions.csv, sorted by decreasing toxic-vote count.
+See README.md for voting rules, output columns, and the host-fitness assay scope.
 """
 import argparse
 import sys
@@ -49,9 +20,7 @@ import pandas as pd
 _REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "data_prep"))
 
-# TSF = the ToxSynFilter model helpers: bundle loading, per-seed path resolution,
-# precision-target thresholding, and the NatFilter class indices. Despite the module and
-# directory name, none of what we import here is rescue-related. Just reusing the existing code for convenience.
+# Reuse the shared bundle-loading and prediction helpers.
 sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
 import embed_runner as ER          # noqa: E402
 import rescue_lib as TSF           # noqa: E402
@@ -110,13 +79,7 @@ def get_embeddings(args):
 
 
 def predict_natural_prob(nat_bundle, X):
-    """P(natural) = P(metagenomic) + P(uniref) = 1 - P(bindcraft), per sequence.
-
-    Same definition as predict_natural_prob() in
-    bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py, which is where
-    the nat_prob_mean column name comes from. main() has already asserted
-    classes_ == [0, 1, 2], so META_IDX/UNIREF_IDX index the two natural columns.
-    """
+    """Return P(metagenomic) + P(uniref); callers validate the bundle class ordering."""
     clf = nat_bundle["clf"]
     pca = nat_bundle.get("pca")
     Xt = pca.transform(X) if pca is not None else X

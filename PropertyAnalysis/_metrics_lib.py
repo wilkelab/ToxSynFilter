@@ -1,25 +1,11 @@
-"""
-PropertyAnalysis/_metrics_lib.py
-
-Shared physicochemical metric helpers used by 05b and 05c.
-"""
+"""Shared physicochemical sequence metrics."""
 
 import math
+import re
 from collections import Counter
 
-import numpy as np
 import pandas as pd
-import plotnine as pln
 from Bio.SeqUtils.ProtParam import ProteinAnalysis
-from scipy import stats
-from sklearn.metrics import roc_auc_score
-from statsmodels.stats.multitest import multipletests
-
-import sys
-from pathlib import Path
-_repo_root = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(_repo_root))
-from colors import TOXIC, NONTOXIC
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -61,8 +47,6 @@ METRIC_COLS = [
     "longest_dup_substr_len", "longest_dup_occurrences",
 ]
 
-_GROUP_COLORS = {"toxic": TOXIC, "nontoxic": NONTOXIC}
-
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
@@ -82,11 +66,7 @@ def _window(seq, fn, w, agg=max):
     return agg(fn(seq[i:i+w]) for i in range(len(seq) - w + 1))
 
 def _longest_stretch(seq, char):
-    mx = cur = 0
-    for c in seq:
-        cur = cur + 1 if c == char else 0
-        mx = max(mx, cur)
-    return mx
+    return max((len(m) for m in re.findall(f"{re.escape(char)}+", seq)), default=0)
 
 def _longest_dup(seq):
     n = len(seq)
@@ -110,15 +90,7 @@ def _longest_dup(seq):
     return max_len, occ
 
 def _num_e_repeats(seq):
-    count = cur = 0
-    for aa in seq:
-        if aa == "E":
-            cur += 1
-            if cur >= 2:
-                count += 1
-        else:
-            cur = 0
-    return count
+    return sum(len(m) - 1 for m in re.findall("E+", seq))
 
 def _aa_ratios_dict(seq):
     """All 20 standard AA ratios as 0-1 fractions via Biopython amino_acids_percent."""
@@ -153,10 +125,7 @@ def compute_metrics(df: pd.DataFrame, seq_col="sequence") -> pd.DataFrame:
     df["aa_sequence_entropy"] = seqs.apply(lambda s: sum(
         -(p/100)*math.log2(p/100) for p in _pa(s).amino_acids_percent.values() if p > 0)
         if _clean(s) else 0.0)
-    df["num_cysteines"]       = seqs.apply(lambda s: s.upper().count("C"))
     df["seq_charge"]          = seqs.apply(lambda s: _pa(s).charge_at_pH(7.0) if _clean(s) else 0.0)
-    df["isoelectric_point"]   = seqs.apply(lambda s: _pa(s).isoelectric_point() if _clean(s) else 0.0)
-    df["molecular_weight"]    = seqs.apply(lambda s: _pa(s).molecular_weight() if _clean(s) else 0.0)
     df["aromaticity"]         = seqs.apply(lambda s: _pa(s).aromaticity() if _clean(s) else 0.0)
     df["instability_index"]   = seqs.apply(lambda s: _pa(s).instability_index() if _clean(s) else 0.0)
     print("  Secondary structure ...")
@@ -185,13 +154,7 @@ def compute_metrics(df: pd.DataFrame, seq_col="sequence") -> pd.DataFrame:
 
     df["ratio_KE"]           = seqs.apply(lambda s: _r(s,["K","E"]))
     df["ratio_positive"]     = seqs.apply(lambda s: _r(s,["K","R"]))
-    df["ratio_negative"]     = seqs.apply(lambda s: _r(s,["D","E"]))
-    df["ratio_charged"]      = seqs.apply(lambda s: _r(s,["K","R","D","E"]))
-    df["ratio_aromatic"]     = seqs.apply(lambda s: _r(s,["F","W","Y"]))
-    df["ratio_aliphatic_aa"] = seqs.apply(lambda s: _r(s,["I","L","V"]))
     df["ratio_polar"]        = seqs.apply(lambda s: _r(s,["S","T","N","Q"]))
-    df["ratio_pro"]          = seqs.apply(lambda s: _r(s,["P"]))
-    df["ratio_gly"]          = seqs.apply(lambda s: _r(s,["G"]))
     df["ratio_hydrophobic"]  = seqs.apply(lambda s: _r(s,["A","V","I","L","M","F","W","P"]))
     print("  Stretches and duplicates (slow) ...")
     for aa in ["K","E","A","R"]:
@@ -200,61 +163,5 @@ def compute_metrics(df: pd.DataFrame, seq_col="sequence") -> pd.DataFrame:
     dup = seqs.apply(lambda s: pd.Series(_longest_dup(s),
                                          index=["longest_dup_substr_len","longest_dup_occurrences"]))
     df = pd.concat([df, dup], axis=1)
-    df["total_duplicated_residues"] = df["longest_dup_substr_len"] * df["longest_dup_occurrences"]
     print("  Done.")
     return df
-
-
-def compare_groups(df, metric_cols, group_col, group_a, group_b):
-    a = df[df[group_col] == group_a]; b = df[df[group_col] == group_b]
-    rows = []
-    for col in metric_cols:
-        xa = a[col].dropna().values; xb = b[col].dropna().values
-        if len(xa) < 5 or len(xb) < 5: continue
-        _, p_val = stats.mannwhitneyu(xa, xb, alternative="two-sided")
-        pooled_std = math.sqrt((xa.std()**2 + xb.std()**2) / 2) or 1e-9
-        d = (xa.mean() - xb.mean()) / pooled_std
-        y_true = np.concatenate([np.zeros(len(xa)), np.ones(len(xb))])
-        auc = roc_auc_score(y_true, np.concatenate([xa, xb]))
-        auc = max(auc, 1 - auc)
-        rows.append({"metric": col,
-                     f"mean_{group_a}": xa.mean(), f"mean_{group_b}": xb.mean(),
-                     "cohens_d": d, "abs_cohens_d": abs(d),
-                     "auc_single_feature": auc, "p_value": p_val,
-                     "n_a": len(xa), "n_b": len(xb)})
-    result = pd.DataFrame(rows)
-    if result.empty: return result
-    _, p_fdr, _, _ = multipletests(result["p_value"], method="fdr_bh")
-    result["p_fdr"] = p_fdr
-    result["significant"] = p_fdr < 0.05
-    return result.sort_values("abs_cohens_d", ascending=False).reset_index(drop=True)
-
-
-def plot_top(df, stats_df, group_col, group_a, group_b, label_a, label_b, top_n, fname):
-    sig = stats_df[stats_df["significant"]].head(top_n)
-    if sig.empty:
-        print(f"    No significant metrics — skipping plot"); return
-    top = sig["metric"].tolist()
-    sub = df[df[group_col].isin([group_a, group_b])][["ID", group_col] + top].copy()
-    n_a = (sub[group_col] == group_a).sum()
-    n_b = (sub[group_col] == group_b).sum()
-    label_a_n = f"{label_a}\n(n={n_a})"
-    label_b_n = f"{label_b}\n(n={n_b})"
-    sub[group_col] = sub[group_col].map({group_a: label_a_n, group_b: label_b_n})
-    colors = {label_a_n: _GROUP_COLORS.get(group_a,"#888"), label_b_n: _GROUP_COLORS.get(group_b,"#aaa")}
-    long = sub.melt(id_vars=["ID", group_col], value_vars=top, var_name="metric", value_name="value")
-    long["metric"] = pd.Categorical(long["metric"], categories=top)
-    (
-        pln.ggplot(long, pln.aes(x=group_col, y="value", fill=group_col))
-        + pln.geom_violin(alpha=0.7, trim=True)
-        + pln.geom_boxplot(width=0.08, outlier_shape="", fill="white", color="#333333")
-        + pln.scale_fill_manual(values=colors)
-        + pln.facet_wrap("~ metric", scales="free_y", ncol=4)
-        + pln.labs(x="", y="", fill="", title=f"{label_a} vs {label_b}  (top {len(top)} FDR<0.05)")
-        + pln.theme_minimal()
-        + pln.theme(figure_size=(16, max(4, len(top)//4*3.5)),
-                    axis_text_x=pln.element_text(size=8),
-                    strip_text=pln.element_text(size=7.5),
-                    legend_position="top")
-    ).save(fname, dpi=200, verbose=False)
-    print(f"    Saved: {fname}")

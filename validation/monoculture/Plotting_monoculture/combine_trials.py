@@ -1,41 +1,11 @@
 #!/usr/bin/env python3
-"""
-Concatenate the per-trial tidy OD600 tables into one long table with a `trial` column.
+"""Combine two blank-corrected monoculture tidy tables on a shared time grid.
 
-Input  : monoculture_od_tidy.csv        (trial 1)
-         monoculture_odtrial2_tidy.csv  (trial 2)
-Output : monoculture_od_combined_tidy.csv
-
-Two constructs were the wrong samples in trial 1, so their trial-1 rows are dropped while
-their trial-2 rows are kept (see EXCLUDE_PER_TRIAL). They therefore carry 3 replicates
-where every other construct carries 6. That is deliberate -- they are still wanted for
-comparison -- and the reduced n is reported on stdout rather than left implicit.
-
-Notes on the merge:
-  * Well IDs collide between trials (both plates use A1..H12), so `well` alone is NOT a
-    unique key in the output. The unique keys are (trial, well) and (trial, replicate).
-    `well_uid` and `replicate_uid` are added so downstream code can group without having
-    to remember that.
-  * OD600_corr is NOT recomputed. Each trial's tidy table was already blank-corrected
-    against its own plate's blanks, which is the correct reference for that plate. Trial 1
-    had 3 blank wells per condition and trial 2 had 6; their blank levels agree to
-    0.0003 OD, so pooling the corrected values is sound.
-  * No trial-offset correction is applied, per an explicit decision. Size the offset in
-    the right space before relying on that: on RAW OD600 the mean t0 difference is ~9%
-    (0.0823 vs 0.0749), but raw OD contains the ~0.0466 media blank, which is identical
-    across trials and compresses the apparent gap. On OD600_corr -- the quantity the
-    ratio figures actually divide -- the same offset is 0.0358 vs 0.0285, i.e. ~26%.
-    It is also not uniform: T02A0195 came up at t0 OD600_corr 0.0649 in trial 1 vs 0.0269
-    in trial 2 (2.4x), against 0.075-0.085 raw for every other trial-1 construct, so that
-    one is an inoculation outlier confined to trial 1 rather than a plate-level shift.
-    Consequence: any statistic that divides pooled induced by pooled uninduced must form
-    the ratio WITHIN a trial first, because this offset is common-mode and cancels there.
-    (`build_ratio_bytrial` in plot_monoculture_combined did exactly that; it was removed
-    with the ratio figures on 2026-08-09 and is recoverable from git.)
-
-Usage:
-    python combine_trials.py
-    python combine_trials.py --out my_combined.csv
+Drops incorrect trial-1 samples specified in EXCLUDE_PER_TRIAL; these constructs
+retain three wells from trial 2, while others have six. Adds well_uid and
+replicate_uid because well names repeat across trials. Preserves each plate's
+blank correction and applies no trial-offset correction; ratios should be
+formed within trials before pooling. Writes monoculture_od_combined_tidy.csv.
 """
 
 from __future__ import annotations
@@ -110,20 +80,10 @@ def validate(frames: dict[int, pd.DataFrame]) -> None:
 
 
 def align_timegrid(frames: dict[int, pd.DataFrame], max_drift_s: float) -> None:
-    """Snap each trial's reading timestamps onto one shared grid, in place.
+    """Align readings by index across trials, rejecting drift above max_drift_s.
 
-    THIS IS LOAD-BEARING, not cosmetic. The plate reader stamps every read with its own
-    actual elapsed time, and two runs of the same protocol drift apart by tens of
-    milliseconds (trial 1 reads at 900.014 s where trial 2 reads at 900.008 s). Those are
-    the same nominal 15-minute reading, but as raw floats they are distinct group keys --
-    so a groupby("time_h") over the concatenated table produces 111 groups instead of 56
-    and silently averages 3 wells per timepoint instead of 6, with only t=0 pooling
-    correctly. np.allclose does NOT catch this: the values really are close, they just are
-    not equal, and equality is what groupby uses.
-
-    Fix: rank each trial's distinct times into a reading index, verify the trials agree on
-    that index to within max_drift_s, then relabel every row with the across-trial mean
-    time for its index. Original stamps are kept as time_s_raw / time_h_raw.
+    Replaces timestamps with across-trial means so groupby pools nominally identical
+    readings. Preserves original timestamps as time_s_raw and time_h_raw.
     """
     grids = {t: np.sort(df["time_h"].unique()) for t, df in frames.items()}
     stacked = np.vstack(list(grids.values()))          # (n_trials, n_reads)

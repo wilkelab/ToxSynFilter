@@ -1,17 +1,8 @@
-"""
-tools/_manifest_query.py — manifest accessor for tools/embed_all.sh.
+"""Read embedding-manifest entries for tools/embed_all.sh.
 
-Not a user-facing tool. It exists so embed_all.sh can read
-tools/embeddings_manifest.json without depending on `jq`, which is not in
-requirements.txt and so cannot be assumed present on a reader's machine.
-
-Subcommands (all take the manifest path first):
-    list                 one line per target, with status
-    runnable             newline-separated names of the runnable targets
-    exists  <target>     exit 0 if the target is declared, 1 otherwise
-    get     <target> <field>   print one field ("None" if absent)
-    path    <target> <field>   same, with ${VAR} placeholders expanded from the environment
-    show    <target>     pretty-print the whole record
+Subcommands take the manifest path first: list, runnable, exists <target>,
+get <target> <field>, path <target> <field>, and show <target>.
+path expands environment variables; get prints the raw value.
 """
 import json
 import os

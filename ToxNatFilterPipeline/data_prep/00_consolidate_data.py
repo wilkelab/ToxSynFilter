@@ -1,34 +1,23 @@
-"""
-holdoutDoubleFilter/00_consolidate_data.py
+"""Join DESeq2 results to reference sequences, label toxicity, and embed with ESMC.
 
-Processes DESeq2 output CSVs (bindcraft + metagenomic) into ESMC embeddings, ready for 01_prepare_splits.py.
+Filters low-baseMean rows and metagenomic mpnn IDs; assigns label 1 when both
+padj and log2FoldChange meet the configured depletion thresholds. Writes labeled
+sequences and a datestamped df_original_<YYYYMMDD>.csv for clustering/splitting.
 
-Pipeline per input CSV:
-  1. Filter rows with baseMean < BASECOUNT_MIN
-  2. Metagenomic only: drop rows whose ID contains 'mpnn.' Some were included in order by accident, but are in the BindCraft library
-  3. Match IDs against the reference FASTA to retrieve Protein_Sequence
-  4. Assign label: padj < PADJ_THRESHOLD AND log2FoldChange < L2FC_THRESHOLD → 1, else 0
-  5. Add source_class column ("bindcraft" or "metagenomic")
-
-Then concatenate both batches, save the pre-embedding CSV (analogous to
-Round1AcrToxData.csv, with labels and source_class added), and extract ESMC
-embeddings via embed_sequences.py to produce the final df_original.csv.
-
+With default DESeq2 paths, run from ToxNatFilterPipeline:
+    python data_prep/00_consolidate_data.py
+From the repo root, pass --bindcraft-deseq and --metagenomic-deseq explicitly.
 """
 
 import sys as _sys
-from pathlib import Path as _Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = _Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
-_sys.path.insert(0, str(_find_repo_root()))
+_sys.path.insert(0, str(_REPO))
 from data_paths import GSAF_REF_7K, GSAF_REF_30K, DATA_ROOT  # noqa: E402
 
 # ==================== CONFIGURATION ====================
@@ -39,8 +28,8 @@ METAGENOMIC_REF_FASTA = str(GSAF_REF_30K)   # fill in or pass via --metagenomic-
 
 # Output paths — datestamped by default so each run lives alongside the old files.
 # When you're satisfied with the results, rename to the canonical names:
-#   combined_labeled.csv  →  used as reference / analogous to Round1AcrToxData.csv
-#   df_original.csv       →  fed into 01_prepare_splits.py
+#   combined_labeled.csv  →  the labeled pre-embedding table, written before ESMC runs
+#   df_original_mfix0603.csv → canonical input to 00_cluster_and_split.py
 # The _YYYYMMDD suffix is filled in at runtime (see main()).
 DATA_DIR   = str(DATA_ROOT / "MMseqs2_output")
 
@@ -63,20 +52,10 @@ from Bio.Seq import Seq
 
 
 def find_and_translate(dna_sequence, force_prepend_m=False):
-    """Translate a DNA sequence to protein, reading strictly left-to-right from
-    position 0 (the construct's true 5' end). We do NOT search for an internal ATG
-    and we never consider the reverse complement — both could silently translate the
-    wrong frame/protein. The references are full ORFs that begin at their own ATG.
+    """Translate from position 0, prepending ATG when force_prepend_m is set.
 
-    force_prepend_m=True (BindCraft): the wet-lab cloning prepended a start ATG to
-    EVERY construct unconditionally, so we mirror that by translating ATG + dna.
-    Designs whose DNA already starts with ATG therefore yield a leading 'MM' — the
-    true assayed construct (E. coli MAP retains the N-terminal M when residue 2 is
-    also Met).
-
-    force_prepend_m=False (metagenomic/default): the references already start at
-    their native ATG and the assay used a single native start M (NGS-confirmed), so
-    we translate the sequence as given, from position 0.
+    BindCraft cloning added ATG unconditionally, so ATG-starting references retain
+    the resulting MM prefix. Metagenomic references use their native start codon.
     """
     dna = str(dna_sequence).upper()
     if force_prepend_m:
@@ -151,7 +130,7 @@ def run_embeddings(labels_csv, output_csv, id_col, seq_col, model, device):
     """Run embed_sequences.py via subprocess (GPU work isolated).
     Uses --prepend-m never because find_and_translate already applied the correct
     M-prepend to all sequences before writing labels_csv."""
-    extractor = _find_repo_root() / "ToxNatFilterPipeline" / "data_prep" / "embed_sequences.py"
+    extractor = _REPO / "ToxNatFilterPipeline" / "data_prep" / "embed_sequences.py"
     if Path(output_csv).exists():
         Path(output_csv).unlink()
         print(f"  Removed existing file at {output_csv} to force fresh extraction.")
@@ -185,7 +164,7 @@ def main():
                         help="Reference FASTA for metagenomic IDs")
     stamp = datetime.now().strftime("%Y%m%d")
     parser.add_argument("--labels-csv",  default=f"{DATA_DIR}/combined_labeled_{stamp}.csv",
-                        help="Output path for pre-embedding CSV (analogous to Round1AcrToxData.csv)")
+                        help="Output path for the labeled pre-embedding CSV")
     parser.add_argument("--output",      default=f"{DATA_DIR}/df_original_{stamp}.csv",
                         help="Final output CSV with embeddings (analogous to df_original.csv)")
     parser.add_argument("--model",       default=MODEL_NAME)
@@ -222,7 +201,7 @@ def main():
     df.write_csv(args.labels_csv)
     print(f"\nSaved labeled CSV → {args.labels_csv}")
 
-    # Confirm compatibility with 01_prepare_splits.py before embedding
+    # Check the columns required by 00_cluster_and_split.py.
     for col in ["ID", "Protein_Sequence", "label", "source_class"]:
         if col not in df.columns:
             sys.exit(f"ERROR: column '{col}' missing from labels CSV — check upstream logic.")

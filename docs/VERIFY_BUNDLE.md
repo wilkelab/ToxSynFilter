@@ -19,10 +19,10 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-`requirements.txt` pins only `esm` and `plotnine` (both load-bearing — see the header comment
-in the file); everything else installs at whatever pip resolves today. The checks below quote
-exact values, so a mismatch in an unpinned package is a plausible cause if one of them comes
-out close but not identical.
+`requirements.txt` pins `esm` and `plotnine` and bounds `scikit-learn` and `numpy` (all
+load-bearing — see the header comment in the file); everything else installs at whatever pip
+resolves today. The checks below quote exact values, so a mismatch in an unpinned package is a
+plausible cause if one of them comes out close but not identical.
 
 ---
 
@@ -33,15 +33,15 @@ out close but not identical.
 ```bash
 ls -d ToxicityFilter_mfix external_data
 find external_data -type f | wc -l
-cd ToxicityFilter_mfix && git log --oneline -1 && git branch -a | wc -l && git tag | wc -l
+cd ToxicityFilter_mfix && git log --oneline -1
 ```
 
-**Expect:** both folders present, **82** files under `external_data`, and inside the repo a
-readable `git log`, **14** branches and **7** tags.
+**Expect:** both folders present, **82** files under `external_data`, and a readable
+`git log` inside the repo.
 
-If `git log` fails, the `.git` directory did not survive the upload — the working tree alone
-is not enough, because the `adaptyv` branch and the `attic-retired` / `scratch-rescue` tags
-carry code referenced elsewhere in these docs. Re-upload as a zip in that case.
+If `git log` fails the `.git` directory did not survive the upload. Nothing in these docs
+depends on git history, so the working tree is still usable; re-upload as a zip if you want
+history back.
 
 ---
 
@@ -56,13 +56,16 @@ import sys; sys.path.insert(0,'.')
 import data_paths as d
 from pathlib import Path
 for n in ['DATA_ROOT','CANONICAL_SPLITS','DF_ORIGINAL','UNIREF_EMBEDDINGS',
-          'LEAH_MPNN_EMBEDDINGS','LEAH_GLOBALID_EMBEDDINGS','LEAH_RESULTS']:
+          'LEAH_MPNN_EMBEDDINGS','LEAH_RESULTS',
+          'GSAF_REFS','RESCUE_INPUTS','RESCUE_UMAP_CACHE']:
     p = getattr(d, n)
     print(('OK      ' if Path(p).exists() else 'MISSING ') + n, p)"
 ```
 
 **Expect:** `BaseSpace`, `ToxFilter_data`, `bits_to_binders_data`, `rescue_inputs`,
-`supplemental` plus the two docs and `setup_links.sh` — and **`OK` on all seven paths**.
+`supplemental` plus the two docs and `setup_links.sh` — and **`OK` on all nine paths**.
+
+The last three fall back to lab paths, so `OK` means found, not found-in-bundle.
 
 Any `MISSING` here means the env vars are wrong or the extract was partial — fix before going on.
 
@@ -194,8 +197,8 @@ Independent of the checks above, and the most direct test of the DESeq2 stage:
 
 ```bash
 cd R_scripts/Deseq2_pipeline
-Rscript DESEQ2_pipeline_080426_7k.R          # ~2 min
-Rscript DESEQ2_pipeline_080426_30k.R         # ~8 min
+Rscript DESEQ2_pipeline_080426.R 7k          # ~2 min
+Rscript DESEQ2_pipeline_080426.R 30k         # ~8 min
 python promote_deseq2_labels.py              # compares, writes nothing
 ```
 

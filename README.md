@@ -1,176 +1,174 @@
 # ToxSynFilter
 
-**ToxSynFilter** (Toxicity + Syntheticness) is a double filter for screening synthetic
-protein binder designs (BindCraft and similar) before wet-lab validation. ToxSynFilter consists of two types of classifiers, and answers whether:
+ToxSynFilter screens designed protein sequences with two classifiers:
 
-- **ToxFilter** — does expressing this construct impose a host-fitness burden in *E. coli*?
-- **NatFilter** — does this sequence look natural, or synthetic / designed?
+- **ToxFilter** predicts induction-dependent host-fitness burden in *E. coli*.
+- **NatFilter** classifies sequences as BindCraft-like, metagenomic-like, or UniRef-like.
 
-A sequence that passes both filters are predicted nontoxic and natural, decided by unanimous voting across the classifier ensemble.
+The double filter requires unanimous nontoxic and natural predictions across five seed
+models. Natural includes both metagenomic and UniRef classes.
 
-Depending on needs, people can just run the ToxFilter or NatFilter portion of ToxSynFilter if they do not need dual-filtering. 
+Toxicity labels come from a pooled growth-depletion assay. A nontoxic prediction does
+not establish expression, solubility, folding, binding, or function.
 
-> **What "toxic" means here.** The labels come from an inducible pooled NGS growth-depletion
-> assay in *E. coli*: constructs are grown ~14 generations induced vs uninduced, and depletion
-> after induction is the readout. Therefore a toxic call means **induction-dependent host-fitness
-> burden**, not general toxicity and not an expression measurement.
+## Run inference
 
----
-
-## 1. Setup
+From a clone of this repository:
 
 ```bash
-git clone <this repo> && cd ToxicityFilter_mfix
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
+python predict.py --fasta inference/input/example_seqs.fasta
 ```
 
----
-
-## 2. To predict any sequence:
+The trained classifiers are included in `models/mfix0611/`. Encoding requires ESM-C
+weights, which may need downloading on first use; the reproduction data bundle is not
+needed for new-sequence inference. CPU is the default. Other inputs and devices:
 
 ```bash
-# put your sequences in inference/input/ , then:
-python predict.py --fasta inference/input/my_seqs.fasta
-
-# a CSV works too:
-python predict.py --csv my_designs.csv --id design_id --seq sequence
-
-# GPU encode, if available:
-python predict.py --fasta inference/input/my_seqs.fasta --device cuda:0
+python predict.py --csv designs.csv --id design_id --seq sequence --out predictions.csv
+python predict.py --fasta designs.fasta --device cuda:0 --out predictions_gpu.csv
+python predict.py --embeddings-csv embeddings.csv --out predictions_cached.csv
 ```
 
-Results land in `inference/output/predictions.csv`, **sorted worst-first** — the designs the
-most seeds flagged are at the top. A bundled `inference/input/example_seqs.fasta` are examples. 
+Precomputed inputs require an ID column and `column_0` through `column_959`.
+Inference prepends an N-terminal methionine only when absent. Run `python predict.py --help`
+for all options; `--force` replaces an existing output.
+
+Results default to `inference/output/predictions.csv`, sorted by decreasing toxic-vote
+count. With the default five seeds:
 
 | Column | Meaning |
 |---|---|
-| `toxic` | `YES` only when **all 5** seeds call it toxic |
-| `n_seeds_toxic` | 0–5. **This is the decision.** Shows how many models in ensemble agreed on toxicity.|
-| `tox_confidence` | `UNANIMOUS_TOXIC` / `MAJORITY_TOXIC` / `MAJORITY_NONTOXIC` / `UNANIMOUS_NONTOXIC` |
-| `tox_prob_mean`, `tox_prob_std` | mean ± sd of the 5 per-seed probabilities |
-| `tox_prob_seed_<S>` | the raw probability from each seed. Can be used to guide decision manually|
-| `natural`, `n_seeds_natural`, `nat_class_seed_<S>` | the NatFilter side |
-| `passes_double_filter` | `YES` only when all 5 say non-toxic **and** all 5 say natural |
+| `toxic` | `YES` when all five seeds call toxic; `NO` includes disagreement. |
+| `n_seeds_toxic` | Number of toxic votes, from 0 to 5. |
+| `tox_confidence` | Unanimous or majority toxic/nontoxic vote category. |
+| `tox_prob_mean`, `tox_prob_std` | Mean and SD of per-seed toxicity probabilities. Each seed has its own threshold; do not threshold the mean. |
+| `natural`, `n_seeds_natural` | Unanimous natural call and number of natural votes. |
+| `nat_prob_mean`, `nat_prob_std` | Mean and SD of P(metagenomic) + P(UniRef). |
+| `passes_double_filter` | `YES` only with zero toxic votes and five natural votes. |
 
----
+Per-seed probabilities and naturalness classes are also included. `--seeds` changes
+the ensemble; unanimity then applies to the selected seeds.
 
-## 3. Reproduce the paper, or retrain
+To confirm the install, `python -m unittest discover tests` scores 12 stored embeddings
+and compares the result against a committed prediction table (a few seconds, CPU, no
+ESM-C weights needed). There is no CI; run it yourself after installing.
 
-Everything in this section requires the **data bundle** — the splits, embeddings and consolidated
-tables are too large and cannot live in git.
+## Reproduce analyses and figures
 
-Additionally, we have also provided the raw NGS fastq files used to generate the training dataset. (~17G)
+The repository includes trained models, DESeq2 count tables, and rendered figure
+galleries. Rebuilding analyses requires external splits, embeddings, and assay inputs.
+**The public data-bundle DOI is not yet available.** See [bundle contents](docs/BUNDLE.md)
+and [verification instructions](docs/VERIFY_BUNDLE.md).
 
-> **Download: Zenodo DOI — TODO, not yet minted.**
-> Until then see [`docs/BUNDLE.md`](docs/BUNDLE.md) for the layout, what is in it, what is
-> deliberately left out, and [`docs/VERIFY_BUNDLE.md`](docs/VERIFY_BUNDLE.md) for the checks.
+For the documented two-folder delivery, start at the repository root:
 
 ```bash
-cd external_data
-./setup_links.sh                        # recreates 4 symlinks; needed for Figure regeneration
-export TOXFILTER_DATA_ROOT=$PWD/ToxFilter_data
-export BITS_TO_BINDERS_DATA=$PWD/bits_to_binders_data
+export TOXFILTER_EXTERNAL_DATA="$(cd ../external_data && pwd)"
+(cd "$TOXFILTER_EXTERNAL_DATA" && ./setup_links.sh)
+export TOXFILTER_DATA_ROOT="$TOXFILTER_EXTERNAL_DATA/ToxFilter_data"
+export BITS_TO_BINDERS_DATA="$TOXFILTER_EXTERNAL_DATA/bits_to_binders_data"
 ```
 
-Those two variables are the whole configuration — [`data_paths.py`](data_paths.py) derives
-every external path from them.
+[data_paths.py](data_paths.py) then finds the reference FASTAs, rescue inputs and UMAP
+cache in whichever layout is present, so no edit is needed. One exception:
+[R_scripts/plot_tox_score_dist.R](R_scripts/plot_tox_score_dist.R) reads supplemental
+prediction tables from a lab archive path that is not part of the bundle.
+Rescue generation also requires separate LigandMPNN and BindCraft environments;
+see its [workflow](ToxNatFilterPipeline/bindcraft_rescue_pipeline/README.md).
 
-Pick your entry point:
-
-**(a) Re-run the published inference.** Fastest. Uses the shipped models, so it reproduces the
-paper's summary tables byte-for-byte.
+**Evaluate the bundled models** on the stored test and CAR-T embeddings:
 
 ```bash
 python ToxNatFilterPipeline/inference/03_combined_inference.py
 python ToxNatFilterPipeline/inference/04_predict_leah.py
 ```
 
-**(b) Retrain the models from the shipped splits.** Regenerates all 5 seed bundles.
+**Retrain from stored splits.** Inspect the commands first; the orchestrator skips
+completed stages and uses all five canonical seeds by default. A stage is skipped when
+its output files exist, which is not a freshness check: after changing inputs or
+settings, pass `--force` or delete the affected outputs, or the stale run is kept.
 
 ```bash
 python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dry-run
-python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py          # all 5 seeds
+python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py
 ```
 
-**(c) Rebuild everything from the NGS read counts.** The 30 count CSVs are committed in this
-repo, so DESeq2 is a valid starting point without any download.
+**Rebuild labels from read counts.** Install the R dependencies listed in the DESeq2
+scripts, then run from the repository root:
 
 ```bash
-cd R_scripts/Deseq2_pipeline
-Rscript DESEQ2_pipeline_080426_7k.R && Rscript DESEQ2_pipeline_080426_30k.R
-python promote_deseq2_labels.py                    # compare against the shipped labels
-python ToxNatFilterPipeline/data_prep/00_consolidate_data.py --device cuda:1
-python ToxNatFilterPipeline/data_prep/00_cluster_and_split.py      # needs MMseqs2
+(
+  cd R_scripts/Deseq2_pipeline
+  Rscript DESEQ2_pipeline_080426.R 7k
+  Rscript DESEQ2_pipeline_080426.R 30k
+  python promote_deseq2_labels.py
+)
 ```
 
-**What will and will not reproduce exactly:** DESeq2 → labels reproduces at 100 % label
-agreement, and inference from the shipped models is byte-identical. MMseqs2 clustering is
-**unseeded**, so re-running the split step gives a different partition (~4.6 % of IDs change
-cluster representative) and retrained models will differ slightly. Use the bundled splits to
-avoid that. Full detail in [`docs/BUNDLE.md`](docs/BUNDLE.md).
+The promotion script compares toxic-ID sets by default. Use its `--force` option
+to replace changed labels and record provenance. To continue through embedding and
+splitting, with reference paths configured in `data_paths.py`:
 
----
+```bash
+python ToxNatFilterPipeline/data_prep/00_consolidate_data.py \
+  --bindcraft-deseq data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv \
+  --metagenomic-deseq data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv \
+  --device cpu --output "$TOXFILTER_DATA_ROOT/MMseqs2_output/df_rebuilt.csv"
+python ToxNatFilterPipeline/data_prep/00_cluster_and_split.py \
+  --input "$TOXFILTER_DATA_ROOT/MMseqs2_output/df_rebuilt.csv"
+```
 
-## 4. Where things are
+Splitting requires MMseqs2 on `PATH`. Use the stored splits and embeddings for
+published-result replay: fresh clustering can change partitions, and embedding
+precision can differ by device. Dependencies are not fully locked, so a fresh
+installation is not guaranteed to reproduce model fits or image bytes exactly.
 
-| Start here | For |
+**Regenerate figures** using the commands and working directories in
+[FIGURES.md](FIGURES.md). Then refresh or check the galleries from the repo root:
+
+```bash
+python figures/scripts/collect_figures.py --check
+python figures/scripts/collect_figures.py
+```
+
+The collector copies existing outputs; it does not run figure producers. Some schematic
+panels were drawn outside the repository. [PROVENANCE.md](PROVENANCE.md) records input
+lineage, verification evidence, and remaining reproduction gaps.
+
+![ToxSynFilter pipeline: raw FASTQ through NGS trimming and alignment, DESeq2, toxicity labels, ESM-C embedding, MMseqs2 splits, model training, inference and figures](docs/pipeline_flow.svg)
+
+Dashed boxes are external data; the red arrow is the one manual step, where DESeq2 output is lifted out of its timestamped run directory and renamed.
+
+## Scope and limitations
+
+ToxFilter's two heads are fit separately, from 6,751 labeled BindCraft designs and
+28,183 labeled metagenomic sequences; NatFilter adds 50,000 UniRef50 sequences, which
+carry no toxicity label. Toxic means DESeq2 `padj < 0.05` and `log2FC < -1`, which holds
+for 27.8% of the BindCraft and 7.7% of the metagenomic libraries. Training sequences run
+67 to 150 aa; other lengths, and hosts other than *E. coli*, are untested.
+
+MMseqs2 clusters every sequence at 30% identity and 80% coverage, and both the 80/20
+train/test split and the 5-fold cross-validation keep whole clusters together.
+`predict.py` runs the BindCraft head at a 75%-precision operating point read from each
+seed bundle, and calls a sequence natural when the NatFilter argmax is metagenomic or
+uniref.
+
+## Repository layout
+
+| Path | Contents |
 |---|---|
-| [`FIGURES.md`](FIGURES.md) | every manuscript panel, model and order-list row → the script that made it, **and the working directory it must be run from** (several scripts use relative output paths) |
-| [`PROVENANCE.md`](PROVENANCE.md) | stage-by-stage inputs and outputs, which links are verified by execution or checksum, and what a third party needs to reproduce from read counts |
-| [`docs/BUNDLE.md`](docs/BUNDLE.md) | the external data bundle |
-| [`tools/embeddings_manifest.json`](tools/embeddings_manifest.json) | every ESMC embedding artifact, and the `--prepend-m` policy it was built with |
+| `predict.py`, `models/` | Public inference and trained classifiers. |
+| `ToxNatFilterPipeline/` | Data preparation, training, inference, QC, naturalness, and rescue workflows. |
+| `PropertyAnalysis/` | SHAP, sequence properties, and ESM-C pseudo-likelihood. |
+| `validation/`, `R_scripts/` | Monoculture, IVTT, DESeq2, and assay plots. |
+| `figures/` | Shared styles, panel renderers, and published galleries. |
+| `tools/` | Data utilities, embedding manifest, codon optimization, and release packaging. |
+| `tests/` | Install smoke test: stored embeddings and the prediction table they must reproduce. |
 
-![ToxSynFilter pipeline: raw FASTQ through NGS trimming and alignment, DESeq2, the toxicity labels, ESMC embedding, MMseqs2 splits, model training, inference and figures](docs/pipeline_flow.svg)
-
-Two things this picture is meant to make obvious. **The red arrow is the only hand step in the
-chain** — DESeq2 writes into a timestamped directory and a human lifts the results file out and
-renames it, so nothing records which run produced the labels every model is trained on. And
-**everything in a dashed box lives outside the repo**.
-
-```
-predict.py                     public inference entry point (§2)
-inference/                     drop your sequences in input/, results appear in output/
-ToxNatFilterPipeline/          the pipeline
-  data_prep/                   consolidate, split, embed
-  train/                       01 ToxFilter, 02 NatFilter
-  inference/                   03 combined, 04/04b CAR-T, 05/06 filters
-  naturalness_analysis/        UMAP / PCA / lookalike panels
-  bindcraft_rescue_pipeline/   toxic-design rescue (00 → 09), Figure 6
-  qc/                          seed sensitivity, hyperparameter comparison
-PropertyAnalysis/              SHAP PC ↔ property analysis, sequence metrics
-figures/                       shared style package + per-figure panel scripts
-validation/                    monoculture (Fig 1), IVTT, wet-lab order list
-R_scripts/                     DESeq2 pipeline + log2FC / read-count plots
-tools/                         embedding manifest + driver, codon-optimization provenance
-models/                        the 5 seed bundles (committed) + the 5-class NatFilter
-data/                          DESeq2 CSVs and count tables
-```
-
----
-
-## 5. Conventions
-
-- **Embeddings**: 960-d ESMC mean-pool, columns `column_0` … `column_959`. Every embedding in
-  the project is produced by `ToxNatFilterPipeline/data_prep/embed_sequences.py` and declared
-  in [`tools/embeddings_manifest.json`](tools/embeddings_manifest.json); regenerate with
-  `bash tools/embed_all.sh --list` (dry-run by default — read §6 before using `--run`).
-- **Toxicity label**: `0` = nontoxic, `1` = toxic. In the DESeq2 CSVs, `log2FoldChange` is
-  **not** the label — use the `label` column.
-- **ID prefixes**: `T0*` → bindcraft, `UniRef50_*` → uniref, otherwise metagenomic.
-- **Models**: five seed bundles (5132026–5132030) in `models/mfix0611/seed_*/`.
-- **Outputs**: `outputs_*/` directories, gitignored. Two are **inputs**, not outputs, and must
-  not be cleared — see the block at the end of `.gitignore`.
-- **Plots** use the shared `figures/` style package and the `colors.py` palette.
-
-## 6. Regenerating embeddings
-
-`bash tools/embed_all.sh --list` shows every embedding artifact; `--run` executes.
-**It dry-runs by default, on purpose.** Re-embedding is not bit-reproducible *across devices*:
-`esm/models/esmc.py:87-88` rounds the weights to bfloat16 on GPU but not on CPU, so a CPU
-re-embed of a GPU-built artifact lands ~5e-3 relative-L2 away at identical package versions.
-The `esm` pin fixes *which* model runs; it cannot fix the arithmetic precision, which follows
-the device. On the same device re-embedding does reproduce (a rebuild was verified
-bit-identical across a torch 2.11 -> 2.13 upgrade) — but a stored CSV does not record which
-device built it, so assume it differs. Regenerating a published artifact silently moves the
-numbers behind a figure. Each target carries a `warning` field; read it before `--force`.
+Embeddings are 960-dimensional ESM-C mean pools. Toxicity labels are `0` = nontoxic
+and `1` = toxic; use the `label` column, not `log2FoldChange`, as the class label.
+The [embedding manifest](tools/embeddings_manifest.json) records preprocessing per
+artifact. `bash tools/embed_all.sh --list` lists targets; execution requires `--run`.

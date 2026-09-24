@@ -1,34 +1,11 @@
 #!/usr/bin/env python3
-"""
-RFD3 plate growth figures: replicate-averaged OD600 vs time, coloured by the double-filter
-PREDICTION the construct carries -- "Toxic" (Tox_*) or "Nontoxic and natural" (Safe_*).
+"""Plot growth by predicted group for the RFD3-style monoculture plates.
 
-RFD3 counterpart of ../plot_monoculture_combined.py. Same widths / aspects / error-bar
-treatment / control layers / paper theme, all imported from ../plot_monoculture_growth.py
-so this figure cannot drift away from the other monoculture panels. Two things change:
-
-  * ../plot_monoculture_combined.py colours by the 3-class NGS read-change call
-    (Depleted / Not significant / Enriched) from the DESeq2 tables. The RFD3 designs were
-    never in the NGS pool and have no log2FoldChange, so this script colours by
-    `construct_class` from RFD3/tidy_monoculture_od.py instead. The legend is titled
-    "Predicted groups": these are model calls, and growth is the outcome being tested
-    against them -- see the assay note in RFD3/tidy_monoculture_od.py for why the two must
-    not be presented as the same kind of thing.
-  * `trial` is a COLONY, not a repeated run. Both trials are on the same plate, in the
-    same reader, at the same time. Pooling them buys between-colony variance and nothing
-    else; the by-trial figures are the honest way to show that the two colonies agree.
-
-Writes four figures:
-  <stem>_class_errorbar.png           induced arm only, single panel, both trials pooled
-  <stem>_class_both_errorbar.png      uninduced | induced, both trials pooled
-  <stem>_bytrial_errorbar.png         induced arm only, Trial 1 | Trial 2 panels
-  <stem>_bytrial_both_errorbar.png    2x2 grid, trial (rows) x induction (columns)
-
-All four share one y range so they can be read against each other.
-
-Usage:
-    python plot_monoculture_rfd3.py
-    python plot_monoculture_rfd3.py --value OD600_corr --error sem --only bytrial
+Reads tidy tables with construct_class; classes are model predictions, while
+growth is the measured outcome. Each trial is a colony on the same plate.
+Writes pooled, by-colony, and colony-mean panels; --only selects a view.
+Pooled/by-colony panels share limits. Colony-mean panels use their own limits
+and quantify between-colony variation, not between-run variation.
 """
 
 from __future__ import annotations
@@ -53,40 +30,10 @@ from colors import TOXIC, ENRICHED  # noqa: E402
 
 DEFAULT_TIDY = HERE / "rfd3_monoculture_od_tidy.csv"
 
-# Predicted-group palette.
-#   Toxic                 colors.TOXIC     #FC434F  (--toxic-color)
-#   Nontoxic and natural  colors.ENRICHED  #349470  (--safe-color)
-# Red is the repo's toxicity colour, so a red curve means the same thing here as on the
-# metagenomic plates. The green is deliberately NOT colors.NONTOXIC (the grey those plates
-# use for "Not significant") -- this group passed BOTH filters, and grey is needed for the
-# media blank it shares the panel with. #349470 is chosen to match the green of
-# ../results_trial2/trial2_toxicity3_errorbar.png so the two monoculture figures read as
-# one palette.
-# NOTE, since it is the same hex: on that figure #349470 is the ENRICHED NGS read-change
-# class -- a measured outcome. Here it is a predicted group. Same colour, different kind of
-# claim, which is why this legend is titled "Predicted groups" and that one "NGS read
-# change". Do not read a green curve across the two figures as the same category.
-# The LEGEND TITLE is what carries the caveat: "Predicted groups", because on this plate
-# the class is a model call and not a measured depletion label.
-#
-# The LEAH plate overrides both, by user request, on the command line only:
-#     --safe-color '#ADADAD' --safe-label Nontoxic
-# so its figures are grey/red rather than green/red. #ADADAD is colors.NONTOXIC with the
-# trailing alpha byte (AB) dropped -- translucent curves wash out at 600 dpi. It is a
-# lighter grey than the media blank's #7F7F7F, and the blank is dashed and pinned near
-# OD 0.05 while these curves sit near 1.1, so the two greys do not collide in practice.
-# Nothing about the defaults changed: RFD3 and BoltzGen still render green/"Nontoxic and
-# natural" and are byte-identical to their previous versions.
-#
-# LEAH ships in two colour versions, both with TP/TN legend text (--toxic-label /
-# --safe-label), by user request:
-#     red/grey     --toxic-color '#FC434F' --safe-color '#ADADAD'   stem leah_monoculture
-#     purple/blue  --toxic-color '#650762' --safe-color '#92A3CD'   stem leah_monoculture_purple
-# #650762 and #92A3CD are NOT in colors.py -- they are one-off values for this figure, so
-# a red curve elsewhere in the repo and a purple curve here mean the same thing without
-# looking like it. If this palette is adopted more widely it belongs in colors.py first.
-# Watch the purple against the GFP positive control, which is black dashed: the two are
-# close in value, and the dashes are what separate them.
+# Colors label model predictions here, not measured NGS classes.
+# LEAH overrides: --safe-color "#ADADAD" --safe-label Nontoxic.
+# Alternative LEAH palette: --toxic-color "#650762" --safe-color "#92A3CD";
+# use --toxic-label/--safe-label for its TP/TN legend text.
 CLASS_TOXIC = "Toxic"
 CLASS_SAFE = "Nontoxic and natural"
 CLASS_ORDER = [CLASS_TOXIC, CLASS_SAFE]
@@ -101,15 +48,9 @@ TRIAL_STRIP = "Replicate {trial}"
 
 def build_means(tidy: pd.DataFrame, value: str, error: str,
                 by_trial: bool) -> pd.DataFrame:
-    """Average replicate wells per construct x condition x timepoint.
+    """Average wells by construct, condition, and timepoint, retaining predicted class.
 
-    G.build_means cannot be reused: it aggregates NGS_lfc / NGS_padj / NGS_toxic_label,
-    none of which exist on this plate. `construct_class` rides along in the groupby key
-    instead -- it is constant within a construct, so it adds no groups.
-
-    by_trial=True keeps the two colonies apart (n=2 wells per mean); by_trial=False pools
-    them (n=4). Pooling is why the two views need separate frames rather than one frame
-    filtered two ways.
+    by_trial=True separates colonies (two wells each); otherwise pools four wells.
     """
     keys = ["condition", "construct_id", "construct_class", "sample_type", "time_h"]
     if by_trial:
@@ -129,28 +70,10 @@ def build_means(tidy: pd.DataFrame, value: str, error: str,
 
 
 def build_means_trial_unit(tidy: pd.DataFrame, value: str, error: str) -> pd.DataFrame:
-    """Two-stage mean: wells -> per-trial mean -> mean across TRIALS.
+    """Average wells within colonies, then compute mean and error across colony means.
 
-    Makes the TRIAL the unit of replication instead of the well. Stage 1 collapses each
-    trial's wells to one number; stage 2 averages those and takes the spread ACROSS them.
-    The one-stage build_means cannot express this: pooling wells to n=4 mixes within-trial
-    and between-trial variance, and treats 4 wells as 4 independent replicates when they
-    came from 2 colonies.
-
-    WHAT THE ERROR TERM ACTUALLY COVERS ON THIS PLATE FAMILY -- weaker than it looks.
-    On the BC / BoltzGen / LEAH / RFD3 plates both trials sit in the SAME source file:
-    same plate, same reader, same run, same media batch. So the spread across trials here
-    is COLONY-to-colony variation within one plate run. It does NOT contain plate, day,
-    batch or reader effects, because there is only one of each. (Contrast the Rescue and
-    metagenomic plates, where trial 1 and trial 2 are separate source files and the same
-    calculation does buy run-to-run variation.) It is still the right unit -- 4 wells from
-    2 colonies are not 4 replicates -- but do not describe it as run-to-run reproducibility.
-
-    AND AT n=2 THERE IS 1 DEGREE OF FREEDOM, so the interval is the gap between two
-    numbers redrawn:
-        sd  = |t1 - t2| / sqrt(2)  ~= 0.71 * gap
-        sem = |t1 - t2| / 2        =  0.50 * gap
-    sem is ALWAYS 1/sqrt(2) of sd here and adds no information -- it only looks tighter.
+    Both colonies share a plate run, so this estimates colony variation only.
+    With two colonies, SD = abs(t1-t2)/sqrt(2) and SEM = abs(t1-t2)/2.
     """
     keys = ["condition", "construct_id", "construct_class", "sample_type", "time_h"]
     per_trial = (
@@ -195,16 +118,9 @@ def class_colors(args) -> dict[str, str]:
 
 def panel(g, args, ew, ylim, ylab, both_conditions: bool, by_trial: bool,
           by_class: bool = False) -> p9.ggplot:
-    """Growth curves coloured by predicted group.
+    """Plot predicted-group growth with optional induction and colony facets.
 
-    `both_conditions=False` keeps the induced arm alone -- induction is what reveals a
-    fitness burden, so it is where the prediction is actually tested. Keeping the
-    uninduced arm is the control: a construct that already differs from the others WITHOUT
-    induction is not showing an induction-dependent burden.
-
-    `by_trial` facets the two colonies apart. Controls carry their own trial (each colony
-    has its own GFP and blank wells), so they facet on the real data -- unlike the Rescue
-    family panel, nothing is replicated across panels here.
+    Controls retain their actual colony assignments.
     """
     constructs, controls = split_series(g)
     if not both_conditions:
@@ -222,6 +138,8 @@ def panel(g, args, ew, ylim, ylab, both_conditions: bool, by_trial: bool,
     p += p9.scale_color_manual(values=class_colors(args), limits=CLASS_ORDER,
                                labels=[args.toxic_label, args.safe_label],
                                name=CLASS_LEGEND_TITLE)
+    # Put the safe group first in the legend without changing class/facet order.
+    p += p9.guides(color=p9.guide_legend(reverse=True))
     if args.logy:
         p += p9.scale_y_log10()
     if args.xbreaks:
@@ -341,7 +259,7 @@ def main() -> None:
     ap.add_argument("--only", nargs="+", default=None, metavar="FIG",
                     choices=["single", "both", "bytrial", "bytrial_both",
                              "trialunit_classgrid", "trialunit_both"],
-                    help="write only these figures (default: all four)")
+                    help="write only these figures (default: all six)")
     ap.add_argument("--line-size", type=float, default=1.0)
     ap.add_argument("--logy", action="store_true")
     ap.add_argument("--width-class", default="two_col",

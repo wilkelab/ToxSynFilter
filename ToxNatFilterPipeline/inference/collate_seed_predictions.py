@@ -1,37 +1,16 @@
-"""
-collate_seed_predictions.py
+"""Pool per-seed test predictions by protein sequence.
 
-Pool the per-seed OOF predictions from 03_combined_inference (the
-test_combined_all_predictions.csv files) into one table keyed by *sequence*,
-so groups can be compared and high-confidence candidates downsampled for
-wetlab testing.
-
-Why key on `sequence` (not `ID`): `ID` is a source-specific accession, so the
-same protein can carry two IDs. Source collisions are resolved by priority
-bindcraft > metagenomic > uniref (a designed seq that leaked into the 30k
-metagenomic library is treated as bindcraft; a natural seq in both a
-metagenomic DB and UniRef stays metagenomic / keeps its label).
-
-The 5 seeds are *independent random holdouts*, so each sequence was only scored
-by the seeds that held it out. Decisions are averaged across the seeds that saw
-it, and `n_seeds` (coverage, out of 5) is kept alongside.
-
-Usage:
-    python collate_seed_predictions.py
-    python collate_seed_predictions.py --consensus-frac 1.0 --min-seeds 3
+Resolves source collisions as BindCraft > metagenomic > UniRef. Each sequence is
+scored only by seeds that held it out; n_seeds records coverage and votes are
+averaged over those seeds. --consensus-frac and --min-seeds control selection.
 """
 from pathlib import Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-_REPO = _find_repo_root()
 
 import argparse
 import os
@@ -115,10 +94,8 @@ cf, ms = args.consensus_frac, args.min_seeds
 elig = pl.col("n_seeds") >= ms
 is_nontox = (pl.col("frac_nontox") >= cf) & elig
 is_tox = ((1 - pl.col("frac_nontox")) >= cf) & elig
-# frac_natpass is the metagenomic-OR-uniref vote. Until 2026-09-03 this line read
-# frac_natpass_strict (metagenomic only), which scored uniref -- a NATURAL class -- as a
-# failure, and it feeds wetlab_group below. It survived only because its inputs are
-# BindCraft designs, which the NatFilter calls uniref for 1 of 4,577 rows.
+# frac_natpass is the metagenomic-OR-uniref vote: both are natural classes. It feeds
+# wetlab_group below.
 is_nat = (pl.col("frac_natpass") >= cf) & elig
 
 collated = collated.with_columns([

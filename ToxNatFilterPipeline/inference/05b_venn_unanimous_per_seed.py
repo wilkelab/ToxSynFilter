@@ -1,24 +1,8 @@
-"""
-ToxNatFilterPipeline/inference/05b_venn_unanimous_per_seed.py
-Follow up to: 05_predict_general_DF_inference_multiseed.py
+"""Plot per-seed agreement and export unanimous pass/toxic sets.
 
-
-Builds 5-set Venn diagrams of per-seed agreement for untested BindCraft
-double-filter predictions, and (re)writes the two unanimous CSVs.
-
-Inputs:
-  outputs/untested_BindCraft/predictions_per_seed.csv
-
-Outputs:
-  outputs/untested_BindCraft/venn_unanimous_pass.png
-  outputs/untested_BindCraft/venn_unanimous_toxic.png
-  outputs/untested_<dataset>/unanimous_pass_<dataset>.csv
-  outputs/untested_<dataset>/unanimous_toxic_<dataset>.csv
-
-The <dataset> suffix is taken from the --out-dir name. It was hardcoded "BindCraft" until
-2026-09-03, so a run against BoltzGen or RFdiffusion3 wrote BindCraft-named files into
-those directories -- and aux_select_for_testing.py, which looks for the dataset-suffixed
-name, therefore warned and SILENTLY SKIPPED RFdiffusion3 rather than failing.
+Reads predictions_per_seed.csv from multiseed inference. Writes Venn PNGs and
+unanimous_pass_<dataset>.csv / unanimous_toxic_<dataset>.csv; the dataset suffix
+is derived from --out-dir.
 """
 from __future__ import annotations
 
@@ -26,14 +10,10 @@ import argparse
 import sys
 from pathlib import Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
-
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
 import matplotlib.pyplot as plt
@@ -41,7 +21,7 @@ import pandas as pd
 import plotnine as pln
 from venn import venn
 
-REPO_ROOT = _find_repo_root()
+REPO_ROOT = _REPO
 sys.path.insert(0, str(REPO_ROOT))
 from colors import TOXIC, NATURAL  # noqa: E402
 from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
@@ -115,7 +95,8 @@ def main():
         print(f"  {s}: {len(toxic_sets[s])}")
     print(f"Unanimous toxic (intersection): {len(unanimous_toxic)}")
 
-    # Derived, never hardcoded -- see the docstring for the bug this caused.
+    # Derived from --out-dir, never hardcoded: a fixed suffix makes a re-run for a
+    # different dataset silently overwrite the previous dataset's two CSVs.
     dataset = args.out_dir.name.removeprefix("untested_")
     pass_csv = args.out_dir / f"unanimous_pass_{dataset}.csv"
     toxic_csv = args.out_dir / f"unanimous_toxic_{dataset}.csv"

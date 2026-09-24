@@ -1,27 +1,14 @@
-"""
-ToxNatFilterPipeline/data_prep/embed_sequences.py
+"""Compute 960-dimensional ESMC mean-pooled embeddings from CSV, XLSX, or FASTA.
 
-Unified ESMC mean-pool embedding script. 
+--prepend-m policies:
+  m_conditional (default): prepend M only when absent.
+  auto: prepend M to every sequence unless all already start with M.
+  always: prepend M to every sequence.
+  never: leave sequence starts unchanged.
 
-M-prepend (--prepend-m):
-  m_conditional (default) — per-sequence: prepend M only to sequences that don't
-                  already start with M; leave M-led sequences untouched. This was what we used to order sequences.
-  auto          — if ALL sequences already start with M, skip prepend;
-                  otherwise prepend M to EVERY sequence (whole-batch decision).
-  always        — prepend M unconditionally to every sequence.
-  never         — leave all sequences untouched.
-
-Output columns:
-  CSV/XLSX input: id_col, seq_col, [label_col], column_0 … column_959
-  FASTA input:    ID, Name, Protein, column_0 … column_959
-
-Usage:
-    python embed_sequences.py --input seqs.csv --output out.csv
-    python embed_sequences.py --input seqs.xlsx --seq Protein_Sequence
-    python embed_sequences.py --input seqs.xlsx --sheet 2 --id ID --seq Protein
-    python embed_sequences.py --input seqs.csv --prepend-m never --device cuda:1
-    python embed_sequences.py --input refs.fasta --input-type fasta --prepend-m never
-    python embed_sequences.py --input constructs.fa --input-type dna_fasta --prepend-m auto
+Writes IDs, sequences, optional labels, and column_0 through column_959.
+FASTA metadata columns are ID, Name, and Protein. See --help for input options
+and tools/embeddings_manifest.json for each artifact's sequence policy.
 """
 
 MODEL_NAME = "esmc_300m"
@@ -30,7 +17,6 @@ DEVICE     = "cpu"
 import argparse
 import glob
 import os
-import sys
 from pathlib import Path
 
 # Set CUDA_VISIBLE_DEVICES before torch import.
@@ -56,18 +42,10 @@ from esm.tokenization import get_esmc_model_tokenizers
 # ── Protein sequence cleaning ─────────────────────────────────────────────────
 
 def clean_protein_seqs(seqs, ids=None):
-    """Normalise protein sequences before tokenisation.
+    """Truncate at the first stop, strip whitespace, and uppercase sequences.
 
-    The ESMC tokenizer has no '*' and no whitespace in its 33-token vocab, so both
-    map to <unk> (id 3) and get mean-pooled into the embedding as if they were
-    residues. Training-data sequences come from Seq(...).translate(to_stop=True)
-    and never contain either, so leaving them in creates an OOD offset applied only
-    to inference inputs. Two fixes, in order:
-
-      1. truncate at the first '*' — a stop codon ends the translated product
-      2. strip all whitespace — a space is a FASTA line-wrap artifact, never a residue
-
-    Also uppercases. Returns (cleaned_seqs, list of (id, reason) that changed).
+    Returns (cleaned sequences, changed-ID/reason pairs). Removes stop and whitespace
+    tokens that ESMC would otherwise encode as unknown residues.
     """
     import re
     cleaned, changed = [], []
@@ -137,13 +115,10 @@ def detect_input_type(path):
 # ── DNA translation ────────────────────────────────────────────────────────────
 
 def find_and_translate(dna, prepend_atg):
-    """Translate DNA to protein for ad-hoc dna_fasta inference inputs.
+    """Translate ad hoc DNA inputs from the first ATG, optionally prepending ATG.
 
-    WARNING: this searches for the first internal ATG start codon, which differs
-    from the training-data translation (00_consolidate_data.py:find_and_translate),
-    which translates strictly from position 0. Use this path only for raw DNA FASTA
-    inference — not to reproduce training-data embeddings.
-    prepend_atg controls whether ATG is prepended before the internal-ATG search.
+    Training-data consolidation instead translates from position 0; use its
+    translation path when reproducing training embeddings.
     """
     from Bio.Seq import Seq
     dna = str(dna).upper()

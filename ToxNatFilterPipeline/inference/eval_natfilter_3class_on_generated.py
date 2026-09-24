@@ -1,47 +1,16 @@
-"""
-ToxNatFilterPipeline/inference/eval_natfilter_3class_on_generated.py
+"""Evaluate three-class NatFilter on BindCraft, RFdiffusion3, and BoltzGen designs.
 
-Apply the trained 3-class NatFilter (bindcraft / metagenomic / uniref) to held-out
-GENERATED binder designs from three methods (BindCraft, RFdiffusion3, BoltzGen) and
-summarize how naturally they classify, across all 5 seed models.
-
-Prediction rule: plain 3-class ARGMAX (the bundle's 0.15 ratio override is NOT applied;
-that override only ever flips bindcraft->metagenomic, i.e. it would inflate the
-non-bindcraft fraction. Argmax is the stricter-on-bindcraft view).
-
-Inputs
-------
-  models/<MODELS_SUBDIR>/seed_*/natfilter_pca20.pkl   (5 seeds)
-  EMBEDDINGS_DIR/{bindcraft,rfdiffusion3,boltzgen}_joint_embeddings.csv
-
-Outputs (OUTPUT_DIR)
---------------------
-  confusion_matrix.png                  3 actual (rows) x 3 predicted (cols),
-                                         fill = row % (recall) meaned over 5 seeds
-                                         (each actual row sums to 100% across predicted),
-                                         cells show mean count and mean% +/- std%.
-  confusion_matrix_summary.csv          per (actual, predicted): mean/std count, mean/std recall%.
-  confusion_matrix_counts_per_seed.csv  long: seed, actual, predicted, count.
-  nonbindcraft_pct_by_class.csv         per actual class: mean % predicted non-bindcraft
-                                         +/- stdev over the 5 seeds (+ per-seed values).
-
-Usage
------
-    python eval_natfilter_3class_on_generated.py
-    python eval_natfilter_3class_on_generated.py --models-root /path --embeddings-dir /path --output-dir out/
+Uses plain argmax across five seed models, without the ratio override.
+Reads joint embeddings and writes per-seed confusion counts, a row-normalized
+mean-recall matrix, and non-BindCraft prediction percentages to --output-dir.
 """
 from pathlib import Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-_REPO = _find_repo_root()
 
 import sys as _sys
 _sys.path.insert(0, str(_REPO))
@@ -61,7 +30,7 @@ SOURCE_FILES = {
     "rfdiffusion3_joint_embeddings.csv": "RFdiffusion3",
     "boltzgen_joint_embeddings.csv":     "BoltzGen",
 }
-# Row (actual) order on the confusion matrix, per request: BindCraft, RFdiffusion, BoltzGen.
+# Actual-class order: BindCraft, RFdiffusion3, BoltzGen.
 ACTUAL_ORDER = ["BindCraft", "RFdiffusion3", "BoltzGen"]
 
 # Predicted (x-axis) classes = the 3 NatFilter classes. Map model class name -> display.
@@ -78,7 +47,7 @@ import numpy as np
 import pandas as pd
 import plotnine as pln
 
-sys.path.insert(0, str(_find_repo_root()))
+sys.path.insert(0, str(_REPO))
 from colors import naturalness_cm_colors
 from figures.plotnine_style import paper_theme, save_plotnine
 

@@ -1,66 +1,15 @@
 #!/usr/bin/env python3
-"""
-Tidy monoculture OD600 growth-curve data for the MPNN RESCUE plate.
+"""Tidy the two retained rescue growth runs using the fixed PLATES configuration.
 
-Rescue variant of ../tidy_monoculture_od.py. Two differences, both deliberate:
+Columns 1-6 hold the T01A1011 family; 7-12 hold T01A1470. Each block contains
+uninduced/induced triplicates. Rows A-E are variants, F parents, G left GFP,
+and remaining wells blanks. RESCUE_VARIANT maps wells to tested MPNN designs.
 
-  * NO DESeq2 join. The Rescue_* variants were never in the NGS pool, so there is no
-    log2FoldChange for them. Rather than emit a column that is NaN for 10 of the 12
-    constructs, the NGS join is dropped entirely -- the comparison this plate is for is
-    parent-vs-rescued GROWTH, not growth-vs-NGS. (The two parents T01A1011 / T01A1470 do
-    have 7k DESeq2 rows if that is ever wanted; join them back downstream.)
-    Consequence: the output does NOT carry the NGS_* columns, so it is NOT readable by
-    ../plot_monoculture_growth.py or ../plot_monoculture_combined.py. Use
-    plot_monoculture_rescue.py in this directory.
-  * `mpnn_variant_id` + `mpnn_temperature` columns, filled from the hand-maintained
-    RESCUE_VARIANT map below (see the note there -- the plate export does not carry it).
-  * A `construct_class` column replaces the NGS call as the thing figures colour by:
-    "Parent (toxic)" for the two experimentally-toxic parents, "Rescued variant" for
-    their SolubleMPNN children, "control" for GFP and the media blank.
-
-The plate keeps the same two-block layout as the metagenomic plates: the left block
-(cols 1-6) is the T01A1011 family, the right block (cols 7-12) is the T01A1470 family,
-and each block is M1 (uninduced) | M2 (induced) triplicates.
-
-Input  : the two plate-reader wide exports named in PLATES below -- one row per
-         timepoint, one column per well ("Time [s]", "Temp. [degC]", A1, A2, ... H12)
-Output : pooled/rescue_pooled_tidy.csv         -- one row per (well, timepoint)
-         pooled/rescue_pooled_well_summary.csv -- one row per well (growth metrics)
-
-Plate layout (96-well, two 6-column blocks; each block is M1 | M2 triplicates):
-              cols 1-3 (M1)   cols 4-6 (M2)   |   cols 7-9 (M1)   cols 10-12 (M2)
-    row A     Rescue_1011_1                   |   Rescue_1470_1
-    row B     Rescue_1011_2                   |   Rescue_1470_2
-    row C     Rescue_1011_3                   |   Rescue_1470_3
-    row D     Rescue_1011_4                   |   Rescue_1470_4
-    row E     Rescue_1011_5                   |   Rescue_1470_5
-    row F     T01A1011  (parent)              |   T01A1470  (parent)
-    row G     GFP       (positive control)    |   BLANK
-    row H     BLANK                           |   BLANK
-
-Contaminated wells are dropped per plate by the `drop_rows` / `drop_wells` entries in
-PLATES, not by a flag -- which wells were dirty is a property of the plate, not of the run.
-Replicate 1 loses its whole H row (every H well was contaminated: H3 reached OD 0.78 and
-H4-H6 sat at ~2x the clean blanks), so its blank mean comes from the right-block G row
-(G7-G12) only. Replicate 2 loses G4, H1 and H12 -- H12 gained +0.072 OD over its own t0
-(edge evaporation), which is UNDER both automatic flags in report_blank_quality, so it had
-to be named here or it would have silently lifted the induced blank mean by ~0.008.
-
-THE SECOND PLATE RUN IS NOT IN THIS TABLE. `rescue_trial_2.csv` was contaminated
-throughout: it had no usable blank of its own and was carried for a while on a blank
-BORROWED from replicate 1 through a `--blank-from` donor path. That plate was retired
-2026-09-07 and the donor machinery was deleted with it -- a table whose baseline comes
-from a different plate is not something to keep one flag away. The THIRD plate run takes
-the vacated replicate number, so `trial` is the REPLICATE index (1, 2) and `source_file`
-names the plate of record: replicate 2 is "Rescue trial 3.csv". Anything that needs to know
-which physical plate a row came from reads source_file, never trial.
-
-This script takes NO arguments. Everything it needs is in PLATES / OUTDIR / PREFIX below,
-because these settings are the ones behind the canonical figures and a flag is how they
-drift away from them.
-
-Usage:
-    python tidy_monoculture_od.py
+Drops contaminated wells listed in PLATES. The contaminated second physical run
+is excluded: trial 2 refers to "Rescue trial 3.csv". source_file identifies each
+physical run. No NGS labels are joined; use plot_monoculture_rescue.py.
+Writes pooled/rescue_pooled_tidy.csv and pooled/rescue_pooled_well_summary.csv.
+Takes no arguments.
 """
 
 from __future__ import annotations
@@ -73,10 +22,16 @@ import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from od_common import (  # noqa: E402
+    BLANK_GROWTH_TOL, BLANK_OUTLIER_FACTOR, WELL_RE,
+    blank_correct, parse_plate_csv, well_summary,
+)
+
 # --- the plates this table is built from --------------------------------------
 # One entry per REPLICATE, in replicate order. `trial` is the replicate index written into
-# the table, NOT the plate's own run number -- see the module docstring on the retired
-# second plate. Drop rules are per plate; see the same note for why each well is listed.
+# the table, NOT the plate's own run number: the contaminated second physical run was
+# dropped, so trial 2 is "Rescue trial 3.csv". Drop rules are per plate.
 PLATES = (
     dict(od=HERE / "rescue_trial_1.csv", trial=1,
          drop_rows=["H"], drop_wells=[]),
@@ -139,26 +94,9 @@ CLASS_ORDER = [CLASS_PARENT, CLASS_RESCUED, CLASS_CONTROL]
 FAMILY_OF_KEY = {re.search(r"(\d+)$", pid).group(1): pid for pid in PARENT_IDS}
 FAMILY_CONTROL = "control"
 
-# --- MPNN variant behind each rescued well ---------------------------------
-# The plate map above records POSITION, not provenance: the plate export says which well a
-# variant sat in, not which SolubleMPNN design went into it. This table supplies it.
-#
-# Source: the tested-variant list supplied by the experimenter (2026-08-21), cross-checked
-# against the pipeline records:
-#   * all 10 resolve to real points in the combined rescue UMAP cache
-#     ($TOXFILTER_DATA/bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz)
-#   * all 10 appear in the filtered candidate pools
-#     ($TOXFILTER_DATA/bindcraft_rescue_mfix{,_T01A1011}/summary/rescue_candidates.csv),
-#     i.e. every one is a genuine double-filter survivor.
-# They do NOT fully agree with the "Rescue (8)" sheet of
-# validation/monoculture/Sequence ordering planning.xlsx, which lists only 8 variants:
-# T01A1011_t0p5_n000510 and T01A1470_t0p5_n000989 are in that sheet but were NOT tested,
-# and 4 tested variants are absent from it. The sheet is an earlier draft; this table is
-# the plate that was actually run.
-#
-# The well assignment below was CONFIRMED by the experimenter on 2026-08-21 (explicit
-# well -> safe_name table, diffed against this dict: all 10 agree). It is not inferred
-# from plate order -- do not "fix" it against the workbook sheet, which disagrees.
+# Experimenter-confirmed well-to-variant mapping (2026-08-21), checked against
+# the rescue UMAP and candidate tables. The ordering workbook is an earlier draft
+# and differs from the ten variants actually tested; use this mapping for the plate.
 RESCUE_VARIANT: dict[str, str] = {
     "Rescue_1011_1": "T01A1011_t0p3_n000808",
     "Rescue_1011_2": "T01A1011_t0p7_n000319",
@@ -174,45 +112,13 @@ RESCUE_VARIANT: dict[str, str] = {
 # safe_name -> MPNN temperature. `T01A1011_t0p7_n000319` -> 0.7
 SAFE_NAME_RE = re.compile(r"^(T01A\d+)_t(\d)p(\d)_n(\d+)$")
 
-WELL_RE = re.compile(r"^([A-H])(\d{1,2})$")
-LOG_FLOOR = 1e-3  # OD floor before log, so blank-corrected <=0 does not blow up
-MU_WINDOW = 5     # points per rolling ln(OD) slope fit (5 x 15 min = 1 h)
-BLANK_OUTLIER_FACTOR = 3.0  # flag a blank well whose final OD exceeds N x the median
-BLANK_GROWTH_TOL = 0.10     # flag a blank well that gains more than this OD over its own t0
-
-
-def parse_plate_csv(path: Path) -> pd.DataFrame:
-    """Wide plate-reader export -> long (well, timepoint) frame."""
-    wide = pd.read_csv(path, encoding="utf-8-sig")
-    time_col = next(c for c in wide.columns if c.lower().startswith("time"))
-    temp_col = next((c for c in wide.columns if c.lower().startswith("temp")), None)
-
-    well_cols = [c for c in wide.columns if WELL_RE.match(str(c).strip())]
-    ignored = [c for c in wide.columns if c not in well_cols + [time_col, temp_col]]
-    if ignored:
-        print(f"  note: ignoring non-well columns {ignored}", file=sys.stderr)
-    if not well_cols:
-        raise ValueError(f"no well columns (A1..H12) found in {path}")
-
-    keep = [time_col] + ([temp_col] if temp_col else []) + well_cols
-    long = wide[keep].melt(
-        id_vars=[time_col] + ([temp_col] if temp_col else []),
-        var_name="well",
-        value_name="OD600",
-    )
-    long = long.rename(columns={time_col: "time_s", **({temp_col: "temp_C"} if temp_col else {})})
-    if temp_col is None:
-        long["temp_C"] = np.nan
-
-    long["source_file"] = path.name
-    long["time_s"] = pd.to_numeric(long["time_s"], errors="coerce")
-    long["OD600"] = pd.to_numeric(long["OD600"], errors="coerce")
-    long["time_h"] = long["time_s"] / 3600.0
-    # Position of each timepoint in the read sequence. Plates read on different days land
-    # on time_s values that differ by ~0.06 s, so time_s is NOT a safe key for joining one
-    # plate's blanks onto another -- the index is.
-    long["time_idx"] = long["time_s"].rank(method="dense").astype(int) - 1
-    return long
+# Per-well metrics carry these straight through from the well's first row.
+SUMMARY_META_COLS = [
+    "trial", "well_uid",
+    "source_file", "well", "row_letter", "col_num", "block", "construct_id",
+    "construct_class", "family", "mpnn_variant_id", "mpnn_temperature",
+    "sample_type", "treatment", "replicate",
+]
 
 
 def annotate_plate_map(df: pd.DataFrame) -> pd.DataFrame:
@@ -294,8 +200,8 @@ def family_of(construct_id: str) -> str | None:
 def drop_rows(df: pd.DataFrame, rows: list[str], wells: list[str]) -> pd.DataFrame:
     """Remove whole plate rows and/or individual wells before anything reads them.
 
-    Both are for contamination: a row when a whole strip is gone (trial 1's row H), single
-    wells when the damage is scattered (trial 2's G7-G12 blanks).
+    Apply each current PLATES entry's exclusions: row H in the first plate, and
+    individual wells G4/H1/H12 in the third-run plate (pooled replicate 2).
     """
     rows = [r.strip().upper() for r in rows]
     wells = [w.strip().upper() for w in wells]
@@ -312,8 +218,8 @@ def drop_rows(df: pd.DataFrame, rows: list[str], wells: list[str]) -> pd.DataFra
 
 
 def report_blank_quality(df: pd.DataFrame) -> None:
-    """Flag any surviving blank well that grew -- a contaminated blank inflates every
-    OD600_corr in its arm, silently, and no downstream plot would show it."""
+    """Flag surviving blank growth for review. An elevated blank mean is subtracted
+    from its arm and therefore lowers OD600_corr; this warning does not drop wells."""
     blanks = df[df["sample_type"] == "blank"]
     if blanks.empty:
         return
@@ -340,93 +246,7 @@ def report_blank_quality(df: pd.DataFrame) -> None:
             print(f"           ... and {len(bad) - 12} more", file=sys.stderr)
         if len(bad) == len(final):
             print("           EVERY blank well on this plate grew -- there is no usable "
-                  "media baseline here. Use --blank-from to borrow one.", file=sys.stderr)
-
-
-def blank_correct(df: pd.DataFrame) -> pd.DataFrame:
-    """Subtract the mean blank-well OD at each (file, treatment, timepoint).
-
-    Every plate is corrected by ITS OWN blanks. There is deliberately no way to import
-    another plate's baseline: the one plate that needed that (the retired trial-2 run, all
-    of whose blanks were contaminated) is no longer in PLATES, and a borrowed baseline is
-    not a thing to leave one argument away -- see the module docstring.
-    """
-    blanks = df[df["sample_type"] == "blank"]
-    if blanks.empty:
-        print("  WARNING: no blank wells found -- OD600_corr == OD600", file=sys.stderr)
-        df["OD600_blank"] = 0.0
-    else:
-        per_trt = (
-            blanks.groupby(["source_file", "treatment", "time_s"])["OD600"]
-            .mean()
-            .rename("OD600_blank")
-        )
-        df = df.merge(per_trt, on=["source_file", "treatment", "time_s"], how="left")
-        # fall back to the pooled blank if a treatment block has no blank wells
-        pooled = blanks.groupby(["source_file", "time_s"])["OD600"].mean().rename("_pooled")
-        df = df.merge(pooled, on=["source_file", "time_s"], how="left")
-        missing = df["OD600_blank"].isna()
-        if missing.any():
-            trts = sorted(df.loc[missing, "treatment"].unique())
-            print(f"  WARNING: no blanks for treatment(s) {trts}; using pooled blank",
-                  file=sys.stderr)
-            df.loc[missing, "OD600_blank"] = df.loc[missing, "_pooled"]
-        df = df.drop(columns="_pooled")
-
-    return _finish_correction(df)
-
-
-def _finish_correction(df: pd.DataFrame) -> pd.DataFrame:
-    df["OD600_corr"] = df["OD600"] - df["OD600_blank"]
-    df["ln_OD600_corr"] = np.log(df["OD600_corr"].clip(lower=LOG_FLOOR))
-
-    # per-well fold change over its own t0 (curve-shape comparisons)
-    t0 = (
-        df.sort_values("time_s")
-        .groupby(["source_file", "well"])["OD600_corr"]
-        .transform("first")
-    )
-    df["OD600_corr_norm_t0"] = df["OD600_corr"] / t0.replace(0, np.nan)
-    return df
-
-
-def well_summary(df: pd.DataFrame) -> pd.DataFrame:
-    """Per-well growth metrics for parent-vs-rescued comparisons."""
-    meta_cols = [
-        "trial", "well_uid",
-        "source_file", "well", "row_letter", "col_num", "block", "construct_id",
-        "construct_class", "family", "mpnn_variant_id", "mpnn_temperature",
-        "sample_type", "treatment", "replicate",
-    ]
-    rows = []
-    for _, g in df.sort_values("time_s").groupby(["source_file", "well"], sort=False):
-        t = g["time_h"].to_numpy()
-        od = g["OD600_corr"].to_numpy()
-        ln = g["ln_OD600_corr"].to_numpy()
-
-        mu, t_mu = np.nan, np.nan
-        if len(t) >= MU_WINDOW:
-            slopes = np.array([
-                np.polyfit(t[i:i + MU_WINDOW], ln[i:i + MU_WINDOW], 1)[0]
-                for i in range(len(t) - MU_WINDOW + 1)
-            ])
-            j = int(np.nanargmax(slopes))
-            mu = float(slopes[j])
-            t_mu = float(t[j + MU_WINDOW // 2])
-
-        rows.append({
-            **{c: g.iloc[0][c] for c in meta_cols},
-            "n_timepoints": len(t),
-            "t_max_h": float(t.max()),
-            "OD600_corr_t0": float(od[0]),
-            "OD600_corr_final": float(od[-1]),
-            "OD600_corr_max": float(np.nanmax(od)),
-            "auc_OD_h": float(np.trapezoid(od, t)) if len(t) > 1 else np.nan,
-            "mu_max_per_h": mu,
-            "t_at_mu_max_h": t_mu,
-            "doubling_time_h": float(np.log(2) / mu) if mu and mu > 0 else np.nan,
-        })
-    return pd.DataFrame(rows)
+                  "media baseline here. Review or exclude this plate in PLATES before using corrected OD; processing continues.", file=sys.stderr)
 
 
 def coverage_report(df: pd.DataFrame, dropped: list[str]) -> None:
@@ -484,13 +304,16 @@ def main() -> None:
     frames = []
     for plate in PLATES:
         print(f"reading {plate['od'].name}  ->  replicate {plate['trial']}")
-        df = annotate_plate_map(parse_plate_csv(plate["od"]))
+        df = annotate_plate_map(parse_plate_csv(plate["od"], time_idx=True))
         df = drop_rows(df, plate["drop_rows"], plate["drop_wells"])
         coverage_report(df, plate["drop_rows"])
         report_blank_quality(df)
+        # Every plate is corrected by ITS OWN blanks. There is deliberately no way to
+        # import another plate's baseline: the one plate that needed that (the retired
+        # trial-2 run, all of whose blanks were contaminated) is no longer in PLATES.
         df = blank_correct(df)
-        # Well IDs repeat across plates (every plate has an A1), so `well` alone is not a
-        # unique key once the plates are concatenated. well_uid is.
+        # trial + well identifies each well across these two rescue plates, with repeated
+        # rows over time. Add a dataset key if combining this identifier with other assays.
         df["trial"] = plate["trial"]
         df["well_uid"] = f"t{plate['trial']}_" + df["well"]
         frames.append(df)
@@ -513,7 +336,7 @@ def main() -> None:
     tidy_path = OUTDIR / f"{PREFIX}_tidy.csv"
     summ_path = OUTDIR / f"{PREFIX}_well_summary.csv"
     tidy.to_csv(tidy_path, index=False)
-    well_summary(tidy).to_csv(summ_path, index=False)
+    well_summary(tidy, SUMMARY_META_COLS).to_csv(summ_path, index=False)
 
     grid = tidy.groupby("trial")["time_h"].nunique().to_dict()
     print(f"wrote {tidy_path}  ({len(tidy):,} rows x {tidy.shape[1]} cols)")

@@ -1,70 +1,19 @@
 #!/usr/bin/env python3
-"""
-Tidy monoculture OD600 growth-curve data for the RFdiffusion3 (RFD3) double-filter plate.
+"""Tidy OD600 exports for the RFD3-style prediction-validation plate.
 
-RFD3 variant of ../tidy_monoculture_od.py. Three differences, all deliberate:
+Columns 1-5 hold Tox_1..5, 6-10 Safe_1..5, 11 GFP, and 12 blanks.
+Rows A/B and C/D are uninduced/induced colony 1; E/F and G/H are colony 2.
+Each condition has two technical wells per colony, four when pooled.
+trial denotes colony within one plate run. construct_class records predicted
+groups; no NGS depletion labels are joined.
 
-  * TRANSPOSED plate map. The metagenomic and Rescue plates put one construct per ROW and
-    split M1 | M2 by column block. This plate is the other way round: one construct per
-    COLUMN, and the four ROW PAIRS are (colony x induction). Nothing in the row-block
-    scripts can be reused for the map, so it is written out fresh below.
-  * NO DESeq2 join. The RFD3 designs were never in the NGS pool, so there is no
-    log2FoldChange for any of them -- every NGS_* column would be NaN. The comparison
-    this plate is for is predicted-toxic vs predicted-nontoxic GROWTH, not growth-vs-NGS.
-    Consequence: the output does NOT carry the NGS_* columns, so it is NOT readable by
-    ../plot_monoculture_growth.py or ../plot_monoculture_combined.py. Use
-    plot_monoculture_rfd3.py in this directory.
-  * A `construct_class` column replaces the NGS call as the thing figures colour by, read
-    straight off the plate label: "Toxic" for Tox_*, "Nontoxic and natural" for Safe_*,
-    "control" for GFP and the media blank.
-
-    IMPORTANT -- what that class is and is not. It is the double-filter PREDICTION on an
-    RFD3 design (ToxFilter for the toxicity axis, NatFilter for the naturalness axis --
-    hence "and natural" on the Safe group, which the toxicity head alone cannot say);
-    growth on this plate is the OUTCOME being tested against it. It is not a measured
-    depletion label and must never be plotted as one -- figures label the legend
-    "Predicted groups" for exactly that reason. And per the assay note in CLAUDE.md the
-    comparison is asymmetric: a Tox_ construct that crushes growth after induction
-    confirms an induction-dependent host-fitness burden, but a Safe_ construct that grows
-    normally only means no burden was detected -- it says nothing about whether the
-    protein was expressed, folded or functional.
-
-`trial` here means COLONY, not a repeated experiment: rows A-D and rows E-H are two
-colonies of the same 12 constructs, picked separately but grown side by side in the same
-wells of the same plate in the same run. Pooling them therefore carries between-colony
-variance but NO between-run or between-day variance. The user asked for them to be
-labelled as trials 1 and 2, so that is what the column is called; this note is the caveat
-that goes with it.
-
-Input  : plate-reader wide export -- one row per timepoint, one column per well
-         ("Time [s]", "Temp. [degC]", A1, A2, ... H12)
-Output : rfd3_monoculture_od_tidy.csv         -- one row per (well, timepoint)
-         rfd3_monoculture_od_well_summary.csv -- one row per well (growth metrics)
-
-Plate layout (96-well; construct by COLUMN, colony x induction by ROW PAIR):
-
-              col 1-5        col 6-10       col 11   col 12
-    row A     Tox_1..Tox_5   Safe_1..Safe_5   GFP     BLANK   | M1 uninduced, colony 1
-    row B          "               "           "       "      | M1 uninduced, colony 1
-    row C          "               "           "       "      | M2 induced,   colony 1
-    row D          "               "           "       "      | M2 induced,   colony 1
-    row E          "               "           "       "      | M1 uninduced, colony 2
-    row F          "               "           "       "      | M1 uninduced, colony 2
-    row G          "               "           "       "      | M2 induced,   colony 2
-    row H          "               "           "       "      | M2 induced,   colony 2
-
-so each (trial, treatment, construct) cell has n=2 technical wells (the two rows of its
-pair), and n=4 once the two trials are pooled.
-
-Usage:
-    python tidy_monoculture_od.py
-    python tidy_monoculture_od.py --od "rfd3 trial 1 and 2.csv" --outdir .
+Writes rfd3_monoculture_od_tidy.csv and rfd3_monoculture_od_well_summary.csv.
+Use plot_monoculture_rfd3.py for these tables.
 """
 
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from pathlib import Path
 
@@ -72,6 +21,12 @@ import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from od_common import (  # noqa: E402
+    BLANK_GROWTH_TOL, BLANK_OUTLIER_FACTOR, WELL_RE,
+    blank_correct, parse_plate_csv, well_summary,
+)
+
 DEFAULT_OD = HERE / "rfd3 trial 1 and 2.csv"
 
 # --- plate map -------------------------------------------------------------
@@ -90,12 +45,13 @@ ROW_MAP = {
     "E": (2, "M1", 1), "F": (2, "M1", 2),
     "G": (2, "M2", 1), "H": (2, "M2", 2),
 }
-N_REPLICATE_WELLS = 2  # per (trial, treatment, construct); see the docstring
+N_REPLICATE_WELLS = 2  # technical wells per (trial, treatment, construct); 4 when colonies pool
 
 # --- predicted-group split -------------------------------------------------
-# Read off the plate label, which records the double-filter call. See the docstring for
-# why the Safe group is named "Nontoxic and natural" and why figures call the legend
-# "Predicted groups" rather than stating these as measurements.
+# Read off the plate label, which records the double-filter call. These are MODEL
+# PREDICTIONS, not measurements: the Safe group is named "Nontoxic and natural" (what
+# the filters predicted) and figures title the legend "Predicted groups" for the same
+# reason. Growth is the measured outcome; the group is the prediction being tested.
 TOXIC_PREFIX = "TOX_"
 SAFE_PREFIX = "SAFE_"
 CLASS_TOXIC = "Toxic"
@@ -103,46 +59,16 @@ CLASS_SAFE = "Nontoxic and natural"
 CLASS_CONTROL = "control"
 CLASS_ORDER = [CLASS_TOXIC, CLASS_SAFE, CLASS_CONTROL]
 
-WELL_RE = re.compile(r"^([A-H])(\d{1,2})$")
-LOG_FLOOR = 1e-3  # OD floor before log, so blank-corrected <=0 does not blow up
-MU_WINDOW = 5     # points per rolling ln(OD) slope fit (5 x 15 min = 1 h)
-BLANK_OUTLIER_FACTOR = 3.0  # flag a blank well whose final OD exceeds N x the median
-BLANK_GROWTH_TOL = 0.10     # flag a blank well that gains more than this OD over its own t0
+# Blanks are averaged per (trial, treatment) rather than per plate: each of the four
+# row pairs has its own two col-12 blanks, so every arm gets the media baseline read
+# alongside it.
+BLANK_KEYS = ("source_file", "trial", "treatment", "time_s")
 
-
-def parse_plate_csv(path: Path) -> pd.DataFrame:
-    """Wide plate-reader export -> long (well, timepoint) frame."""
-    wide = pd.read_csv(path, encoding="utf-8-sig")
-    time_col = next(c for c in wide.columns if c.lower().startswith("time"))
-    temp_col = next((c for c in wide.columns if c.lower().startswith("temp")), None)
-
-    well_cols = [c for c in wide.columns if WELL_RE.match(str(c).strip())]
-    ignored = [c for c in wide.columns if c not in well_cols + [time_col, temp_col]]
-    if ignored:
-        print(f"  note: ignoring non-well columns {ignored}", file=sys.stderr)
-    if not well_cols:
-        raise ValueError(f"no well columns (A1..H12) found in {path}")
-
-    keep = [time_col] + ([temp_col] if temp_col else []) + well_cols
-    long = wide[keep].melt(
-        id_vars=[time_col] + ([temp_col] if temp_col else []),
-        var_name="well",
-        value_name="OD600",
-    )
-    long = long.rename(columns={time_col: "time_s",
-                                **({temp_col: "temp_C"} if temp_col else {})})
-    if temp_col is None:
-        long["temp_C"] = np.nan
-
-    long["source_file"] = path.name
-    long["time_s"] = pd.to_numeric(long["time_s"], errors="coerce")
-    long["OD600"] = pd.to_numeric(long["OD600"], errors="coerce")
-    long["time_h"] = long["time_s"] / 3600.0
-    # Position of each timepoint in the read sequence, kept for parity with the Rescue
-    # tidy script: time_s values drift by fractions of a second between plates, so the
-    # index is the safe key if this table is ever joined to another run's.
-    long["time_idx"] = long["time_s"].rank(method="dense").astype(int) - 1
-    return long
+# Per-well metrics carry these straight through from the well's first row.
+SUMMARY_META_COLS = [
+    "trial", "well_uid", "source_file", "well", "row_letter", "col_num",
+    "construct_id", "construct_class", "sample_type", "treatment", "replicate",
+]
 
 
 def annotate_plate_map(df: pd.DataFrame) -> pd.DataFrame:
@@ -207,8 +133,8 @@ def drop_wells(df: pd.DataFrame, wells: list[str]) -> pd.DataFrame:
 
 
 def report_blank_quality(df: pd.DataFrame) -> None:
-    """Flag any blank well that grew -- a contaminated blank inflates every OD600_corr in
-    its arm, silently, and no downstream plot would show it."""
+    """Flag blank growth for review. An elevated blank mean is subtracted from its arm
+    and therefore lowers OD600_corr; this warning does not drop wells automatically."""
     blanks = df[df["sample_type"] == "blank"]
     if blanks.empty:
         return
@@ -231,81 +157,6 @@ def report_blank_quality(df: pd.DataFrame) -> None:
         for w in bad:
             print(f"           {w}: {first[w]:.4f} -> {final[w]:.4f} (+{grew[w]:.4f})",
                   file=sys.stderr)
-
-
-def blank_correct(df: pd.DataFrame) -> pd.DataFrame:
-    """Subtract the mean blank-well OD at each (trial, treatment, timepoint).
-
-    Per (trial, treatment) rather than per plate: each of the four row pairs has its own
-    two col-12 blanks, so every arm gets the media baseline read alongside it.
-    """
-    blanks = df[df["sample_type"] == "blank"]
-    if blanks.empty:
-        print("  WARNING: no blank wells found -- OD600_corr == OD600", file=sys.stderr)
-        df["OD600_blank"] = 0.0
-    else:
-        per_arm = (
-            blanks.groupby(["source_file", "trial", "treatment", "time_s"])["OD600"]
-            .mean().rename("OD600_blank")
-        )
-        df = df.merge(per_arm, on=["source_file", "trial", "treatment", "time_s"],
-                      how="left")
-        # fall back to the pooled blank if an arm lost all of its blank wells
-        pooled = blanks.groupby(["source_file", "time_s"])["OD600"].mean().rename("_pooled")
-        df = df.merge(pooled, on=["source_file", "time_s"], how="left")
-        missing = df["OD600_blank"].isna()
-        if missing.any():
-            arms = sorted(set(zip(df.loc[missing, "trial"], df.loc[missing, "treatment"])))
-            print(f"  WARNING: no blanks for arm(s) {arms}; using the pooled blank",
-                  file=sys.stderr)
-            df.loc[missing, "OD600_blank"] = df.loc[missing, "_pooled"]
-        df = df.drop(columns="_pooled")
-
-    df["OD600_corr"] = df["OD600"] - df["OD600_blank"]
-    df["ln_OD600_corr"] = np.log(df["OD600_corr"].clip(lower=LOG_FLOOR))
-
-    # per-well fold change over its own t0 (curve-shape comparisons)
-    t0 = (df.sort_values("time_s").groupby(["source_file", "well"])["OD600_corr"]
-          .transform("first"))
-    df["OD600_corr_norm_t0"] = df["OD600_corr"] / t0.replace(0, np.nan)
-    return df
-
-
-def well_summary(df: pd.DataFrame) -> pd.DataFrame:
-    """Per-well growth metrics for predicted-toxic vs predicted-nontoxic comparisons."""
-    meta_cols = [
-        "trial", "well_uid", "source_file", "well", "row_letter", "col_num",
-        "construct_id", "construct_class", "sample_type", "treatment", "replicate",
-    ]
-    rows = []
-    for _, g in df.sort_values("time_s").groupby(["source_file", "well"], sort=False):
-        t = g["time_h"].to_numpy()
-        od = g["OD600_corr"].to_numpy()
-        ln = g["ln_OD600_corr"].to_numpy()
-
-        mu, t_mu = np.nan, np.nan
-        if len(t) >= MU_WINDOW:
-            slopes = np.array([
-                np.polyfit(t[i:i + MU_WINDOW], ln[i:i + MU_WINDOW], 1)[0]
-                for i in range(len(t) - MU_WINDOW + 1)
-            ])
-            j = int(np.nanargmax(slopes))
-            mu = float(slopes[j])
-            t_mu = float(t[j + MU_WINDOW // 2])
-
-        rows.append({
-            **{c: g.iloc[0][c] for c in meta_cols},
-            "n_timepoints": len(t),
-            "t_max_h": float(t.max()),
-            "OD600_corr_t0": float(od[0]),
-            "OD600_corr_final": float(od[-1]),
-            "OD600_corr_max": float(np.nanmax(od)),
-            "auc_OD_h": float(np.trapezoid(od, t)) if len(t) > 1 else np.nan,
-            "mu_max_per_h": mu,
-            "t_at_mu_max_h": t_mu,
-            "doubling_time_h": float(np.log(2) / mu) if mu and mu > 0 else np.nan,
-        })
-    return pd.DataFrame(rows)
 
 
 def coverage_report(df: pd.DataFrame, dropped: list[str]) -> None:
@@ -350,14 +201,15 @@ def main() -> None:
     args.outdir.mkdir(parents=True, exist_ok=True)
 
     print(f"reading {args.od}")
-    df = annotate_plate_map(parse_plate_csv(args.od))
+    df = annotate_plate_map(parse_plate_csv(args.od, time_idx=True))
     df = drop_wells(df, args.drop_wells)
     coverage_report(df, args.drop_wells)
     report_blank_quality(df)
-    df = blank_correct(df)
+    df = blank_correct(df, keys=BLANK_KEYS)
 
-    # `well` alone stops being a unique key the moment this table is concatenated with
-    # another plate's (every plate has an A1). well_uid stays unique.
+    # Identify a well within this dataset by trial + well. The identifier repeats across
+    # timepoints and can collide across datasets; combined analyses must also key on dataset.
+    # plot_monoculture_three_datasets.py includes dataset in its per-well AUC grouping.
     df["well_uid"] = "t" + df["trial"].astype(str) + "_" + df["well"]
 
     col_order = [
@@ -373,7 +225,7 @@ def main() -> None:
     tidy_path = args.outdir / f"{args.prefix}_tidy.csv"
     summ_path = args.outdir / f"{args.prefix}_well_summary.csv"
     tidy.to_csv(tidy_path, index=False)
-    well_summary(tidy).to_csv(summ_path, index=False)
+    well_summary(tidy, SUMMARY_META_COLS).to_csv(summ_path, index=False)
 
     print(f"wrote {tidy_path}  ({len(tidy):,} rows x {tidy.shape[1]} cols)")
     print(f"wrote {summ_path}")

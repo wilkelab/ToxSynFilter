@@ -9,14 +9,8 @@ data_dir <- file.path(REPO, "data")
 out_dir  <- file.path(REPO, "R_scripts")
 id_col   <- "ID"
 
-# Hand-synced with colors.py: GENERATED = BindCraft, NATURAL = metagenomic.
-# There is no shared source of truth across Python/R -- if colors.py changes,
-# update these too or this figure will silently disagree with the Python panels.
-#
-# These are LIGHTENED tints of the colors.py values (each channel moved 40% of
-# the way to white: #9a4cb2 -> #C294D1, #547D31 -> #98B183). The full-strength
-# colors are too dark and too close in luminance to read as separate densities
-# once the alpha = 0.35 fills overlap.
+# Keep these colors synchronized with colors.py. Use 40%-white tints of
+# GENERATED and NATURAL so overlapping density fills remain distinguishable.
 lib_colors <- c(
   "BindCraft library"             = "#C294D1",
   "Metagenomically mined library" = "#98B183"

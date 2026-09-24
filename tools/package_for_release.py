@@ -1,35 +1,11 @@
 #!/usr/bin/env python3
-"""
-package_for_release.py — build the Box bundle: everything a third party needs, nothing else.
+"""Stage external reproduction inputs and package them as a release archive.
 
-The repo is self-contained for CODE but not for DATA. Splits, embeddings, the consolidated
-table and the raw reads all live outside the checkout. This assembles exactly the external
-pieces, under directory names that match what the scripts expect, and tars them up.
+Includes splits, embeddings, assay inputs, and optional raw reads. Model bundles
+ship in the repository. See docs/BUNDLE.md for layout and exclusions.
 
-Layout produced (unpack anywhere, then export two variables):
-
-    toxfilter_bundle/
-      README_BUNDLE.md
-      ToxFilter_data/                  -> export TOXFILTER_DATA_ROOT=<...>/ToxFilter_data
-      bits_to_binders_data/            -> export BITS_TO_BINDERS_DATA=<...>/bits_to_binders_data
-      BaseSpace/FirstToxGSAFrun/       NGS stage: references, scripts, sample lists
-      raw_fastq/<sample>/              the 30 raw paired-end FASTQ, original dir names
-
-WHAT IS DELIBERATELY LEFT OUT, and why
-  - train.csv / test.csv / Test_uniref.csv from every splits dir. Written by
-    00_cluster_and_split.py and read by NOTHING (verified by grep across the repo).
-    1.14 GB per seed, 5.7 GB over the five.
-  - embeddings_PCA_UMAP_mfix/. Its class files are Train_<src>.csv + Test_<src>.csv
-    concatenated -- regenerable from the splits that are in the bundle. 1.06 GB.
-  - Everything under a BaseSpace sample's Trimmed_data/ (trimmed FASTQ, BAM/BAI, QC).
-    Regenerable by re-running the NGS scripts. ~24 GB.
-  - outputs_model_training_0611/ (18 GB). Regenerable; the trained models ship in the repo.
-
-Usage
------
-    python tools/package_for_release.py --dry-run              # manifest + sizes only
-    python tools/package_for_release.py --out-dir /path        # stage + tar.gz
-    python tools/package_for_release.py --out-dir /path --no-fastq   # skip the 6.7 GB of reads
+    python tools/package_for_release.py --dry-run
+    python tools/package_for_release.py --out-dir /path/to/release --no-fastq
 """
 import argparse
 import os
@@ -120,7 +96,7 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
     # embeddings_PCA_UMAP_mfix/ has four consumers: PlotEmbeddingsPCA_UMAP.py (Fig 4b),
     # 07_plot_rescue_umap.py (Fig 6b), 02_train_natfilter_5class.py and
     # umap_neighbors_sweep.py. Four of its six entries are symlinks to files already in the
-    # bundle, so only these two are new; setup_bundle.sh recreates the links on unpack.
+    # bundle, so only these two are new; setup_links.sh recreates the links on unpack.
     for f in ("GSAF_bindcraft.csv", "GSAF_metagenomic.csv"):
         add(DATA_ROOT / "embeddings_PCA_UMAP_mfix" / f,
             f"ToxFilter_data/embeddings_PCA_UMAP_mfix/{f}")
@@ -212,7 +188,7 @@ def main() -> int:
     # embeddings_PCA_UMAP_mfix/ needs four symlinks back into files the bundle already
     # carries once. Writing them at unpack time keeps the archive from storing 1.1 GB of
     # duplicate content, and keeps the directory looking exactly as the scripts expect.
-    (stage / "setup_bundle.sh").write_text(
+    (stage / "setup_links.sh").write_text(
         "#!/usr/bin/env bash\n"
         "# Run once after unpacking, from the bundle root.\n"
         "set -euo pipefail\n"
@@ -223,7 +199,7 @@ def main() -> int:
         'ln -sf ../joint_untested_csvs_BC_BG_RF3/rfdiffusion3_joint_embeddings.csv "$E/"\n'
         'ln -sf ../Naturalness_classification/embeddings/uniref50_sample_embeddings.csv "$E/"\n'
         'echo "embeddings_PCA_UMAP_mfix/ linked:"; ls -1 "$E"\n')
-    (stage / "setup_bundle.sh").chmod(0o755)
+    (stage / "setup_links.sh").chmod(0o755)
 
     tarball = args.out_dir / f"{args.name}.tar.gz"
     compressor = "pigz" if shutil.which("pigz") else "gzip"

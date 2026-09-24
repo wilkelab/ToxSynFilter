@@ -1,47 +1,23 @@
-"""
-ToxNatFilterPipeline/naturalness_analysis/summarize_overlap_report.py
+"""Summarize UMAP neighborhoods and export natural/synthetic lookalike sets.
 
-Reads umap_overlap_report.csv (produced by umap_neighbors_sweep.py) and:
-  1. Prints aggregate summary tables describing how each dataset sits relative
-     to natural vs synthetic clusters in UMAP space.
-  2. Writes filtered subsets of "boundary-crossing" sequences to CSV.
-
-Usage (from repo root or script directory):
-    python ToxNatFilterPipeline/naturalness_analysis/summarize_overlap_report.py
-
-    # one replicate of the nn=15 report
-    python summarize_overlap_report.py \
-        --report-csv .../umap_overlap_report_nn15_rs3.csv --out-suffix _nn15_rs3 --quiet
-
-Inputs:
-    ToxNatFilterPipeline/outputs/neighbors_sweep/umap_overlap_report.csv   (default)
-
-Outputs (written next to the input, with --out-suffix appended to each stem):
-    synthetic_natural_lookalikes.csv  — BindCraft + Boltzgen seqs with
-                                         natural_nn_count >= STRONG_THRESHOLD
-    natural_synthetic_lookalikes.csv  — Metagenomic + Uniref50 seqs with
-                                         synthetic_nn_count >= STRONG_THRESHOLD
-
-The defaults reproduce the legacy nn=10 files exactly; the suffix exists so the nn=15
-replicates can be written alongside them without overwriting anything.
+Reads umap_overlap_report.csv by default. Writes synthetic_natural_lookalikes.csv
+and natural_synthetic_lookalikes.csv beside the input using STRONG_THRESHOLD.
+Use --report-csv and --out-suffix for the nn15 replicate reports.
 """
 
 import argparse
 from pathlib import Path
 
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
 import polars as pl
 
-REPORT_CSV = _find_repo_root() / "ToxNatFilterPipeline" / "outputs" / "neighbors_sweep" / "umap_overlap_report.csv"
+REPORT_CSV = _REPO / "ToxNatFilterPipeline" / "outputs" / "neighbors_sweep" / "umap_overlap_report.csv"
 OUT_DIR    = REPORT_CSV.parent
 
 NATURAL   = ["Metagenomically mined", "Uniref50 (control)"]

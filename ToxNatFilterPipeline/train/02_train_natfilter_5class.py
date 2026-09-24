@@ -1,32 +1,17 @@
-"""
-ToxNatFilterPipeline/train/02_train_natfilter_5class.py
+"""Train a five-class PCA/RBF-SVC NatFilter from source embedding CSVs.
 
-Trains a 5-class NatFilter (bindcraft / metagenomic / uniref / boltzgen / rfdiffusion3):
-  1. Load all embedding CSVs from EMBEDDINGS_DIR (except SKIP_FILE)
-  2. Assign source_class labels; normalize ID and sequence columns
-  3. MMseqs2 clustering + 80/20 cluster-level train/test split
-  4. Downsample all classes to minority size (train only)
-  5. Train RBF SVC on PCA-reduced embeddings
-  6. Evaluate with 5-class confusion matrix
-
-Saved model: natfilter_5class_pca{N_PCA}.pkl  (contains pca + clf)
-
-Usage:
-    python 02_train_natfilter_5class.py
-    python 02_train_natfilter_5class.py --embeddings-dir /path --output-dir outputs/
+Classes are BindCraft, metagenomic, UniRef, BoltzGen, and RFdiffusion3.
+Uses MMseqs2 cluster-level 80/20 splits and balances training classes only.
+Writes evaluation outputs and natfilter_5class_pca<N_PCA>.pkl.
+Set --embeddings-dir and --output-dir to override the configured locations.
 """
 from pathlib import Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-_REPO = _find_repo_root()
 
 import sys as _sys
 _sys.path.insert(0, str(_REPO))
@@ -60,10 +45,10 @@ import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, str(_find_repo_root()))
+sys.path.insert(0, str(_REPO))
 from colors import UMAP_DATASET_COLORS, naturalness_cm_colors
-from figures.plotnine_style import paper_theme, save_plotnine
-from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE
+from figures.plotnine_style import save_plotnine
+from figures.cm_plotnine import cm_style
 
 import numpy as np
 import pandas as pd
@@ -479,8 +464,7 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train,
                     legend_text=pln.element_text(size=10),
                     legend_background=pln.element_blank())
     )
-    # 5x5 with long class names -> two_col. width_in=7.5 was 19.0 cm, wider than the
-    # two_col page limit (17.8 cm), which is why this panel used to sit outside the spec.
+    # Use two-column width for the five-class matrix and its long labels.
     save_plotnine(_cm5, os.path.join(out_dir, "confusion_matrix"),
                   width_in=7.5, aspect=0.88)
     print(f"  Outputs saved to: {out_dir}")

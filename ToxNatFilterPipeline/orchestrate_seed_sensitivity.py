@@ -1,80 +1,29 @@
-"""
-ToxNatFilterPipeline/orchestrate_seed_sensitivity.py
+"""Run splitting, model selection, training, and evaluation for each requested seed.
 
-Full-pipeline seed-sensitivity orchestrator. For each seed S, runs:
-    00_cluster_and_split.py
-    aux_matched_hyperparam_comparison.py
-    01_train_toxfilter.py --head bc    (Platt recalibration baked in for SVM winners)
-    01_train_toxfilter.py --head meta  (MCC threshold scan baked in)
-    01b_crosscheck_toxfilter.py
-    02_train_natfilter.py              (bc-vs-meta AUROC baked in)
-    03_combined_inference.py
-    04_predict_leah.py
-    04b_predict_leah_double_filter.py
+Defaults to all five canonical seeds. Logs each subprocess and aborts on failure.
+Completed stages are skipped only when all declared output sentinels exist. That test is
+existence, never freshness: outputs from a run with different inputs or settings pass it.
+--force rebuilds splits and clears affected model directories before training.
 
-with all outputs aggregated under ToxNatFilterPipeline/outputs_0513/seed_<S>/
-and per-seed model bundles under models/mfix0611/seed_<S>/.
+    python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dry-run
 
-Existing seed_5132026 reference run is NOT migrated — it stays at the
-original `outputs_0513/<existing_layout>/` paths. Orchestrator defaults to
-running only seeds 27–30.
-
-Each subprocess's stdout/stderr is tee'd to a per-step log file. On non-zero
-exit, the orchestrator prints the log path and aborts (no cascading failures).
-
-RESUME POLICY: each step declares one or more "sentinel" files that are
-written at or near the end of the step. A step is skipped only if ALL its
-sentinels already exist (and --force is not set). This avoids the
-"half-written failed run skipped" trap.
-
-FORCE POLICY: --force forwards --force to 00_cluster_and_split.py AND clears
-per-step model output dirs (AP-based_BC, AP-based_META) before re-running
-their producing step, so glob_one() can't pick up stale .pkl filenames from
-a previous run with a different PCA winner.
-
-ENV REQUIREMENT: this script needs a Python env with polars, sklearn,
-plotnine, matplotlib_venn installed. Activate .venv first or use a conda env
-with those packages. Orchestrator does a quick import check at startup and
-warns if anything is missing.
-
-Usage:
-    # Dry-run: print commands without executing
-    python aux_seed_sensitivity_full.py --dry-run
-
-    # Single new seed:
-    python aux_seed_sensitivity_full.py --seeds 5132027
-
-    # All 4 new seeds:
-    python aux_seed_sensitivity_full.py --seeds 5132027 5132028 5132029 5132030
-
-    # Force re-run everything for a seed (overwrite + clear stale models):
-    python aux_seed_sensitivity_full.py --seeds 5132027 --force
+Model bundles are written under models/mfix0611/seed_<S>/; analysis outputs use
+ToxNatFilterPipeline/outputs_model_training_0611/seed_<S>/.
+See README.md for data setup and reproduction limits.
 """
 
 from __future__ import annotations
 from pathlib import Path
 
-def _find_repo_root():
-    """Repo root, located by marker files rather than a fixed number of parent hops.
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-    Both markers are tracked at the repo root and both ship in the release bundle. Using
-    them means this script keeps resolving correctly if it is moved between directory
-    levels -- the old `parents[1]` form silently retargeted every path it built, with no
-    error, which is exactly the failure the repo's depth contract warns about.
-    """
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
-
-
-_REPO = _find_repo_root()
 
 import argparse
 import glob
 import importlib
-import os
 import shutil
 import subprocess
 import sys
@@ -97,13 +46,8 @@ MODELS_ROOT   = Path(str(_REPO / "models/mfix0611"))
 OUTPUTS_ROOT  = Path(str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611"))
 SCRIPT_DIR    = Path(__file__).resolve().parent
 N_JOBS_01     = 48
-# Every external path below is passed EXPLICITLY to its step, so an orchestrated run
-# never depends on a script's own default. Change the location once, in data_paths.py
-# (or via $TOXFILTER_DATA_ROOT), not here.
-#   DF_ORIGINAL          mfix-corrected embeddings; guards against the pre-mfix table
-#   UNIREF_EMBEDDINGS    the 'natural' class of the NatFilter, consumed by step 00
-#   LEAH_MPNN_EMBEDDINGS mpnn subset (--prepend-m never; see prepare_leah_embeddings.py)
-#   LEAH_RESULTS         the 12k label table 04/04b join against
+# Pass external inputs explicitly from data_paths.py to keep stages consistent.
+# LEAH_MPNN_EMBEDDINGS uses --prepend-m never; DF_ORIGINAL is M-corrected.
 
 REQUIRED_MODULES = ["polars", "sklearn", "plotnine", "matplotlib_venn", "pandas", "numpy"]
 
@@ -189,7 +133,6 @@ def glob_one(pattern: str) -> Path:
     return Path(matches[0])
 
 
-
 def read_meta_threshold_from_bundle(bundle_path) -> float:
     """Read meta_mcc_threshold baked into the META training bundle by 01_train_toxfilter."""
     import pickle
@@ -232,8 +175,8 @@ def run(step_name: str, script: str, args: list, log_path: Path, sentinels: list
         print(f"  [skip] {step_name} — sentinels present (use --force or --force-downstream to override)", flush=True)
         return
 
-    # `script` carries its subdirectory (e.g. "train/01_train_toxfilter.py") since the
-    # 2026-08-08 reorg; SCRIPT_DIR is still the pipeline root, so the join is unchanged.
+    # `script` carries its subdirectory (e.g. "train/01_train_toxfilter.py"); SCRIPT_DIR
+    # is the pipeline root, so the join resolves.
     cmd = [sys.executable, str(SCRIPT_DIR / script), *[str(a) for a in args]]
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -272,7 +215,7 @@ def run_seed(seed: int) -> None:
     bc_models   = models_dir / "AP-based_BC"
     meta_models = models_dir / "AP-based_META"
 
-    # Step 00 — cluster + split (Test_combined.csv is the final write)
+    # Step 00 — sentinels are split CSVs, not 00's last write (cluster_sizes.csv).
     # --input is passed EXPLICITLY (mfix-corrected df_original) so 00 can't fall back
     # to its pre-mfix default. The built-in --min-bc-mm guard then aborts if the BC
     # start-codon fix is somehow absent.
@@ -397,7 +340,7 @@ def run_seed(seed: int) -> None:
         ],
         log_dir / "01b_crosscheck.log",
         sentinels=[
-            cc_out / "score_distribution_by_model_split.png",
+            cc_out / "bundle_summary.csv",  # 01b's last write
         ])
 
     # Step 02 — NatFilter (standard mode only; thresh dir routed to per-seed sink)
@@ -416,29 +359,9 @@ def run_seed(seed: int) -> None:
             natfilter_pkl,
         ])
 
-    # Step 03 — combined inference (uses effective BC bundle: Platt if available)
-    # Both names must match the defaults in 03_combined_inference.py (:65-66). They did
-    # not until 2026-08-08: this step wrote "outputs_03_DoubleFilter_inference" and
-    # "outputs_03_thresh_unused", neither of which exists under any seed, while every
-    # downstream consumer reads "outputs_03_thresh_p75". A re-run therefore refreshed
-    # nothing the figures use, with no error.
-    #   inf_out        = tag "standard"  -> argmax NatFilter
-    #   inf_out_thresh = tag "thresh"    -> Option-B ratio override; THIS is what
-    #                                       Fig 3e, Fig 3d, collate_seed_predictions and
-    #                                       the seed report read. inf_out feeds NOTHING
-    #                                       except the sentinels below.
-    #
-    # SENTINEL ORDERING (fixed 2026-09-06): 03 writes the argmax tree FIRST --
-    # toxfilter_performance.csv at 03:445, then summary_counts.csv inside the argmax
-    # run_analysis (03:374 via 03:447) -- and only then the thresh tree (03:453). While both
-    # sentinels lived in inf_out they were therefore BOTH complete before the half every
-    # figure reads had started, so a crash inside the thresh run_analysis left the step
-    # looking finished: a later re-run printed "[skip] sentinels present" and silently left
-    # every figure input stale, with no error. This is the same failure mode as the
-    # 2026-08-08 directory-name bug described above, one layer down.
-    # inf_out_thresh/summary_counts.csv is now in the sentinel list; already_done() is
-    # all_exist(), so the set only reports "done" once BOTH halves have landed.
-    # Keep a thresh-side sentinel here if this step is ever re-ordered.
+    # Stage 03 writes argmax outputs before thresholded outputs.
+    # Figure consumers read outputs_03_thresh_p75. Keep sentinels in both trees
+    # so a partial run cannot be skipped as complete.
     inf_out        = out_root / "outputs_03_DoubleFilter_inference_p75"
     inf_out_thresh = out_root / "outputs_03_thresh_p75"
     run("03_combined_inference", "inference/03_combined_inference.py",
@@ -485,7 +408,7 @@ def run_seed(seed: int) -> None:
         ],
         log_dir / "04b_predict_leah_double_filter.log",
         sentinels=[
-            str(leah_df_out / "*.csv"),  # at least one CSV output
+            leah_df_out / "bundle_summary.csv",  # 04b's last write
         ])
 
     # bc-vs-meta AUROC is now baked into 02_train_natfilter.py — no separate step needed.

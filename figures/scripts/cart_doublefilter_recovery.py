@@ -1,70 +1,21 @@
-"""
-CAR-T transfer: naturalness filtering further enriches recovered sequences among
-MPNN CAR-T designs.
+"""Plot CAR-T recovery for model-positive, ToxFilter-only, and double-pass groups.
 
-(Was panel_D_doublefilter.py. Renamed because the companion panels A-C are not used
-in the paper; the figure is assembled from other material.)
+Reads saved stage-04b MPNN predictions. Natural means metagenomic or UniRef argmax;
+the three groups partition the input. Rates are sequence-weighted.
 
-Recovery rate for three nested groups, with error bars set by --errorbar:
-  1. Model-positive          (BC ToxFilter predicts toxic)
-  2. ToxFilter-pass / BindCraft-like
-  3. Double-pass             (ToxFilter-pass AND NatFilter-natural)
-A dashed reference line marks the overall MPNN recovery base rate.
-
-NatFilter axis: natural is the union of BOTH natural classes, metagenomic + uniref,
-by argmax on pred_nat_str. Matches natfilter_alone_enrichment.py.
-
-  This used to be selectable. It is not any more. The pre-2026-09-01 cut scored
-  naturalness as `natfilter_pass_strict` (metagenomic argmax only), which counted
-  uniref -- the other NATURAL class -- as a naturalness failure. That is a conceptual
-  error, not a stricter setting: it routed 2,692 uniref-called sequences recovering at
-  55.6% into the "fail" group, pulling that group onto the base-rate line (42.6% vs a
-  45.0% base) and shrinking the apparent naturalness increment. A --nat-def flag that
-  reproduced it was added and then removed on 2026-09-03; there is no reason to plot
-  the old grouping, so the option is gone rather than deprecated. Recover from git if
-  the old numbers are ever needed for a rebuttal.
-
-Error bars (--errorbar, default 'cluster'):
-  'cluster' = 95% CI from a TEAM-clustered bootstrap: resample whole teams (with all
-              their sequences), recompute all three group rates jointly per resample,
-              take 2.5/97.5 percentiles. Treats TEAMS (design methods), not sequences,
-              as the independent replication unit -- the honest primary error bar given
-              within-team correlation. On this data it is ~4-11x wider than binomial SE
-              and the MARGINAL CIs overlap -- but that is not the test: because groups
-              share teams, a paired team-clustered bootstrap of the DIFFERENCES still
-              finds them significant (broad cut, seed 5132030: ToxFilter-pass vs
-              model-positive p=0.004; double vs model-positive p<2e-4; double vs
-              ToxFilter-pass p=0.03). Judge separation from the difference bootstrap,
-              not from marginal-CI overlap.
-  'se'      = binomial standard error sqrt(p(1-p)/n). ASSUMES sequences are independent
-              (they are not) -> underestimates the uncertainty here.
-  'sd'      = SD of per-team recovery rates: a team-to-team HETEROGENEITY measure, not
-              an uncertainty interval for the pooled rate.
-Rates are sequence-weighted (total recovered / total sequences). The team column is
-joined from --results-csv; 'cluster'/'sd' need it, 'se' does not.
-
-Reads the existing 04b double-filter predictions (no re-inference). Embedding convention is
-whatever --input-dir points at (default = m_conditional).
+Default error bars are marginal 95% CIs from whole-team bootstrap resampling.
+--errorbar se assumes independent sequences; sd shows between-team rate spread.
+Cluster/SD modes join team labels from --results-csv. Marginal CIs are not a test
+of between-group differences. The dashed line marks overall MPNN recovery.
 """
 from pathlib import Path
 
 
-def _find_repo_root():
-    """Repo root, located by marker files rather than a fixed number of parent hops.
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-    Both markers are tracked at the repo root and ship in the release bundle, so this
-    keeps resolving correctly if the script moves between directory levels. The old
-    fixed-hop form silently retargeted every path it built, with no error.
-    """
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
-
-
-
-_REPO = _find_repo_root()
 
 import argparse
 import sys
@@ -78,6 +29,7 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(_REPO))
 from figures.figure_style import apply_style, FS, save_figure
+from figures.scripts.natfilter_alone_enrichment import team_clustered_ci  # noqa: E402
 from data_paths import LEAH_RESULTS  # noqa: E402
 
 DEF_IN = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter"
@@ -120,47 +72,10 @@ def assign_group(df):
     return pd.Series(g, index=df.index)
 
 
-def team_clustered_ci(df, teamcol, n_boot=N_BOOT, seed=RNG_SEED):
-    """95% CI on each group's recovery rate by resampling clusters (teams).
-
-    Resamples whole TEAMS with replacement (keeping all their sequences),
-    recomputes all group rates jointly per resample (preserving the correlation
-    between groups that share teams), and returns 2.5/97.5 percentiles. Teams --
-    not individual sequences -- are the independent replication unit. Rates are
-    sequence-weighted. Returns {group: (lo, hi)} as absolute rates.
-    """
-    rng = np.random.default_rng(seed)
-    stat = (df.assign(rec=(df["label"] == 0).astype(int))
-              .groupby([teamcol, "group"])
-              .agg(n=("rec", "size"), rec=("rec", "sum")))
-    teams = df[teamcol].dropna().unique()
-    lut = {t: {} for t in teams}
-    for (t, g), row in stat.iterrows():
-        if t in lut:
-            lut[t][g] = (int(row["n"]), int(row["rec"]))
-    boot = {g: [] for g in GROUP_ORDER}
-    for _ in range(n_boot):
-        sample = rng.choice(teams, size=len(teams), replace=True)
-        agg = {g: [0, 0] for g in GROUP_ORDER}
-        for t in sample:
-            for g, (n, r) in lut[t].items():
-                agg[g][0] += n
-                agg[g][1] += r
-        for g in GROUP_ORDER:
-            n, r = agg[g]
-            if n > 0:
-                boot[g].append(r / n)
-    return {g: (np.percentile(v, 2.5), np.percentile(v, 97.5)) if v else (np.nan, np.nan)
-            for g, v in boot.items()}
-
-
 def per_group_error(df, teamcol, mode):
-    """Return {group: (lo, hi)} error-bar half-widths on each recovery rate.
+    """Return {group: (lo, hi)} error-bar half-widths, clamped at zero below.
 
-    mode='sd': SD of per-team recovery rates (team-to-team spread; teams are the
-               clustering unit, so this respects within-team non-independence).
-    mode='se': binomial standard error of the pooled proportion, sqrt(p(1-p)/n).
-    Lower half-width is clamped so the bar cannot dip below 0.
+    sd uses between-team rate spread; se uses the pooled binomial standard error.
     """
     err = {}
     for g in GROUP_ORDER:
@@ -225,7 +140,9 @@ def main():
         rates[g] = n_rec / n if n else np.nan
         counts[g] = (n, n_rec, n - n_rec)
     if args.errorbar == "cluster":
-        ci = team_clustered_ci(df, teamcol)
+        # Pass both explicitly: the shared helper's own defaults differ (N_BOOT=2000).
+        ci = team_clustered_ci(df, "group", teamcol, GROUP_ORDER,
+                               n_boot=N_BOOT, seed=RNG_SEED)
         err = {g: (max(0.0, rates[g] - ci[g][0]), max(0.0, ci[g][1] - rates[g]))
                for g in GROUP_ORDER}
     else:

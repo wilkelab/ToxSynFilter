@@ -1,30 +1,10 @@
 #!/usr/bin/env python3
-"""
-promote_deseq2_labels.py — turn a DESeq2 run into THE labels, with a record of which run.
+"""Compare DESeq2 runs with the training labels in data/; use --force to replace them.
 
-The DESeq2 scripts write into a timestamped directory:
-
-    deseq2_results_GSAF_7k/20260804_204748/T2_M1_vs_M2_DESeq2_shrunken.csv
-
-but every model in this project trains on the stable filenames:
-
-    data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv
-    data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv
-
-That copy-and-rename used to be done by hand, so nothing recorded which run produced the
-labels. This script does it and writes `data/LABELS_PROVENANCE.json` alongside: source run
-directory, mtime, md5, row count and toxic-call count for each library.
-
-By default it refuses to overwrite existing labels. Pass --force to replace them; the
-comparison against the current labels is printed either way, so you can see exactly what
-would change before you commit to it.
-
-Usage
------
-    python promote_deseq2_labels.py                 # newest run of each library, dry compare
-    python promote_deseq2_labels.py --force         # actually replace data/*.csv
-    python promote_deseq2_labels.py --run-7k  deseq2_results_GSAF_7k/20260804_204748 \\
-                                    --run-30k deseq2_results_GSAF_30k/20260804_205446 --force
+Defaults to the newest run for each library. --run-7k and --run-30k select runs.
+The comparison checks toxic-ID sets, not all identities or numerical DESeq2 values.
+Matching sets return without copying or writing provenance, even with --force.
+Replacement writes LABELS_PROVENANCE.json with source paths, checksums, and counts.
 """
 import argparse
 import hashlib
@@ -82,14 +62,7 @@ def summarise(path: Path, want_ids: bool = False) -> dict:
 
 
 def compare_labels(src: Path, tgt: Path) -> tuple[str, bool]:
-    """Do the two tables assign the SAME toxic label to the same IDs?
-
-    md5 equality is too strict to be useful here: re-running DESeq2 perturbs the last
-    couple of decimal places, so a byte comparison reports a difference even when not a
-    single training label moves. What matters downstream is the toxic-call set.
-
-    Returns (human summary, labels_changed).
-    """
+    """Return (summary, labels_changed), comparing toxic-ID sets only, not full tables."""
     a = summarise(src, want_ids=True)
     b = summarise(tgt, want_ids=True)
     gained = a["_tox_ids"] - b["_tox_ids"]

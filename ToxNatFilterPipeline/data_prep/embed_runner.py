@@ -1,20 +1,8 @@
-"""
-ToxNatFilterPipeline/data_prep/embed_runner.py
+"""Run ESMC embedding in a subprocess and load embedding CSVs for inference.
 
-Thin shared wrapper around embed_sequences.py for the scripts that need embeddings
-in-process (04_predict_doublefilter_from_fasta.py, predict.py).
-
-Why a subprocess and not an import: embed_sequences.py parses sys.argv at MODULE level
-(lines 37-44, to set CUDA_VISIBLE_DEVICES before torch loads) and imports torch
-unconditionally. Importing it as a library would make it read the caller's argv and pull
-in torch even on CPU-only paths. Shelling out also keeps the GPU work in its own process,
-which is what the project's GPU/joblib rule wants. 00_consolidate_data.py and
-prepare_leah_embeddings.py already do exactly this; this module just stops it being
-copy-pasted a third and fourth time.
-
-The --prepend-m policy is never defaulted here on purpose — it is per-artifact and
-load-bearing. Callers pass it explicitly; tools/embeddings_manifest.json is the record
-of which artifact uses which.
+The subprocess isolates torch/CUDA and embed_sequences.py's argument parsing.
+Callers must specify the start-Met policy; tools/embeddings_manifest.json records
+the policy for each artifact.
 """
 import subprocess
 import sys
@@ -27,16 +15,13 @@ N_EMBED_DIMS = 960
 EMB_COLS = [f"column_{i}" for i in range(N_EMBED_DIMS)]
 
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
-EMBED_SCRIPT = _find_repo_root() / "ToxNatFilterPipeline" / "data_prep" / "embed_sequences.py"
+EMBED_SCRIPT = _REPO / "ToxNatFilterPipeline" / "data_prep" / "embed_sequences.py"
 
 
 def embed_to_csv(input_path, output_csv, prepend_m, device="cpu", input_type="auto",
@@ -68,16 +53,10 @@ def embed_to_csv(input_path, output_csv, prepend_m, device="cpu", input_type="au
 
 
 def load_embeddings_csv(path, id_col=None, dtype=np.float64):
-    """Read an embeddings CSV -> (ids, X (n, 960) of `dtype`, df of the non-embedding cols).
+    """Return (ids, X[n, 960], non-embedding metadata) from a CSV.
 
-    dtype defaults to float64, NOT float32. The stored CSVs hold float32 values, but every
-    existing consumer read them with `to_numpy(dtype=float)` (= float64) before feeding the
-    sklearn bundles. Narrowing to float32 here silently perturbs SVM decision values near
-    the operating threshold and flips predictions. Do not "optimise" this to float32.
-
-    If id_col is None the first non-embedding column is used, which makes this work for
-    both the FASTA convention (ID, Name, Protein) and the table convention (whatever
-    --id was).
+    Defaults to float64 to preserve sklearn threshold decisions made by existing
+    consumers. If id_col is omitted, uses the first non-embedding column.
     """
     df = pd.read_csv(path, low_memory=False)
     missing = [c for c in EMB_COLS if c not in df.columns]

@@ -1,38 +1,18 @@
-"""
-ToxNatFilterPipeline/inference/03_combined_inference.py
+"""Evaluate the focused BC ToxFilter with the three-class NatFilter on test splits.
 
-Combined inference using:
-  - one focused BindCraft-trained ToxFilter bundle
-  - the existing 3-class NatFilter
-
-This version intentionally does not load or use a metagenomic-trained
-toxicity head. A sequence passes the double filter when it is predicted
-nontoxic by the focused BC ToxFilter and predicted metagenomic/natural by
-NatFilter.
-
-NatFilter decision modes:
-  Standard    — argmax predicted class
-  Thresholded — Option B ratio threshold:
-                  if argmax==bindcraft AND P(meta)/(P(meta)+P(bc)) >= threshold,
-                  override to metagenomic. UniRef predictions are not overridden.
-
-Usage:
-    python 03_combined_inference.py
-    python 03_combined_inference.py --tox-precision-target 0.60
-    python 03_combined_inference.py --bc-tox-threshold 0.6672902402219302
+Writes predictions, confusion matrices, counts, and toxicity performance.
+Evaluates NatFilter argmax and a ratio override: change BindCraft to metagenomic
+when P(meta)/(P(meta)+P(bc)) meets the threshold. UniRef calls are unchanged.
+A sequence passes when ToxFilter calls nontoxic and NatFilter calls metagenomic or UniRef.
+See FIGURES.md for the thresholded outputs used in the manuscript.
 """
 from pathlib import Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-_REPO = _find_repo_root()
 
 # ==================== CONFIGURATION ====================
 import sys as _sys                                        # noqa: E402
@@ -42,19 +22,7 @@ SPLITS_DIR = str(CANONICAL_SPLITS)   # was holdoutDoubleFilter_splits_revamped_O
 
 
 def _no_embed(df):
-    """Drop the 960 ESMC embedding columns before writing a per-sequence CSV.
-
-    Every row here is ~12,500 bytes, of which ~12,300 is the embedding re-serialised as
-    ASCII floats. The script writes several overlapping subsets of the same table, so the
-    embeddings were being written out four times per run, six threshold variants per seed,
-    five seeds -- 26 GB where the actual predictions are ~0.5 GB.
-
-    Nothing reads them back: the three external consumers of these files
-    (panel_toxicity_funnel_5seed.py, collate_seed_predictions.py,
-    09_shap_pc_property_analysis.py) all use the prediction columns, and 09 re-derives PC
-    scores from the split CSVs rather than from here. The embeddings remain available in
-    the splits and in df_original.
-    """
+    """Drop embedding columns from prediction exports; embeddings remain in the splits."""
     cols = [c for c in df.columns if not c.startswith("column_")]
     return df.select(cols) if len(cols) != len(df.columns) else df
 # Defaults point at the canonical mfix0611 bundle, representative seed 5132030.
@@ -92,16 +60,10 @@ from sklearn.metrics import (
     recall_score,
 )
 
-sys.path.insert(0, str(_find_repo_root()))
-from colors import (  # noqa: E402
-    GENERATED,
-    NATURAL,
-    NONTOXIC,
-    TOXIC,
-    naturalness_cm_colors,
-)
+sys.path.insert(0, str(_REPO))
+from colors import naturalness_cm_colors
 from figures.plotnine_style import save_plotnine  # noqa: E402
-from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE  # noqa: E402
+from figures.cm_plotnine import cm_style  # noqa: E402
 
 
 parser = argparse.ArgumentParser(description="Focused BC-ToxFilter + NatFilter combined inference")
@@ -289,35 +251,12 @@ def nat_cm_plot(y_true, y_pred, out_dir):
 
 
 def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, out_dir, tag):
-    """Write this step's four kept outputs into out_dir.
+    """Write predictions, NatFilter confusion matrix, and summary counts to out_dir.
 
-    Scoped down on 2026-08-08. It used to emit 19 files per directory, 15 of which no
-    script, figure or doc in the repo read -- including two exact duplicate pairs
-    (double_filter_focused_bc_strict.csv == nontoxic_metagenomic_like_focused_bc.csv, and
-    the lenient twin), about 5 MB of the 12.6 MB per seed. What remains:
-
-      test_combined_all_predictions.csv  -> Fig 3e (panel_toxicity_funnel_5seed.py:90),
-                                            collate_seed_predictions.py:42
-      confusion_matrix_natfilter.png     -> IS Fig 3d (the thresh copy is byte-identical to
-                                            figures/main/fig3d_natfilter_cm.png; the panel's
-                                            counts are hardcoded at
-                                            render_confusion_matrices.py:275)
-      summary_counts.csv                 -> aux_seed_sensitivity_report.py:87
-
-    All three of those consumers read OUTPUT_DIR_THRESH (the Option-B ratio override at
-    NAT_THRESHOLD), never OUTPUT_DIR. The argmax half of this function's output is consumed
-    by nothing but the orchestrator's resume sentinels.
-      toxfilter_performance.csv          -> written once, to OUTPUT_DIR only (orchestrator
-                                            sentinel)
-
-    The removed set also took the T2 DESeq2 cross-reference with it: the join existed
-    solely to produce double_filter_focused_bc_strict_t2_data.csv, so --t2-bindcraft-csv
-    and --t2-meta-csv are gone too. The DESeq2 tables themselves are untouched and still
-    feed the labels via data/.
+    Manuscript consumers use the thresholded output directory. Toxicity performance
+    is written separately once to the standard output directory.
     """
-    # Naturalness = NOT called bindcraft, i.e. metagenomic OR uniref. Both are natural
-    # sources; scoring uniref as a failure was a conceptual error (removed 2026-09-03).
-    # There is deliberately no alternative definition and no flag to select one.
+    # Both metagenomic and UniRef calls count as natural.
     natfilter_pass = pred_nat != BC_IDX
 
     results = test_df.with_columns([
@@ -343,9 +282,8 @@ def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, 
         (pl.col("pred_tox_bcmodel") == 0) & (pl.col("pred_nat_str") == "bindcraft")
     )
 
-    # Group sizes are still reported below (summary_counts.csv + the SUMMARY block); the
-    # per-group member dumps and their companion plots were removed on 2026-08-08. See the
-    # note on run_analysis for what this step is now scoped to produce.
+    # This step reports group SIZES only (summary_counts.csv + the SUMMARY block); it does
+    # not dump per-group members or plot them.
     for label, grp in [
         ("Focused BC-Tox + NatFilter (double pass)", group_double),
     ]:

@@ -1,36 +1,24 @@
-"""
-ToxNatFilterPipeline/inference/05c_venn_testset_overlap.py
+"""Plot the overlap of BindCraft test IDs across the five canonical seed splits.
 
-Plots a 5-set Venn diagram showing overlap of sequence IDs in each seed's
-Test_bindcraft.csv across the 5 splits_mfix0611_seed* splits.
-
-Inputs:
-  $TOXFILTER_DATA_ROOT/splits_mfix0611_seed{SEED}/Test_bindcraft.csv
-  (one per seed, 5 total)
-
-Outputs:
-  outputs/testset_overlap/venn_testset_overlap.png
+Reads Test_bindcraft.csv from each splits_mfix0611_seed<SEED> directory.
+Writes outputs/testset_overlap/venn_testset_overlap.png.
 """
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
-
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
 import matplotlib.pyplot as plt
 import pandas as pd
 from venn import venn
 
-REPO_ROOT = _find_repo_root()
+REPO_ROOT = _REPO
 sys.path.insert(0, str(REPO_ROOT))
 
 from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
@@ -40,7 +28,7 @@ apply_style()
 
 SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
 SPLITS_BASE = DATA_ROOT
-OUT_DIR = _find_repo_root() / "ToxNatFilterPipeline" / "outputs/testset_overlap"
+OUT_DIR = _REPO / "ToxNatFilterPipeline" / "outputs/testset_overlap"
 
 
 def main():

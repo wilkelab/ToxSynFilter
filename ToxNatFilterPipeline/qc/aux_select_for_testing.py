@@ -1,18 +1,9 @@
-"""
-ToxNatFilterPipeline/qc/aux_select_for_testing.py
+"""Select diverse designs for testing from unanimous pass and toxic prediction sets.
 
-Cluster-aware selection of candidate sequences for wet-lab testing.
-
-For each of unanimous_pass and unanimous_toxic, across BindCraft / BoltzGen / RFD3:
-  1. Pool all sequences from the relevant CSVs.
-  2. Cluster at 30% sequence identity with mmseqs2 easy-cluster.
-  3. Within each cluster pick the single sequence with the most extreme
-     mean_bc_score (lowest for pass, highest for toxic).
-  4. Output the top 20 cluster representatives by score.
-
-Outputs:
-  outputs_select_for_testing/top20_pass.csv
-  outputs_select_for_testing/top20_toxic.csv
+Clusters BindCraft, BoltzGen and RFD3 separately at 30% identity with MMseqs2 and keeps
+the 20 most extreme mean_bc_score cluster representatives per source. Writes
+top20_per_method_pass.csv and top20_per_method_toxic.csv under
+ToxNatFilterPipeline/outputs_select_for_testing/, ranked by lowest and highest score.
 """
 from __future__ import annotations
 
@@ -22,19 +13,15 @@ import sys
 import tempfile
 from pathlib import Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
-
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
 import pandas as pd
 
-REPO_ROOT = _find_repo_root()
+REPO_ROOT = _REPO
 PIPELINE_DIR = REPO_ROOT / "ToxNatFilterPipeline"
 
 DESIGN_TYPES = {

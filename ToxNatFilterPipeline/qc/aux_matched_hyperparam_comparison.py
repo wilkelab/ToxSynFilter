@@ -1,16 +1,8 @@
-"""
-ToxNatFilterPipeline/qc/aux_matched_hyperparam_comparison.py
+"""Compare BC- and metagenomic-trained ToxFilters with fixed hyperparameters and PCA=20.
 
-Matched-hyperparameter ablation: trains BC- and Metagenomic-domain ToxFilters
-with IDENTICAL fixed hyperparameters and PCA=20 (no GridSearchCV), then scores
-both on the labeled GSAF test set, broken out by BC-source and Meta-source
-test subsets. Produces overlaid AUROC and PR curves so a reviewer can attribute
-performance differences to training data, not hyperparameter selection.
-
-Outputs are the two curve pairs (PNG), scores_long.csv, metrics_summary.csv
-and run_manifest.json. Confusion matrices are NOT plotted here — only their counts
-survive, as the *_at_df0 columns of metrics_summary.csv. The manuscript confusion
-matrices live in figures/scripts/render_confusion_matrices.py.
+Evaluates both labeled test domains and writes AUROC/PR plots, scores_long.csv,
+metrics_summary.csv, and run_manifest.json. Confusion counts are retained in the
+summary; manuscript matrices are rendered by figures/scripts/render_confusion_matrices.py.
 """
 
 from __future__ import annotations
@@ -21,14 +13,10 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
-
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
 import numpy as np
@@ -47,7 +35,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.svm import SVC
 
 # Allow `from colors import ...` when running from this directory or repo root.
-_REPO_ROOT = _find_repo_root()
+_REPO_ROOT = _REPO
 sys.path.insert(0, str(_REPO_ROOT))
 from colors import GENERATED, NATURAL  # noqa: E402
 from figures.figure_style import FS  # noqa: E402
@@ -64,7 +52,7 @@ N_EMBED_DIMS  = 960
 
 from data_paths import CANONICAL_SPLITS  # noqa: E402
 SPLITS_DIR_DEFAULT = CANONICAL_SPLITS   # was holdoutDoubleFilter_splits_revamped_OOF_0513 (did not exist)
-OUT_DIR_DEFAULT    = _find_repo_root() / "ToxNatFilterPipeline" / "outputs_0513/outputs_matched_hyperparam_pca20"
+OUT_DIR_DEFAULT    = _REPO / "ToxNatFilterPipeline" / "outputs_0513/outputs_matched_hyperparam_pca20"
 
 _parser = argparse.ArgumentParser(description=__doc__)
 _parser.add_argument("--seed",        type=int, default=SEED_DEFAULT)
@@ -84,7 +72,6 @@ MODEL_COLORS = {
 }
 # Short prefixes for the in-panel metric annotation ("BC AUROC = ...").
 MODEL_SHORT = {"BC-trained": "BC", "Meta-trained": "Meta"}
-
 
 
 # ── Data helpers ──────────────────────────────────────────────────────────────
@@ -141,15 +128,8 @@ def pr_df(y: np.ndarray, s: np.ndarray, model_name: str) -> pd.DataFrame:
     return pd.DataFrame({"precision": prec, "recall": rec, "model": model_name})
 
 
-# ── Plotting ─────────────────────────────────────────────────────────────────
-# Panels are titleless and legendless. Each carries its metric as color-coded text
-# inside the panel, which doubles as the color key — so the numbers cost no title line
-# and no legend box. Typography and geometry follow the reference PR panel
-# (01b_crosscheck_toxfilter.py): paper_theme, 2.56 x 2.24 in at 600-dpi PNG.
-#
-# The text is anchored to whichever corner the curve type vacates: PR curves fall away
-# from the upper-right, ROC curves leave the region under the diagonal empty. A legend
-# in either spot occluded the curves at this width, which is why there isn't one.
+# Color-coded metric annotations serve as the legend. Place them in the
+# upper-right for PR and below the diagonal for ROC to avoid covering curves.
 ANNOT_STEP = 0.085      # vertical gap between the two model lines, panel-relative
 PR_ANNOT   = dict(x=0.97, ha="right", y0=0.97)    # upper-right
 ROC_ANNOT  = dict(x=0.97, ha="right", y0=0.195)   # lower-right, just above the x axis

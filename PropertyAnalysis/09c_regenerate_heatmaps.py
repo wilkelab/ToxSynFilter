@@ -1,19 +1,8 @@
-"""
-PropertyAnalysis/09c_regenerate_heatmaps.py
+"""Render signed PC-property heatmaps from saved pc_property_correlations.csv files.
 
-Regenerate the PC-property heatmaps using a signed RdYlBu_r colorscale
-from the existing pc_property_correlations.csv files.
-
-Reads, per filter:
-  outputs_shap_pc_property/seed_<S>/<FILTER>/pc_property_correlations.csv
-
-Writes:
-  outputs_shap_pc_property/seed_<S>/<FILTER>/pc_property_heatmap_top10x10.png
-
-Usage:
-    python PropertyAnalysis/09c_regenerate_heatmaps.py
-    python PropertyAnalysis/09c_regenerate_heatmaps.py --filters BC NAT_dscore
-    python PropertyAnalysis/09c_regenerate_heatmaps.py --top-n-pcs 10 --top-n-props 10
+Defaults to seed 5132030, filters BC/META/NAT_dscore, and at most 10 PCs by
+10 properties. Writes pc_property_heatmap_top<rows>x<cols>.png beside each input.
+The supplemental collector uses the BC and NAT_dscore top10x10 panels.
 """
 
 import argparse
@@ -31,7 +20,6 @@ import seaborn as sns
 _REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO))
 
-from PropertyAnalysis._metrics_lib import METRIC_COLS  # noqa: F401
 from figures.figure_style import apply_style, FS, WIDTHS, format_colorbar, save_figure  # noqa: E402
 
 apply_style()
@@ -87,13 +75,7 @@ def regenerate(
 
     n_rows, n_cols = pivot.shape
 
-    # Annotation labels:
-    # gate on |rho| > annot_threshold, but print the SIGNED value. The fill and the
-    # colorbar carry signed rho (RdYlBu_r, -1..+1, centred at 0), so annotating the
-    # absolute value put a positive-looking number on every negatively-correlated cell
-    # -- 8 of the 17 annotated cells across the two shipped panels, worst case
-    # PC1 x ratio_K at rho = -0.807 printed as "0.81". Fixed 2026-09-06.
-    # Fixed 2-dp formatting also keeps the labels the same width ("0.6" -> "0.60").
+    # Gate annotations on absolute rho, but display signed rho to match the fill.
     abs_vals = pivot.abs()
     annot_labels = pd.DataFrame(
         np.where(
@@ -105,18 +87,8 @@ def regenerate(
         columns=pivot.columns,
     )
 
-    # Build at the FINAL physical width. save_figure() scales a figure uniformly to hit
-    # the width class, but matplotlib text is sized in points and does not scale with it
-    # -- so laying out at 4.8 in and then shrinking to one_col (3.425 in) inflated every
-    # label by ~40% relative to the panel. That is what made the cell annotations spill
-    # across neighbouring cells ("0.810.680.67") and clipped "PC13" to "C13". Laying out
-    # at the final width means tight_layout() sees the text at the size it will ship at.
-    #
-    # INTERMEDIATE, not one_col: at 8.7 cm, ten columns plus a colorbar leave ~0.25 in
-    # per cell, and a 4-character rho at the axis-label size (8 pt) is wider than that --
-    # the PC1 row overlapped into a single unreadable run. 11.4 cm gives ~0.32 in cells,
-    # which fits the annotation with margin. Shrinking the annotation instead would break
-    # the "cell text matches the axis labels" rule this panel is built on.
+    # Lay out at the final width: point-sized text does not shrink with the canvas.
+    # The intermediate width fits ten columns of annotations without overlap.
     fig, ax = plt.subplots(
         figsize=(WIDTHS[WIDTH_CLASS], max(3.0, n_rows * 0.30 + 1.5))
     )
@@ -143,7 +115,7 @@ def regenerate(
         linewidths=0,
     )
 
-    # Diagonal, matching 09_shap_pc_property_analysis.py:259. Vertical labels forced a
+    # Diagonal, matching 09_shap_pc_property_analysis.py. Vertical labels forced a
     # tall dead band under the panel and still clipped the long metric names.
     ax.set_xticklabels(
         ax.get_xticklabels(),
@@ -162,7 +134,7 @@ def regenerate(
     ax.set_xlabel("")
     ax.set_ylabel("")
 
-    format_colorbar(ax.collections[0].colorbar)  # cbar label 8 pt, ticks 7 pt
+    format_colorbar(ax.collections[0].colorbar)  # label and ticks use the shared 8 pt roles
 
     # One black box around the heatmap itself. seaborn hides all four spines; re-enable
     # them so the grid reads as a single bounded panel. The colorbar is a separate axes

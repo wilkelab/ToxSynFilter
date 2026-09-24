@@ -1,21 +1,9 @@
-"""
-data_paths.py — Single source of truth for external data paths.
+"""Shared external-data paths for training, analysis, and figure reproduction.
 
-To reproduce this work, set these environment variables:
-
-    export TOXFILTER_DATA_ROOT=/path/to/ToxFilter_data
-    export BITS_TO_BINDERS_DATA=/path/to/bits-to-binders/data   # only for 04/04b
-
-Expected layout under TOXFILTER_DATA_ROOT:
-    splits_mfix0611_seed{5132026..5132030}/      train/test splits (13 CSVs each)
-    MMseqs2_output/df_original_mfix0603.csv       consolidated ESMC embeddings
-    Naturalness_classification/embeddings/uniref50_sample_embeddings.csv
-    12k_esmc_embeddings_mpnn.csv                  Leah transfer dataset (MPNN subset)
-    12k_esmc_embeddings_no_mpnn.csv               Leah control (non-MPNN)
-    bindcraft_rescue_mfix/                        rescue pipeline inputs/outputs
-
-Defaults above are set for the lab layout. See README_EXTERNAL_DATA.md for the
-two-folder delivery layout (comment/uncomment LAB vs BUNDLE lines below).
+Set TOXFILTER_DATA_ROOT and BITS_TO_BINDERS_DATA for the main data directories.
+TOXFILTER_EXTERNAL_DATA sets the delivery root. Inputs that sit at different subpaths
+in the lab and bundle layouts resolve themselves via _bundle_or_lab below.
+See docs/BUNDLE.md for the expected contents.
 """
 import os
 from pathlib import Path
@@ -44,8 +32,9 @@ def splits_dir(seed: int = CANONICAL_SEED) -> Path:
 CANONICAL_SPLITS = splits_dir()
 
 # Consolidated + ESMC-embedded table written by 00_consolidate_data.py.
-# 'mfix0603' carries the BindCraft start-codon (MM -> M) fix; do not substitute a
-# pre-mfix df_original here.
+# BindCraft sequences translate ATG + reference DNA, matching the assay's unconditional
+# added start codon; a reference already starting ATG retains the resulting MM prefix.
+# Metagenomic sequences retain their native start. Do not substitute a pre-mfix table.
 DF_ORIGINAL = DATA_ROOT / "MMseqs2_output/df_original_mfix0603.csv"
 
 # The 'natural' class of the NatFilter: 50,000 UniRef50 sequences, ESMC-embedded.
@@ -56,38 +45,39 @@ UNIREF_EMBEDDINGS = DATA_ROOT / "Naturalness_classification/embeddings/uniref50_
 # _no_mpnn is the Fig 5 control arm, where it does not (AUROC 0.34, n=2835).
 LEAH_MPNN_EMBEDDINGS     = DATA_ROOT / "12k_esmc_embeddings_mpnn.csv"
 LEAH_NO_MPNN_EMBEDDINGS  = DATA_ROOT / "12k_esmc_embeddings_no_mpnn.csv"
-LEAH_GLOBALID_EMBEDDINGS = DATA_ROOT / "12k_mpnn_global_id_sequence_embeddings.csv"
 LEAH_RESULTS             = BITS_TO_BINDERS_DATA / "12k_all_results.csv"
 
 # ── The external delivery root (external_data/) ──────────────────────────────
 # Optional: contains BaseSpace/ (NGS refs), rescue_inputs/, and supplemental/.
 # Default: sibling of this checkout, or parent of TOXFILTER_DATA_ROOT.
 # Override: export TOXFILTER_EXTERNAL_DATA=/path/to/external_data
-# READ-ONLY. Nothing in the pipeline may write under EXTERNAL_DATA.
+# READ-ONLY, except 07b's CONFIG["out_dir"], which resolves beside RESCUE_UMAP_CACHE.
 _EXTERNAL_DATA_SIBLING = Path(__file__).resolve().parents[1] / "external_data"
 EXTERNAL_DATA = Path(os.environ.get(
     "TOXFILTER_EXTERNAL_DATA",
     _EXTERNAL_DATA_SIBLING if _EXTERNAL_DATA_SIBLING.is_dir() else DATA_ROOT.parent))
 
 # ── Directories under DATA_ROOT that more than one script names ──────────────
-# WARNING: 4 of the 6 CSVs in EMBEDDINGS_PCA_UMAP are symlinks made by
-# external_data/setup_links.sh. Loaders glob this dir, so skipping that script
-# silently trains/plots on 2 classes instead of 5.
+# Three of the six CSVs in EMBEDDINGS_PCA_UMAP are joint-embedding symlinks:
+# BindCraft, Boltzgen and RFDiffusion3. Delivery setup_links.sh creates them.
+# The regular CSVs contain GSAF BindCraft, GSAF metagenomic and UniRef inputs.
+# Consumers may skip the untested BindCraft joint file; missing links can omit
+# generated libraries from plots, so preserve or recreate these links when relocating.
 EMBEDDINGS_PCA_UMAP = DATA_ROOT / "embeddings_PCA_UMAP_mfix"
 JOINT_UNTESTED      = DATA_ROOT / "joint_untested_csvs_BC_BG_RF3"
 
-# ═════════════════════════════════════════════════════════════════════════════
-# LAYOUT TOGGLE — this checkout is in LAB layout (no external_data/ sibling).
-#
-# Every constant below has two spellings: LAB (active) and BUNDLE (commented,
-# for the delivered two-folder checkout). The subpaths differ, so one root
-# cannot serve both. To cut a release: comment each LAB line, uncomment each
-# BUNDLE line. Always keep both spellings present.
-# ═════════════════════════════════════════════════════════════════════════════
+# Layout selection: the bundle spelling wins when it is present on disk, otherwise the
+# lab path is used. The two layouts put these inputs at different relative subpaths, so
+# each name below carries both and resolves itself — no edit is needed to switch.
+def _bundle_or_lab(bundle_subpath: str, lab_path: Path | str) -> Path:
+    """Return the bundle location if it exists, else the lab location."""
+    bundle = EXTERNAL_DATA / bundle_subpath
+    return bundle if bundle.exists() else Path(lab_path)
 
-# ── BaseSpace: NGS reference FASTAs (stage 00 + two validation/codon tools) ──
-# BUNDLE: GSAF_REFS = EXTERNAL_DATA / "BaseSpace/FirstToxGSAFrun/References"
-GSAF_REFS    = Path("/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun/References")
+
+# ── BaseSpace: NGS reference FASTAs (stage 00 + one validation tool) ─────────
+GSAF_REFS    = _bundle_or_lab("BaseSpace/FirstToxGSAFrun/References",
+                              "/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun/References")
 GSAF_REF_7K  = GSAF_REFS / "reference7kLib.fa"      # BindCraft 7k library
 GSAF_REF_30K = GSAF_REFS / "reference30kLib.fna"    # metagenomic 30k library
 
@@ -95,25 +85,22 @@ GSAF_REF_30K = GSAF_REFS / "reference30kLib.fna"    # metagenomic 30k library
 # Stages 00/01/02 need the DARPA-RIDDL campaign tree, so their outputs are
 # shipped here instead and a reproducer enters at stage 03. Read-only inputs —
 # every rescue stage writes under RESCUE_OUT.
-# BUNDLE: RESCUE_INPUTS = EXTERNAL_DATA / "rescue_inputs"
-RESCUE_INPUTS            = DATA_ROOT / "bindcraft_rescue_mfix"
+RESCUE_INPUTS            = _bundle_or_lab("rescue_inputs",
+                                          DATA_ROOT / "bindcraft_rescue_mfix")
 RESCUE_MEGA_METADATA     = RESCUE_INPUTS / "mega_metadata_final_design_stats.csv"
 RESCUE_DESIGN_INDEX      = RESCUE_INPUTS / "bindcraft_accepted_design_index.csv"
 RESCUE_PARENTS_CSV       = RESCUE_INPUTS / "selected_parent_designs.csv"
 # Mirror of the two Accepted complexes named by selected_parent_designs.csv,
 # whose accepted_pdb_path column holds unshipped absolute DARPA-RIDDL paths.
-# rescue_lib.resolve_parent_pdb() remaps onto this mirror; unused in LAB layout.
+# rescue_lib.resolve_parent_pdb() remaps onto this mirror; unused in the lab layout.
 RESCUE_PARENT_STRUCTURES = RESCUE_INPUTS / "parent_structures"
-# BUNDLE: RESCUE_UMAP_CACHE = RESCUE_INPUTS / "T10_combined_final/umap_cache.npz"
-RESCUE_UMAP_CACHE        = DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz"
+RESCUE_UMAP_CACHE        = _bundle_or_lab(
+    "rescue_inputs/T10_combined_final/umap_cache.npz",
+    DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz")
 
 # ── Write sink for the rescue pipeline ───────────────────────────────────────
 # EXTERNAL_DATA is read-only, so every rescue stage default writes here instead.
 RESCUE_OUT = DATA_ROOT / "bindcraft_rescue_mfix"
-
-# ── supplemental/: prediction tables for R_scripts/plot_tox_score_dist.R ─────
-# BUNDLE: SUPPLEMENTAL = EXTERNAL_DATA / "supplemental"
-SUPPLEMENTAL = Path("/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804")
 
 # ── Write sink for standalone runs ───────────────────────────────────────────
 # DELIBERATELY NOT a canonical splits_mfix0611_seed<S>/ directory: a bare

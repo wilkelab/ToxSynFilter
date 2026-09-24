@@ -1,24 +1,9 @@
 #!/usr/bin/env python3
-"""
-01_build_bindcraft_design_index.py
+"""Index BindCraft structures and fixed/redesignable binder positions by design.
 
-Summary: This script is Stage 2 of the BindCraft toxic-design rescue pipeline. 
-It reads the authoritative mega-metadata table (Stage 1 output) and builds a 
-reusable index that maps each design to its Accepted BindCraft complex PDB, 
-with the binder chain, target chain(s), binder length, the original accepted 
-sequence, and the fixed/redesignable binder positions needed for SolubleMPNN.
-
-Optional ``--allow-fallback`` resolves designs lacking an Accepted PDB to a Trajectory
-backbone (matched by length+seed token l<L>_s<S>) or an MPNN/relaxed PDB, recording
-which source was used.
-
-Output (to --out-csv): bindcraft_accepted_design_index.csv — one row per design that
-resolves to a structure.
-
-Usage:
-  python 01_build_bindcraft_design_index.py
-  python 01_build_bindcraft_design_index.py --mega-csv PATH --bindcraft-roots A B --out-csv PATH
-  python 01_build_bindcraft_design_index.py --allow-fallback
+Reads the mega-metadata table and resolves Accepted complex PDBs. --allow-fallback
+also searches trajectory and MPNN/relaxed structures, recording the source used.
+Writes one row per resolved design to bindcraft_accepted_design_index.csv.
 """
 
 import argparse
@@ -44,7 +29,7 @@ LS_RE = re.compile(r"l(\d+)_s(\d+)")
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="Build BindCraft accepted-design -> PDB index (Stage 2).")
+    p = argparse.ArgumentParser(description="Build BindCraft accepted-design -> PDB index.")
     p.add_argument("--mega-csv", type=Path, default=DEFAULT_MEGA)
     p.add_argument("--bindcraft-roots", type=Path, nargs="+", default=DEFAULT_ROOTS)
     p.add_argument("--out-csv", type=Path, default=DEFAULT_OUT)

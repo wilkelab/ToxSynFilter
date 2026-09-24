@@ -1,19 +1,8 @@
-"""
-download_filter.py
+"""Stream UniRef50 and/or MGnify sequences, retaining proteins of 70-140 residues.
 
-Download UniRef50 and MGnify protein sequences, filter to 70-140 AA, and write
-filtered FASTA files ready for MMseqs2 clustering.
+Writes uniref50_70_140.fasta and/or mgnify_70_140.fasta for MMseqs2 clustering.
 
-Streaming parsing: never loads the full database into memory.
-
-Usage:
-    python download_filter.py --dataset uniref50
-    python download_filter.py --dataset mgnify
-    python download_filter.py --dataset both
-
-Outputs (in this directory):
-    uniref50_70_140.fasta
-    mgnify_70_140.fasta
+    python tools/download_Uniref50_filter.py --dataset both
 """
 
 import argparse

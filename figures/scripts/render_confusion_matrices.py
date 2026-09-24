@@ -1,37 +1,9 @@
 #!/usr/bin/env python
-"""
-MANUSCRIPT CONFUSION MATRICES  (5 matrices, each independently colored)
-======================================================================
-Renders the five confusion-matrix panels used in the paper, each with its own
-seaborn palette. Nothing is re-computed from models — each CM is rebuilt from
-already-saved numbers, so this is fast and safe to run repeatedly.
+"""Render five manuscript confusion matrices from saved counts and summaries.
 
-The five matrices  (see FIGURES.md for where each one lands)
------------------
-  tox      2x2 ToxFilter, BC head on the Bindcraft split       -> Figure 3c
-  natgen   3x3 NatFilter on generated designs (Recall %)       -> Figure 4c
-  nattest  3x3 NatFilter on the held-out test set (Precision %)-> Figure 3d
-  leah     2x2 ToxFilter (BC) on the Leah cross-kingdom set    -> Figure 5b
-  nat5     5x5 NatFilter, 5-class (Precision %)                -> supplemental
-
-The CONFIG block below holds the palettes as published; it doubles as the place
-to re-tune them. Was scratch/cm_palette_playground.py; kept at figures/ top level
-(depth 1) on purpose, because REPO = HERE.parent must resolve to the repo root.
-
-HOW TO USE
-----------
-1. Edit the CONFIG block below — each CM has its OWN palette + fill-range.
-2. Run:   python figures/scripts/render_confusion_matrices.py
-3. Open the printed .png paths (written into figures/). Repeat.
-
-Each palette can be given two ways (both seaborn):
-  * a cubehelix-kwargs dict :  dict(start=0.5, rot=-0.75, hue=0.8, ...)
-        -> sns.cubehelix_palette(**dict, as_cmap=True)
-  * a seaborn palette string:  "ch:s=.5,r=-.75"  or  "mako" / "rocket" / "crest" / "flare"
-        -> sns.color_palette(string, as_cmap=True)
-
-Text color (black/white) is auto-chosen per cell from its brightness, so labels
-stay readable for any palette or direction.
+Panels: tox (3c), natgen (4c), nattest (3d), leah (5b), and nat5 (supplemental).
+natgen uses row-normalized recall; nattest and nat5 use precision normalization.
+CONFIG supplies palettes and fill ranges. See FIGURES.md for input provenance.
 """
 
 # ======================================================================
@@ -43,24 +15,15 @@ RENDER = ["tox", "natgen", "nattest", "leah", "nat5"]
 # Palettes come from the repo-root colors.py so the pipeline CMs and these
 # manuscript panels stay in sync — change the ramp there, not here.
 import sys as _sys                                                   # noqa: E402
-from pathlib import Path as _Path                                    # noqa: E402
 
 
-def _find_repo_root():
-    """Repo root, located by marker files rather than a fixed number of parent hops.
-
-    Both markers are tracked at the repo root and ship in the release bundle, so this
-    keeps resolving correctly if the script moves between directory levels. The old
-    fixed-hop form silently retargeted every path it built, with no error.
-    """
-    here = _Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
-_sys.path.insert(0, str(_find_repo_root()))
+_sys.path.insert(0, str(_REPO))
 from colors import TOX_CM_CMAP, NATURALNESS_CM_PALETTE               # noqa: E402
 
 # ---- tox : 2x2 ToxFilter (BC / Bindcraft) --------------------------------
@@ -98,12 +61,12 @@ import matplotlib.colors as mcolors
 from sklearn.metrics import confusion_matrix
 
 HERE = Path(__file__).resolve().parent
-REPO = _find_repo_root()
+REPO = _REPO
 # Scratch renders live in figures/_renders/, not beside the script.
 RENDERS = REPO / "figures/_renders"
 RENDERS.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(REPO))
-from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE  # noqa: E402
+from figures.cm_plotnine import cm_style  # noqa: E402
 from figures.plotnine_style import save_plotnine                # noqa: E402
 
 PIPE = REPO / "ToxNatFilterPipeline"
@@ -268,8 +231,9 @@ def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
 
 
 # ---------------- nattest : NatFilter test-set CM (Precision %) ----------
-# Counts from 03_thresh_relock_0710/confusion_matrix_natfilter (seed 5132030);
-# they reconcile exactly to the displayed column-normalized precision %.
+# Counts from seed_5132030/outputs_03_thresh_p75/test_combined_all_predictions.csv
+# (NatFilter ratio override 0.2); they reconcile to the column-normalized precision %.
+# These are literal counts, not dynamically loaded: re-check after an upstream refresh.
 def build_nattest(spec, fill_limits):
     labels = ["BindCraft", "Metagenomic", "Uniref50"]
     counts = np.array([[1322, 22, 0], [27, 4678, 905], [10, 2360, 7614]])

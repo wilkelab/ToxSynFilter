@@ -1,49 +1,24 @@
-"""
-ToxNatFilterPipeline/train/01_train_toxfilter.py
+"""Train BC or metagenomic ToxFilters with grouped cross-validation and OOF thresholds.
 
-OOF-driven precision-sweep ToxFilter training with multi-metric model selection.
-
-Pipeline per head (bc / meta):
-  1. Stage-1 GridSearchCV: 5 model families x coarse grid, 5-fold StratifiedGroupKFold.
-  2. Stage-2 GridSearchCV: top-2 families from Stage 1 x expanded grid.
-  3. cross_val_predict (OOF) on train with Stage-2 winner.
-  4. Refit on full train; score test once.
-  5. Score sentinel.csv (BC head only).
-  6. Sweep precision targets [10..90]% on OOF scores; write per-target outputs.
-  7. Save model bundle with all thresholds.
-
-Model selection refits on AP by default, or on recall at a required precision
-target via --refit-metric:
-  --refit-metric ap        (default)
-  --refit-metric recall_at_p60
-  --refit-metric recall_at_p65
-    ...
-  --refit-metric recall_at_p80
-
-Usage:
-    python 01_train_toxfilter.py
-    python 01_train_toxfilter.py --regenerate-canonical #to regenerate the canonical seed run training
+Searches five model families, refines the best two, refits the winner, and evaluates
+the held-out test set (plus sentinels for BC). Selects by AP unless --refit-metric
+specifies recall at a precision target. Saves model bundles and thresholds across
+the OOF precision sweep. --regenerate-canonical targets the canonical seed run.
 """
 from pathlib import Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts
-    """
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-_REPO = _find_repo_root()
 
 # ==================== CONFIGURATION ====================
 import sys as _sys                                        # noqa: E402
 _sys.path.insert(0, str(_REPO))
 from data_paths import CANONICAL_SPLITS                    # noqa: E402
 SPLITS_DIR   = str(CANONICAL_SPLITS)   # was splits_mfix_real (did not exist)
-OUTPUT_DIR   = "outputs_replication/single_seed_replica" # Single_seed_replica as placeholder; use regenerate-canonical to get the canonical seed 5132030 results.
+OUTPUT_DIR   = "outputs_replication/single_seed_replica" # Standalone sink; regenerate-canonical retargets paths/seed, not the search grids.
 MODELS_DIR   = str(_REPO / "models/outputs_replication/single_seed_replica")
 SEED         = 5132026
 N_CV_FOLDS   = 5
@@ -65,11 +40,11 @@ import shlex
 import sys
 from datetime import datetime
 
-sys.path.insert(0, str(_find_repo_root()))
+sys.path.insert(0, str(_REPO))
 from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP
 from figures.figure_style import FS                                          # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # noqa: E402
-from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE          # noqa: E402
+from figures.cm_plotnine import cm_style          # noqa: E402
 
 import numpy as np
 import pandas as pd
@@ -119,7 +94,8 @@ _parser.add_argument("--svm-probability", action="store_true",
                      help="Use calibrated SVC predict_proba. Slower; decision_function scores are the default.")
 _parser.add_argument("--regenerate-canonical", action="store_true",
                      help="Retarget seed/--models-dir/--output-dir at the canonical "
-                          "mfix0611 seed 5132030 tree, to reproduce the shipped bundle. "
+                          "mfix0611 seed 5132030 tree. Search grids are unchanged; pass the "
+                          "orchestrator's PCA/precision flags to match its specification. "
                           "OVERWRITES models/mfix0611/seed_5132030/. Any of those three "
                           "flags passed explicitly still wins.")
 _args, _ = _parser.parse_known_args()
@@ -127,7 +103,8 @@ _args, _ = _parser.parse_known_args()
 # ── --regenerate-canonical ────────────────────────────────────────────────────
 # The bare defaults above deliberately write to models/outputs_replication/single_seed_replica so a stray run cannot
 # clobber the canonical bundles. That safety makes `python 01_train_toxfilter.py`
-# non-reproducing, so this flag is the documented way back.
+# target a separate run. This flag retargets paths/seed only; it does not restore
+# the canonical PCA/precision search grids.
 
 if _args.regenerate_canonical:
     _canon_head = "both" if _args.include_metagenomic else _args.head
@@ -1060,7 +1037,7 @@ def train_head(head_name, splits_dir):
             "Random classifier": "dashed",
         })
         + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
-        # AUCs top-LEFT, legend bottom-RIGHT. Both used to sit bottom-right and collided.
+        # Place AUCs top-left and the legend bottom-right to avoid overlap.
         + pln.annotate("text", x=0.03, y=0.97, ha="left", va="top", size=FS["annot"],
                        label=f"OOF AUC = {auc_oof_f:.3f}")
         + pln.annotate("text", x=0.03, y=0.89, ha="left", va="top", size=FS["annot"],

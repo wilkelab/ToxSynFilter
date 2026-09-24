@@ -1,35 +1,15 @@
-"""
-ToxNatFilterPipeline/naturalness_analysis/umap_before_after_clustering.py
+"""Compare UMAPs of all input sequences and MMseqs2 cluster representatives.
 
-Shows how MMseqs2 clustering reduces redundancy:
-  BEFORE: UMAP of all sequences in INPUT_CSV + UNIREF_CSV
-  AFTER:  UMAP of only the cluster representatives
-
-Both panels are colored by library origin (bindcraft / metagenomic / uniref).
-
-Revived from the archived holdoutDoubleFilter_paper/ copy. Two changes vs. that
-version: the default input is the mfix-corrected df_original (matching
-ToxNatFilterPipeline/data_prep/00_cluster_and_split.py), and typography/saving go through
-figures.figure_style instead of hard-coded fontsize= values.
-
-Usage:
-    python umap_before_after_clustering.py
-    python umap_before_after_clustering.py --show-hits
-    python umap_before_after_clustering.py --recompute        # ignore the coords cache
+Uses M-corrected embeddings and UniRef inputs, colored by library origin.
+--recompute ignores cached coordinates; --show-hits overlays selected matches.
 """
 from pathlib import Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-
-_REPO = _find_repo_root()
 
 import argparse
 import os

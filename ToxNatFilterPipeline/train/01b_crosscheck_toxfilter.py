@@ -1,39 +1,26 @@
-"""
-ToxNatFilterPipeline/train/01b_crosscheck_toxfilter.py
+"""Cross-evaluate BC and metagenomic ToxFilter bundles on both test domains.
 
-Cross-applies the current OOF-trained BindCraft and metagenomic ToxFilter
-bundles to both revamped test splits.
-
-The OOF bundles contain fitted sklearn Pipelines, including the selected PCA
-step, so this script scores raw embedding columns directly through each bundle
-pipeline. Current operating points:
-  - BC:   CV threshold for 75% precision
-  - META: MCC-optimal threshold. META has NO precision-target fallback — it comes
-          from --meta-threshold, --meta-threshold-csv, or the bundle's own
-          meta_mcc_threshold key, and raises if none of the three is available.
+Scores raw embeddings through each fitted PCA/classifier pipeline. BC uses its
+75%-precision threshold; META requires an MCC-optimal threshold from CLI, CSV,
+or bundle metadata and raises if none is available.
 """
 from pathlib import Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-_REPO = _find_repo_root()
 
 import argparse
 import os
 import pickle
 import sys
 
-sys.path.insert(0, str(_find_repo_root()))
+sys.path.insert(0, str(_REPO))
 from colors import GENERATED, NATURAL, TOX_CM_CMAP, META_CM_CMAP, NONTOXIC, TOXIC
 from figures.plotnine_style import paper_theme, save_plotnine, legend_inside
-from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE
+from figures.cm_plotnine import cm_style
 
 import numpy as np
 import pandas as pd
@@ -313,10 +300,7 @@ def plot_matched_model_overlay(curve_df, curve_type):
             + paper_theme()
             + legend_inside()
         )
-    # Both curves are manuscript-compliant: paper_theme fonts + 600-dpi PNG at a fixed
-    # 2.56 x 2.24 in. The ROC branch used to bypass this (theme(figure_size=(6,4)) and a
-    # 300-dpi p.save) while its PR twin did not, so the two panels of the same figure
-    # disagreed on size, dpi and typography.
+    # Use shared typography and 600-dpi export at 2.56 x 2.24 inches for both curves.
     save_plotnine(p, os.path.join(OUTPUT_DIR, fname[:-4]), width_in=2.56, aspect=0.875)
     print(f"  Saved: {fname[:-4]}.png")
 

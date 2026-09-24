@@ -1,21 +1,14 @@
-"""
-Homology-aware 80/20 train/test split with sentinel cluster holdout.
-Sentinel clusters are held out before any splitting to ensure it's not seen anywhere during training.
-"""
+"""Build homology-aware 80/20 train/test splits after holding out sentinel clusters."""
 
 import sys as _sys
-from pathlib import Path as _Path
 
-def _find_repo_root():
-    """Repo root finder function, shared across scripts"""
-    here = _Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
-_sys.path.insert(0, str(_find_repo_root()))
+_sys.path.insert(0, str(_REPO))
 from data_paths import DF_ORIGINAL, UNIREF_EMBEDDINGS, STANDALONE_SPLITS_SINK
 
 # ==================== CONFIGURATION ====================
@@ -196,7 +189,8 @@ def print_split_summary(df):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Cluster + 3-way split for revamped ToxFilter")
+    parser = argparse.ArgumentParser(description="Cluster sequences and build homology-aware train/test splits "
+                                                 "(sentinel clusters held out)")
     parser.add_argument("--input",       default=INPUT_CSV)
     parser.add_argument("--uniref",      default=UNIREF_CSV)
     parser.add_argument("--output-dir",  default=OUTPUT_DIR)

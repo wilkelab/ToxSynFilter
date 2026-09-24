@@ -1,57 +1,19 @@
-"""
-Double-filter toxicity-enrichment funnel across the 5 seed models.
+"""Plot labeled BindCraft toxicity through nested filtering stages across five seeds.
 
-Same visual format as figures/scripts/cart_doublefilter_recovery.py (bars + CI +
-dashed base-rate line + n annotations, shared figure_style), but:
-  - HORIZONTAL bars, rooted at x=0 on the left and growing rightward; the
-    measured axis is x = % TOXIC (ground-truth, labeled BindCraft), not
-    recovery rate. Stages are stacked top-to-bottom in funnel order, so the
-    bars shorten as you read down;
-  - three NESTED filter stages, each a subset of the previous, so % toxic
-    should fall as more filters are applied (enrichment of less-toxic designs):
-        1. All designs        (no filter)                  -> base rate
-        2. ToxFilter pass     (pred_tox_bcmodel == 0)
-        3. Double-pass        (ToxFilter pass AND natfilter_pass)
-  - computed on ALL 5 seed models (5132026..5132030), each seed treated as one
-    experimental unit: one value per seed, then aggregated across seeds.
-
-Per stage: bar = mean % toxic across the 5 seeds, the 5 per-seed values overlaid
-as jittered points, error bar = SD across the 5 seeds by default (seed-to-seed
-spread; --errorbar sem for the uncertainty-of-the-mean alternative). A
-dashed vertical line marks the unfiltered base rate (stage-1 mean). Two
-brackets, drawn to the right of the bars, carry
-one-sided paired Wilcoxon tests vs the unfiltered pool (H1: the filtered group
-has LOWER % toxic than "all"; direction fixed by the filters' design purpose,
-not chosen to minimise p): all -> ToxFilter pass, and all -> double-pass.
-
-Data = the per-seed prediction CSVs written by 03_combined_inference.py:
-    ToxNatFilterPipeline/outputs_model_training_0611/seed_{seed}/outputs_03_thresh_p75/
-        test_combined_all_predictions.csv
-No re-inference.
-
-Usage:
-    python panel_toxicity_funnel_5seed.py
-    python panel_toxicity_funnel_5seed.py --seeds 5132026 5132027 5132028 5132029 5132030
+Reads stage-03 thresholded predictions: all designs, ToxFilter pass, double pass.
+Bars show mean toxic percentage, points show seeds, and error bars show SD
+(--errorbar sem selects SEM). Reports one-sided paired Wilcoxon tests against
+the unfiltered pool, with the alternative fixed to lower toxicity after filtering.
+Seed spread describes split/model sensitivity on this dataset.
 """
 from pathlib import Path
 
 
-def _find_repo_root():
-    """Repo root, located by marker files rather than a fixed number of parent hops.
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-    Both markers are tracked at the repo root and ship in the release bundle, so this
-    keeps resolving correctly if the script moves between directory levels. The old
-    fixed-hop form silently retargeted every path it built, with no error.
-    """
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
-
-
-
-_REPO = _find_repo_root()
 
 import argparse
 import sys
@@ -66,7 +28,6 @@ from scipy import stats
 
 sys.path.insert(0, str(_REPO))
 from figures.figure_style import apply_style, FS, save_figure
-from colors import GENERATED, NATURAL
 
 OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611"
 DEF_OUT = _REPO / "figures/_renders"
@@ -78,8 +39,7 @@ STAGE_LABEL = {
     "tox_pass": "ToxFilter pass\n(pred. non-toxic)",
     "double":   "Double-pass\n(Tox + Nat)",
 }
-# Fill carries the stage: unfiltered = neutral gray, one filter = BindCraft
-# salmon, both filters = metagenomic teal (mirrors panel_D's GENERATED/NATURAL).
+# All stages use neutral gray; stage identity comes from the y-axis labels.
 STAGE_FILL = {"all": "#9E9E9E", "tox_pass": "#9E9E9E", "double": "#9E9E9E"}
 STAGE_EDGE = {"all": "#6f6f6f", "tox_pass": "#6f6f6f", "double": "#6f6f6f"}
 
@@ -107,9 +67,7 @@ def draw_bracket(ax, y0, y1, x, w, text):
 
 def per_seed_pct_toxic(seed: int):
     """Return dict stage -> (pct_toxic, n) for one seed's labeled BindCraft."""
-    # pred_nat_str is read so a pre-2026-09-03 CSV -- which carries only the retired
-    # metagenomic-only natfilter_pass_strict -- still resolves to the CORRECT cut here
-    # rather than silently reproducing the old grouping.
+    # Recompute naturalness from predicted classes to handle older prediction CSVs.
     cols = pd.read_csv(predictions_path(seed), nrows=0).columns
     want = ["source_class", "label", "pred_tox_bcmodel"]
     want += ["natfilter_pass"] if "natfilter_pass" in cols else ["pred_nat_str"]

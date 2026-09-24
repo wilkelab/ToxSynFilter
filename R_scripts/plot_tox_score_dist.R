@@ -18,11 +18,12 @@ if (!nzchar(EXTERNAL_DATA)) {
   EXTERNAL_DATA <- if (dir.exists(.sibling)) .sibling else dirname(.droot)
 }
 
-# LAYOUT TOGGLE — see the matching section in data_paths.py. BUNDLE spelling is
-# LAB spelling is active; comment it and uncomment the BUNDLE line when cutting an
-# external release, where the tables ship under external_data/supplemental/.
-# BUNDLE: SUPPLEMENTAL <- file.path(EXTERNAL_DATA, "supplemental")
-SUPPLEMENTAL <- "/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804"
+# These tables ship under external_data/supplemental/ in a delivered bundle and live in
+# the lab archive otherwise. Whichever is present wins, so no edit is needed to switch.
+# This script is their only consumer; data_paths.py carries no SUPPLEMENTAL constant.
+.supp <- file.path(EXTERNAL_DATA, "supplemental")
+SUPPLEMENTAL <- if (dir.exists(.supp)) .supp else
+  "/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804"
 
 bhcas12b <- read_csv(file.path(SUPPLEMENTAL, "bhcas12b_predictions", "predictions_per_seed.csv")) |>
   mutate(library = "BhCas12b")

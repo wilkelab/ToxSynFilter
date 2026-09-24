@@ -1,31 +1,9 @@
-"""
-validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py
+"""Compare IVTT toxicity calls with NGS depletion for matched proteins.
 
-Compares Kaci's IVTT toxicity call against the GSAF NGS depletion phenotype for the
-same protein. Two independent experimental measurements, no model involved.
-
-Named aux_, not 04d_, and writing to ToxNatFilterPipeline/outputs/ rather than to a
-per-seed outputs_model_training_0611/seed_<S>/ directory, because neither is true here:
-this is not a step in the 04 prediction family, and nothing it computes depends on a
-seed or on a trained model. Every number below comes from the two experiments.
-
-  IVTT toxicity   : cell-free translation readout, yes/no, from the Kaci sheet
-  GSAF NGS        : in-vivo pooled growth-depletion, DESeq2 log2FC + padj
-                    label = 1 (toxic) iff padj < 0.05 AND log2FC < -1
-                    (same rule as 00_consolidate_data.py:126-131)
-
-Pairing is two-stage and requires EXACT protein identity:
-  1. exact ID match against the DESeq2 ID column
-  2. exact translated-protein match against reference7kLib.fa / reference30kLib.fna
-     (BC translated with the prepended ATG, metagenomic as-is; mirrors
-     00_consolidate_data.py find_and_translate)
-
-Kaci sequences are cleaned for matching only (whitespace stripped, truncated at the
-first stop codon). This does NOT touch the embeddings used by 04c.
-
-Usage:
-    python validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py
-    python validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py --keep-conflicts
+Pairs by ID then exact translated-protein identity. BC references prepend ATG;
+metagenomic references translate as-is, matching data consolidation.
+NGS toxic means padj < 0.05 and log2FoldChange < -1. IVTT sequences are cleaned
+for matching. This comparison uses assay measurements, without model inference.
 """
 import argparse
 import os
@@ -43,7 +21,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 _REPO = SCRIPT_DIR.parents[1]
 sys.path.insert(0, str(_REPO))
 
-from colors import TOXIC, NONTOXIC, GENERATED, NATURAL       # noqa: E402
+from colors import TOXIC, NONTOXIC       # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 from data_paths import GSAF_REF_7K, GSAF_REF_30K  # noqa: E402
 

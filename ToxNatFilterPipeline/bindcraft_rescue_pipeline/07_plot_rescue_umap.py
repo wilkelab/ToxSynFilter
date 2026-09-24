@@ -1,30 +1,26 @@
 #!/usr/bin/env python3
-"""
-07_plot_rescue_umap.py
+"""Project rescue variants into a shared UMAP with natural and designed backgrounds.
 
-Stage 7b — place the MPNN rescue variants in the SAME UMAP space as the datasets
-previously plotted by ToxNatFilterPipeline/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py.
+Writes PNG panels colored by temperature and funnel stage, for all parents
+and for parents with Tier-2 passers. Caches coordinates for the temperature-panel
+scripts. CPU only; --subsample-bg limits background rows for previews.
 
-Produces two side-by-side panels saved as a single PNG + interactive HTML:
-  Left  — MPNN variants colored by temperature (T=100.0/1.0/0.7/0.5/0.3 + parent control).
-          T=100.0 (infinite-temp / randomize rung) is drawn FIRST so it sits UNDERNEATH
-          the lower-temperature points (in particular underneath T=1.0).
-  Right — MPNN variants colored by funnel stage:
-            "not passed" (gray), "Tier-1 pass (AF2)" (orange), "Tier-2 pass" (red star)
+This is the producer of the combined `umap_cache.npz` that the temperature-panel
+script 07b reads for Figure 6b. Point --umap-cache at that
+file and pass the combined inputs from every rescue run:
 
-Two figures are written:
-  umap_rescue_funnel_temp_reverse.{png,html}  — ALL variants (every parent)
-  umap_rescue_funnel_final.{png,html}         — ONLY parents with >=1 Tier-2 passer
-                                                (their variants + parent control)
+    python 07_plot_rescue_umap.py \
+      --rescue-embeddings <combined>/combined_embeddings.csv \
+      --doublefilter-csv <combined>/doublefilter_predictions.csv \
+      --af2-merged-csv   <combined>/rescue_final_design_stats.csv \
+      --tier2-csv        <combined>/tier2_interface_stats.csv \
+      --out-dir <combined> --umap-cache <combined>/umap_cache.npz \
+      --no-final-figure --point-edge 0.25
 
-Background: same datasets from PlotEmbeddingsPCA_UMAP.py, fitted with UMAP once and
-shared across both panels.
-
-CPU only; no GPU. Use --subsample-bg to cap background rows for a faster preview.
-
-Usage:
-  python 07_plot_rescue_umap.py
-  python 07_plot_rescue_umap.py --subsample-bg 20000
+An existing --umap-cache is loaded instead of refitting, so delete it to force a
+refit. The historical driver that assembled the combined inputs lives outside this
+repo and its saved interpreter path no longer exists; the invocation above is the
+part that matters. See FIGURES.md for Figure 6b.
 """
 
 import argparse
@@ -57,7 +53,7 @@ SKIP_BG_STEMS = {"bindcraft_joint_embeddings"}
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="Project MPNN variants (by temperature) into the background UMAP (Stage 7b).")
+    p = argparse.ArgumentParser(description="Project MPNN variants (by temperature) into the background UMAP.")
     p.add_argument("--rescue-embeddings", type=Path, default=DEFAULT_MPNN_EMB)
     p.add_argument("--embed-dir", type=Path, default=DEFAULT_EMBED_DIR)
     p.add_argument("--bg-files", nargs="*", default=None, help="Background CSV names in --embed-dir (default: all).")
@@ -81,8 +77,6 @@ def parse_args():
     p.add_argument("--tier2-filters-json", type=Path,
                    default=Path("/stor/work/Ellington/DougC/BindCraft/settings_filters/default_filters.json"),
                    help="Filters JSON to determine Tier-2 pass/fail (default: BindCraft default_filters.json).")
-    p.add_argument("--no-interactive", action="store_true",
-                   help="Skip the plotly HTML (it is written by default; hover shows sequence ID).")
     p.add_argument("--no-final-figure", action="store_true",
                    help="Skip the productive-parents-only 'final' figure (write only the all-variants figure).")
     p.add_argument("--umap-cache", type=Path, default=None,
@@ -249,7 +243,6 @@ def main():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from matplotlib import cm
     from matplotlib.collections import PathCollection
     from matplotlib.legend_handler import HandlerPathCollection
 
@@ -269,7 +262,7 @@ def main():
     # T=100.0 first => drawn first => sits UNDERNEATH the lower temps (incl. T=1.0);
     # also ensures the T=100.0 rung appears in the legend/palette.
     temp_order = ["T=100.0", "T=1.0", "T=0.7", "T=0.5", "T=0.3"]
-    temp_cmap = cm.get_cmap("plasma_r")
+    temp_cmap = matplotlib.colormaps["plasma_r"]
     all_temp_groups = set(mgroups)  # full set so color assignment is stable across both figures
     present = [t for t in temp_order if t in all_temp_groups]
     present += sorted(g for g in all_temp_groups if g not in temp_order and g != "parent (control)")
@@ -332,69 +325,6 @@ def main():
         out = args.out_dir / f"{out_stem}.png"
         plt.savefig(out, dpi=200, bbox_inches="tight"); plt.close()
         print(f"Saved: {out}")
-
-        if not args.no_interactive:
-            import plotly.graph_objects as go
-            from plotly.subplots import make_subplots
-
-            fig_html = make_subplots(rows=1, cols=2,
-                                     subplot_titles=("By temperature", "By funnel stage"),
-                                     shared_xaxes=False)
-
-            def _rgba(hex_color, alpha):
-                h = hex_color.lstrip("#")
-                r, g_, b_ = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
-                return f"rgba({r},{g_},{b_},{alpha})"
-
-            # left panel: background + temperature groups
-            for g in bg_labels:
-                mask = np.array(bg_groups) == g
-                fig_html.add_trace(go.Scattergl(
-                    x=bg_emb[mask, 0], y=bg_emb[mask, 1], mode="markers",
-                    marker=dict(size=3, color=_rgba(shared_colors[g], 0.15)),
-                    name=g, legendgroup=f"bg_{g}", showlegend=True,
-                    hovertemplate="%{customdata}<extra></extra>",
-                    customdata=[str(bg_ids[j]) for j in np.where(mask)[0]],
-                ), row=1, col=1)
-            for j, g in enumerate(present):
-                mask = mgroups_f == g
-                frac = j / max(1, len(present) - 1)
-                r, gb, b = temp_cmap(frac)[:3]
-                faded = f"rgba({int(r*255)},{int(gb*255)},{int(b*255)},0.8)"
-                fig_html.add_trace(go.Scattergl(
-                    x=m_emb_f[mask, 0], y=m_emb_f[mask, 1], mode="markers",
-                    marker=dict(size=6, color=faded, line=dict(width=0)),
-                    name=f"MPNN {g}", legendgroup=f"temp_{g}", showlegend=True,
-                    legendgrouptitle=None,
-                    hovertemplate="%{customdata}<extra></extra>",
-                    customdata=[str(mids_f[k]) for k in np.where(mask)[0]],
-                ), row=1, col=1)
-
-            # right panel: funnel stages
-            stage_plotly = {
-                "not passed (failed tox/nat)": dict(size=4,  color=_rgba("#000000", 0.25), symbol="circle"),
-                "double-filter pass":          dict(size=6,  color=_rgba("#3dc0a4", 0.6),  symbol="circle"),
-                "Tier-1 pass (AF2)":           dict(size=9,  color=_rgba("#73da20", 0.9),  symbol="circle"),
-                "Tier-2 pass (all filters)":   dict(size=14, color="#fffc4f", symbol="star", line=dict(color="black", width=1)),
-            }
-            for stage, mk in stage_plotly.items():
-                mask = mstages_f == stage
-                if mask.any():
-                    fig_html.add_trace(go.Scattergl(
-                        x=m_emb_f[mask, 0], y=m_emb_f[mask, 1], mode="markers",
-                        marker=dict(**mk), name=stage,
-                        legendgroup=f"stage_{stage}", showlegend=True,
-                        hovertemplate="%{customdata}<extra></extra>",
-                        customdata=[str(mids_f[k]) for k in np.where(mask)[0]],
-                    ), row=1, col=2)
-
-            fig_html.update_layout(
-                title=f"MPNN rescue variants projected onto background UMAP{subtitle} (hover for seq_id)",
-                width=1400, height=700,
-                legend=dict(itemsizing="constant", itemwidth=40, font=dict(size=12)))
-            out_html = args.out_dir / f"{out_stem}.html"
-            fig_html.write_html(str(out_html))
-            print(f"Saved: {out_html}")
 
     # ---- figure 1: all variants (every parent) ----
     render(m_emb, mgroups, mstages, mids, "umap_rescue_funnel_temp_reverse", "")

@@ -1,14 +1,14 @@
 library(tidyverse)
 library(cowplot)
 
-# Repo-relative paths (this script lives in R_scripts/Archived_scripts/, two levels under repo root).
+# Repo-relative paths (this script lives in R_scripts/supplemental/, two levels under repo root).
 .args <- commandArgs(trailingOnly = FALSE)
 .file <- sub("^--file=", "", .args[grep("^--file=", .args)])
 .here <- if (length(.file)) dirname(.file) else getwd()
 REPO  <- normalizePath(file.path(.here, "..", ".."))
 # The producing scripts (umap_neighbors_sweep.py -> analyze_lookalike_toxicity.py)
-# moved from NaturalnessClassification/ into ToxNatFilterPipeline/, and they write
-# relative to their own directory, so their output moved with them.
+# live under ToxNatFilterPipeline/naturalness_analysis/ and write to the
+# repo-anchored ToxNatFilterPipeline/outputs/neighbors_sweep/ directory.
 LOOKALIKES_DIR <- file.path(REPO, "ToxNatFilterPipeline", "outputs", "neighbors_sweep")
 # Canonical lookalike sets. The report UMAP moved from n_neighbors=10 to 15 on 2026-08-16 so
 # it matches every other manuscript UMAP (Fig 4b, the rescue panels, before/after-clustering);

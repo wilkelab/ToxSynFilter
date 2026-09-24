@@ -1,16 +1,8 @@
 #!/usr/bin/env python3
-"""
-02_select_parent_designs.py
+"""Select predicted-toxic, experimentally depleted parents with indexed structures.
 
-Select parent designs for redesign: those that are BOTH predicted toxic (model /
-double-filter) AND actually toxic (NGS depletion), restricted to designs that
-resolve to an Accepted structure in the Stage 2 index, then ranked by experimental
-toxicity (most-negative log2FoldChange).
-
-Usage:
-  python 02_select_parent_designs.py
-  python 02_select_parent_designs.py --top-n 8 --diversity
-  python 02_select_parent_designs.py --toxic-csv PATH --predicted-tox-col unanimous_toxic --use-deseq
+Ranks candidates by increasingly negative DESeq2 log2FoldChange.
+Use --top-n and --diversity to control parent selection; see --help for inputs.
 """
 from pathlib import Path
 _REPO = Path(__file__).resolve().parents[2]
@@ -32,7 +24,7 @@ ACTUAL_LABEL_CANDIDATES = ["label", "actually_toxic", "toxic"]
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="Select predicted-AND-actual toxic parents with structures (Stage 3).")
+    p = argparse.ArgumentParser(description="Select predicted-AND-actual toxic parents with structures.")
     p.add_argument("--toxic-csv", type=Path, default=DEFAULT_TOXIC)
     p.add_argument("--index-csv", type=Path, default=DEFAULT_INDEX)
     p.add_argument("--out-csv", type=Path, default=DEFAULT_OUT)

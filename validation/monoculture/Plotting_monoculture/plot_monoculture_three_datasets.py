@@ -1,51 +1,14 @@
 #!/usr/bin/env python3
-"""
-Three-dataset monoculture comparison: BindCraft | RFdiffusion3 | BoltzGen, one panel each.
+"""Compare BindCraft, RFdiffusion3, and BoltzGen monoculture growth and AUC.
 
-Writes two figures, both faceted by dataset with ONE shared legend and ONE shared axis
-range, so the three design methods are read against each other rather than one at a time:
+Reads existing tidy tables to preserve plate maps and well exclusions.
+Defaults to induced growth from colony 1 (two technical wells per construct);
+AUC pools both colonies (four wells) and always integrates blank-corrected OD.
+trial means colony within a single plate run. --condition selects induction.
 
-  <stem>_growth_trial1.png   OD600 vs time, TRIAL 1 only, coloured by predicted group
-  <stem>_auc.png             OD600 AUC per construct, predicted-toxic vs predicted-
-                             nontoxic, both trials pooled, individual points + error bars
-
-Input: the tidy tables already written by RFD3/tidy_monoculture_od.py into BC/, RFD3/ and
-BoltzGen/ (one `*_od_tidy.csv` per directory) -- NOT the raw plate exports. That matters:
-the tidy step is what applies the plate map, the predicted-group labels, the per-arm blank
-correction and any --drop-wells exclusion. Re-tidying from the raw CSVs here would silently
-undo the BC plate's Tox_3 drop (column 3 of that plate is empty -- the construct does not
-exist), so this script reads the tidy tables and refuses to guess.
-
-Three decisions are baked in; all three are visible on the command line except the last:
-
-  * CONDITION = induced (M2), for both figures. Induction is what reveals a fitness
-    burden, so it is where the prediction is actually tested; the uninduced arm is the
-    control and is flat at ~1.4 for every construct on all three plates. Showing both arms
-    would need 6 panels, not the 3 asked for. `--condition uninduced` renders the control
-    view instead, still as 3 panels.
-  * TRIAL 1 only on the growth figure, per request. `trial` is a COLONY, not a repeated
-    run (see RFD3/tidy_monoculture_od.py), so trial 1 means one colony and each curve is
-    the mean of its 2 technical wells -- error bars are n=2. The AUC figure pools both
-    colonies, so its per-construct values rest on n=4 wells.
-  * AUC is integrated on OD600_corr (BLANK-CORRECTED), never raw OD600, and this one is
-    not switchable. The media blank sits at ~0.05, so integrating raw OD adds
-    ~0.05 x 12 h = 0.6 OD.h of pure media to every construct equally -- it inflates every
-    value and compresses the toxic-vs-nontoxic gap this figure exists to show. The growth
-    figure keeps raw OD600 (--value) because there the blank is drawn as its own curve and
-    should stay at its real baseline, matching the per-plate figures.
-
-What the groups are: the double-filter PREDICTION on each design (ToxFilter for the
-toxicity axis, NatFilter for naturalness -- hence "and natural" on the safe group). Growth
-is the OUTCOME being tested against it, which is why the legend is titled "Predicted
-groups" and not a measured label. Per the assay note in CLAUDE.md the comparison is
-asymmetric: a predicted-toxic construct that crushes growth after induction confirms an
-induction-dependent host-fitness burden, but a predicted-nontoxic one that grows normally
-only means no burden was detected -- it says nothing about expression, folding or function.
-
-Usage:
-    python plot_monoculture_three_datasets.py
-    python plot_monoculture_three_datasets.py --tmax 12 --point-level well
-    python plot_monoculture_three_datasets.py --condition uninduced --stem control
+Writes <stem>_growth_trial1.png and <stem>_auc.png with shared dataset axes.
+Groups are model predictions; growth is the measured outcome. Construct-level
+points are the default; well-level points show technical replicate spread.
 """
 
 from __future__ import annotations
@@ -97,13 +60,10 @@ SIG_NS = "ns"
 # hide that the call is test-dependent. See pairwise_stats() for what separates them.
 TESTS = ["mannwhitney", "welch", "student"]
 
-AUC_VALUE = "OD600_corr"   # see the docstring -- deliberately not a flag
+AUC_VALUE = "OD600_corr"   # blank-corrected OD; AUC always integrates this, deliberately not a flag
 JITTER_SPAN = 0.30         # total x width the individual points are spread across
 
-# The reader's clock drifts: the read nominally at 12 h is stamped 12.000179 h, so a bare
-# `time_h <= 12` silently drops it and --tmax 12 would end the figure at 11.75 h. One
-# minute of slack is far below the 15-min read interval, so it can never pull in the next
-# read; it only forgives the drift.
+# Allow one minute of timestamp drift at tmax, below the 15-minute read interval.
 TMAX_TOL_H = 1.0 / 60.0
 GRID_TOL_H = 1e-3          # two plates' grids count as the same within 3.6 s
 
@@ -219,6 +179,8 @@ def growth_figure(g: pd.DataFrame, args, ew, ylim, ylab) -> p9.ggplot:
     p += p9.scale_color_manual(values={CLASS_TOXIC: args.toxic_color,
                                        CLASS_SAFE: args.safe_color},
                                limits=CLASS_ORDER, name=CLASS_LEGEND_TITLE)
+    # Display Nontoxic and natural above Toxic without changing class or curve order.
+    p += p9.guides(color=p9.guide_legend(reverse=True))
     if args.xbreaks:
         p += p9.scale_x_continuous(breaks=list(args.xbreaks))
     p += p9.facet_wrap("~dataset", nrow=1)
@@ -243,12 +205,9 @@ def well_auc(tidy: pd.DataFrame) -> pd.DataFrame:
 
 
 def auc_points(wells: pd.DataFrame, level: str) -> pd.DataFrame:
-    """The individual points to draw: one per construct (means of its wells) or per well.
+    """Return AUC points per construct (default) or technical well.
 
-    Construct level is the default because the wells of one construct are technical
-    replicates of the same plasmid -- treating all 4 as independent points would be
-    pseudoreplication and would make the error bars look ~2x tighter than the biology
-    supports. --point-level well shows the raw well spread instead.
+    Construct means avoid treating technical wells as independent biological units.
     """
     if level == "well":
         return wells.rename(columns={"auc": "value"}).assign(unit=wells["well_uid"])
@@ -290,12 +249,9 @@ def parse_add_point(spec: str) -> dict:
 
 
 def add_imputed(df: pd.DataFrame, specs: list[dict]) -> pd.DataFrame:
-    """Append the imputed points to a points/units frame.
+    """Append one marker per imputed construct, including in well-level views.
 
-    One row each, regardless of --point-level: an added point stands for a construct that
-    was never grown, so it has no wells to expand into. At --point-level well that makes
-    it a single marker among many, which UNDERSTATES it visually relative to the measured
-    constructs' 4 markers apiece -- worth knowing before reading the well-level panel.
+    Imputed constructs have no measured wells; measured constructs may have several.
     """
     if "imputed" not in df.columns:
         df = df.assign(imputed=False)
@@ -319,32 +275,16 @@ def stars(p: float) -> str:
 
 
 def min_two_sided_p(n1: int, n2: int) -> float:
-    """Smallest two-sided Mann-Whitney p this group-size pair can produce.
-
-    With 4-5 constructs per group the test is coarse: perfect separation of 4 vs 5 bottoms
-    out at p = 0.016, so that comparison can never earn more than a single asterisk no
-    matter how large the effect. Printing the floor keeps a "*" from being read as a weak
-    effect when it is actually the strongest result the design can express.
-    """
+    """Return the minimum attainable two-sided Mann-Whitney p for these group sizes."""
     return 2.0 / comb(n1 + n2, n1)
 
 
 def pairwise_stats(units: pd.DataFrame, test: str) -> pd.DataFrame:
-    """Toxic vs Nontoxic per dataset, one row each, by all three tests.
+    """Compare toxic and nontoxic AUCs per dataset using the selected independent units.
 
-    `units` carries one row per INDEPENDENT unit (see --stat-level). Computed once and
-    handed to both the figure and the printed report, so the asterisks on the panel and
-    the p-values in the log cannot drift apart. `test` picks which p drives the asterisks.
-
-    Which to use is a real choice on this data, not a formality:
-      * mannwhitney -- rank-based, assumes nothing about the shape. Cost: it is COARSE at
-        these group sizes (see min_two_sided_p) and cannot resolve below p = 0.008.
-      * welch -- t-test WITHOUT the equal-variance assumption. The toxic groups here carry
-        100-200x the variance of the nontoxic ones (one crashed construct blows up the
-        SD), and Welch pays for that in Satterthwaite df, so it can LOSE power exactly
-        where the rank test sees clean separation.
-      * student -- pooled-variance t-test. With variance ratios of 100-200x its pooled SD
-        is meaningless; it is offered for completeness and should not be the reported test.
+    Returns Mann-Whitney, Welch, and Student tests; test selects figure annotations.
+    Mann-Whitney resolution is limited by group sizes. Student assumes equal variances,
+    which these groups do not support; Welch allows unequal variances.
     """
     rows = []
     for ds, g in units.groupby("dataset", observed=True):
@@ -601,7 +541,7 @@ def main() -> None:
                          "timepoint (default: 12)")
     ap.add_argument("--value", default="OD600", choices=["OD600", "OD600_corr"],
                     help="y value on the GROWTH figure only; the AUC is always computed "
-                         f"on {AUC_VALUE} (see the docstring)")
+                         f"on {AUC_VALUE} (blank-corrected OD)")
     ap.add_argument("--point-level", default="construct", choices=["construct", "well"],
                     help="what one point on the AUC figure is (default: construct, the "
                          "mean of its wells -- see auc_points())")

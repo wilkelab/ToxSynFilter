@@ -1,13 +1,7 @@
-"""Shared typography + physical-dimension helpers for ToxSynFilter manuscript figures.
+"""Shared matplotlib typography, physical dimensions, and manuscript figure export.
 
-Design goal: every Python-generated panel is rendered at the *physical width it will be
-placed at* (one of three standard column widths) with a single typography hierarchy, so
-that when the user assembles panels in PowerPoint/Illustrator at ~100% scale, all text
-reads consistently at 6-12 pt. Covers matplotlib/seaborn figures; plotnine figures use
-``figures.plotnine_style``.
-
-Nothing here changes data, colors, labels, limits, or ordering — only fonts, physical
-size, and save behavior.
+Render at the intended column width to preserve point-sized text and markers.
+For plotnine, use figures.plotnine_style.
 """
 from __future__ import annotations
 import json
@@ -16,18 +10,10 @@ import warnings
 from pathlib import Path
 
 
-def _find_repo_root():
-    """Repo root, located by marker files rather than a fixed number of parent hops.
-
-    Both markers are tracked at the repo root and ship in the release bundle, so this
-    keeps resolving correctly if the script moves between directory levels. The old
-    fixed-hop form silently retargeted every path it built, with no error.
-    """
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
 
 import matplotlib
@@ -58,7 +44,7 @@ FS = {
     "subtitle":    9,   # axis / short panel title
     "axis":        8,   # axis labels
     "cbar_label":  8,   # colorbar label
-    "cell":        8,   # heatmap / confusion-matrix cell text (7-8)
+    "cell":        8,   # heatmap / confusion-matrix cell text
     "tick":        8,   # tick labels
     "legend":      8,   # legend text + title
     "cbar_tick":   8,   # colorbar tick labels
@@ -69,7 +55,7 @@ FONT_MIN, FONT_MAX = 6, 12  # allowed absolute visible-text range at final size
 MAX_SPREAD_PT = 2           # max within-figure spread among body text (excl. panel letters)
 
 _STYLE_PATH = Path(__file__).with_name("paper.mplstyle")
-_REPO_ROOT = _find_repo_root()
+_REPO_ROOT = _REPO
 
 
 def std_stem(path_stem):
@@ -98,38 +84,14 @@ def apply_style() -> None:
 # --------------------------------------------------------------------------- #
 # Reusable element helpers
 # --------------------------------------------------------------------------- #
-def panel_label(target, letter, x=-0.18, y=1.02, **kw):
-    """Add a bold panel letter. ``target`` may be an Axes (label placed in axes coords)
-    or a Figure (label placed in figure coords, x/y then interpreted as figure fraction)."""
-    opts = dict(fontsize=FS["letter"], fontweight="bold", va="bottom", ha="left")
-    opts.update(kw)
-    if isinstance(target, plt.Axes):
-        return target.text(x, y, letter, transform=target.transAxes, **opts)
-    # Figure
-    fx = 0.01 if x < 0 else x
-    fy = 0.98 if y > 1 else y
-    return target.text(fx, fy, letter, transform=target.transFigure, **opts)
-
-
 def format_colorbar(cbar, label=None):
-    """Apply the colorbar typography (label 8 pt, ticks 7 pt)."""
+    """Apply the shared colorbar typography (label and ticks both 8 pt)."""
     if label is not None:
         cbar.set_label(label, fontsize=FS["cbar_label"])
     elif cbar.ax.get_ylabel():
         cbar.ax.yaxis.label.set_size(FS["cbar_label"])
     cbar.ax.tick_params(labelsize=FS["cbar_tick"])
     return cbar
-
-
-def format_heatmap_text(ax, cell_fs=None, tick_fs=None):
-    """Size heatmap tick labels and any existing in-axes annotation Text (cell values).
-    Does not add or remove annotations; only sets their font size."""
-    cell_fs = cell_fs or FS["cell"]
-    tick_fs = tick_fs or FS["tick"]
-    ax.tick_params(labelsize=tick_fs)
-    for t in ax.texts:  # seaborn/imshow cell annotations are Axes.texts
-        t.set_fontsize(cell_fs)
-    return ax
 
 
 # --------------------------------------------------------------------------- #
@@ -177,20 +139,6 @@ def spread_violation(entries, max_spread=MAX_SPREAD_PT):
     return spread, [e for e in body if e["fontsize_pt"] < floor]
 
 
-def check_text_sizes(fig, lo=FONT_MIN, hi=FONT_MAX, warn=True):
-    """Return the subset of audit_text() entries whose fontsize is outside [lo, hi].
-    Note: reports the *nominal* (rendered-at-current-figsize) point size. Render the
-    figure at its final physical width before calling so this equals the placed size."""
-    bad = [e for e in audit_text(fig) if not (lo <= e["fontsize_pt"] <= hi)]
-    if bad and warn:
-        warnings.warn(
-            f"{len(bad)} text element(s) outside [{lo},{hi}] pt: "
-            + ", ".join(f"{e['text']!r}={e['fontsize_pt']}pt" for e in bad[:8]),
-            stacklevel=2,
-        )
-    return bad
-
-
 def emit_audit(fig, path_stem):
     """When env FIG_AUDIT is set, write ``<stem>.audit.json`` with every Text size on
     ``fig`` and any 6-12 pt violations. No-op otherwise. Returns the violations list."""
@@ -217,40 +165,16 @@ def emit_audit(fig, path_stem):
     return bad
 
 
-def audit_pdf_fontsizes(pdf_path):
-    """Best-effort: extract per-character font sizes from a saved PDF (points).
-    Returns sorted unique sizes, or None if pdfminer.six is not installed."""
-    try:
-        from pdfminer.high_level import extract_pages
-        from pdfminer.layout import LTChar
-    except Exception:
-        return None
-    sizes = set()
-    for page in extract_pages(str(pdf_path)):
-        for el in page:
-            for line in getattr(el, "_objs", []) or []:
-                for ch in getattr(line, "_objs", []) or []:
-                    if isinstance(ch, LTChar):
-                        sizes.add(round(ch.size, 1))
-    return sorted(sizes)
-
-
 # --------------------------------------------------------------------------- #
 # Saving without silently changing physical size
 # --------------------------------------------------------------------------- #
 def save_figure(fig, path_stem, width_class=None, target_w_in=None,
                 formats=("png",), dpi=600, tight=False):
-    """Render ``fig`` at an exact physical width and save a 600-dpi PNG.
+    """Save at the requested physical width, preserving aspect ratio and point sizes.
 
-    PNG only by default. PDF emission was removed repo-wide on request; pass
-    ``formats=("pdf", "png")`` explicitly if a vector copy is needed for a one-off.
-
-    The figure is scaled *uniformly* (aspect preserved) to hit ``target_w_in`` (or the
-    width for ``width_class``), so no data/marker distortion. ``tight`` is refused by
-    default because bbox_inches='tight' silently changes the saved width; if requested,
-    a warning is issued and the resulting width is reported.
-
-    Returns the final (width_in, height_in).
+    Defaults to 600-dpi PNG; formats can request additional formats.
+    tight=True crops to content and may change saved dimensions.
+    Returns canvas (width_in, height_in), not measured saved-image dimensions.
     """
     if target_w_in is None and width_class is not None:
         target_w_in = WIDTHS[width_class]
@@ -288,17 +212,11 @@ if __name__ == "__main__":
     ax.plot([0, 1], [0, 1])
     ax.set_xlabel("x label"); ax.set_ylabel("y label"); ax.set_title("panel title")
     ax.legend(["series"], title="legend")
-    panel_label(ax, "A")
     ax.text(0.5, 0.5, "annotation", fontsize=FS["annot"])
     print("audit_text ->")
     for e in audit_text(fig):
         print("  ", e)
-    bad = check_text_sizes(fig, warn=False)
-    print(f"outside [6,12] pt (before width scaling): {[b['text']+'='+str(b['fontsize_pt']) for b in bad]}")
     import tempfile, os
     stem = os.path.join(tempfile.gettempdir(), "figstyle_selftest")
     size = save_figure(fig, stem, width_class="one_col")
     print("saved one_col size (in):", size, "-> expect width ~3.425")
-    # audit_pdf_fontsizes needs a PDF, which save_figure no longer writes by default.
-    save_figure(fig, stem, width_class="one_col", formats=("pdf",))
-    print("pdf font sizes:", audit_pdf_fontsizes(stem + ".pdf"))

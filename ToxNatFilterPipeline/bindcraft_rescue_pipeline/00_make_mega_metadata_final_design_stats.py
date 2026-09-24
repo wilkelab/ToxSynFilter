@@ -1,23 +1,9 @@
 #!/usr/bin/env python3
-"""
-00_make_mega_metadata_final_design_stats.py
+"""Merge BindCraft final_design_stats.csv files with the design workbook.
 
-This is a helper script that collects different design stats.csv 
-from multiple BindCraft runs and merges them into a single mega metadata table, 
-which is then merged with the BindCraft design workbook.
-
-Outputs (to --out-dir):
-  mega_metadata_final_design_stats.csv   authoritative downstream metadata table
-  mega_metadata_QA_report.txt            human-readable counts + warnings
-  mega_metadata_QA_report.json           same, structured
-  unmatched_designs.csv                  workbook Designs with no stats CSV on disk
-  ambiguous_designs.csv                  Designs found in >1 stats CSV (+ candidates)
-
-Usage:
-  python 00_make_mega_metadata_final_design_stats.py
-  python 00_make_mega_metadata_final_design_stats.py --workbook PATH --bindcraft-roots A B
-  python 00_make_mega_metadata_final_design_stats.py --dry-run
-  python 00_make_mega_metadata_final_design_stats.py --force      # overwrite existing mega CSV
+Writes mega_metadata_final_design_stats.csv, QA reports, and unmatched/ambiguous
+design tables to --out-dir. Use --dry-run to inspect or --force to replace the
+metadata table. See README.md in this directory for the rescue workflow.
 """
 
 import argparse
@@ -49,7 +35,7 @@ STATS_GLOB = "final_design_stats.csv"
 
 def parse_args():
     p = argparse.ArgumentParser(
-        description="Merge all final_design_stats.csv columns onto the BindCraft workbook (Stage 1)."
+        description="Merge all final_design_stats.csv columns onto the BindCraft workbook."
     )
     p.add_argument("--workbook", type=Path, default=DEFAULT_WORKBOOK,
                    help="BindCraft design workbook .xlsx (read-only).")
@@ -76,12 +62,10 @@ def find_stats_csvs(roots):
 
 
 def build_stats_table(csvs, warnings):
-    """Concatenate all readable final_design_stats.csv files.
+    """Return (stats_all, design_to_csvs) from readable final_design_stats.csv files.
 
-    Returns (stats_all, design_to_csvs):
-      stats_all      : DataFrame, one row per (Design, source csv), all stat columns
-                       (union across files) plus provenance columns.
-      design_to_csvs : dict Design -> sorted list of csv paths it appears in.
+    stats_all has one row per design/source CSV with unioned stat and provenance
+    columns. design_to_csvs maps each design to its sorted source paths.
     """
     frames = []
     design_to_csvs = {}
