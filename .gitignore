@@ -379,6 +379,9 @@ docs/figure_audit/
 docs/FIGURE_CODE_AUDIT_STATUS.md
 docs/FIGURE_CODE_AUDIT_REPORT.md
 docs/audit report figures 090726.ipynb
+# Same for the 2026-09-24 over-engineering pass: a ranked cut-list with re-runnable scans.
+# A work list for this checkout, not something a clone needs.
+docs/PONYTAIL_AUDIT.md
 
 # Scratch renders from one-off panel re-cuts. Not a published gallery.
 figures/temp/
