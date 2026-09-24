@@ -8,16 +8,11 @@ See FIGURES.md for the thresholded outputs used in the manuscript.
 """
 from pathlib import Path
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-_REPO = _find_repo_root()
 
 # ==================== CONFIGURATION ====================
 import sys as _sys                                        # noqa: E402
@@ -65,16 +60,10 @@ from sklearn.metrics import (
     recall_score,
 )
 
-sys.path.insert(0, str(_find_repo_root()))
-from colors import (  # noqa: E402
-    GENERATED,
-    NATURAL,
-    NONTOXIC,
-    TOXIC,
-    naturalness_cm_colors,
-)
+sys.path.insert(0, str(_REPO))
+from colors import naturalness_cm_colors
 from figures.plotnine_style import save_plotnine  # noqa: E402
-from figures.cm_plotnine import cm_style, CM_COUNT_SIZE, CM_PCT_SIZE  # noqa: E402
+from figures.cm_plotnine import cm_style  # noqa: E402
 
 
 parser = argparse.ArgumentParser(description="Focused BC-ToxFilter + NatFilter combined inference")

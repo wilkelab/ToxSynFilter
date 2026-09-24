@@ -5,33 +5,28 @@ figures/scripts/cart_doublefilter_recovery.py uses these predictions for Figure 
 """
 from pathlib import Path
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-_REPO = _find_repo_root()
 
 import argparse
 import os
-import pickle
 import sys
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib_venn import venn2, venn2_circles
 
-import numpy as np
-import pandas as pd
 import polars as pl
 
-sys.path.insert(0, str(_find_repo_root()))
-from colors import GENERATED, NATURAL, NONTOXIC, TOXIC  # noqa: E402
+sys.path.insert(0, str(_REPO))
+
+# Reuse the shared bundle-loading and prediction helpers.
+sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
+from rescue_lib import (  # noqa: E402
+    load_bundle, predict_class, predict_scores, threshold_from_bundle,
+)
 
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -71,67 +66,6 @@ def parse_args():
     p.add_argument("--bc-precision-target", type=float, default=BC_PRECISION_TARGET)
     p.add_argument("--no-twist-filter", action="store_true")
     return p.parse_args()
-
-
-def load_bundle(path):
-    with open(path, "rb") as f:
-        return pickle.load(f)
-
-
-def _positive_scores(raw_scores):
-    raw_scores = np.asarray(raw_scores)
-    if raw_scores.ndim == 2:
-        return raw_scores[:, 1]
-    return raw_scores
-
-
-def _legacy_estimator(bundle):
-    clf = bundle["clf"]
-    pca = bundle.get("pca")
-
-    def transform(X):
-        return pca.transform(X) if pca is not None else X
-
-    return clf, transform
-
-
-def predict_class(bundle, X):
-    if "pipeline" in bundle:
-        return bundle["pipeline"].predict(X)
-    if "clf" in bundle:
-        clf, transform = _legacy_estimator(bundle)
-        return clf.predict(transform(X))
-    if hasattr(bundle, "predict"):
-        return bundle.predict(X)
-    raise TypeError("Unsupported bundle format")
-
-
-def predict_scores(bundle, X):
-    if "pipeline" in bundle:
-        est = bundle["pipeline"]
-        if hasattr(est, "predict_proba"):
-            return est.predict_proba(X)[:, 1]
-        if hasattr(est, "decision_function"):
-            return _positive_scores(est.decision_function(X))
-    elif "clf" in bundle:
-        clf, transform = _legacy_estimator(bundle)
-        Xt = transform(X)
-        if hasattr(clf, "predict_proba"):
-            return clf.predict_proba(Xt)[:, 1]
-        if hasattr(clf, "decision_function"):
-            return _positive_scores(clf.decision_function(Xt))
-    raise TypeError("Unsupported bundle format for scoring")
-
-
-def threshold_from_bundle(bundle, precision_target):
-    thresholds = bundle.get("thresholds", {})
-    for key in [precision_target, round(precision_target, 2), str(precision_target),
-                f"{precision_target:.1f}", f"{precision_target:.2f}"]:
-        if key in thresholds and thresholds[key] is not None and np.isfinite(thresholds[key]):
-            return float(thresholds[key])
-    if "threshold" in bundle and bundle["threshold"] is not None and np.isfinite(bundle["threshold"]):
-        return float(bundle["threshold"])
-    raise KeyError(f"No valid threshold for precision target {precision_target}")
 
 
 def main():

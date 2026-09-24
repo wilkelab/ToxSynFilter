@@ -162,6 +162,22 @@ def predict_scores(bundle, X):
     raise TypeError("Unsupported bundle format for scoring")
 
 
+def predict_proba_class(bundle, X):
+    """Return the full per-class probability matrix (n_samples, n_classes).
+
+    Used for the NatFilter to read off P(bindcraft) = column for class 0.
+    """
+    if "pipeline" in bundle:
+        est = bundle["pipeline"]
+        if hasattr(est, "predict_proba"):
+            return est.predict_proba(X)
+    elif "clf" in bundle:
+        clf, transform = _legacy_estimator(bundle)
+        if hasattr(clf, "predict_proba"):
+            return clf.predict_proba(transform(X))
+    raise TypeError("Unsupported bundle format for class probabilities")
+
+
 def threshold_from_bundle(bundle, precision_target):
     thresholds = bundle.get("thresholds", {})
     for key in [precision_target, round(precision_target, 2), str(precision_target),

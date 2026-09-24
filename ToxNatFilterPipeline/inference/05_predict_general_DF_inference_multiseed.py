@@ -7,29 +7,30 @@ Writes predictions_per_seed.csv, summary_per_seed.csv, and bundle_summary.csv.
 """
 from pathlib import Path
 
-def _find_repo_root():
-    """Locate the repository by its data_paths.py and colors.py markers."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-
-_REPO = _find_repo_root()
 
 import argparse
 import json
 import os
-import pickle
 import sys
 
 import numpy as np
 import pandas as pd
 
+# Reuse the shared bundle-loading and prediction helpers.
+sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
+from rescue_lib import (  # noqa: E402
+    ALL_SEEDS, SEED_DIRS, _glob_single, load_bundle, predict_class,
+    predict_proba_class, predict_scores, threshold_from_bundle,
+)
+
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = _find_repo_root()
+REPO_ROOT = _REPO
 MODELS_ROOT_DEFAULT = Path(str(_REPO / "models/mfix0611"))
 
 N_EMBED_DIMS = 960
@@ -37,114 +38,9 @@ NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]
 META_IDX = 1
 UNIREF_IDX = 2
 BC_PRECISION_TARGET_DEFAULT = 0.75
-
-# Seed registry: maps seed label -> (bc_dir_relative, nat_dir_relative)
-# Paths are relative to --models-root.
-# BC dir is resolved at runtime: prefers AP-based_BC_platt/ when a Platt
-# bundle exists there, falls back to AP-based_BC/ otherwise.
-SEED_DIRS = {
-    "5132026": ("seed_5132026/AP-based_BC", "seed_5132026"),
-    "5132027": ("seed_5132027/AP-based_BC", "seed_5132027"),
-    "5132028": ("seed_5132028/AP-based_BC", "seed_5132028"),
-    "5132029": ("seed_5132029/AP-based_BC", "seed_5132029"),
-    "5132030": ("seed_5132030/AP-based_BC", "seed_5132030"),
-}
-ALL_SEEDS = list(SEED_DIRS.keys())
+# SEED_DIRS / ALL_SEEDS come from rescue_lib: seed label -> (bc_dir_rel, nat_dir_rel),
+# relative to --models-root.
 # =======================================================
-
-
-# ---------- bundle helpers (copied from 04b, kept standalone) ----------
-
-def load_bundle(path):
-    with open(path, "rb") as f:
-        return pickle.load(f)
-
-
-def _positive_scores(raw_scores):
-    raw_scores = np.asarray(raw_scores)
-    if raw_scores.ndim == 2:
-        return raw_scores[:, 1]
-    return raw_scores
-
-
-def _legacy_estimator(bundle):
-    clf = bundle["clf"]
-    pca = bundle.get("pca")
-
-    def transform(X):
-        return pca.transform(X) if pca is not None else X
-
-    return clf, transform
-
-
-def predict_class(bundle, X):
-    if "pipeline" in bundle:
-        return bundle["pipeline"].predict(X)
-    if "clf" in bundle:
-        clf, transform = _legacy_estimator(bundle)
-        return clf.predict(transform(X))
-    if hasattr(bundle, "predict"):
-        return bundle.predict(X)
-    raise TypeError("Unsupported bundle format")
-
-
-def predict_scores(bundle, X):
-    if "pipeline" in bundle:
-        est = bundle["pipeline"]
-        if hasattr(est, "predict_proba"):
-            return est.predict_proba(X)[:, 1]
-        if hasattr(est, "decision_function"):
-            return _positive_scores(est.decision_function(X))
-    elif "clf" in bundle:
-        clf, transform = _legacy_estimator(bundle)
-        Xt = transform(X)
-        if hasattr(clf, "predict_proba"):
-            return clf.predict_proba(Xt)[:, 1]
-        if hasattr(clf, "decision_function"):
-            return _positive_scores(clf.decision_function(Xt))
-    raise TypeError("Unsupported bundle format for scoring")
-
-
-def predict_proba_class(bundle, X):
-    """Return the full per-class probability matrix (n_samples, n_classes).
-
-    Used for the NatFilter to read off P(bindcraft) = column for class 0.
-    """
-    if "pipeline" in bundle:
-        est = bundle["pipeline"]
-        if hasattr(est, "predict_proba"):
-            return est.predict_proba(X)
-    elif "clf" in bundle:
-        clf, transform = _legacy_estimator(bundle)
-        if hasattr(clf, "predict_proba"):
-            return clf.predict_proba(transform(X))
-    raise TypeError("Unsupported bundle format for class probabilities")
-
-
-def threshold_from_bundle(bundle, precision_target):
-    thresholds = bundle.get("thresholds", {})
-    for key in [precision_target, round(precision_target, 2), str(precision_target),
-                f"{precision_target:.1f}", f"{precision_target:.2f}"]:
-        if key in thresholds and thresholds[key] is not None and np.isfinite(thresholds[key]):
-            return float(thresholds[key])
-    if "threshold" in bundle and bundle["threshold"] is not None and np.isfinite(bundle["threshold"]):
-        return float(bundle["threshold"])
-    raise KeyError(f"No valid threshold for precision target {precision_target}")
-
-# -----------------------------------------------------------------------
-
-
-def _glob_single(directory, pattern, seed):
-    """Return the single .pkl file matching pattern in directory, or exit loudly."""
-    matches = list(Path(directory).glob(pattern))
-    if len(matches) == 0:
-        sys.exit(f"ERROR: No file matching '{pattern}' found in {directory} (seed={seed})")
-    if len(matches) > 1:
-        sys.exit(
-            f"ERROR: Multiple files matching '{pattern}' in {directory} (seed={seed}): "
-            + ", ".join(str(m) for m in matches)
-        )
-    return matches[0]
 
 
 def resolve_seed_paths(seed, models_root):
