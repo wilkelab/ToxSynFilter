@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Plot replicate-averaged monoculture OD600 colored by NGS depletion class.
+"""Shared plotting code for replicate-averaged monoculture OD600 panels coloured
+by NGS depletion class.
 
-Reads tidy_monoculture_od.py output. Writes induced-only and both-arm PNGs
-(<stem>_toxicity3_errorbar.png and <stem>_toxicity3_both_errorbar.png).
-Error bars are SD by default (--error sem for SEM); GFP and blanks have separate
-control colors. --value selects raw or blank-corrected OD.
+Library only -- there is no CLI here. The callers are plot_monoculture_combined.py
+(Figure 1c), plot_monoculture_subset.py, plot_monoculture_three_datasets.py,
+RFD3/plot_monoculture_rfd3.py and Rescue/plot_monoculture_rescue.py; they parse
+their own arguments and pass the resulting namespace to the functions below.
+Inputs are tidy_monoculture_od.py / .R output. GFP and blanks get separate
+control colours; `args.value` selects raw or blank-corrected OD.
 """
 
 from __future__ import annotations
 
-import argparse
 import sys
 from pathlib import Path
 
@@ -20,7 +22,7 @@ import plotnine as p9
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]                   # .../ToxicityFilter_mfix
 sys.path.insert(0, str(REPO))
-from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
+from figures.plotnine_style import paper_theme  # noqa: E402
 from colors import TOXIC, NONTOXIC, ENRICHED  # noqa: E402
 
 DEFAULT_TIDY = HERE / "monoculture_odtrial2_tidy.csv"
@@ -246,94 +248,3 @@ def make_plots(g: pd.DataFrame, args):
     return (panel_toxicity(constructs, controls, args, ew, ylim, ylab),
             panel_toxicity(constructs, controls, args, ew, ylim, ylab,
                            both_conditions=True))
-
-
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--tidy", type=Path, default=DEFAULT_TIDY)
-    ap.add_argument("--outdir", type=Path, default=HERE)
-    ap.add_argument("--stem", default="monoculture_growth_curves")
-    ap.add_argument("--value", default="OD600", choices=["OD600", "OD600_corr"],
-                    help="OD600 keeps the Blank at its real baseline; "
-                         "OD600_corr flattens it to ~0")
-    ap.add_argument("--exclude", nargs="*", default=EXCLUDE_CONSTRUCTS,
-                    metavar="ID", help="construct IDs to leave out of the figure; "
-                                       "bare --exclude plots everything")
-    ap.add_argument("--tmax", type=float, default=None, metavar="HOURS",
-                    help="truncate every series at this timepoint. The last read AT OR "
-                         "BEFORE it is kept, so a 15-min read interval lands the final "
-                         "point up to 15 min short of the value you pass. The y range is "
-                         "recomputed from the truncated data, so a truncated figure is "
-                         "NOT axis-comparable with an untruncated one")
-    ap.add_argument("--error", default="sd", choices=["sd", "sem"])
-    ap.add_argument("--errorbar-every", type=int, default=4,
-                    help="draw an error bar every Nth timepoint (4 = hourly)")
-    ap.add_argument("--no-errorbars", dest="errorbars", action="store_false")
-    ap.add_argument("--errorbar-frac", dest="errorbar_width_frac", type=float, default=0.45,
-                    help="error-bar stroke width as a fraction of --line-size; 0.45 is "
-                         "tuned for 8 pt figures, 1.0 matches the line exactly")
-    ap.add_argument("--errorbar-alpha", type=float, default=0.75,
-                    help="error-bar opacity")
-    ap.add_argument("--line-size", type=float, default=1.0)
-    ap.add_argument("--logy", action="store_true")
-    ap.add_argument("--width-class", default="two_col",
-                    choices=["one_col", "intermediate", "two_col"],
-                    help="width of the 2-panel (both arms) figure")
-    ap.add_argument("--single-width-class", default="intermediate",
-                    choices=["one_col", "intermediate", "two_col"],
-                    help="width of the single-panel (induced only) figure")
-    ap.add_argument("--aspect", type=float, default=0.45,
-                    help="height/width of the 2-panel figure")
-    ap.add_argument("--single-aspect", type=float, default=0.70,
-                    help="height/width of the single-panel figure; the default makes both "
-                         "the same physical height, and is tall enough that the 3-class "
-                         "key plus Control legend do not overflow")
-    args = ap.parse_args()
-
-    if not args.tidy.exists():
-        sys.exit(f"missing {args.tidy} -- run tidy_monoculture_od.py first")
-
-    tidy = pd.read_csv(args.tidy)
-
-    if args.tmax is not None:
-        n0, t0 = len(tidy), tidy["time_h"].max()
-        tidy = tidy[tidy["time_h"] <= args.tmax]
-        if tidy.empty:
-            sys.exit(f"--tmax {args.tmax} is before the first timepoint")
-        print(f"truncated at {args.tmax} h: {tidy['time_h'].nunique()} timepoints kept "
-              f"(run went to {t0:.2f} h), {n0 - len(tidy):,} rows dropped")
-
-    tidy["condition"] = pd.Categorical(
-        tidy["treatment"].map(CONDITION_LABEL), CONDITION_ORDER, ordered=True)
-    if tidy["condition"].isna().any():
-        sys.exit(f"unmapped treatment(s): {sorted(tidy.loc[tidy['condition'].isna(), 'treatment'].unique())}")
-
-    if args.exclude:
-        absent = sorted(set(args.exclude) - set(tidy["construct_id"]))
-        if absent:
-            print(f"  WARNING: --exclude ID(s) not in the data: {absent}", file=sys.stderr)
-        dropped = sorted(set(args.exclude) & set(tidy["construct_id"]))
-        tidy = tidy[~tidy["construct_id"].isin(args.exclude)]
-        print(f"excluded from figure: {dropped}")
-
-    g = build_means(tidy, args.value, args.error)
-    n_con = g.query("sample_type == 'construct'")["construct_id"].nunique()
-    print(f"{n_con} constructs + {g.query('sample_type != \"construct\"')['construct_id'].nunique()} controls, "
-          f"{g['time_h'].nunique()} timepoints, error = {args.error}")
-
-    p_tox3, p_tox3_both = make_plots(g, args)
-
-    args.outdir.mkdir(parents=True, exist_ok=True)
-    for p, stem, wc, asp in (
-        (p_tox3, f"{args.stem}_toxicity3_errorbar",
-         args.single_width_class, args.single_aspect),
-        (p_tox3_both, f"{args.stem}_toxicity3_both_errorbar",
-         args.width_class, args.aspect),
-    ):
-        w, h = save_plotnine(p, args.outdir / stem, width_class=wc, aspect=asp)
-        print(f"wrote {args.outdir / stem}.png  ({w} x {h} in)")
-
-
-if __name__ == "__main__":
-    main()

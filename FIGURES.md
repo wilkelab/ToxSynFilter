@@ -83,7 +83,7 @@ this repo** and have no producing script — do not go looking for one.
 | Panel | What it shows | Script | cwd | Upstream | Cost |
 |---|---|---|---|---|---|
 | **1a** | Schematic — assay / study design | **none — drawn outside the repo** | — | — | — |
-| **1b** | Volcano, T2 M1 vs M2 (7k), gold tested-in-monoculture points | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426_7k.R` → `deseq2_results_GSAF_7k/<stamp>/T2_M1_vs_M2_volcano.png` | `R_scripts/Deseq2_pipeline/` | `GSAF_data_7k/` (15 count CSVs) | ~1 min |
+| **1b** | Volcano, T2 M1 vs M2 (7k), gold tested-in-monoculture points | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426.R 7k` → `deseq2_results_GSAF_7k/<stamp>/T2_M1_vs_M2_volcano.png` | `R_scripts/Deseq2_pipeline/` | `GSAF_data_7k/` (15 count CSVs) | ~1 min |
 | **1c** | Monoculture growth, NGS read-change call | `validation/monoculture/Plotting_monoculture/plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2` → `results_trial2/trial2_toxicity3_errorbar.png` — **induced arm only, single panel; this is 1c as of 2026-09-08**. The same run also writes `trial2_toxicity3_both_errorbar.png` (uninduced ǀ induced), which was 1c from 2026-09-03 and is now shipped as the supplemental `monoculture_induction_both_arms` | its own dir | `tidy_monoculture_od.R` for each original plate → `combine_trials.py` (recipe below) | cheap |
 | **2a** | Toxicity by library origin (pies) | `ToxNatFilterPipeline/naturalness_analysis/makePieChart.py` | any (repo-anchored) | `splits_mfix0611_seed5132026` | cheap |
 | **2b** | PCA, toxicity + library origin | **two steps**: `ToxNatFilterPipeline/naturalness_analysis/aux_compute_PCA_embeddings.py` → `Rscript R_scripts/plot_Fig2_PCA.R` | any (both repo-anchored) | `splits_mfix0611_seed5132026` | cheap |
@@ -103,7 +103,7 @@ this repo** and have no producing script — do not go looking for one.
 | **5d** | Leah monoculture, 0–12 h | `RFD3/plot_monoculture_rfd3.py` with Leah flags below | `validation/monoculture/Plotting_monoculture/RFD3/` | `LEAH/leah_monoculture_od_tidy.csv` | cheap; SD over four pooled wells |
 | **5e** | Double-filter recovery, CAR-T | `figures/scripts/cart_doublefilter_recovery.py` | repo root | `04b_predict_leah_double_filter.py` | cheap |
 | **6a** | Schematic — rescue workflow | **none — drawn outside the repo** | — | — | — |
-| **6b** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07c_plot_temp_panels_viridis_variants.py --variants damped` (drives 07b; plasma until 2026-09-03) | its own dir | combined `umap_cache.npz` under `RESCUE_UMAP_CACHE`; assembled by the external `combine_final_umap.sh` route | cheap |
+| **6b** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07b_plot_temp_panels_umap_grouped.py --palette damped --parent all` (plasma until 2026-09-03) | its own dir | combined `umap_cache.npz` under `RESCUE_UMAP_CACHE`; assembled by the external `combine_final_umap.sh` route | cheap |
 | **6c** | Rescue survival bars, unanimous 5/5 | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel bars` | its own dir | `06_summarize_rescue_funnel.py` → three `summary_unan5/funnel_per_temperature.csv` files | cheap; renders stored counts, no inference or AF2 rerun |
 | **6d** | Rescue monoculture, MPNN-temperature palette | `validation/monoculture/Plotting_monoculture/Rescue/tidy_monoculture_od.py` then `plot_monoculture_rescue.py` in the same directory — **both take no arguments** | either (`__file__`-anchored) | `rescue_trial_1.csv` + `rescue_trial_3/Rescue trial 3.csv` (plate-reader exports) | cheap |
 
@@ -166,8 +166,9 @@ and a 2-class Toxic/Nontoxic panel hid them inside the middle class. Enriched is
 identically in **1b** and **1c**. Note `ENRICHED` is deliberately not `NATURAL` (`#547D31`)
 — the palette carries both, for different meanings.
 
-The 3-class error-bar pair above is the default output of `plot_monoculture_growth.py`
-and `plot_monoculture_combined.py`. The combined script also emits two replicate layouts
+The 3-class error-bar pair above is the default output of `plot_monoculture_combined.py`
+(`plot_monoculture_growth.py` is now a library for its siblings and has no CLI).
+The combined script also emits two replicate layouts
 with `--by-trial`; earlier color/layout variants are recoverable from git. `plot_monoculture_subset.py` (sibling-family panel, not a manuscript
 figure) still colours by the binary call.
 
@@ -293,7 +294,7 @@ Figure 6 experiment: T01A1011, T01A1470 (separate T01A1011 rescue run)
   -> 03_generate_mpnn_variants.py -> 04_predict_doublefilter_from_fasta.py
   -> 05_run_bindcraft_af2_validation.py -> 06_summarize_rescue_funnel.py
   -> summary_unan5 tables -> 09_plot_rescue_temperature_panels.py (Fig 6c)
-  -> combined UMAP cache -> 07c_plot_temp_panels_viridis_variants.py -> 07b (Fig 6b)
+  -> combined UMAP cache -> 07b_plot_temp_panels_umap_grouped.py --palette damped (Fig 6b)
 ```
 
 T01A1011 is measured depleted and predicted toxic by **4/5** models. It does not pass the
@@ -310,10 +311,6 @@ The bars use generated variants as the denominator, with mean ± SD over the two
 Run `09_plot_rescue_temperature_panels.py --panel bars` to reproduce the panel from these
 three stored tables. The ordinary `summary/` tables retain historical vote settings and are
 not the Figure 6c inputs.
-
-`bindcraft_rescue_pipeline/configs/rescue_default.yaml` documents the canonical run but is
-**not read by any script** — they take CLI args. Its `out_dir` and `toxic_csv` mirror
-`02_select_parent_designs.py` (`DEFAULT_TOXIC`); keep these examples in sync by hand.
 
 ---
 
@@ -336,7 +333,7 @@ not the Figure 6c inputs.
 | UMAP before/after clustering | `ToxNatFilterPipeline/naturalness_analysis/umap_before_after_clustering.py` | any (repo-anchored) |
 | log2FC densities, read-count distributions | `R_scripts/log2fold-toxic-nontoxic.R`, `PlotDistribution.R` | `R_scripts/` |
 | log2FC densities for UMAP lookalikes | `R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R` | `R_scripts/supplemental/` |
-| Replicate-correlation QC + 3-panel volcano overview, both libraries (`replicate_scatter_{7k,30k}`, `volcano_{7k,30k}_panel3`) | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426_{7k,30k}.R` → `deseq2_results_GSAF_{7k,30k}/<stamp>/{replicate_scatter_T2,volcano_panel_3}.png`; the collector takes the newest run dir | `R_scripts/Deseq2_pipeline/` |
+| Replicate-correlation QC + 3-panel volcano overview, both libraries (`replicate_scatter_{7k,30k}`, `volcano_{7k,30k}_panel3`) | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426.R {7k,30k}` → `deseq2_results_GSAF_{7k,30k}/<stamp>/{replicate_scatter_T2,volcano_panel_3}.png`; the collector takes the newest run dir | `R_scripts/Deseq2_pipeline/` |
 | IVTT toxicity vs NGS log2FC (`log2FC_by_ivtt`) | `validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py` — reads only `Kaci_ivtt_tox.csv` + the two DESeq2 CSVs + the reference FASTAs; **no model, no ToxFilter prediction**; writes `ToxNatFilterPipeline/outputs/KACI_IVTT_vs_NGS/` | repo root |
 | Leah PR/ROC and no-MPNN controls | `ToxNatFilterPipeline/inference/04_predict_leah.py` → `seed_5132030/outputs_04_LEAH_{mpnn,no_mpnn}/`; collector takes MPNN PR/ROC and no-MPNN BC CM/ROC | repo root |
 | NatFilter-alone CAR-T enrichment | `figures/scripts/natfilter_alone_enrichment.py` | repo root |

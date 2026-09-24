@@ -14,7 +14,6 @@ Use plot_monoculture_rfd3.py for these tables.
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from pathlib import Path
 
@@ -22,6 +21,12 @@ import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from od_common import (  # noqa: E402
+    BLANK_GROWTH_TOL, BLANK_OUTLIER_FACTOR, WELL_RE,
+    blank_correct, parse_plate_csv, well_summary,
+)
+
 DEFAULT_OD = HERE / "rfd3 trial 1 and 2.csv"
 
 # --- plate map -------------------------------------------------------------
@@ -54,46 +59,16 @@ CLASS_SAFE = "Nontoxic and natural"
 CLASS_CONTROL = "control"
 CLASS_ORDER = [CLASS_TOXIC, CLASS_SAFE, CLASS_CONTROL]
 
-WELL_RE = re.compile(r"^([A-H])(\d{1,2})$")
-LOG_FLOOR = 1e-3  # OD floor before log, so blank-corrected <=0 does not blow up
-MU_WINDOW = 5     # points per rolling ln(OD) slope fit (5 x 15 min = 1 h)
-BLANK_OUTLIER_FACTOR = 3.0  # flag a blank well whose final OD exceeds N x the median
-BLANK_GROWTH_TOL = 0.10     # flag a blank well that gains more than this OD over its own t0
+# Blanks are averaged per (trial, treatment) rather than per plate: each of the four
+# row pairs has its own two col-12 blanks, so every arm gets the media baseline read
+# alongside it.
+BLANK_KEYS = ("source_file", "trial", "treatment", "time_s")
 
-
-def parse_plate_csv(path: Path) -> pd.DataFrame:
-    """Wide plate-reader export -> long (well, timepoint) frame."""
-    wide = pd.read_csv(path, encoding="utf-8-sig")
-    time_col = next(c for c in wide.columns if c.lower().startswith("time"))
-    temp_col = next((c for c in wide.columns if c.lower().startswith("temp")), None)
-
-    well_cols = [c for c in wide.columns if WELL_RE.match(str(c).strip())]
-    ignored = [c for c in wide.columns if c not in well_cols + [time_col, temp_col]]
-    if ignored:
-        print(f"  note: ignoring non-well columns {ignored}", file=sys.stderr)
-    if not well_cols:
-        raise ValueError(f"no well columns (A1..H12) found in {path}")
-
-    keep = [time_col] + ([temp_col] if temp_col else []) + well_cols
-    long = wide[keep].melt(
-        id_vars=[time_col] + ([temp_col] if temp_col else []),
-        var_name="well",
-        value_name="OD600",
-    )
-    long = long.rename(columns={time_col: "time_s",
-                                **({temp_col: "temp_C"} if temp_col else {})})
-    if temp_col is None:
-        long["temp_C"] = np.nan
-
-    long["source_file"] = path.name
-    long["time_s"] = pd.to_numeric(long["time_s"], errors="coerce")
-    long["OD600"] = pd.to_numeric(long["OD600"], errors="coerce")
-    long["time_h"] = long["time_s"] / 3600.0
-    # Position of each timepoint in the read sequence, kept for parity with the Rescue
-    # tidy script: time_s values drift by fractions of a second between plates, so the
-    # index is the safe key if this table is ever joined to another run's.
-    long["time_idx"] = long["time_s"].rank(method="dense").astype(int) - 1
-    return long
+# Per-well metrics carry these straight through from the well's first row.
+SUMMARY_META_COLS = [
+    "trial", "well_uid", "source_file", "well", "row_letter", "col_num",
+    "construct_id", "construct_class", "sample_type", "treatment", "replicate",
+]
 
 
 def annotate_plate_map(df: pd.DataFrame) -> pd.DataFrame:
@@ -184,81 +159,6 @@ def report_blank_quality(df: pd.DataFrame) -> None:
                   file=sys.stderr)
 
 
-def blank_correct(df: pd.DataFrame) -> pd.DataFrame:
-    """Subtract the mean blank-well OD at each (trial, treatment, timepoint).
-
-    Per (trial, treatment) rather than per plate: each of the four row pairs has its own
-    two col-12 blanks, so every arm gets the media baseline read alongside it.
-    """
-    blanks = df[df["sample_type"] == "blank"]
-    if blanks.empty:
-        print("  WARNING: no blank wells found -- OD600_corr == OD600", file=sys.stderr)
-        df["OD600_blank"] = 0.0
-    else:
-        per_arm = (
-            blanks.groupby(["source_file", "trial", "treatment", "time_s"])["OD600"]
-            .mean().rename("OD600_blank")
-        )
-        df = df.merge(per_arm, on=["source_file", "trial", "treatment", "time_s"],
-                      how="left")
-        # fall back to the pooled blank if an arm lost all of its blank wells
-        pooled = blanks.groupby(["source_file", "time_s"])["OD600"].mean().rename("_pooled")
-        df = df.merge(pooled, on=["source_file", "time_s"], how="left")
-        missing = df["OD600_blank"].isna()
-        if missing.any():
-            arms = sorted(set(zip(df.loc[missing, "trial"], df.loc[missing, "treatment"])))
-            print(f"  WARNING: no blanks for arm(s) {arms}; using the pooled blank",
-                  file=sys.stderr)
-            df.loc[missing, "OD600_blank"] = df.loc[missing, "_pooled"]
-        df = df.drop(columns="_pooled")
-
-    df["OD600_corr"] = df["OD600"] - df["OD600_blank"]
-    df["ln_OD600_corr"] = np.log(df["OD600_corr"].clip(lower=LOG_FLOOR))
-
-    # per-well fold change over its own t0 (curve-shape comparisons)
-    t0 = (df.sort_values("time_s").groupby(["source_file", "well"])["OD600_corr"]
-          .transform("first"))
-    df["OD600_corr_norm_t0"] = df["OD600_corr"] / t0.replace(0, np.nan)
-    return df
-
-
-def well_summary(df: pd.DataFrame) -> pd.DataFrame:
-    """Per-well growth metrics for predicted-toxic vs predicted-nontoxic comparisons."""
-    meta_cols = [
-        "trial", "well_uid", "source_file", "well", "row_letter", "col_num",
-        "construct_id", "construct_class", "sample_type", "treatment", "replicate",
-    ]
-    rows = []
-    for _, g in df.sort_values("time_s").groupby(["source_file", "well"], sort=False):
-        t = g["time_h"].to_numpy()
-        od = g["OD600_corr"].to_numpy()
-        ln = g["ln_OD600_corr"].to_numpy()
-
-        mu, t_mu = np.nan, np.nan
-        if len(t) >= MU_WINDOW:
-            slopes = np.array([
-                np.polyfit(t[i:i + MU_WINDOW], ln[i:i + MU_WINDOW], 1)[0]
-                for i in range(len(t) - MU_WINDOW + 1)
-            ])
-            j = int(np.nanargmax(slopes))
-            mu = float(slopes[j])
-            t_mu = float(t[j + MU_WINDOW // 2])
-
-        rows.append({
-            **{c: g.iloc[0][c] for c in meta_cols},
-            "n_timepoints": len(t),
-            "t_max_h": float(t.max()),
-            "OD600_corr_t0": float(od[0]),
-            "OD600_corr_final": float(od[-1]),
-            "OD600_corr_max": float(np.nanmax(od)),
-            "auc_OD_h": float(np.trapezoid(od, t)) if len(t) > 1 else np.nan,
-            "mu_max_per_h": mu,
-            "t_at_mu_max_h": t_mu,
-            "doubling_time_h": float(np.log(2) / mu) if mu and mu > 0 else np.nan,
-        })
-    return pd.DataFrame(rows)
-
-
 def coverage_report(df: pd.DataFrame, dropped: list[str]) -> None:
     """Which plate-map wells have no data, and per-group replicate counts."""
     dropped = {w.strip().upper() for w in dropped}
@@ -301,11 +201,11 @@ def main() -> None:
     args.outdir.mkdir(parents=True, exist_ok=True)
 
     print(f"reading {args.od}")
-    df = annotate_plate_map(parse_plate_csv(args.od))
+    df = annotate_plate_map(parse_plate_csv(args.od, time_idx=True))
     df = drop_wells(df, args.drop_wells)
     coverage_report(df, args.drop_wells)
     report_blank_quality(df)
-    df = blank_correct(df)
+    df = blank_correct(df, keys=BLANK_KEYS)
 
     # Identify a well within this dataset by trial + well. The identifier repeats across
     # timepoints and can collide across datasets; combined analyses must also key on dataset.
@@ -325,7 +225,7 @@ def main() -> None:
     tidy_path = args.outdir / f"{args.prefix}_tidy.csv"
     summ_path = args.outdir / f"{args.prefix}_well_summary.csv"
     tidy.to_csv(tidy_path, index=False)
-    well_summary(tidy).to_csv(summ_path, index=False)
+    well_summary(tidy, SUMMARY_META_COLS).to_csv(summ_path, index=False)
 
     print(f"wrote {tidy_path}  ({len(tidy):,} rows x {tidy.shape[1]} cols)")
     print(f"wrote {summ_path}")
