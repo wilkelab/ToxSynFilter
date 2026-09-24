@@ -63,7 +63,8 @@ run directories and whole directories of panels:
 | `("all", glob)` | every match, source filename appended | `outputs_dataset_ablation_QC/*.png` |
 
 An absolute source is used as-is — that is how the rescue UMAP grids are reached, since
-`07b` anchors its output to `RESCUE_UMAP_CACHE` under `TOXFILTER_DATA_ROOT`.
+`07b` anchors its output to `RESCUE_UMAP_CACHE`, which resolves under
+`TOXFILTER_DATA_ROOT` or, when a bundle is present, under `TOXFILTER_EXTERNAL_DATA`.
 
 The collector **copies**, so it moves no cwd contract and no consumer path. It is
 producer-agnostic by necessity: 1b and 2b are drawn by R, 4b calls plotnine's `.save()`

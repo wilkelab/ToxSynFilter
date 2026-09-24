@@ -19,10 +19,10 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-`requirements.txt` pins only `esm` and `plotnine` (both load-bearing — see the header comment
-in the file); everything else installs at whatever pip resolves today. The checks below quote
-exact values, so a mismatch in an unpinned package is a plausible cause if one of them comes
-out close but not identical.
+`requirements.txt` pins `esm` and `plotnine` and bounds `scikit-learn` and `numpy` (all
+load-bearing — see the header comment in the file); everything else installs at whatever pip
+resolves today. The checks below quote exact values, so a mismatch in an unpinned package is a
+plausible cause if one of them comes out close but not identical.
 
 ---
 
@@ -56,13 +56,16 @@ import sys; sys.path.insert(0,'.')
 import data_paths as d
 from pathlib import Path
 for n in ['DATA_ROOT','CANONICAL_SPLITS','DF_ORIGINAL','UNIREF_EMBEDDINGS',
-          'LEAH_MPNN_EMBEDDINGS','LEAH_RESULTS']:
+          'LEAH_MPNN_EMBEDDINGS','LEAH_RESULTS',
+          'GSAF_REFS','RESCUE_INPUTS','RESCUE_UMAP_CACHE']:
     p = getattr(d, n)
     print(('OK      ' if Path(p).exists() else 'MISSING ') + n, p)"
 ```
 
 **Expect:** `BaseSpace`, `ToxFilter_data`, `bits_to_binders_data`, `rescue_inputs`,
-`supplemental` plus the two docs and `setup_links.sh` — and **`OK` on all six paths**.
+`supplemental` plus the two docs and `setup_links.sh` — and **`OK` on all nine paths**.
+
+The last three fall back to lab paths, so `OK` means found, not found-in-bundle.
 
 Any `MISSING` here means the env vars are wrong or the extract was partial — fix before going on.
 

@@ -25,12 +25,14 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt         # + MMseqs2 on PATH for stage 00
 ```
 
-`requirements.txt` lists direct dependencies. Only `esm` and `plotnine` are pinned;
+`requirements.txt` lists direct dependencies. `esm` and `plotnine` are pinned, and
+`scikit-learn` and `numpy` are bounded to the band the shipped pickles were written under;
 other packages and transitive dependencies are not locked.
 
-These variables configure the main data directories. Review the LAB/BUNDLE assignments
-in `data_paths.py` for reference FASTAs, rescue inputs, and supplemental tables; those
-paths still depend on the delivery layout. `TOXFILTER_EXTERNAL_DATA` sets the bundle root.
+These variables configure the main data directories, and `TOXFILTER_EXTERNAL_DATA` sets
+the bundle root. `data_paths.py` then resolves the reference FASTAs, rescue inputs and
+UMAP cache to whichever layout is present, so it needs no editing. The supplemental
+prediction tables read by `R_scripts/plot_tox_score_dist.R` resolve the same way.
 
 The trained model bundles are inside the repo (`models/mfix0611/`). New-sequence inference
 does not require this bundle; figure regeneration requires each producer's stored inputs,

@@ -1,8 +1,8 @@
 """Shared external-data paths for training, analysis, and figure reproduction.
 
 Set TOXFILTER_DATA_ROOT and BITS_TO_BINDERS_DATA for the main data directories.
-TOXFILTER_EXTERNAL_DATA sets the delivery root. Some constants below have separate
-LAB/BUNDLE paths; select the appropriate layout when relocating those inputs.
+TOXFILTER_EXTERNAL_DATA sets the delivery root. Inputs that sit at different subpaths
+in the lab and bundle layouts resolve themselves via _bundle_or_lab below.
 See docs/BUNDLE.md for the expected contents.
 """
 import os
@@ -51,7 +51,7 @@ LEAH_RESULTS             = BITS_TO_BINDERS_DATA / "12k_all_results.csv"
 # Optional: contains BaseSpace/ (NGS refs), rescue_inputs/, and supplemental/.
 # Default: sibling of this checkout, or parent of TOXFILTER_DATA_ROOT.
 # Override: export TOXFILTER_EXTERNAL_DATA=/path/to/external_data
-# READ-ONLY. Nothing in the pipeline may write under EXTERNAL_DATA.
+# READ-ONLY, except 07b's CONFIG["out_dir"], which resolves beside RESCUE_UMAP_CACHE.
 _EXTERNAL_DATA_SIBLING = Path(__file__).resolve().parents[1] / "external_data"
 EXTERNAL_DATA = Path(os.environ.get(
     "TOXFILTER_EXTERNAL_DATA",
@@ -66,13 +66,18 @@ EXTERNAL_DATA = Path(os.environ.get(
 EMBEDDINGS_PCA_UMAP = DATA_ROOT / "embeddings_PCA_UMAP_mfix"
 JOINT_UNTESTED      = DATA_ROOT / "joint_untested_csvs_BC_BG_RF3"
 
-# Layout selection: LAB assignments are active; BUNDLE alternatives follow.
-# For a delivered bundle, replace each LAB assignment with its BUNDLE alternative.
-# Keep both spellings documented because their relative subpaths differ.
+# Layout selection: the bundle spelling wins when it is present on disk, otherwise the
+# lab path is used. The two layouts put these inputs at different relative subpaths, so
+# each name below carries both and resolves itself — no edit is needed to switch.
+def _bundle_or_lab(bundle_subpath: str, lab_path: Path | str) -> Path:
+    """Return the bundle location if it exists, else the lab location."""
+    bundle = EXTERNAL_DATA / bundle_subpath
+    return bundle if bundle.exists() else Path(lab_path)
 
-# ── BaseSpace: NGS reference FASTAs (stage 00 + two validation/codon tools) ──
-# BUNDLE: GSAF_REFS = EXTERNAL_DATA / "BaseSpace/FirstToxGSAFrun/References"
-GSAF_REFS    = Path("/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun/References")
+
+# ── BaseSpace: NGS reference FASTAs (stage 00 + one validation tool) ─────────
+GSAF_REFS    = _bundle_or_lab("BaseSpace/FirstToxGSAFrun/References",
+                              "/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun/References")
 GSAF_REF_7K  = GSAF_REFS / "reference7kLib.fa"      # BindCraft 7k library
 GSAF_REF_30K = GSAF_REFS / "reference30kLib.fna"    # metagenomic 30k library
 
@@ -80,17 +85,18 @@ GSAF_REF_30K = GSAF_REFS / "reference30kLib.fna"    # metagenomic 30k library
 # Stages 00/01/02 need the DARPA-RIDDL campaign tree, so their outputs are
 # shipped here instead and a reproducer enters at stage 03. Read-only inputs —
 # every rescue stage writes under RESCUE_OUT.
-# BUNDLE: RESCUE_INPUTS = EXTERNAL_DATA / "rescue_inputs"
-RESCUE_INPUTS            = DATA_ROOT / "bindcraft_rescue_mfix"
+RESCUE_INPUTS            = _bundle_or_lab("rescue_inputs",
+                                          DATA_ROOT / "bindcraft_rescue_mfix")
 RESCUE_MEGA_METADATA     = RESCUE_INPUTS / "mega_metadata_final_design_stats.csv"
 RESCUE_DESIGN_INDEX      = RESCUE_INPUTS / "bindcraft_accepted_design_index.csv"
 RESCUE_PARENTS_CSV       = RESCUE_INPUTS / "selected_parent_designs.csv"
 # Mirror of the two Accepted complexes named by selected_parent_designs.csv,
 # whose accepted_pdb_path column holds unshipped absolute DARPA-RIDDL paths.
-# rescue_lib.resolve_parent_pdb() remaps onto this mirror; unused in LAB layout.
+# rescue_lib.resolve_parent_pdb() remaps onto this mirror; unused in the lab layout.
 RESCUE_PARENT_STRUCTURES = RESCUE_INPUTS / "parent_structures"
-# BUNDLE: RESCUE_UMAP_CACHE = RESCUE_INPUTS / "T10_combined_final/umap_cache.npz"
-RESCUE_UMAP_CACHE        = DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz"
+RESCUE_UMAP_CACHE        = _bundle_or_lab(
+    "rescue_inputs/T10_combined_final/umap_cache.npz",
+    DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz")
 
 # ── Write sink for the rescue pipeline ───────────────────────────────────────
 # EXTERNAL_DATA is read-only, so every rescue stage default writes here instead.

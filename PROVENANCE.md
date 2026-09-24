@@ -528,12 +528,15 @@ implementation; the numbers here are recorded so the replica is not rebuilt by m
 Known gaps between what this repository contains and what a third party could reproduce
 unaided. Verification dates record when each check was run.
 
-1. **Model bundles are pickled under a specific scikit-learn.** The seed bundles were pickled
-   under scikit-learn 1.8.0. Loading them under 1.9.0 raises `InconsistentVersionWarning` for
-   every PCA and SVC, but every predicted count was identical **[V]**, so NatFilter argmax
-   predictions are stable across that step. `sklearn` is deliberately left unpinned in
-   `requirements.txt` (only `esm` and `plotnine` are pinned, both load-bearing), so this is
-   worth re-checking after any sklearn upgrade; it is not guaranteed in general.
+1. **Model bundles are pickled under a specific scikit-learn.** All 16 tracked bundles were
+   pickled under scikit-learn 1.8.0 / numpy 2.x. Loading them under 1.9.0 raises
+   `InconsistentVersionWarning` for every estimator. The seed 5132030 path was re-scored
+   under 1.9.0 and every predicted count was identical **[V]**; the other four seeds load
+   but were not re-scored. `requirements.txt` therefore bounds `scikit-learn>=1.8,<1.10`
+   and `numpy>=2` instead of pinning exact versions. Re-run the check before widening the
+   bound when scikit-learn 1.10 ships.
+   Tested environment: Python 3.13.13, scikit-learn 1.9.0, numpy 2.4.6, pandas 3.0.5,
+   Linux x86_64 (glibc 2.39).
 2. **Two `outputs/` directories are tracked figure INPUTS, not renders**, and everything
    upstream of them lives outside the repo — clearing them breaks Figure 4c and the rescue
    parent-selection provenance even on a fresh clone. `.gitignore` re-includes the small

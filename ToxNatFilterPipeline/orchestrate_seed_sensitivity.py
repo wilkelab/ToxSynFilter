@@ -1,7 +1,8 @@
 """Run splitting, model selection, training, and evaluation for each requested seed.
 
 Defaults to all five canonical seeds. Logs each subprocess and aborts on failure.
-Completed stages are skipped only when all declared output sentinels exist.
+Completed stages are skipped only when all declared output sentinels exist. That test is
+existence, never freshness: outputs from a run with different inputs or settings pass it.
 --force rebuilds splits and clears affected model directories before training.
 
     python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dry-run
@@ -214,7 +215,7 @@ def run_seed(seed: int) -> None:
     bc_models   = models_dir / "AP-based_BC"
     meta_models = models_dir / "AP-based_META"
 
-    # Step 00 — cluster + split (Test_combined.csv is the final write)
+    # Step 00 — sentinels are split CSVs, not 00's last write (cluster_sizes.csv).
     # --input is passed EXPLICITLY (mfix-corrected df_original) so 00 can't fall back
     # to its pre-mfix default. The built-in --min-bc-mm guard then aborts if the BC
     # start-codon fix is somehow absent.
@@ -339,7 +340,7 @@ def run_seed(seed: int) -> None:
         ],
         log_dir / "01b_crosscheck.log",
         sentinels=[
-            cc_out / "score_distribution_by_model_split.png",
+            cc_out / "bundle_summary.csv",  # 01b's last write
         ])
 
     # Step 02 — NatFilter (standard mode only; thresh dir routed to per-seed sink)
@@ -407,7 +408,7 @@ def run_seed(seed: int) -> None:
         ],
         log_dir / "04b_predict_leah_double_filter.log",
         sentinels=[
-            str(leah_df_out / "*.csv"),  # at least one CSV output
+            leah_df_out / "bundle_summary.csv",  # 04b's last write
         ])
 
     # bc-vs-meta AUROC is now baked into 02_train_natfilter.py — no separate step needed.

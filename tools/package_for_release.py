@@ -96,7 +96,7 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
     # embeddings_PCA_UMAP_mfix/ has four consumers: PlotEmbeddingsPCA_UMAP.py (Fig 4b),
     # 07_plot_rescue_umap.py (Fig 6b), 02_train_natfilter_5class.py and
     # umap_neighbors_sweep.py. Four of its six entries are symlinks to files already in the
-    # bundle, so only these two are new; setup_bundle.sh recreates the links on unpack.
+    # bundle, so only these two are new; setup_links.sh recreates the links on unpack.
     for f in ("GSAF_bindcraft.csv", "GSAF_metagenomic.csv"):
         add(DATA_ROOT / "embeddings_PCA_UMAP_mfix" / f,
             f"ToxFilter_data/embeddings_PCA_UMAP_mfix/{f}")
@@ -188,7 +188,7 @@ def main() -> int:
     # embeddings_PCA_UMAP_mfix/ needs four symlinks back into files the bundle already
     # carries once. Writing them at unpack time keeps the archive from storing 1.1 GB of
     # duplicate content, and keeps the directory looking exactly as the scripts expect.
-    (stage / "setup_bundle.sh").write_text(
+    (stage / "setup_links.sh").write_text(
         "#!/usr/bin/env bash\n"
         "# Run once after unpacking, from the bundle root.\n"
         "set -euo pipefail\n"
@@ -199,7 +199,7 @@ def main() -> int:
         'ln -sf ../joint_untested_csvs_BC_BG_RF3/rfdiffusion3_joint_embeddings.csv "$E/"\n'
         'ln -sf ../Naturalness_classification/embeddings/uniref50_sample_embeddings.csv "$E/"\n'
         'echo "embeddings_PCA_UMAP_mfix/ linked:"; ls -1 "$E"\n')
-    (stage / "setup_bundle.sh").chmod(0o755)
+    (stage / "setup_links.sh").chmod(0o755)
 
     tarball = args.out_dir / f"{args.name}.tar.gz"
     compressor = "pigz" if shutil.which("pigz") else "gzip"

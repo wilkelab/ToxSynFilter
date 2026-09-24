@@ -52,6 +52,10 @@ count. With the default five seeds:
 Per-seed probabilities and naturalness classes are also included. `--seeds` changes
 the ensemble; unanimity then applies to the selected seeds.
 
+To confirm the install, `python -m unittest discover tests` scores 12 stored embeddings
+and compares the result against a committed prediction table (a few seconds, CPU, no
+ESM-C weights needed). There is no CI; run it yourself after installing.
+
 ## Reproduce analyses and figures
 
 The repository includes trained models, DESeq2 count tables, and rendered figure
@@ -68,8 +72,10 @@ export TOXFILTER_DATA_ROOT="$TOXFILTER_EXTERNAL_DATA/ToxFilter_data"
 export BITS_TO_BINDERS_DATA="$TOXFILTER_EXTERNAL_DATA/bits_to_binders_data"
 ```
 
-Review the LAB/BUNDLE assignments in [data_paths.py](data_paths.py): references,
-rescue inputs, and some supplemental inputs still have layout-specific paths.
+[data_paths.py](data_paths.py) then finds the reference FASTAs, rescue inputs and UMAP
+cache in whichever layout is present, so no edit is needed. One exception:
+[R_scripts/plot_tox_score_dist.R](R_scripts/plot_tox_score_dist.R) reads supplemental
+prediction tables from a lab archive path that is not part of the bundle.
 Rescue generation also requires separate LigandMPNN and BindCraft environments;
 see its [workflow](ToxNatFilterPipeline/bindcraft_rescue_pipeline/README.md).
 
@@ -81,7 +87,9 @@ python ToxNatFilterPipeline/inference/04_predict_leah.py
 ```
 
 **Retrain from stored splits.** Inspect the commands first; the orchestrator skips
-completed stages and uses all five canonical seeds by default:
+completed stages and uses all five canonical seeds by default. A stage is skipped when
+its output files exist, which is not a freshness check: after changing inputs or
+settings, pass `--force` or delete the affected outputs, or the stale run is kept.
 
 ```bash
 python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dry-run
@@ -134,6 +142,20 @@ lineage, verification evidence, and remaining reproduction gaps.
 
 Dashed boxes are external data; the red arrow is the one manual step, where DESeq2 output is lifted out of its timestamped run directory and renamed.
 
+## Scope and limitations
+
+ToxFilter's two heads are fit separately, from 6,751 labeled BindCraft designs and
+28,183 labeled metagenomic sequences; NatFilter adds 50,000 UniRef50 sequences, which
+carry no toxicity label. Toxic means DESeq2 `padj < 0.05` and `log2FC < -1`, which holds
+for 27.8% of the BindCraft and 7.7% of the metagenomic libraries. Training sequences run
+67 to 150 aa; other lengths, and hosts other than *E. coli*, are untested.
+
+MMseqs2 clusters every sequence at 30% identity and 80% coverage, and both the 80/20
+train/test split and the 5-fold cross-validation keep whole clusters together.
+`predict.py` runs the BindCraft head at a 75%-precision operating point read from each
+seed bundle, and calls a sequence natural when the NatFilter argmax is metagenomic or
+uniref.
+
 ## Repository layout
 
 | Path | Contents |
@@ -144,6 +166,7 @@ Dashed boxes are external data; the red arrow is the one manual step, where DESe
 | `validation/`, `R_scripts/` | Monoculture, IVTT, DESeq2, and assay plots. |
 | `figures/` | Shared styles, panel renderers, and published galleries. |
 | `tools/` | Data utilities, embedding manifest, codon optimization, and release packaging. |
+| `tests/` | Install smoke test: stored embeddings and the prediction table they must reproduce. |
 
 Embeddings are 960-dimensional ESM-C mean pools. Toxicity labels are `0` = nontoxic
 and `1` = toxic; use the `label` column, not `log2FoldChange`, as the class label.

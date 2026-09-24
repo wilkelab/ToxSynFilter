@@ -1,12 +1,14 @@
 # esm pins the embedding implementation; plotnine pins figure rendering.
+# scikit-learn and numpy are bounded because models/ ships pickled estimators, written under
+# scikit-learn 1.8.0 / numpy 2.x. Outside that band the unpickle is untested -- see PROVENANCE.md.
 # Before upgrading esm, compare embeddings using relative L2 on the same device.
 polars
 plotnine==0.15.7
-numpy
+numpy>=2
 pandas
 torch
 tqdm
-scikit-learn
+scikit-learn>=1.8,<1.10
 esm==3.2.1.post1
 httpx
 pyarrow
