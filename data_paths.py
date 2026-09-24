@@ -45,7 +45,6 @@ UNIREF_EMBEDDINGS = DATA_ROOT / "Naturalness_classification/embeddings/uniref50_
 # _no_mpnn is the Fig 5 control arm, where it does not (AUROC 0.34, n=2835).
 LEAH_MPNN_EMBEDDINGS     = DATA_ROOT / "12k_esmc_embeddings_mpnn.csv"
 LEAH_NO_MPNN_EMBEDDINGS  = DATA_ROOT / "12k_esmc_embeddings_no_mpnn.csv"
-LEAH_GLOBALID_EMBEDDINGS = DATA_ROOT / "12k_mpnn_global_id_sequence_embeddings.csv"
 LEAH_RESULTS             = BITS_TO_BINDERS_DATA / "12k_all_results.csv"
 
 # ── The external delivery root (external_data/) ──────────────────────────────
@@ -96,10 +95,6 @@ RESCUE_UMAP_CACHE        = DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final
 # ── Write sink for the rescue pipeline ───────────────────────────────────────
 # EXTERNAL_DATA is read-only, so every rescue stage default writes here instead.
 RESCUE_OUT = DATA_ROOT / "bindcraft_rescue_mfix"
-
-# ── supplemental/: prediction tables for R_scripts/plot_tox_score_dist.R ─────
-# BUNDLE: SUPPLEMENTAL = EXTERNAL_DATA / "supplemental"
-SUPPLEMENTAL = Path("/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804")
 
 # ── Write sink for standalone runs ───────────────────────────────────────────
 # DELIBERATELY NOT a canonical splits_mfix0611_seed<S>/ directory: a bare
