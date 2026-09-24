@@ -81,7 +81,7 @@ PANELS = [
      "figures/_renders/cart_doublefilter_recovery.png", ""),
     ("6a", None,                          EXTERNAL, "schematic - rescue workflow"),
     # Figure 6b is written beside RESCUE_UMAP_CACHE, outside the repo.
-    # Producer: 07d_plot_temp_panels_viridis_variants.py --variants damped.
+    # Producer: 07c_plot_temp_panels_viridis_variants.py --variants damped.
     ("6b", "fig6b_rescue_umap_grouped",
      str(RESCUE_UMAP_CACHE.parent
          / "temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped.png"),

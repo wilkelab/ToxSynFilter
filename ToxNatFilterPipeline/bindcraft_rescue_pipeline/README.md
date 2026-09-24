@@ -240,8 +240,8 @@ using the selected environment's Python executable. Wrapping them in joblib or m
   revision of it.** Confirm the `mk_afdesign_model` / `predict_binder_complex` signatures and the
   AF2 weights directory against your BindCraft checkout before trusting a large run.
 - **Figure 6b can be redrawn from the existing combined cache** with
-  `python 07d_plot_temp_panels_viridis_variants.py --variants damped --parent all`. This
-  drives 07c without fitting UMAP. Rebuilding the combined cache has additional provenance
+  `python 07c_plot_temp_panels_viridis_variants.py --variants damped --parent all`. This
+  drives 07b without fitting UMAP. Rebuilding the combined cache has additional provenance
   requirements: the historical `combine_final_umap.sh` lives outside this repo and its saved
   command is stale. See `FIGURES.md`; the funnel table and Figure 6c do not use that cache.
 - Non-toxic here means "no detected induction-dependent fitness defect in the pooled assay". It
@@ -260,7 +260,7 @@ using the selected environment's Python executable. Wrapping them in joblib or m
 | 05 | `05_run_bindcraft_af2_validation.py` + `_bindcraft_af2_driver.py` | **GPU** (BindCraft) |
 | 05b | `05b_bindcraft_tier2_scoring.py` | **GPU** + PyRosetta |
 | 06 | `06_summarize_rescue_funnel.py` | CPU |
-| 07 | `07_plot_rescue_umap.py` (fit/cache); `07b/07c_plot_temp_panels_umap*.py`, `07d_plot_temp_panels_viridis_variants.py` (cached panels; 07d damped is Fig 6b) | CPU |
+| 07 | `07_plot_rescue_umap.py` (fits the UMAP and writes the combined cache); `07b_plot_temp_panels_umap_grouped.py` and `07c_plot_temp_panels_viridis_variants.py` (cached panels; 07c damped is Fig 6b) | CPU |
 | 08 | `08_export_rescue_candidates.py` | CPU |
 | 09 | `09_plot_rescue_temperature_panels.py` | CPU (Fig 6c) |
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Render viridis palette variants of the cached rescue UMAP through stage 07c.
+"""Render viridis palette variants of the cached rescue UMAP through stage 07b.
 
 Writes the viridis, damped and graytop variants under viridis/. The damped palette
 darkens T=10 and T=100 for contrast against the pale background and is used in
-Figure 6b. Overrides 07c settings in memory.
+Figure 6b. Overrides 07b settings in memory.
 
-    python 07d_plot_temp_panels_viridis_variants.py --variants damped --parent all
+    python 07c_plot_temp_panels_viridis_variants.py --variants damped --parent all
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ REPO = _find_repo_root()
 sys.path.insert(0, str(REPO))
 from data_paths import RESCUE_UMAP_CACHE  # noqa: E402
 
-SRC = Path(__file__).resolve().parent / "07c_plot_temp_panels_umap_grouped.py"
+SRC = Path(__file__).resolve().parent / "07b_plot_temp_panels_umap_grouped.py"
 DEFAULT_OUT = RESCUE_UMAP_CACHE.parent / "temp_panels_grouped" / "viridis"
 
 # Paler than colors.py's UMAP_GROUP_DESIGNED / UMAP_GROUP_NATURAL (#DFBEED / #A0D6AD), so
@@ -38,7 +38,7 @@ DEFAULT_OUT = RESCUE_UMAP_CACHE.parent / "temp_panels_grouped" / "viridis"
 DESIGNED = "#ECD1F6"
 NATURAL = "#C1EDCC"
 
-# One hex per rung of 07c's BINS (T=0.3, 0.5, 0.7, 1.0, 10, 100). In both overrides the
+# One hex per rung of 07b's BINS (T=0.3, 0.5, 0.7, 1.0, 10, 100). In both overrides the
 # four low rungs are viridis unchanged; only the top two differ.
 GRAYTOP = ["#440154", "#414487", "#2a788e", "#22a884", "#666666", "#909090"]
 
@@ -48,7 +48,7 @@ DAMPED = ["#440154", "#414487", "#2a788e", "#22a884", "#4FA32F", "#B8960C"]
 
 VARIANTS = {"viridis": None, "damped": DAMPED, "graytop": GRAYTOP}
 
-# Parent binder marker: 07c's own white-on-black star, kept as the default. A tinted fill
+# Parent binder marker: 07b's own white-on-black star, kept as the default. A tinted fill
 # was tried and reverted -- with a near-white fill the outline ends up defining the whole
 # marker, and a thin coloured edge reads weaker on the pale backdrop than white-on-black.
 # Override per run with --parent-color / --parent-edge-color.
@@ -64,9 +64,9 @@ LEGEND_GROUP_EDGE_WIDTH = 0.5
 
 
 def patch_hardcoded(m, parent_color, parent_edge, legend_edge, legend_edge_width):
-    """Override 07c's parent-star and background-legend styles in memory.
+    """Override 07b's parent-star and background-legend styles in memory.
 
-    Patches Axes.scatter for star markers and 07c's module-local Line2D reference.
+    Patches Axes.scatter for star markers and 07b's module-local Line2D reference.
     """
     import matplotlib.axes as maxes
 
@@ -83,7 +83,7 @@ def patch_hardcoded(m, parent_color, parent_edge, legend_edge, legend_edge_width
     orig_line2d = m.Line2D
 
     def line2d(*a, **kw):
-        # group chips: the only Line2D 07c builds with no edge
+        # group chips: the only Line2D 07b builds with no edge
         if kw.get("marker") == "o" and kw.get("markeredgecolor") == "none":
             kw["markeredgecolor"] = legend_edge
             kw["markeredgewidth"] = legend_edge_width
@@ -98,7 +98,7 @@ def patch_hardcoded(m, parent_color, parent_edge, legend_edge, legend_edge_width
 
 def load_07c():
     if not SRC.exists():
-        sys.exit(f"missing {SRC} -- this script drives 07c and cannot run without it")
+        sys.exit(f"missing {SRC} -- this script drives 07b and cannot run without it")
     spec = importlib.util.spec_from_file_location("m07c", SRC)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)          # module level only; does NOT call its main()
@@ -119,19 +119,19 @@ def main() -> None:
                                        "one. Default renders all three figures")
     ap.add_argument("--edge-color", default="none",
                     help="outline on the temperature points; 'none' (default) removes it. "
-                         "07c's own default is 'black'")
+                         "07b's own default is 'black'")
     ap.add_argument("--edge-width", type=float, default=0.0)
     ap.add_argument("--parent-color", default=PARENT_COLOR, metavar="HEX",
                     help=f"fill for the parent stars (default {PARENT_COLOR}); "
-                         f"07c's own default is white")
+                         f"07b's own default is white")
     ap.add_argument("--parent-edge-color", default=PARENT_EDGE, metavar="HEX",
                     help=f"outline for the parent stars (default {PARENT_EDGE}); "
-                         f"07c's own default is black")
+                         f"07b's own default is black")
     ap.add_argument("--parent-edge-width", type=float, default=None, metavar="PT",
-                    help="parent star outline width; default keeps 07c's CONFIG value")
+                    help="parent star outline width; default keeps 07b's CONFIG value")
     ap.add_argument("--legend-group-edge", default=LEGEND_GROUP_EDGE, metavar="COLOR",
                     help="outline on the Designed/Natural LEGEND chips only; 'none' "
-                         "restores 07c's edgeless chips")
+                         "restores 07b's edgeless chips")
     ap.add_argument("--legend-group-edge-width", type=float,
                     default=LEGEND_GROUP_EDGE_WIDTH)
     args = ap.parse_args()
@@ -161,7 +161,7 @@ def main() -> None:
         temp_colors = VARIANTS[name]
         if temp_colors:
             if len(temp_colors) != len(m.BINS):
-                sys.exit(f"variant '{name}' has {len(temp_colors)} colours but 07c has "
+                sys.exit(f"variant '{name}' has {len(temp_colors)} colours but 07b has "
                          f"{len(m.BINS)} rungs")
             cfg["temp_colors"] = temp_colors
         label = "viridis" if temp_colors is None else f"viridis_{name}"
@@ -172,7 +172,7 @@ def main() -> None:
             bins, parents_xy = m.split_by_parent(m_emb, mg, mpar, parent)
             suffix = "" if parent == "all" else f"_{parent}"
             m.render((bg_emb, bg_ds, bins, parents_xy), cfg, "viridis", suffix)
-            # 07c tags the filename "custom" whenever temp_colors is set; rename so the
+            # 07b tags the filename "custom" whenever temp_colors is set; rename so the
             # variant is named for what it is rather than for how it was configured.
             if temp_colors:
                 src = args.out_dir / f"{cfg['out_stem']}_custom{suffix}.png"

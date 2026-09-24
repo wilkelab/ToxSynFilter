@@ -63,7 +63,7 @@ run directories and whole directories of panels:
 | `("all", glob)` | every match, source filename appended | `outputs_dataset_ablation_QC/*.png` |
 
 An absolute source is used as-is — that is how the rescue UMAP grids are reached, since
-`07c` anchors its output to `RESCUE_UMAP_CACHE` under `TOXFILTER_DATA_ROOT`.
+`07b` anchors its output to `RESCUE_UMAP_CACHE` under `TOXFILTER_DATA_ROOT`.
 
 The collector **copies**, so it moves no cwd contract and no consumer path. It is
 producer-agnostic by necessity: 1b and 2b are drawn by R, 4b calls plotnine's `.save()`
@@ -103,7 +103,7 @@ this repo** and have no producing script — do not go looking for one.
 | **5d** | Leah monoculture, 0–12 h | `RFD3/plot_monoculture_rfd3.py` with Leah flags below | `validation/monoculture/Plotting_monoculture/RFD3/` | `LEAH/leah_monoculture_od_tidy.csv` | cheap; SD over four pooled wells |
 | **5e** | Double-filter recovery, CAR-T | `figures/scripts/cart_doublefilter_recovery.py` | repo root | `04b_predict_leah_double_filter.py` | cheap |
 | **6a** | Schematic — rescue workflow | **none — drawn outside the repo** | — | — | — |
-| **6b** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07d_plot_temp_panels_viridis_variants.py --variants damped` (drives 07c; plasma until 2026-09-03) | its own dir | combined `umap_cache.npz` under `RESCUE_UMAP_CACHE`; assembled by the external `combine_final_umap.sh` route | cheap |
+| **6b** | Rescue temp-panel UMAP (grouped) | `bindcraft_rescue_pipeline/07c_plot_temp_panels_viridis_variants.py --variants damped` (drives 07b; plasma until 2026-09-03) | its own dir | combined `umap_cache.npz` under `RESCUE_UMAP_CACHE`; assembled by the external `combine_final_umap.sh` route | cheap |
 | **6c** | Rescue survival bars, unanimous 5/5 | `bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel bars` | its own dir | `06_summarize_rescue_funnel.py` → three `summary_unan5/funnel_per_temperature.csv` files | cheap; renders stored counts, no inference or AF2 rerun |
 | **6d** | Rescue monoculture, MPNN-temperature palette | `validation/monoculture/Plotting_monoculture/Rescue/tidy_monoculture_od.py` then `plot_monoculture_rescue.py` in the same directory — **both take no arguments** | either (`__file__`-anchored) | `rescue_trial_1.csv` + `rescue_trial_3/Rescue trial 3.csv` (plate-reader exports) | cheap |
 
@@ -293,7 +293,7 @@ Figure 6 experiment: T01A1011, T01A1470 (separate T01A1011 rescue run)
   -> 03_generate_mpnn_variants.py -> 04_predict_doublefilter_from_fasta.py
   -> 05_run_bindcraft_af2_validation.py -> 06_summarize_rescue_funnel.py
   -> summary_unan5 tables -> 09_plot_rescue_temperature_panels.py (Fig 6c)
-  -> combined UMAP cache -> 07d_plot_temp_panels_viridis_variants.py -> 07c (Fig 6b)
+  -> combined UMAP cache -> 07c_plot_temp_panels_viridis_variants.py -> 07b (Fig 6b)
 ```
 
 T01A1011 is measured depleted and predicted toxic by **4/5** models. It does not pass the

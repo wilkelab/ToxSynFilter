@@ -4,7 +4,7 @@
 Groups backgrounds as Designed and Natural and overlays parent stars.
 --parent each renders separate parents with shared background and axis limits;
 the default pools parents. CONFIG and CLI options control styling.
-The Figure 6b palette is applied by 07d_plot_temp_panels_viridis_variants.py.
+The Figure 6b palette is applied by 07c_plot_temp_panels_viridis_variants.py.
 """
 import sys, colorsys, argparse
 from pathlib import Path
@@ -21,7 +21,7 @@ from colors import GENERATED, NATURAL                       # working-tree palet
 from figures.figure_style import apply_style, FS, save_figure  # shared manuscript convention
 from data_paths import RESCUE_UMAP_CACHE  # noqa: E402
 
-# ---- data locations (same combined cache 07b uses) --------------------------------------
+# ---- data locations (the combined cache 07 writes) --------------------------------------
 CACHE = RESCUE_UMAP_CACHE
 
 # ---- background regrouping: which datasets fall in each group (edit COLORS in CONFIG below) ----
@@ -38,7 +38,7 @@ BINS = [
     ("1.0",    "T=1.0",  "T=1.0"),
     ("10",     "T=10",   "T=10.0"),
     ("100fix", "T=100",  "T=100.0"),
-    # T=100 (no fix) intentionally excluded from the panel figure (07b convention).
+    # T=100 (no fix) intentionally excluded from the panel figure.
 ]
 PARENT_GROUP = "parent (control)"   # group name written into the cache by 07
 PARENT_LABEL = "Parent Sequences"
@@ -156,7 +156,7 @@ def split_by_parent(m_emb, mg, mpar, parent):
 
 
 def subsample_idx(bg_ds, cap):
-    """Deterministic per-dataset subsample (seed 0), so density is comparable to 07b."""
+    """Deterministic per-dataset subsample (seed 0), so density is stable across runs."""
     rng = np.random.default_rng(0)
     out = {}
     for _g, names in GROUP_MEMBERS:

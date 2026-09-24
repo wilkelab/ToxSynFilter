@@ -4,6 +4,23 @@
 Writes PNG/HTML panels colored by temperature and funnel stage, for all parents
 and for parents with Tier-2 passers. Caches coordinates for the temperature-panel
 scripts. CPU only; --subsample-bg limits background rows for previews.
+
+This is the producer of the combined `umap_cache.npz` that the temperature-panel
+scripts (07b, and 07c through it) read for Figure 6b. Point --umap-cache at that
+file and pass the combined inputs from every rescue run:
+
+    python 07_plot_rescue_umap.py \
+      --rescue-embeddings <combined>/combined_embeddings.csv \
+      --doublefilter-csv <combined>/doublefilter_predictions.csv \
+      --af2-merged-csv   <combined>/rescue_final_design_stats.csv \
+      --tier2-csv        <combined>/tier2_interface_stats.csv \
+      --out-dir <combined> --umap-cache <combined>/umap_cache.npz \
+      --no-final-figure --point-edge 0.25
+
+An existing --umap-cache is loaded instead of refitting, so delete it to force a
+refit. The historical driver that assembled the combined inputs lives outside this
+repo and its saved interpreter path no longer exists; the invocation above is the
+part that matters. See FIGURES.md for Figure 6b.
 """
 
 import argparse
@@ -228,7 +245,6 @@ def main():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from matplotlib import cm
     from matplotlib.collections import PathCollection
     from matplotlib.legend_handler import HandlerPathCollection
 
@@ -248,7 +264,7 @@ def main():
     # T=100.0 first => drawn first => sits UNDERNEATH the lower temps (incl. T=1.0);
     # also ensures the T=100.0 rung appears in the legend/palette.
     temp_order = ["T=100.0", "T=1.0", "T=0.7", "T=0.5", "T=0.3"]
-    temp_cmap = cm.get_cmap("plasma_r")
+    temp_cmap = matplotlib.colormaps["plasma_r"]
     all_temp_groups = set(mgroups)  # full set so color assignment is stable across both figures
     present = [t for t in temp_order if t in all_temp_groups]
     present += sorted(g for g in all_temp_groups if g not in temp_order and g != "parent (control)")
