@@ -28,9 +28,7 @@ from colors import TOXIC, NONTOXIC, ENRICHED  # noqa: E402
 DEFAULT_TIDY = HERE / "monoculture_odtrial2_tidy.csv"
 
 # ---------------------------------------------------------------------------
-# ASSUMPTION: M2 is the induced arm. Evidence, not documentation: M2 has lower
-# median growth (mu_max 0.87 vs 1.38 /h, max OD 1.25 vs 1.59) and the DESeq2
-# contrast scores depletion in M2. Flip these two strings if that is backwards.
+# M2 = induced (media 2), M1 = uninduced (media 1).
 CONDITION_LABEL = {"M1": "Uninduced", "M2": "Induced"}
 CONDITION_ORDER = ["Uninduced", "Induced"]
 
