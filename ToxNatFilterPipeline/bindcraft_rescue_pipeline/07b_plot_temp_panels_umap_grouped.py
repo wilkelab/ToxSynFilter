@@ -4,9 +4,9 @@
 Groups backgrounds as Designed and Natural and overlays parent stars.
 --parent each renders separate parents with shared background and axis limits;
 the default pools parents. CONFIG and CLI options control styling.
-The Figure 6b palette is applied by 07c_plot_temp_panels_viridis_variants.py.
+Figure 6b is `--palette damped --parent all` (see PALETTES below).
 """
-import sys, colorsys, argparse
+import sys, argparse
 from pathlib import Path
 import numpy as np
 import matplotlib
@@ -17,7 +17,6 @@ from matplotlib.lines import Line2D
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
-from colors import GENERATED, NATURAL                       # working-tree palette (edit colors.py)
 from figures.figure_style import apply_style, FS, save_figure  # shared manuscript convention
 from data_paths import RESCUE_UMAP_CACHE  # noqa: E402
 
@@ -51,7 +50,7 @@ CONFIG = {
     # --- output ---
     "out_dir":  str(RESCUE_UMAP_CACHE.parent / "temp_panels_grouped"),
     "out_stem": "umap_temp_grid_grouped",
-    "sweep":    [],            # e.g. ["plasma","viridis","cividis"] -> one figure per cmap; [] = single
+    "tag":      None,          # filename tag; None = "custom" if temp_colors else the cmap name
 
     # --- parent binder split ---
     #   "all"  = pool every parent's siblings into each panel (original figure)
@@ -72,9 +71,7 @@ CONFIG = {
     # None = use the colormap above. e.g. ["#0d0887","#6a00a8","#b12a90","#e16462","#fca636","#f0f921"]
     "temp_colors": None,
 
-    # --- background: HSL-unsaturated Designed / Natural ---
-    "bg_saturation":  1,    # x HLS saturation (0=gray .. 1=original hue)
-    "bg_lightness":   1,    # x HLS lightness  (>1 = lighter, so temp points pop)
+    # --- background: Designed / Natural ---
     "bg_alpha":       1,
     "bg_point_size":  1.5,
     "bg_subsample":   12000,   # cap per source dataset (0/None = keep all)
@@ -87,8 +84,10 @@ CONFIG = {
     "fg_edge_width":  0.22,
 
     # --- parent stars (overlaid on every panel) ---
-    "parent_size":       120,
-    "parent_edge_width": 0.6,
+    "parent_size":        120,
+    "parent_edge_width":  0.6,
+    "parent_color":      "white",
+    "parent_edge_color": "black",
 
     # --- grid + gaps ---
     "ncol":             3,
@@ -105,7 +104,8 @@ CONFIG = {
 
     # --- legends (figure fractions; sit in the reserved right margin) ---
     "right_margin":        0.74,   # axes grid occupies [0, right_margin]; legends go right of it
-    "legend_uses_desat":   True,   # legend chips match the on-plot desaturated color
+    "legend_group_edge":       "none",  # outline on the Designed/Natural legend chips only
+    "legend_group_edge_width": 0,
     "group_legend_anchor": (0.755, 0.70),
     "temp_legend_anchor":  (0.755, 0.32),
 
@@ -116,16 +116,32 @@ CONFIG = {
 }
 
 
+# ---- named palettes (a --palette preset overrides the individual colour flags) -----------
+# "damped": Figure 6b. Viridis with the top two rungs darkened so T=10/T=100 keep contrast
+# against the pale backdrop, paler Designed/Natural fills than colors.py (1.40:1 and 1.29:1
+# against a white page; only 1.08:1 against each other -- they separate by hue, not
+# lightness, so check on the real output medium), edgeless temperature points, and outlined
+# group-legend chips. The chips need the edge because the fills are pale and sit on white;
+# the backdrop points themselves stay unoutlined (at 1.5 px and ~12k per group an outline
+# would fill the cloud solid). Was 07c_plot_temp_panels_viridis_variants.py until 2026-09-24.
+PALETTES = {
+    "damped": {
+        "cmap": "viridis",
+        "temp_colors": ["#440154", "#414487", "#2a788e", "#22a884", "#4FA32F", "#B8960C"],
+        "group_colors": {"Designed": "#ECD1F6", "Natural": "#C1EDCC"},
+        "fg_edge_color": "none",
+        "fg_edge_width": 0.0,
+        "parent_color": "white",
+        "parent_edge_color": "black",
+        "legend_group_edge": "black",
+        "legend_group_edge_width": 0.5,
+        "out_dir": str(RESCUE_UMAP_CACHE.parent / "temp_panels_grouped" / "viridis"),
+        "tag": "viridis_damped",
+    },
+}
+
+
 # ---- helpers ----------------------------------------------------------------------------
-def hsl_unsaturate(hex_color, sat_mult, light_mult):
-    """Convert a hex color to HLS, scale saturation (and lightness), return an RGB tuple."""
-    r, g, b = mc.to_rgb(hex_color)
-    h, l, s = colorsys.rgb_to_hls(r, g, b)
-    l = max(0.0, min(1.0, l * light_mult))
-    s = max(0.0, min(1.0, s * sat_mult))
-    return colorsys.hls_to_rgb(h, l, s)
-
-
 def load_cache():
     if not CACHE.exists():
         sys.exit(f"ERROR: combined cache not found: {CACHE}. Run combine_final_umap.sh first.")
@@ -179,8 +195,6 @@ def render(data, cfg, cmap_name, suffix=""):
         tcolors = [cmap(x) for x in np.linspace(cfg["cmap_lo"], cfg["cmap_hi"], len(BINS))]
 
     group_color = cfg["group_colors"]
-    grp_desat = {g: hsl_unsaturate(group_color[g], cfg["bg_saturation"], cfg["bg_lightness"])
-                 for g, _names in GROUP_MEMBERS}
     grp_base = {g: group_color[g] for g, _names in GROUP_MEMBERS}
     group_names = {g: names for g, names in GROUP_MEMBERS}
     keep = subsample_idx(bg_ds, cfg["bg_subsample"])
@@ -212,7 +226,7 @@ def render(data, cfg, cmap_name, suffix=""):
             for name in group_names[gname]:                       # muted Designed/Natural backdrop
                 idx = keep[name]
                 ax.scatter(bg_emb[idx, 0], bg_emb[idx, 1], s=cfg["bg_point_size"],
-                           c=[grp_desat[gname]], alpha=cfg["bg_alpha"], linewidths=0,
+                           c=[grp_base[gname]], alpha=cfg["bg_alpha"], linewidths=0,
                            rasterized=True, zorder=1 + zi)
         emb = bins[key]                                           # this panel's temperature points
         if len(emb):
@@ -221,8 +235,8 @@ def render(data, cfg, cmap_name, suffix=""):
                        rasterized=True, zorder=3)
         if len(parents):                                          # parent binders (landmark)
             ax.scatter(parents[:, 0], parents[:, 1], s=cfg["parent_size"], marker="*",
-                       color="white", edgecolors="black", linewidths=cfg["parent_edge_width"],
-                       zorder=5)
+                       color=cfg["parent_color"], edgecolors=cfg["parent_edge_color"],
+                       linewidths=cfg["parent_edge_width"], zorder=5)
         ax.set_xlim(*xlim); ax.set_ylim(*ylim)
         if cfg["xticks"] is not None:
             ax.set_xticks(cfg["xticks"])
@@ -254,12 +268,14 @@ def render(data, cfg, cmap_name, suffix=""):
     fig.supylabel("UMAP-2", fontsize=FS["axis"], x=0.02, y=(mB + mT) / 2)
 
     # ---- two legends, stacked in the reserved right margin ----
-    leg_col = (lambda g: grp_desat[g]) if cfg["legend_uses_desat"] else (lambda g: grp_base[g])
     group_handles = [Line2D([0], [0], marker='o', linestyle='', markersize=9,
-                            markerfacecolor=leg_col(g), markeredgecolor='none', label=g)
+                            markerfacecolor=grp_base[g],
+                            markeredgecolor=cfg["legend_group_edge"],
+                            markeredgewidth=cfg["legend_group_edge_width"], label=g)
                      for g, _names in GROUP_MEMBERS]
     group_handles.append(Line2D([0], [0], marker='*', linestyle='', markersize=12,
-                          markerfacecolor='white', markeredgecolor='black',
+                          markerfacecolor=cfg["parent_color"],
+                          markeredgecolor=cfg["parent_edge_color"],
                           markeredgewidth=cfg["parent_edge_width"],
                           label=PARENT_LABEL_ONE if len(parents) == 1 else PARENT_LABEL))
     temp_handles = [Line2D([0], [0], marker='o', linestyle='', markersize=9,
@@ -273,7 +289,7 @@ def render(data, cfg, cmap_name, suffix=""):
     fig.legend(handles=temp_handles, loc="center left", bbox_to_anchor=cfg["temp_legend_anchor"],
                fontsize=FS["legend"], frameon=True, title="Temperature", title_fontsize=FS["legend"])
 
-    tag = "custom" if cfg.get("temp_colors") else cmap_name
+    tag = cfg.get("tag") or ("custom" if cfg.get("temp_colors") else cmap_name)
     out = Path(cfg["out_dir"]) / f"{cfg['out_stem']}_{tag}{suffix}"
     save_figure(fig, str(out), width_class=cfg["width_class"])
     plt.close(fig)
@@ -285,8 +301,6 @@ def parse_args(cfg):
     p.add_argument("--cmap", default=cfg["cmap"])
     p.add_argument("--cmap-lo", type=float, default=cfg["cmap_lo"])
     p.add_argument("--cmap-hi", type=float, default=cfg["cmap_hi"])
-    p.add_argument("--bg-sat", type=float, default=cfg["bg_saturation"])
-    p.add_argument("--bg-light", type=float, default=cfg["bg_lightness"])
     p.add_argument("--bg-alpha", type=float, default=cfg["bg_alpha"])
     p.add_argument("--panel-label", choices=["corner", "title", "none"], default=cfg["panel_label_mode"])
     p.add_argument("--aspect", choices=["square", "auto", "equal"], default=cfg["panel_aspect"])
@@ -298,8 +312,9 @@ def parse_args(cfg):
                    help="'all' (pool both parents, default), 'each' (one figure per parent), "
                         "or a single parent ID such as T01A1011 (case-insensitive)")
     p.add_argument("--out-stem", default=cfg["out_stem"])
-    p.add_argument("--sweep", default=",".join(cfg["sweep"]),
-                   help="comma-separated cmaps to render (overrides --cmap)")
+    p.add_argument("--palette", choices=sorted(PALETTES), default=None,
+                   help="named colour preset; overrides the individual colour flags. "
+                        "'damped' is Figure 6b.")
     return p.parse_args()
 
 
@@ -307,11 +322,12 @@ def main():
     apply_style()
     cfg = dict(CONFIG)
     a = parse_args(cfg)
-    cfg.update(cmap=a.cmap, cmap_lo=a.cmap_lo, cmap_hi=a.cmap_hi,
-               bg_saturation=a.bg_sat, bg_lightness=a.bg_light, bg_alpha=a.bg_alpha,
+    cfg.update(cmap=a.cmap, cmap_lo=a.cmap_lo, cmap_hi=a.cmap_hi, bg_alpha=a.bg_alpha,
                panel_label_mode=a.panel_label, panel_aspect=a.aspect, out_stem=a.out_stem,
                parent=a.parent)
     cfg["group_colors"] = {"Designed": a.designed_color, "Natural": a.natural_color}
+    if a.palette:
+        cfg.update(PALETTES[a.palette])
     Path(cfg["out_dir"]).mkdir(parents=True, exist_ok=True)
     bg_emb, bg_ds, m_emb, mg, mpar = load_cache()
 
@@ -327,13 +343,11 @@ def main():
             sys.exit(f"ERROR: parent '{want}' not in cache. Available: {avail} (or 'all' / 'each')")
         targets = hit
 
-    cmaps = [c for c in a.sweep.split(",") if c] or [cfg["cmap"]]
-    print(f"Rendering {len(cmaps)} colormap(s) x {len(targets)} parent set(s): {cmaps} x {targets}")
+    print(f"Rendering colormap {cfg['cmap']} x {len(targets)} parent set(s): {targets}")
     for parent in targets:
         bins, parents = split_by_parent(m_emb, mg, mpar, parent)
         suffix = "" if parent == "all" else f"_{parent}"
-        for cmap_name in cmaps:
-            render((bg_emb, bg_ds, bins, parents), cfg, cmap_name, suffix)
+        render((bg_emb, bg_ds, bins, parents), cfg, cfg["cmap"], suffix)
     print("DONE.")
 
 

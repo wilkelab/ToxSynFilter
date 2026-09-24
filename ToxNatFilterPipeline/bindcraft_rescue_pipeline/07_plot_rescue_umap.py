@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Project rescue variants into a shared UMAP with natural and designed backgrounds.
 
-Writes PNG/HTML panels colored by temperature and funnel stage, for all parents
+Writes PNG panels colored by temperature and funnel stage, for all parents
 and for parents with Tier-2 passers. Caches coordinates for the temperature-panel
 scripts. CPU only; --subsample-bg limits background rows for previews.
 
 This is the producer of the combined `umap_cache.npz` that the temperature-panel
-scripts (07b, and 07c through it) read for Figure 6b. Point --umap-cache at that
+script 07b reads for Figure 6b. Point --umap-cache at that
 file and pass the combined inputs from every rescue run:
 
     python 07_plot_rescue_umap.py \
@@ -77,8 +77,6 @@ def parse_args():
     p.add_argument("--tier2-filters-json", type=Path,
                    default=Path("/stor/work/Ellington/DougC/BindCraft/settings_filters/default_filters.json"),
                    help="Filters JSON to determine Tier-2 pass/fail (default: BindCraft default_filters.json).")
-    p.add_argument("--no-interactive", action="store_true",
-                   help="Skip the plotly HTML (it is written by default; hover shows sequence ID).")
     p.add_argument("--no-final-figure", action="store_true",
                    help="Skip the productive-parents-only 'final' figure (write only the all-variants figure).")
     p.add_argument("--umap-cache", type=Path, default=None,
@@ -327,69 +325,6 @@ def main():
         out = args.out_dir / f"{out_stem}.png"
         plt.savefig(out, dpi=200, bbox_inches="tight"); plt.close()
         print(f"Saved: {out}")
-
-        if not args.no_interactive:
-            import plotly.graph_objects as go
-            from plotly.subplots import make_subplots
-
-            fig_html = make_subplots(rows=1, cols=2,
-                                     subplot_titles=("By temperature", "By funnel stage"),
-                                     shared_xaxes=False)
-
-            def _rgba(hex_color, alpha):
-                h = hex_color.lstrip("#")
-                r, g_, b_ = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
-                return f"rgba({r},{g_},{b_},{alpha})"
-
-            # left panel: background + temperature groups
-            for g in bg_labels:
-                mask = np.array(bg_groups) == g
-                fig_html.add_trace(go.Scattergl(
-                    x=bg_emb[mask, 0], y=bg_emb[mask, 1], mode="markers",
-                    marker=dict(size=3, color=_rgba(shared_colors[g], 0.15)),
-                    name=g, legendgroup=f"bg_{g}", showlegend=True,
-                    hovertemplate="%{customdata}<extra></extra>",
-                    customdata=[str(bg_ids[j]) for j in np.where(mask)[0]],
-                ), row=1, col=1)
-            for j, g in enumerate(present):
-                mask = mgroups_f == g
-                frac = j / max(1, len(present) - 1)
-                r, gb, b = temp_cmap(frac)[:3]
-                faded = f"rgba({int(r*255)},{int(gb*255)},{int(b*255)},0.8)"
-                fig_html.add_trace(go.Scattergl(
-                    x=m_emb_f[mask, 0], y=m_emb_f[mask, 1], mode="markers",
-                    marker=dict(size=6, color=faded, line=dict(width=0)),
-                    name=f"MPNN {g}", legendgroup=f"temp_{g}", showlegend=True,
-                    legendgrouptitle=None,
-                    hovertemplate="%{customdata}<extra></extra>",
-                    customdata=[str(mids_f[k]) for k in np.where(mask)[0]],
-                ), row=1, col=1)
-
-            # right panel: funnel stages
-            stage_plotly = {
-                "not passed (failed tox/nat)": dict(size=4,  color=_rgba("#000000", 0.25), symbol="circle"),
-                "double-filter pass":          dict(size=6,  color=_rgba("#3dc0a4", 0.6),  symbol="circle"),
-                "Tier-1 pass (AF2)":           dict(size=9,  color=_rgba("#73da20", 0.9),  symbol="circle"),
-                "Tier-2 pass (all filters)":   dict(size=14, color="#fffc4f", symbol="star", line=dict(color="black", width=1)),
-            }
-            for stage, mk in stage_plotly.items():
-                mask = mstages_f == stage
-                if mask.any():
-                    fig_html.add_trace(go.Scattergl(
-                        x=m_emb_f[mask, 0], y=m_emb_f[mask, 1], mode="markers",
-                        marker=dict(**mk), name=stage,
-                        legendgroup=f"stage_{stage}", showlegend=True,
-                        hovertemplate="%{customdata}<extra></extra>",
-                        customdata=[str(mids_f[k]) for k in np.where(mask)[0]],
-                    ), row=1, col=2)
-
-            fig_html.update_layout(
-                title=f"MPNN rescue variants projected onto background UMAP{subtitle} (hover for seq_id)",
-                width=1400, height=700,
-                legend=dict(itemsizing="constant", itemwidth=40, font=dict(size=12)))
-            out_html = args.out_dir / f"{out_stem}.html"
-            fig_html.write_html(str(out_html))
-            print(f"Saved: {out_html}")
 
     # ---- figure 1: all variants (every parent) ----
     render(m_emb, mgroups, mstages, mids, "umap_rescue_funnel_temp_reverse", "")

@@ -13,7 +13,6 @@ Cliff's delta. Bar tests: trend and Fisher tests on pooled counts, not parent me
 Run from this directory; --panel all renders all panels.
 """
 import argparse
-import os
 import sys
 from collections import Counter
 from pathlib import Path
@@ -38,9 +37,9 @@ HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 import colors as C  # noqa: E402
-# Shared manuscript-figure convention (single source of truth). NOTE: the local FS /
-# paper_theme below predate this and mirror it; new scripts should import these directly.
-from figures.figure_style import std_stem, emit_audit  # noqa: E402
+# Shared manuscript-figure convention (single source of truth).
+from figures.figure_style import FS  # noqa: E402
+from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
 # ----------------------------------------------------------------------------- paths
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -90,32 +89,8 @@ AA_TEMP_COLORS = {"T = 0.3": mcolors.to_hex(_PLASMA(_PLASMA_XS[0])),          # 
                   "T = 1.0": mcolors.to_hex(_PLASMA(_PLASMA_XS[3])),          # #cc4778
                   "T = 100 (no fix)": mcolors.to_hex(_PLASMA(_PLASMA_XS[6]))}  # #f0f921
 
-# ------------------------------------------------------------------- manuscript theme
-FS = dict(title=9, axis=8, tick=7, legend=7, strip=7)  # within CLAUDE.md 2-pt rule
-
-
-def paper_theme(figure_size):
-    return theme(
-        text=element_text(family="DejaVu Sans", size=FS["tick"]),
-        plot_title=element_text(size=FS["title"]),
-        plot_caption=element_text(size=FS["tick"], color="#555555"),
-        axis_title=element_text(size=FS["axis"]),
-        axis_text=element_text(size=FS["tick"]),
-        legend_title=element_text(size=FS["legend"]),
-        legend_text=element_text(size=FS["legend"]),
-        strip_text=element_text(size=FS["strip"]),
-        figure_size=figure_size,
-    )
-
-
-def save_fig(p, stem, bbox_inches=None):
-    out = std_stem(OUTDIR / stem)  # non-destructive redirect to FIG_STD_ROOT if set
-    out.parent.mkdir(parents=True, exist_ok=True)
-    save_kw = {"bbox_inches": bbox_inches} if bbox_inches is not None else {}
-    p.save(f"{out}.png", dpi=600, verbose=False, **save_kw)
-    if os.environ.get("FIG_AUDIT"):  # shared 6-12 pt + 2 pt-spread self-check
-        fig = p.draw(); emit_audit(fig, out); plt.close(fig)
-    print(f"  wrote {out}.png")
+# caption styling the shared paper_theme does not set
+CAPTION_THEME = theme(plot_caption=element_text(size=FS["tick"], color="#555555"))
 
 
 # ------------------------------------------------------------ probability recomputation
@@ -267,11 +242,11 @@ def plot_panel1(variants):
          + scale_color_manual(values=border_map)
          + coord_cartesian(ylim=(0, 1.0))
          + labs(x="MPNN sampling temperature", y="Mean-predicted probability (5 model seeds)")
-         + theme_bw() + paper_theme((4.3, 4.0))
+         + theme_bw() + paper_theme()
          + theme(legend_position="none",
                  plot_title=element_text(size=9), axis_title=element_text(size=9),
                  axis_text=element_text(size=9), strip_text=element_text(size=9)))
-    save_fig(p, "panel1_prob_shift_violin")
+    save_plotnine(p, OUTDIR / "panel1_prob_shift_violin", width_in=4.3, aspect=4.0 / 4.3)
     return stats_rows
 
 
@@ -340,8 +315,8 @@ def plot_panel2():
                               expand=(0, 0, 0.05, 0))   # bars flush on the x axis
          + labs(x="amino acid", y="mean fraction of residues (+/-SD)",
                 caption=_aa_caption(n_per))
-         + theme_bw() + paper_theme((7.0, 3.0)))
-    save_fig(p, "panel2_aa_composition")
+         + theme_bw() + paper_theme() + CAPTION_THEME)
+    save_plotnine(p, OUTDIR / "panel2_aa_composition", width_in=7.0, aspect=3.0 / 7.0)
     return []
 
 
@@ -366,8 +341,8 @@ def plot_panel2_grouped():
                               expand=(0, 0, 0.05, 0))   # bars flush on the x axis
          + labs(x="amino acid", y="mean fraction of residues (+/-SD)",
                 caption=_aa_caption(n_per))
-         + theme_bw() + paper_theme((7.6, 3.6)) + theme(legend_position="bottom"))
-    save_fig(p, "panel2b_aa_composition_grouped")
+         + theme_bw() + paper_theme() + CAPTION_THEME + theme(legend_position="bottom"))
+    save_plotnine(p, OUTDIR / "panel2b_aa_composition_grouped", width_in=7.6, aspect=3.6 / 7.6)
     return []
 
 
@@ -409,10 +384,11 @@ def plot_panel3(agg):
          + scale_y_continuous(labels=lambda l: [f"{v*100:.0f}%" for v in l],
                               expand=(0, 0, 0.05, 0))
          + labs(x="MPNN sampling temperature", y="% of generated variants surviving")
-         + theme_bw() + paper_theme((4.05, 2.475))
+         + theme_bw() + paper_theme()
          # legend swatch matched to the drawn bar width (6.7 pt incl. outline at 4.05 in)
          + theme(legend_key_width=7.5, legend_key_height=7.5))
-    save_fig(p, "panel3_survival_bars", bbox_inches="tight")
+    save_plotnine(p, OUTDIR / "panel3_survival_bars", width_in=4.05, aspect=2.475 / 4.05,
+                  bbox_inches="tight")
 
     # ---- stats: pooled counts across parents, per stage ----
     count_col = {"ToxFilter": "n_toxfilter_pass", "Tox+Nat": "n_doublefilter_pass",
