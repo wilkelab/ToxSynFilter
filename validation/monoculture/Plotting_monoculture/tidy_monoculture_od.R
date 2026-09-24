@@ -41,7 +41,6 @@ DEFAULT_OD    <- file.path(here, "entire_monoculture_dataset.csv")
 DEFAULT_DESEQ <- file.path(dirname(dirname(dirname(here))), "data", "T2_M1_vs_M2_DESeq2_shrunken_7k.csv")
 
 LOG_FLOOR <- 1e-3  # OD floor before log, so blank-corrected <=0 does not blow up
-MU_WINDOW <- 5     # points per rolling ln(OD) slope fit (5 x 15 min = 1 h)
 
 # --- plate map --------------------------------------------------------------
 LEFT_BLOCK <- c(A = "T06A0377", B = "T02A1985", C = "T08A0444", D = "T06A1103",
@@ -191,18 +190,7 @@ well_summary <- function(tidy) {
     arrange(source_file, well, time_s) %>%
     group_by(across(all_of(meta_cols))) %>%
     group_modify(function(g, key) {
-      t <- g$time_h; od <- g$OD600_corr; ln <- g$ln_OD600_corr
-      mu <- NA_real_; t_mu <- NA_real_
-      if (length(t) >= MU_WINDOW) {
-        idx <- seq_len(length(t) - MU_WINDOW + 1L)
-        slopes <- vapply(idx, function(i) {
-          w <- i:(i + MU_WINDOW - 1L)
-          stats::cov(t[w], ln[w]) / stats::var(t[w])
-        }, numeric(1))
-        j <- which.max(slopes)
-        mu <- slopes[j]
-        t_mu <- t[j + MU_WINDOW %/% 2L]
-      }
+      t <- g$time_h; od <- g$OD600_corr
       tibble(
         n_timepoints     = length(t),
         t_max_h          = max(t),
@@ -210,10 +198,7 @@ well_summary <- function(tidy) {
         OD600_corr_final = od[length(od)],
         OD600_corr_max   = max(od, na.rm = TRUE),
         auc_OD_h         = if (length(t) > 1)
-          sum(diff(t) * (head(od, -1) + tail(od, -1)) / 2) else NA_real_,
-        mu_max_per_h     = mu,
-        t_at_mu_max_h    = t_mu,
-        doubling_time_h  = if (!is.na(mu) && mu > 0) log(2) / mu else NA_real_
+          sum(diff(t) * (head(od, -1) + tail(od, -1)) / 2) else NA_real_
       )
     }) %>%
     ungroup()

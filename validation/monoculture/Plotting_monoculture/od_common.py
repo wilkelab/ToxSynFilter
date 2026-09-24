@@ -18,7 +18,6 @@ import pandas as pd
 
 WELL_RE = re.compile(r"^([A-H])(\d{1,2})$")
 LOG_FLOOR = 1e-3  # OD floor before log, so blank-corrected <=0 does not blow up
-MU_WINDOW = 5     # points per rolling ln(OD) slope fit (5 x 15 min = 1 h)
 BLANK_OUTLIER_FACTOR = 3.0  # flag a blank well whose final OD exceeds N x the median
 BLANK_GROWTH_TOL = 0.10     # flag a blank well that gains more than this OD over its own t0
 
@@ -112,17 +111,6 @@ def well_summary(df: pd.DataFrame, meta_cols: list[str]) -> pd.DataFrame:
     for _, g in df.sort_values("time_s").groupby(["source_file", "well"], sort=False):
         t = g["time_h"].to_numpy()
         od = g["OD600_corr"].to_numpy()
-        ln = g["ln_OD600_corr"].to_numpy()
-
-        mu, t_mu = np.nan, np.nan
-        if len(t) >= MU_WINDOW:
-            slopes = np.array([
-                np.polyfit(t[i:i + MU_WINDOW], ln[i:i + MU_WINDOW], 1)[0]
-                for i in range(len(t) - MU_WINDOW + 1)
-            ])
-            j = int(np.nanargmax(slopes))
-            mu = float(slopes[j])
-            t_mu = float(t[j + MU_WINDOW // 2])
 
         rows.append({
             **{c: g.iloc[0][c] for c in meta_cols},
@@ -132,8 +120,5 @@ def well_summary(df: pd.DataFrame, meta_cols: list[str]) -> pd.DataFrame:
             "OD600_corr_final": float(od[-1]),
             "OD600_corr_max": float(np.nanmax(od)),
             "auc_OD_h": float(np.trapezoid(od, t)) if len(t) > 1 else np.nan,
-            "mu_max_per_h": mu,
-            "t_at_mu_max_h": t_mu,
-            "doubling_time_h": float(np.log(2) / mu) if mu and mu > 0 else np.nan,
         })
     return pd.DataFrame(rows)
