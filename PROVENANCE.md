@@ -32,7 +32,7 @@ flowchart TD
     CNT -->|"plain copy, md5-identical"| GS["R_scripts/Deseq2_pipeline/<br/>GSAF_data_7k/ · GSAF_data_30k/<br/>15 CSVs each"]
     CNT -->|"merge_counts.py over T0M1 only"| MG["data/merged_7k_BindCraft_counts.csv<br/>data/merged_30k_metagenomic_counts.csv"]
 
-    GS --> DS["<b>DESEQ2_pipeline_080426_7k.R</b><br/><b>DESEQ2_pipeline_080426_30k.R</b><br/>DESeq2, ~replicate+group, poscounts, apeglm"]
+    GS --> DS["<b>DESEQ2_pipeline_080426.R 7k</b><br/><b>DESEQ2_pipeline_080426.R 30k</b><br/>DESeq2, ~replicate+group, poscounts, apeglm"]
     DS --> DSO["deseq2_results_GSAF_{7k,30k}/&lt;stamp&gt;/<br/>T2_M1_vs_M2_DESeq2_shrunken.csv + 3 more contrasts"]
     DSO -->|"promote_deseq2_labels.py; provenance written only on copy"| LAB["data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv<br/>data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv<br/><b>THE LABELS</b>"]
 
@@ -134,7 +134,7 @@ counts are separate from the per-sample DESeq2 input.
 
 | | |
 |---|---|
-| **Producer** | `R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426_7k.R` / `_30k.R` |
+| **Producer** | `R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426.R` (`7k` / `30k`) |
 | **cwd** | **must be `R_scripts/Deseq2_pipeline/`** — `dir_path` is the literal relative string `"GSAF_data_7k"` |
 | **Input** | `GSAF_data_{7k,30k}/*_read_id_counts.csv` (15 each, parsed by the `T(\d+)M(\d+)R(\d+)` regex in the filename) |
 | **Output** | `deseq2_results_GSAF_{7k,30k}/<YYYYMMDD_HHMMSS>/` |
@@ -351,8 +351,7 @@ export BITS_TO_BINDERS_DATA=/path/to/bits-to-binders/data   # only needed by 04 
 | `CANONICAL_SPLITS` | `splits_mfix0611_seed5132030/` | 01, 01b, 02, 03, `aux_matched_hyperparam` |
 | `DF_ORIGINAL` | `MMseqs2_output/df_original_mfix0603.csv` | 00_cluster_and_split |
 | `UNIREF_EMBEDDINGS` | `Naturalness_classification/embeddings/uniref50_sample_embeddings.csv` | 00_cluster_and_split |
-| `LEAH_MPNN_EMBEDDINGS` | `12k_esmc_embeddings_mpnn.csv` | 04 |
-| `LEAH_GLOBALID_EMBEDDINGS` | `12k_mpnn_global_id_sequence_embeddings.csv` | **nothing** (04b repointed to `LEAH_MPNN_EMBEDDINGS`) |
+| `LEAH_MPNN_EMBEDDINGS` | `12k_esmc_embeddings_mpnn.csv` | 04, 04b |
 | `LEAH_RESULTS` | `$BITS_TO_BINDERS_DATA/12k_all_results.csv` | 04, 04b |
 | `STANDALONE_SPLITS_SINK` | `splits_standalone_run/` | 00_cluster_and_split **(write)** |
 

@@ -56,13 +56,13 @@ import sys; sys.path.insert(0,'.')
 import data_paths as d
 from pathlib import Path
 for n in ['DATA_ROOT','CANONICAL_SPLITS','DF_ORIGINAL','UNIREF_EMBEDDINGS',
-          'LEAH_MPNN_EMBEDDINGS','LEAH_GLOBALID_EMBEDDINGS','LEAH_RESULTS']:
+          'LEAH_MPNN_EMBEDDINGS','LEAH_RESULTS']:
     p = getattr(d, n)
     print(('OK      ' if Path(p).exists() else 'MISSING ') + n, p)"
 ```
 
 **Expect:** `BaseSpace`, `ToxFilter_data`, `bits_to_binders_data`, `rescue_inputs`,
-`supplemental` plus the two docs and `setup_links.sh` — and **`OK` on all seven paths**.
+`supplemental` plus the two docs and `setup_links.sh` — and **`OK` on all six paths**.
 
 Any `MISSING` here means the env vars are wrong or the extract was partial — fix before going on.
 
@@ -194,8 +194,8 @@ Independent of the checks above, and the most direct test of the DESeq2 stage:
 
 ```bash
 cd R_scripts/Deseq2_pipeline
-Rscript DESEQ2_pipeline_080426_7k.R          # ~2 min
-Rscript DESEQ2_pipeline_080426_30k.R         # ~8 min
+Rscript DESEQ2_pipeline_080426.R 7k          # ~2 min
+Rscript DESEQ2_pipeline_080426.R 30k         # ~8 min
 python promote_deseq2_labels.py              # compares, writes nothing
 ```
 

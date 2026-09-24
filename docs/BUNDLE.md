@@ -73,8 +73,8 @@ committed under `R_scripts/Deseq2_pipeline/GSAF_data_{7k,30k}/`, so you can star
 
 ```bash
 cd R_scripts/Deseq2_pipeline
-Rscript DESEQ2_pipeline_080426_7k.R
-Rscript DESEQ2_pipeline_080426_30k.R
+Rscript DESEQ2_pipeline_080426.R 7k
+Rscript DESEQ2_pipeline_080426.R 30k
 python promote_deseq2_labels.py            # compare against the shipped labels
 python promote_deseq2_labels.py --force    # adopt your run, and record which run it was
 ```
