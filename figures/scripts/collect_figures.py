@@ -101,6 +101,7 @@ SUPP_SHAP  = "PropertyAnalysis/outputs_shap_pc_property_0611/seed_5132030"
 SUPP_SEED  = f"{PIPE}/{SEED}"
 SUPP_DESEQ = "R_scripts/Deseq2_pipeline/deseq2_results_GSAF"
 KE_OUT     = "PropertyAnalysis/outputs_paper_comparison"
+PLL_OUT    = "PropertyAnalysis/outputs_esmc_pll"
 
 SUPPLEMENTAL = [
     # SHAP -- BC head
@@ -247,6 +248,15 @@ SUPPLEMENTAL = [
      f"{KE_OUT}/pc_per_residue.png",
      "per-residue Spearman vs log2FC, with the Proteina-Complexa B.5 control groups "
      "(charge R/D, A-rich codon N/Q, helix A/M/L) highlighted"),
+
+    # ESM-C pseudo-likelihood baseline. Written by PropertyAnalysis/esmc_pll_vs_natfilter.ipynb
+    # into a gitignored outputs_* dir, the same arrangement as the SHAP and KE entries above,
+    # so --check reports MISSING until the notebook has been run.
+    ("pll_auroc_by_generator",
+     f"{PLL_OUT}/pll_auroc_by_generator.png",
+     "designed-vs-natural AUROC per generator: NatFilter against four training-free "
+     "baselines. ESM-C pseudo-likelihood is near-chance on BindCraft (0.53), the class "
+     "this pipeline targets, and is beaten by Lys+Glu fraction throughout"),
 ]
 
 

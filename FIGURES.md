@@ -332,6 +332,7 @@ not the Figure 6c inputs.
 | NatFilter BC-vs-meta ROC | `figures/scripts/replot_natfilter_auroc.py` — **re-render only, no retraining**; reads `outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.csv` written by `02_train_natfilter.py` | repo root |
 | UMAP neighbours sweep (`min_dist = 0.1`) | `ToxNatFilterPipeline/naturalness_analysis/umap_neighbors_sweep.py` | any (repo-anchored) |
 | UMAP lookalikes (`lookalike_toxicity_panels`) | `umap_neighbors_sweep.py --report-only` → `summarize_overlap_report.py --report-csv ... --out-suffix _nn15_rs{S}` (once per seed) → `analyze_lookalike_toxicity.py`. Also writes `lookalike_toxicity_stats.csv` | any (repo-anchored) |
+| ESM-C pseudo-likelihood baseline (`pll_auroc_by_generator`) | `PropertyAnalysis/esmc_pll_vs_natfilter.ipynb` — pLL from `compute_esmc_pll.py`, order-sensitivity control from `validate_esmc_pll_shuffle.py`; writes `PropertyAnalysis/outputs_esmc_pll/` (also `pll_auroc_bars`, `pll_roc`, and the summary CSVs) | any (repo-anchored) |
 | UMAP before/after clustering | `ToxNatFilterPipeline/naturalness_analysis/umap_before_after_clustering.py` | any (repo-anchored) |
 | log2FC densities, read-count distributions | `R_scripts/log2fold-toxic-nontoxic.R`, `PlotDistribution.R` | `R_scripts/` |
 | log2FC densities for UMAP lookalikes | `R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R` | `R_scripts/supplemental/` |
