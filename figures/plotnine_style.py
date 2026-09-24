@@ -4,7 +4,6 @@ Use paper_theme() and save_plotnine(); matplotlib rcParams do not style plotnine
 """
 from __future__ import annotations
 import os
-from pathlib import Path
 
 import plotnine as pln
 
@@ -47,14 +46,6 @@ def legend_inside(x=0.98, y=0.98, xj=1.0, yj=1.0, box=True):
     return pln.theme(**kw)
 
 
-def figure_size_for(width_class=None, width_in=None, aspect=0.72):
-    """(width_in, height_in) for a width class. height = width * aspect (aspect preserved
-    downstream by save_plotnine, which passes these to plotnine)."""
-    if width_in is None:
-        width_in = WIDTHS[width_class]
-    return (width_in, width_in * aspect)
-
-
 def save_plotnine(p, path_stem, width_class=None, width_in=None, aspect=0.72,
                   dpi=600, formats=("png",), bbox_inches=None):
     """Save at an explicit physical size, defaulting to 600-dpi PNG.
@@ -63,7 +54,8 @@ def save_plotnine(p, path_stem, width_class=None, width_in=None, aspect=0.72,
     crops to content, so the saved width can differ from the requested width.
     """
     from .figure_style import std_stem
-    w, h = figure_size_for(width_class=width_class, width_in=width_in, aspect=aspect)
+    w = WIDTHS[width_class] if width_in is None else width_in
+    h = w * aspect
     stem = std_stem(path_stem)  # non-destructive redirect if FIG_STD_ROOT is set
     stem.parent.mkdir(parents=True, exist_ok=True)
 

@@ -11,22 +11,11 @@ of between-group differences. The dashed line marks overall MPNN recovery.
 from pathlib import Path
 
 
-def _find_repo_root():
-    """Repo root, located by marker files rather than a fixed number of parent hops.
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 
-    Both markers are tracked at the repo root and ship in the release bundle, so this
-    keeps resolving correctly if the script moves between directory levels. The old
-    fixed-hop form silently retargeted every path it built, with no error.
-    """
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError(f"repo root not found above {here}")
-
-
-
-_REPO = _find_repo_root()
 
 import argparse
 import sys
@@ -40,6 +29,7 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(_REPO))
 from figures.figure_style import apply_style, FS, save_figure
+from figures.scripts.natfilter_alone_enrichment import team_clustered_ci  # noqa: E402
 from data_paths import LEAH_RESULTS  # noqa: E402
 
 DEF_IN = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter"
@@ -80,37 +70,6 @@ def assign_group(df):
     g = np.where(tox, "model_positive",
                  np.where(nat, "double_pass", "tox_pass_nat_fail"))
     return pd.Series(g, index=df.index)
-
-
-def team_clustered_ci(df, teamcol, n_boot=N_BOOT, seed=RNG_SEED):
-    """Return {group: (lo, hi)} marginal 95% recovery CIs as absolute rates.
-
-    Resamples whole teams with replacement and computes all sequence-weighted group
-    rates jointly, preserving within-team dependence. Uses percentile intervals.
-    """
-    rng = np.random.default_rng(seed)
-    stat = (df.assign(rec=(df["label"] == 0).astype(int))
-              .groupby([teamcol, "group"])
-              .agg(n=("rec", "size"), rec=("rec", "sum")))
-    teams = df[teamcol].dropna().unique()
-    lut = {t: {} for t in teams}
-    for (t, g), row in stat.iterrows():
-        if t in lut:
-            lut[t][g] = (int(row["n"]), int(row["rec"]))
-    boot = {g: [] for g in GROUP_ORDER}
-    for _ in range(n_boot):
-        sample = rng.choice(teams, size=len(teams), replace=True)
-        agg = {g: [0, 0] for g in GROUP_ORDER}
-        for t in sample:
-            for g, (n, r) in lut[t].items():
-                agg[g][0] += n
-                agg[g][1] += r
-        for g in GROUP_ORDER:
-            n, r = agg[g]
-            if n > 0:
-                boot[g].append(r / n)
-    return {g: (np.percentile(v, 2.5), np.percentile(v, 97.5)) if v else (np.nan, np.nan)
-            for g, v in boot.items()}
 
 
 def per_group_error(df, teamcol, mode):
@@ -181,7 +140,9 @@ def main():
         rates[g] = n_rec / n if n else np.nan
         counts[g] = (n, n_rec, n - n_rec)
     if args.errorbar == "cluster":
-        ci = team_clustered_ci(df, teamcol)
+        # Pass both explicitly: the shared helper's own defaults differ (N_BOOT=2000).
+        ci = team_clustered_ci(df, "group", teamcol, GROUP_ORDER,
+                               n_boot=N_BOOT, seed=RNG_SEED)
         err = {g: (max(0.0, rates[g] - ci[g][0]), max(0.0, ci[g][1] - rates[g]))
                for g in GROUP_ORDER}
     else:

@@ -20,7 +20,6 @@ import seaborn as sns
 _REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO))
 
-from PropertyAnalysis._metrics_lib import METRIC_COLS  # noqa: F401
 from figures.figure_style import apply_style, FS, WIDTHS, format_colorbar, save_figure  # noqa: E402
 
 apply_style()
