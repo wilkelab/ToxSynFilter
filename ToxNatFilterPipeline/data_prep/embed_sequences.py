@@ -17,7 +17,6 @@ DEVICE     = "cpu"
 import argparse
 import glob
 import os
-import sys
 from pathlib import Path
 
 # Set CUDA_VISIBLE_DEVICES before torch import.

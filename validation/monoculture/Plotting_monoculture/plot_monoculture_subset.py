@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import plot_monoculture_growth as G  # noqa: E402
-from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
+from figures.plotnine_style import save_plotnine  # noqa: E402
 from colors import TOXIC, NONTOXIC  # noqa: E402
 
 # Panel -> members. Dict order is panel order (left to right). Each family is expected

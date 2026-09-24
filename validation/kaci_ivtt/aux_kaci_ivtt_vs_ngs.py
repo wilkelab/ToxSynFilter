@@ -21,7 +21,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 _REPO = SCRIPT_DIR.parents[1]
 sys.path.insert(0, str(_REPO))
 
-from colors import TOXIC, NONTOXIC, GENERATED, NATURAL       # noqa: E402
+from colors import TOXIC, NONTOXIC       # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 from data_paths import GSAF_REF_7K, GSAF_REF_30K  # noqa: E402
 
