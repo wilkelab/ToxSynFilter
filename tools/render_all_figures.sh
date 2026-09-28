@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+# Render the manuscript panels in FIGURES.md, then collect into figures/main/ + supplemental/.
+# Dry-run by default; --run executes. Same convention as tools/embed_all.sh.
+#
+# QUICK by default: every panel that can be rebuilt from a stored table or a coordinate
+# cache. It skips the targets that retrain a model, re-run 5-seed inference, recompute SHAP
+# or rewrite the DESeq2 label directory. Those panels are already tracked in
+# figures/supplemental/, so a quick run still leaves the gallery complete.
+#
+# Usage: bash tools/render_all_figures.sh --list          # targets, tiers, working dirs
+#        bash tools/render_all_figures.sh                 # dry run of the quick set
+#        bash tools/render_all_figures.sh --run           # quick set, then collect
+#        bash tools/render_all_figures.sh --run --full    # everything (hours)
+#        bash tools/render_all_figures.sh --run ablation  # one slow target by name
+#        bash tools/render_all_figures.sh --collect-only  # copy + --check, render nothing
+#
+# Tiers: always = both modes; quick = cheap stand-in, replaced by its *_full twin under
+# --full; slow = only with --full or by name. Naming a target runs it whatever its tier.
+#
+# Each target runs in its own required working directory. Uses whatever python is active
+# (.venv: sklearn/plotnine); R targets need Rscript on PATH.
+
+set -uo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PIPE="ToxNatFilterPipeline"
+MONO="validation/monoculture/Plotting_monoculture"
+RESCUE="${PIPE}/bindcraft_rescue_pipeline"
+SEED="${PIPE}/outputs_model_training_0611/seed_5132030"
+UNTESTED="${PIPE}/outputs/untested"
+
+# 05b re-renders each untested arm from its stored predictions_per_seed.csv.
+VENN="python ${PIPE}/inference/05b_venn_unanimous_per_seed.py"
+VENN_ALL="${VENN} --input-csv ${UNTESTED}_BindCraft/predictions_per_seed.csv --out-dir ${UNTESTED}_BindCraft \
+&& ${VENN} --input-csv ${UNTESTED}_BoltzGen/predictions_per_seed.csv --out-dir ${UNTESTED}_BoltzGen \
+&& ${VENN} --input-csv ${UNTESTED}_RFdiffusion3/predictions_per_seed.csv --out-dir ${UNTESTED}_RFdiffusion3"
+
+# name|tier|cwd (relative to repo root)|command|note
+TARGETS=(
+"1c|always|${MONO}|python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2|also writes the both-arms supplemental"
+"2a|always|.|python ${PIPE}/naturalness_analysis/makePieChart.py|"
+"2b|always|.|python ${PIPE}/naturalness_analysis/aux_compute_PCA_embeddings.py && Rscript R_scripts/plot_Fig2_PCA.R|Python then R; reads the external split CSVs"
+"cm|always|.|python figures/scripts/render_confusion_matrices.py|no arguments; emits 3c, 3d, 4c, 5b and the 5-class supplemental in one run"
+"3e|always|.|python figures/scripts/panel_toxicity_funnel_5seed.py|reads stored per-seed predictions"
+"4b|always|.|python ${PIPE}/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py|reuses umap_coords_cache.csv; only a first-ever run fits a UMAP"
+"4d|always|.|${VENN_ALL}|re-renders from stored predictions_per_seed.csv; also the two score_dist supplementals"
+"4e|always|${MONO}|python plot_monoculture_three_datasets.py --only growth|"
+"5d|always|${MONO}/RFD3|python plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv --outdir ../LEAH --stem leah_monoculture_to12h_purple --tmax 12 --only single --toxic-color '#650762' --safe-color '#92A3CD' --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'|"
+"5e|always|.|python figures/scripts/cart_doublefilter_recovery.py|"
+"6b|always|${RESCUE}|python 07b_plot_temp_panels_umap_grouped.py --palette damped --parent all|draws from the stored umap_cache.npz"
+"6c|always|${RESCUE}|python 09_plot_rescue_temperature_panels.py --panel bars|renders stored counts; no inference, no AF2"
+"6d|always|${MONO}/Rescue|python tidy_monoculture_od.py && python plot_monoculture_rescue.py|no arguments; also writes both rescue replicate supplementals"
+"seedsens|always|.|python ${PIPE}/qc/aux_seed_sensitivity_report.py|"
+"curves01|always|.|python figures/scripts/replot_01_curves.py|re-render from the stored OOF_CV CSVs; never retrains"
+"natauroc|always|.|python figures/scripts/replot_natfilter_auroc.py|re-render from the stored AUROC CSV"
+"vennoverlap|always|.|python ${PIPE}/inference/05c_venn_testset_overlap.py|"
+"natgen|always|${PIPE}|python inference/eval_natfilter_3class_on_generated.py|cwd MUST be ${PIPE} — its OUTPUT_DIR is cwd-relative"
+"umapclust|always|.|python ${PIPE}/naturalness_analysis/umap_before_after_clustering.py|reuses stored coordinates unless --recompute"
+"log2fc|always|R_scripts|Rscript log2fold-toxic-nontoxic.R && Rscript PlotDistribution.R|"
+"lookalike_log2fc|always|R_scripts/supplemental|Rscript log2fold-toxic-nontoxic-lookalikes.R|"
+"ivtt|always|.|python validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py|no model, no prediction"
+"natalone|always|.|python figures/scripts/natfilter_alone_enrichment.py|"
+"monobytrial|always|${MONO}/RFD3|python plot_monoculture_rfd3.py --only bytrial_both --outdir . && python plot_monoculture_rfd3.py --tidy ../BC/bc_monoculture_od_tidy.csv --stem bc_monoculture --outdir ../BC --only bytrial_both && python plot_monoculture_rfd3.py --tidy ../BoltzGen/boltzgen_monoculture_od_tidy.csv --stem boltzgen_monoculture --outdir ../BoltzGen --only bytrial_both && python plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv --stem leah_monoculture_purple_colony --outdir ../LEAH --only bytrial_both --toxic-color '#650762' --safe-color '#92A3CD' --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'|four plates"
+"sentinel|always|${MONO}|python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --stem sentinel --outdir sentinel_panel --exclude T02A0195 T02A1985 T04A0949 T04A0962 T06A0377 T06A1103 T08A0122|"
+
+"shap|quick|.|python PropertyAnalysis/09c_regenerate_heatmaps.py|HEATMAPS ONLY, from the stored pc_property_correlations.csv. The two beeswarms need shap_full — no SHAP values are stored"
+"umapsweep|quick|.|python ${PIPE}/naturalness_analysis/umap_neighbors_sweep.py --replot|draws from umap_sweep_cache only; never fits a UMAP"
+
+"1b|slow|R_scripts/Deseq2_pipeline|Rscript DESEQ2_pipeline_080426.R 7k|~1 min, but writes a NEW timestamped dir AND the toxicity labels; the collector takes newest by mtime"
+"deseq30k|slow|R_scripts/Deseq2_pipeline|Rscript DESEQ2_pipeline_080426.R 30k|replicate scatter + 3-panel volcano; same timestamped-dir caveat"
+"3b|slow|.|python ${PIPE}/train/01b_crosscheck_toxfilter.py|full inference over the external splits. aux_replot_pr_overlay_matched.py is cheaper but uses a DIFFERENT palette, so it is not the shipped panel"
+"5c|slow|.|python ${PIPE}/inference/04_predict_leah.py|12k inference; also the Leah PR/ROC and no-MPNN supplementals"
+"untested_full|slow|.|python ${PIPE}/inference/05_predict_general_DF_inference_multiseed.py && ${VENN_ALL}|5-seed inference over all three untested arms; quick-tier 4d re-renders its plots without this"
+"ablation|slow|.|python ${PIPE}/qc/aux_matched_hyperparam_comparison.py --seed 5132030 --splits-dir \${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}/splits_mfix0611_seed5132030 --output-dir ${SEED}/outputs_dataset_ablation_QC|the ONLY target that actually refits models; seed 5132030 only, repeat per seed for the full supplemental"
+"shap_full|slow|.|python PropertyAnalysis/09_shap_pc_property_analysis.py && python PropertyAnalysis/09_shap_pc_property_analysis.py --filters NAT --svm-decision-function|recomputes SHAP; the only way to rebuild the beeswarms. Second run writes NAT_dscore/"
+"umapsweep_full|slow|.|python ${PIPE}/naturalness_analysis/umap_neighbors_sweep.py --recompute|refits every UMAP in the sweep; fits are unseeded, so this MOVES the published coordinates"
+)
+
+# Panels this script deliberately does not run.
+MANUAL=(
+"1a 3a 4a 5a 6a  schematics, drawn outside the repo"
+"K+E comparison  PropertyAnalysis/paper_comparison_summary_KE_ratios.ipynb — notebook, run top to bottom"
+"ESM-C pLL       PropertyAnalysis/esmc_pll_vs_natfilter.ipynb — notebook"
+"UMAP lookalikes umap_neighbors_sweep.py --report-only -> summarize_overlap_report.py --out-suffix _nn15_rs<S> (per seed) -> analyze_lookalike_toxicity.py"
+)
+
+DRY_RUN=1
+FULL=0
+COLLECT=1
+COLLECT_ONLY=0
+WANTED=()
+
+usage() { awk 'NR>1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; exit 0; }
+
+list_targets() {
+    printf '%-16s %-7s %-28s %s\n' TARGET TIER CWD NOTE
+    for E in "${TARGETS[@]}"; do
+        [[ -z "$E" ]] && continue
+        IFS='|' read -r N T D _ NOTE <<< "$E"
+        printf '%-16s %-7s %-28s %s\n' "$N" "$T" "$D" "$NOTE"
+    done
+    printf '\nquick run  = always + quick   |   --full = always + slow\n'
+    printf '\nNot run by this script:\n'
+    printf '  %s\n' "${MANUAL[@]}"
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --list)         list_targets; exit 0 ;;
+        --run)          DRY_RUN=0; shift ;;
+        --dry-run)      DRY_RUN=1; shift ;;
+        --full)         FULL=1; shift ;;
+        --quick)        FULL=0; shift ;;
+        --no-collect)   COLLECT=0; shift ;;
+        --collect-only) COLLECT_ONLY=1; DRY_RUN=0; shift ;;
+        -h|--help)      usage ;;
+        -*)             echo "Unknown option: $1" >&2; exit 2 ;;
+        *)              WANTED+=("$1"); shift ;;
+    esac
+done
+
+# A named target runs whatever its tier; otherwise the tier decides.
+selected() {
+    local name="$1" tier="$2"
+    if [[ ${#WANTED[@]} -gt 0 ]]; then
+        for W in "${WANTED[@]}"; do [[ "$W" == "$name" ]] && return 0; done
+        return 1
+    fi
+    case "$tier" in
+        always) return 0 ;;
+        quick)  [[ $FULL -eq 0 ]] && return 0 || return 1 ;;
+        slow)   [[ $FULL -eq 1 ]] && return 0 || return 1 ;;
+    esac
+    return 1
+}
+
+FAILED=()
+RAN=0
+
+if [[ $COLLECT_ONLY -eq 0 ]]; then
+    echo "============================================================"
+    [[ $DRY_RUN -eq 1 ]] && echo "MODE: DRY RUN — nothing runs. Pass --run to execute."
+    [[ $DRY_RUN -eq 0 ]] && echo "MODE: LIVE"
+    if [[ ${#WANTED[@]} -gt 0 ]]; then
+        echo "SET : named targets — ${WANTED[*]}"
+    elif [[ $FULL -eq 1 ]]; then
+        echo "SET : FULL — retrains, re-runs inference and recomputes SHAP. Hours."
+    else
+        echo "SET : QUICK — stored tables and caches only. Slow panels stay as the"
+        echo "      versions tracked in figures/supplemental/; --full rebuilds them."
+    fi
+    echo "repo: ${REPO}"
+    echo "============================================================"
+
+    for E in "${TARGETS[@]}"; do
+        [[ -z "$E" ]] && continue
+        IFS='|' read -r NAME TIER DIR CMD NOTE <<< "$E"
+        selected "$NAME" "$TIER" || continue
+        RAN=$((RAN + 1))
+
+        echo ""
+        echo "── ${NAME} (${TIER}) ────────────────────────────────────"
+        [[ -n "$NOTE" ]] && echo "  note: ${NOTE}"
+        echo "  cwd : ${DIR}"
+        echo "  cmd : ${CMD}"
+
+        if [[ ! -d "${REPO}/${DIR}" ]]; then
+            echo "  ERROR: no such directory"; FAILED+=("$NAME"); continue
+        fi
+        [[ $DRY_RUN -eq 1 ]] && continue
+
+        if ( cd "${REPO}/${DIR}" && eval "$CMD" ); then
+            echo "  OK"
+        else
+            echo "  FAILED"; FAILED+=("$NAME")
+        fi
+    done
+
+    # Unknown target names are a typo, not a silent no-op.
+    for W in "${WANTED[@]}"; do
+        grep -q "^${W}|" <<< "$(printf '%s\n' "${TARGETS[@]}")" || {
+            echo ""; echo "ERROR: no such target '${W}'. Run --list."; FAILED+=("$W"); }
+    done
+    echo ""
+    echo "${RAN} target(s) selected."
+fi
+
+if [[ $COLLECT -eq 1 && $DRY_RUN -eq 0 ]]; then
+    echo ""
+    echo "── collect ─────────────────────────────────────────────"
+    python "${REPO}/figures/scripts/collect_figures.py"         || FAILED+=("collect")
+    python "${REPO}/figures/scripts/collect_figures.py" --check || FAILED+=("collect --check")
+    [[ $FULL -eq 0 ]] && echo "  (quick run: panels listed stale/absent above are the slow ones — they stay"
+    [[ $FULL -eq 0 ]] && echo "   as the tracked figures/supplemental/ copies. Rebuild with --full.)"
+fi
+
+echo ""
+echo "============================================================"
+if [[ ${#FAILED[@]} -gt 0 ]]; then
+    echo "FAILED: ${FAILED[*]}"
+    exit 1
+fi
+[[ $DRY_RUN -eq 1 ]] && echo "Dry run complete. Re-run with --run to execute." || echo "Done."
+exit 0

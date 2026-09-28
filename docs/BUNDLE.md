@@ -1,104 +1,108 @@
-# ToxSynFilter — reproduction bundle
+# ToxSynFilter — reproduction data
 
-Everything the pipeline needs that is **not** in the git repository. The repo is
-self-contained for code; splits, embeddings, the consolidated table and the raw reads are
-far too large to version, so they live here.
+The repository holds all the code and the 16 trained models. It does not hold the large
+data files: the train/test splits, the ESM-C embeddings, and the sequencing reads. Those
+are far too big to keep in git, so they are downloaded separately.
 
-Built by `tools/package_for_release.py --no-fastq`. To inspect the manifest:
-`python tools/package_for_release.py --dry-run --no-fastq`.
+You do **not** need any of this to score new sequences. The models are in the repo
+(`models/mfix0611/`), and the rendered figures are in `figures/`. You need the data below
+only to retrain the models or rebuild a figure from scratch.
+
+## Two downloads
+
+| Download | Size | What it gives you |
+|---|---:|---|
+| `NGS_raw_toxicity.tar.gz` | 18.2 GB | The whole sequencing stage, 30 samples. Lets you rebuild the toxicity labels from the reads. |
+| Analysis data bundle | 7.3 GB | Splits, embeddings, and assay inputs. Lets you retrain models and rebuild figures. |
+
+The sequencing archive is deposited. **The analysis bundle is not uploaded yet, so its DOI
+does not exist.** Until it does, that half has to be obtained directly.
+
+Build the analysis bundle with `python tools/package_for_release.py --out-dir <path>`. The
+`--no-fastq` flag is the default choice here, because the reads already ship as the archive
+above. To see what it would include without building anything, add `--dry-run`.
 
 ## Setting up
 
-This delivery is **two folders**, not an archive:
+The analysis bundle unpacks into two folders side by side:
 
-    ToxicityFilter_mfix/    the code — a full git clone, including the 16 trained models
-    external_data/          everything the code needs that is too large to version
+    ToxicityFilter/     your clone of this repo, models included
+    external_data/      the large files
+
+Cloning names that first folder after the repo, so it is `ToxicityFilter/` unless you renamed
+it. Nothing in the code cares what it is called — the scripts locate the repo by looking for
+`data_paths.py` and `colors.py`, not by name. Substitute your own name below if it differs.
 
 ```bash
 cd external_data
-./setup_links.sh                        # recreates 4 symlinks; needed for Figs 4b and 6a
+./setup_links.sh                        # makes 4 shortcuts; Figures 4b and 6a need them
 export TOXFILTER_DATA_ROOT=$PWD/ToxFilter_data
 export BITS_TO_BINDERS_DATA=$PWD/bits_to_binders_data
 
-cd ../ToxicityFilter_mfix
+cd ../ToxicityFilter                    # your clone, whatever it is named
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt         # + MMseqs2 on PATH for stage 00
+pip install -r requirements.txt         # stage 00 also needs MMseqs2 on your PATH
 ```
 
-`requirements.txt` lists direct dependencies. `esm` and `plotnine` are pinned, and
-`scikit-learn` and `numpy` are bounded to the band the shipped pickles were written under;
-other packages and transitive dependencies are not locked.
+Those two variables are all the configuration there is. `data_paths.py` reads them and finds
+everything else on its own, so no file needs editing. A third variable,
+`TOXFILTER_EXTERNAL_DATA`, points at the bundle root if you want to set it explicitly.
 
-These variables configure the main data directories, and `TOXFILTER_EXTERNAL_DATA` sets
-the bundle root. `data_paths.py` then resolves the reference FASTAs, rescue inputs and
-UMAP cache to whichever layout is present, so it needs no editing. The supplemental
-prediction tables read by `R_scripts/plot_tox_score_dist.R` resolve the same way.
+`requirements.txt` fixes the versions of `esm` and `plotnine` exactly, and keeps
+`scikit-learn` and `numpy` inside a tested range, because the saved models were written with
+those. Everything else installs at whatever version pip picks.
 
-The trained model bundles are inside the repo (`models/mfix0611/`). New-sequence inference
-does not require this bundle; figure regeneration requires each producer's stored inputs,
-including external data. Rendered galleries are included in the repository.
+## What is in the analysis bundle
 
-**No raw FASTQ in this delivery.** The earliest entry point is DESeq2, whose inputs (the 30
-read-count CSVs) are committed inside the repo. Re-running the NGS alignment is out of scope
-here; the scripts and references are included for reference under `BaseSpace/`.
+82 files, 7.3 GB.
 
-## What is in here
-
-| Directory | Size | What it is |
+| Folder | Size | What it is |
 |---|---:|---|
-| `ToxFilter_data/splits_mfix0611_seed*/` | 6.1 GB | the homology-aware train/test splits, 5 seeds. Each row carries its 960-d ESMC embedding inline, which is where the size goes. |
-| `ToxFilter_data/MMseqs2_output/` | 0.4 GB | `df_original_mfix0603.csv` — every sequence with label + embedding. The input to the splitter. |
-| `ToxFilter_data/Naturalness_classification/embeddings/` | 0.6 GB | `uniref50_sample_embeddings.csv`, the 50,000 UniRef sequences that form the NatFilter's "natural" class. |
-| `ToxFilter_data/joint_untested_csvs_BC_BG_RF3/` | 0.4 GB | BindCraft / BoltzGen / RFdiffusion3 designs, embedded (Figures 4d, 4c). |
-| `ToxFilter_data/12k_*.csv` | 0.3 GB | the CAR-T / Leah cross-kingdom transfer set (Figure 5). |
-| `ToxFilter_data/Property_analysis/raw/` | 8 MB | `uniref50_sample.fasta`, the source the UniRef embeddings were made from. |
-| `bits_to_binders_data/` | 5 MB | `12k_all_results.csv`, the label table 04/04b join against. |
-| `BaseSpace/FirstToxGSAFrun/` | 12 MB | the NGS stage: reference FASTAs, the two producing shell scripts, adapters, sample lists. |
-| `ToxFilter_data/embeddings_PCA_UMAP_mfix/` | 0.3 GB | UMAP class files (Figs 4b, 6a, 5-class CM, neighbours sweep). Run `./setup_links.sh` once to complete it. |
-| `rescue_inputs/` | 47 MB | the two parent Accepted complexes, design index, mega-metadata and `umap_cache.npz` — the only route into the rescue pipeline. |
-| `supplemental/` | 103 KB | prediction tables for `plot_tox_score_dist.R`. |
+| `ToxFilter_data/` | 7.3 GB | Nearly all of it. The train/test splits for 5 seeds, the table they were split from, the 50,000 UniRef sequences used as the "natural" class, the designs from BindCraft / BoltzGen / RFdiffusion3, the CAR-T transfer set, and the UMAP files. Each row carries its own 960-number embedding, which is where the size comes from. |
+| `rescue_inputs/` | 47 MB | The two parent structures and metadata. The only way into the rescue pipeline. |
+| `BaseSpace/` | 12 MB | The sequencing reference files, scripts, and sample lists. |
+| `bits_to_binders_data/` | 5 MB | The label table that scripts 04 and 04b match against. |
+| `supplemental/` | 103 KB | Prediction tables for one supplemental R plot. |
 
-## What is deliberately absent
-
-Not oversights — each is either regenerable from what is here, or never read by any code.
+## What is left out
 
 | Left out | Size | Why |
 |---|---:|---|
-| `train.csv`, `test.csv`, `Test_uniref.csv` in every splits dir | 5.7 GB | Written by `00_cluster_and_split.py:345-353` and **read by nothing** — verified by searching every `.py` and `.R` in the repo. `train.csv` is exactly the three `Train_*.csv` concatenated. |
-| Raw FASTQ and all NGS byproducts | ~31 GB | Out of scope for this delivery; DESeq2's inputs are committed in the repo. |
-| `outputs_model_training_0611/` | 18 GB | All regenerable; the trained models are in the repo. |
+| `train.csv`, `test.csv`, `Test_uniref.csv` in each splits folder | 5.7 GB | Nothing reads them. `train.csv` is just the three `Train_*.csv` files stuck together. |
+| `outputs_model_training_0611/` | 18 GB | Rebuilt by rerunning training, and the finished models are in the repo. |
 
-## Reproducing, from whichever point you want to start
+## Where you can start
 
-**From the read counts** (fastest; the counts are already in the repo). The 30 count CSVs are
-committed under `R_scripts/Deseq2_pipeline/GSAF_data_{7k,30k}/`, so you can start at DESeq2:
+The sequencing archive contains every intermediate step, so you can join the pipeline
+wherever you like: raw reads, trimmed reads, alignments, or the final read counts.
+
+The **read counts are already in the repo** (30 CSV files under
+`R_scripts/Deseq2_pipeline/GSAF_data_7k/` and `GSAF_data_30k/`), which makes this the
+quickest place to start:
 
 ```bash
 cd R_scripts/Deseq2_pipeline
 Rscript DESEQ2_pipeline_080426.R 7k
 Rscript DESEQ2_pipeline_080426.R 30k
-python promote_deseq2_labels.py            # compare against the shipped labels
-python promote_deseq2_labels.py --force    # adopt your run, and record which run it was
+python promote_deseq2_labels.py            # compare your labels against the shipped ones
+python promote_deseq2_labels.py --force    # use yours instead, and record that you did
 ```
 
-This should reproduce the shipped labels exactly — 7330 rows / 2032 toxic for 7k, 29957 /
-2200 for 30k. `promote_deseq2_labels.py` compares at the level of *toxic calls*, not bytes,
-because re-running DESeq2 perturbs the last decimal places without moving a single label.
+You should get 7,330 rows with 2,032 toxic for 7k, and 29,957 with 2,200 for 30k.
 
-**From the splits** (retrain the models):
+To retrain the models from the splits:
 
 ```bash
 python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dry-run
 ```
 
-## What will and will not reproduce exactly
+## What comes out the same, and what does not
 
 | | |
 |---|---|
-| **Exact** | DESeq2 → labels (verified 100% label agreement). Inference from the shipped models (byte-identical summary tables). Figure 4c from the committed inputs. |
-| **Not exact, by design** | MMseqs2 clustering is unseeded — re-running stage 00 gives a different split (~4.6% of IDs change cluster representative), so retrained models will differ slightly from the shipped ones. Use the splits in this bundle to avoid that. |
-| **Not exact** | SolubleMPNN sampling in the rescue pipeline is stochastic; KernelSHAP is not seeded. In both cases the leading result is stable and the tail is noise. |
+| **Same every time** | Labels from the read counts. Predictions from the shipped models. Figure 4c. |
+| **Different on purpose** | The sequence clustering step has no fixed random seed, so rerunning it splits the data differently (about 4.6% of sequences land in a different cluster) and models retrained on it will differ a little. Use the bundled splits to match the paper. |
+| **Different** | The rescue pipeline samples sequences randomly, and the SHAP analysis has no fixed seed. The main result holds; the bottom of each list shuffles. |
 
-Step-by-step verification instructions are in `VERIFY_BUNDLE.md`. Full stage-by-stage provenance,
-including which links have been verified by execution or
-checksum, is in `PROVENANCE.md` in the repo.
+`VERIFY_BUNDLE.md` has step-by-step checks. `PROVENANCE.md` in the repo maps every input to
+every output.

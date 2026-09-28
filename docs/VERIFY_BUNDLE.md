@@ -1,12 +1,11 @@
-# Verifying the bundle, part by part
+# Checking that everything works
 
-Seven independent checks. Each states what it proves, the command, and the number you
-should see. Run them in order — a failure tells you which link is broken rather than just
-"it doesn't work".
+Seven tests. Each one says what it proves, what to run, and the number you should get. Run
+them in order, so a failure tells you which piece is broken instead of just "it doesn't work".
 
-Checks 1–4 are cheap (seconds to a couple of minutes). Check 5 takes ~5 min. Check 6 is optional.
+Tests 1–4 take seconds. Test 5 takes about 5 minutes. Tests 6 and 7 are optional.
 
-Set this up once:
+Set up once:
 
 ```bash
 cd external_data
@@ -14,43 +13,37 @@ cd external_data
 export TOXFILTER_DATA_ROOT=$PWD/ToxFilter_data
 export BITS_TO_BINDERS_DATA=$PWD/bits_to_binders_data
 
-cd ../ToxicityFilter_mfix
+cd ../ToxicityFilter                    # your clone, whatever it is named
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-`requirements.txt` pins `esm` and `plotnine` and bounds `scikit-learn` and `numpy` (all
-load-bearing — see the header comment in the file); everything else installs at whatever pip
-resolves today. The checks below quote exact values, so a mismatch in an unpinned package is a
-plausible cause if one of them comes out close but not identical.
+Cloning names that folder after the repo, so it is `ToxicityFilter/` unless you renamed it.
+Substitute your own name wherever it appears below.
+
+The numbers below are exact. If one comes out close but not identical, a differently
+versioned package is the first thing to suspect.
 
 ---
 
-## 1 · Both folders arrived intact
-
-*Proves: nothing was dropped in transit to or from Box.*
+## 1 · The download arrived complete
 
 ```bash
-ls -d ToxicityFilter_mfix external_data
+ls -d */                      # from the folder holding both: your clone and external_data/
 find external_data -type f | wc -l
-cd ToxicityFilter_mfix && git log --oneline -1
+git log --oneline -1          # from inside your clone
 ```
 
-**Expect:** both folders present, **82** files under `external_data`, and a readable
-`git log` inside the repo.
+**Expect:** both folders listed, **82** files under `external_data`, and a working `git log`.
 
-If `git log` fails the `.git` directory did not survive the upload. Nothing in these docs
-depends on git history, so the working tree is still usable; re-upload as a zip if you want
-history back.
+If `git log` fails, the `.git` folder did not survive the transfer. Nothing here needs git
+history, so you can still use everything.
 
 ---
 
-## 2 · The layout is what the code expects
-
-*Proves: the two environment variables are enough — no path editing.*
+## 2 · The code can find the data
 
 ```bash
-ls external_data
 python -c "
 import sys; sys.path.insert(0,'.')
 import data_paths as d
@@ -62,20 +55,20 @@ for n in ['DATA_ROOT','CANONICAL_SPLITS','DF_ORIGINAL','UNIREF_EMBEDDINGS',
     print(('OK      ' if Path(p).exists() else 'MISSING ') + n, p)"
 ```
 
-**Expect:** `BaseSpace`, `ToxFilter_data`, `bits_to_binders_data`, `rescue_inputs`,
-`supplemental` plus the two docs and `setup_links.sh` — and **`OK` on all nine paths**.
+**Expect:** `OK` on all nine.
 
-The last three fall back to lab paths, so `OK` means found, not found-in-bundle.
+Any `MISSING` means the two variables are wrong or the download was incomplete. Fix it
+before going further.
 
-Any `MISSING` here means the env vars are wrong or the extract was partial — fix before going on.
+The last three fall back to original lab paths if they are not found in the download, so on
+a machine that has those, `OK` means "found somewhere", not "found in the download".
 
 ---
 
 ## 3 · The read counts are the ones the paper used
 
-*Proves: the NGS stage output in the repo matches what produced the published labels.*
-
-The 30 count CSVs are committed in the repo, so this checks the repo, not the bundle:
+These 30 files are in the repo, and there is a second copy inside the sequencing archive, so
+this also confirms the two agree.
 
 ```bash
 ls R_scripts/Deseq2_pipeline/GSAF_data_7k/*.csv | wc -l     # expect 15
@@ -87,9 +80,9 @@ md5sum R_scripts/Deseq2_pipeline/GSAF_data_7k/Doug_7k_T0M1R1-ds.*_R1R2_read_id_c
 
 ---
 
-## 4 · The splits are sound
+## 4 · The train/test split is clean
 
-*Proves: no train/test leakage, and the homology-aware split did what it claims.*
+This is the one that matters most for trusting any score.
 
 ```bash
 python - <<'PY'
@@ -118,16 +111,14 @@ cluster_rep overlap : 0
 sentinels leaked in : []
 ```
 
-The cluster overlap is the important one. **Zero** means no sequence in the test set shares
-a 30%-identity cluster with anything in training — if this is non-zero the split is
-contaminated and every downstream metric is optimistic.
+The cluster overlap is the important line. **Zero** means nothing in the test set is similar
+to anything the model trained on. If it is not zero, every score you get is too good.
 
 ---
 
-## 5 · The models reproduce their published predictions
+## 5 · The models give their published answers
 
-*Proves: the bundled splits + the repo's models give exactly the recorded results. This is
-the single most informative check — if it passes, the data half of the pipeline is correct.*
+The most informative test. If this passes, the data side of the pipeline is correct.
 
 ```bash
 cd ToxNatFilterPipeline
@@ -146,13 +137,8 @@ double_pass,15340,13,5409,9918
 nontoxic_bc_natfilter_bindcraft,1362,1289,53,20
 ```
 
-The two rows were `strict,6842,13,4505,2324` and `lenient,15340,13,5409,9918` until
-2026-09-03, when the metagenomic-only naturalness cut was removed. `double_pass` is the
-former `lenient` row unchanged, to the digit -- that equality is itself a check: the
-surviving definition is the one that was already correct.
-
-CPU only, ~5 minutes. scikit-learn will warn that the bundles were pickled under 1.8.0 —
-that is expected and does not change predictions (checked against 1.9.0).
+Runs on CPU, about 5 minutes. A warning that the models were saved under scikit-learn 1.8.0
+is expected and does not change the answers.
 
 If the counts differ, the splits or the models are not the ones this project shipped.
 
@@ -160,46 +146,63 @@ If the counts differ, the splits or the models are not the ones this project shi
 
 ## 6 · A figure rebuilds *(optional)*
 
-*Proves: the figure layer works end to end.* Figure 4c is the cheapest — its input is
-committed, so it needs no bundle data at all:
+Figure 4c is cheapest — its input is in the repo, so it needs no downloaded data.
 
 ```bash
 cd ..           # repo root
 python figures/scripts/render_confusion_matrices.py
 ```
 
-**Expect** `figures/_renders/cm_playground_natgen.png`, whose top row reads **2954 / 48 / 6** and
+**Expect** `figures/_renders/cm_playground_natgen.png`, top row reading **2954 / 48 / 6** and
 **98.2% ± 0.1 / 1.6% ± 0.1 / 0.2% ± 0.1**.
 
-To regenerate its input from the bundle instead of trusting the committed copy:
+To rebuild its input instead of trusting the copy in the repo:
 
 ```bash
 cd ToxNatFilterPipeline && python eval_natfilter_3class_on_generated.py
 ```
 
-That is ~2 min on CPU and must be run from `ToxNatFilterPipeline/` — the script writes a
-cwd-relative output directory while the renderer reads a fixed one.
+About 2 minutes on CPU. It must run from inside `ToxNatFilterPipeline/`, because it writes
+to a folder relative to wherever you launch it.
 
 ---
 
-## 7 · Rebuilding from the raw reads — *not possible from this delivery*
+## 7 · Rebuilding from the sequencing reads *(optional, heavy)*
 
-The raw FASTQ (6.6 GB) was excluded. The NGS scripts, reference FASTAs and sample lists are
-included under `external_data/BaseSpace/FirstToxGSAFrun/` for reference, but the reads
-themselves are not. The chain is still verifiable from the read counts onward — those are
-committed in the repo and checked in step 3.
+Needs `NGS_raw_toxicity.tar.gz` (18.2 GB), plus `cutadapt`, `minimap2`, and `samtools`.
+Expect hours and roughly 30 GB of free space once unpacked.
+
+```bash
+tar -xzf NGS_raw_toxicity.tar.gz -C <somewhere with 30 GB free>
+```
+
+Before running anything, open
+`external_data/BaseSpace/FirstToxGSAFrun/scripts/DualReadScripts/minimap2_7klibR1R2.sh` and
+edit the three paths in its `CONFIG` block at the top — `REFERENCE`, `ADAPTOR_LIST`, and
+`INPUT` — to point at your own copies. `INPUT` is a text file listing one sample folder per
+line, so regenerate it for wherever you unpacked the archive:
+
+```bash
+ls -d <unpack path>/Doug_7k_* > my_input_7k.txt
+```
+
+Then run that script, and its `30k` twin, and compare the read counts it produces against
+the md5 from test 3.
+
+The archive also already contains every intermediate — trimmed reads, alignments, and the
+read counts themselves — so you can check any single step without rerunning the whole thing.
 
 ---
 
-## Re-deriving the labels yourself
+## Rebuilding the labels yourself
 
-Independent of the checks above, and the most direct test of the DESeq2 stage:
+The most direct test of the statistics step. Independent of the tests above.
 
 ```bash
 cd R_scripts/Deseq2_pipeline
 Rscript DESEQ2_pipeline_080426.R 7k          # ~2 min
 Rscript DESEQ2_pipeline_080426.R 30k         # ~8 min
-python promote_deseq2_labels.py              # compares, writes nothing
+python promote_deseq2_labels.py              # compares only, writes nothing
 ```
 
 **Expect:**
@@ -210,21 +213,20 @@ lib   source run                rows  toxic   current labels
 30k   <your timestamp>         29957   2200   same labels (bytes differ — float formatting only)
 ```
 
-`same labels` is the pass condition. It compares **toxic calls**, not bytes, because
-re-running DESeq2 moves the last decimal places without moving a single label — a byte
-comparison would report a difference on a perfectly good run. Add `--force` to adopt your
-run as the labels and record its provenance in `data/LABELS_PROVENANCE.json`.
+`same labels` is the pass. It compares which sequences are called toxic, not the raw bytes,
+because rerunning the statistics shifts the last few decimal places without changing a single
+call. Add `--force` to adopt your run as the labels.
 
 ---
 
-## What is expected *not* to reproduce
+## Things that are supposed to differ
 
-Do not treat these as failures:
+Not failures:
 
 | | |
 |---|---|
-| **Re-running `00_cluster_and_split.py`** | MMseqs2 is unseeded — you get a different split (~4.6% of IDs change cluster representative) and therefore slightly different retrained models. Use the bundled splits to match the paper. |
-| **Retraining the models** | Follows from the above. The shipped models correspond to the shipped splits. |
-| **The rescue pipeline** | SolubleMPNN sampling is stochastic. Expect the funnel *shape* (10,002 → 8,937 → 3,873 → 601 → 27) and the temperature trend, not the same sequences. |
-| **SHAP top-10 PC lists** | KernelSHAP is not seeded. Leading PCs are stable; the tail reorders between identical runs. |
-| **Byte-level CSV equality after re-running DESeq2** | Float formatting drifts ~1e-7. Compare labels, not bytes. |
+| **Rerunning `00_cluster_and_split.py`** | The clustering step has no fixed random seed, so you get a different split (about 4.6% of sequences move) and slightly different retrained models. Use the bundled splits to match the paper. |
+| **Retraining the models** | Follows from the above. The shipped models go with the shipped splits. |
+| **The rescue pipeline** | It samples sequences randomly. Expect the same shape of funnel (10,002 → 8,937 → 3,873 → 601 → 27) and the same trend, not the same sequences. |
+| **SHAP rankings** | No fixed seed. The top entries are stable; the tail reorders between identical runs. |
+| **Byte-for-byte CSV equality after rerunning DESeq2** | Decimals drift around 1e-7. Compare the toxic calls, not the bytes. |

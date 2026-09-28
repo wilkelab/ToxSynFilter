@@ -60,8 +60,10 @@ ESM-C weights needed). There is no CI; run it yourself after installing.
 
 The repository includes trained models, DESeq2 count tables, and rendered figure
 galleries. Rebuilding analyses requires external splits, embeddings, and assay inputs.
-**The public data-bundle DOI is not yet available.** See [bundle contents](docs/BUNDLE.md)
-and [verification instructions](docs/VERIFY_BUNDLE.md).
+The raw sequencing reads and every NGS intermediate are deposited as
+`NGS_raw_toxicity.tar.gz` (18.2 GB), but **the analysis data bundle is not uploaded yet, so
+its DOI does not exist.** See [bundle contents](docs/BUNDLE.md) and
+[verification instructions](docs/VERIFY_BUNDLE.md).
 
 For the documented two-folder delivery, start at the repository root:
 
@@ -126,16 +128,23 @@ published-result replay: fresh clustering can change partitions, and embedding
 precision can differ by device. Dependencies are not fully locked, so a fresh
 installation is not guaranteed to reproduce model fits or image bytes exactly.
 
-**Regenerate figures** using the commands and working directories in
-[FIGURES.md](FIGURES.md). Then refresh or check the galleries from the repo root:
+**Regenerate figures** with the runner, which renders each panel in its required working
+directory and then refreshes the galleries:
 
 ```bash
-python figures/scripts/collect_figures.py --check
-python figures/scripts/collect_figures.py
+bash tools/render_all_figures.sh --list   # targets, tiers, working directories
+bash tools/render_all_figures.sh          # dry run; execution requires --run
+bash tools/render_all_figures.sh --run    # quick set: stored tables and caches only
+bash tools/render_all_figures.sh --run --full   # also retrain, re-infer, recompute SHAP
 ```
 
-The collector copies existing outputs; it does not run figure producers. Some schematic
-panels were drawn outside the repository. [PROVENANCE.md](PROVENANCE.md) records input
+The default is a quick run. It skips the targets that retrain models, re-run inference,
+recompute SHAP or rewrite the DESeq2 label directory; those panels are tracked in
+`figures/supplemental/`, so the gallery stays complete either way. Naming a target runs it
+regardless of tier. [FIGURES.md](FIGURES.md) maps each panel to its producing script and
+records which slow steps have a cached stand-in. Two notebook-backed supplements and the
+schematic panels are not run by the runner; `--list` names them. `--collect-only` copies
+existing outputs without rendering. [PROVENANCE.md](PROVENANCE.md) records input
 lineage, verification evidence, and remaining reproduction gaps.
 
 ![ToxSynFilter pipeline: raw FASTQ through NGS trimming and alignment, DESeq2, toxicity labels, ESM-C embedding, MMseqs2 splits, model training, inference and figures](docs/pipeline_flow.svg)
