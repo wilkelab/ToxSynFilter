@@ -60,9 +60,9 @@ ESM-C weights needed). There is no CI; run it yourself after installing.
 
 The repository includes trained models, DESeq2 count tables, and rendered figure
 galleries. Rebuilding analyses requires external splits, embeddings, and assay inputs.
-The raw sequencing reads and every NGS intermediate are deposited as
-`NGS_raw_toxicity.tar.gz` (18.2 GB), but **the analysis data bundle is not uploaded yet, so
-its DOI does not exist.** See [bundle contents](docs/BUNDLE.md) and
+The raw sequencing reads and all NGS intermediates are deposited as
+`NGS_raw_toxicity.tar.gz` (18.2 GB). The analysis data bundle is not yet uploaded and has no
+DOI. See [bundle contents](docs/BUNDLE.md) and
 [verification instructions](docs/VERIFY_BUNDLE.md).
 
 For the documented two-folder delivery, start at the repository root:

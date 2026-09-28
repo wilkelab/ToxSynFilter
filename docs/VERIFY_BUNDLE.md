@@ -1,7 +1,7 @@
 # Checking that everything works
 
-Seven tests. Each one says what it proves, what to run, and the number you should get. Run
-them in order, so a failure tells you which piece is broken instead of just "it doesn't work".
+Seven tests, each with the command to run and the number you should get back. Run them in
+order and a failure will tell you which piece is broken.
 
 Tests 1–4 take seconds. Test 5 takes about 5 minutes. Tests 6 and 7 are optional.
 
@@ -21,8 +21,8 @@ pip install -r requirements.txt
 Cloning names that folder after the repo, so it is `ToxicityFilter/` unless you renamed it.
 Substitute your own name wherever it appears below.
 
-The numbers below are exact. If one comes out close but not identical, a differently
-versioned package is the first thing to suspect.
+The numbers below are exact. If one comes out close but not identical, check your package
+versions first.
 
 ---
 
@@ -36,8 +36,8 @@ git log --oneline -1          # from inside your clone
 
 **Expect:** both folders listed, **82** files under `external_data`, and a working `git log`.
 
-If `git log` fails, the `.git` folder did not survive the transfer. Nothing here needs git
-history, so you can still use everything.
+If `git log` fails, the `.git` folder didn't survive the transfer. Nothing here needs git
+history, so everything else still works.
 
 ---
 
@@ -60,15 +60,15 @@ for n in ['DATA_ROOT','CANONICAL_SPLITS','DF_ORIGINAL','UNIREF_EMBEDDINGS',
 Any `MISSING` means the two variables are wrong or the download was incomplete. Fix it
 before going further.
 
-The last three fall back to original lab paths if they are not found in the download, so on
-a machine that has those, `OK` means "found somewhere", not "found in the download".
+The last three fall back to the original lab paths if they aren't in the download. On a
+machine that has those, `OK` only tells you the file was found somewhere.
 
 ---
 
 ## 3 · The read counts are the ones the paper used
 
-These 30 files are in the repo, and there is a second copy inside the sequencing archive, so
-this also confirms the two agree.
+These 30 files are in the repo, and the sequencing archive carries a second copy, so this
+also confirms the two agree.
 
 ```bash
 ls R_scripts/Deseq2_pipeline/GSAF_data_7k/*.csv | wc -l     # expect 15
@@ -82,7 +82,7 @@ md5sum R_scripts/Deseq2_pipeline/GSAF_data_7k/Doug_7k_T0M1R1-ds.*_R1R2_read_id_c
 
 ## 4 · The train/test split is clean
 
-This is the one that matters most for trusting any score.
+Run this one before you trust any score the models give you.
 
 ```bash
 python - <<'PY'
@@ -111,14 +111,14 @@ cluster_rep overlap : 0
 sentinels leaked in : []
 ```
 
-The cluster overlap is the important line. **Zero** means nothing in the test set is similar
-to anything the model trained on. If it is not zero, every score you get is too good.
+Watch the cluster overlap. Zero means nothing in the test set resembles anything the model
+trained on. Anything above zero and the scores are inflated.
 
 ---
 
 ## 5 · The models give their published answers
 
-The most informative test. If this passes, the data side of the pipeline is correct.
+The most useful test here. If it passes, the data side of the pipeline is sound.
 
 ```bash
 cd ToxNatFilterPipeline
@@ -137,16 +137,16 @@ double_pass,15340,13,5409,9918
 nontoxic_bc_natfilter_bindcraft,1362,1289,53,20
 ```
 
-Runs on CPU, about 5 minutes. A warning that the models were saved under scikit-learn 1.8.0
-is expected and does not change the answers.
+Runs on CPU in about 5 minutes. You'll see a warning that the models were saved under
+scikit-learn 1.8.0; it doesn't change the answers.
 
-If the counts differ, the splits or the models are not the ones this project shipped.
+If the counts differ, your splits or models aren't the ones this project shipped.
 
 ---
 
 ## 6 · A figure rebuilds *(optional)*
 
-Figure 4c is cheapest — its input is in the repo, so it needs no downloaded data.
+Figure 4c is the cheapest one. Its input lives in the repo, so it needs no downloaded data.
 
 ```bash
 cd ..           # repo root
@@ -162,15 +162,15 @@ To rebuild its input instead of trusting the copy in the repo:
 cd ToxNatFilterPipeline && python eval_natfilter_3class_on_generated.py
 ```
 
-About 2 minutes on CPU. It must run from inside `ToxNatFilterPipeline/`, because it writes
-to a folder relative to wherever you launch it.
+About 2 minutes on CPU. Run it from inside `ToxNatFilterPipeline/`, since it writes to a
+folder relative to wherever you launch it.
 
 ---
 
 ## 7 · Rebuilding from the sequencing reads *(optional, heavy)*
 
-Needs `NGS_raw_toxicity.tar.gz` (18.2 GB), plus `cutadapt`, `minimap2`, and `samtools`.
-Expect hours and roughly 30 GB of free space once unpacked.
+You'll need `NGS_raw_toxicity.tar.gz` (18.2 GB), plus `cutadapt`, `minimap2` and `samtools`.
+Budget several hours and about 30 GB of free space once unpacked.
 
 ```bash
 tar -xzf NGS_raw_toxicity.tar.gz -C <somewhere with 30 GB free>
@@ -178,25 +178,25 @@ tar -xzf NGS_raw_toxicity.tar.gz -C <somewhere with 30 GB free>
 
 Before running anything, open
 `external_data/BaseSpace/FirstToxGSAFrun/scripts/DualReadScripts/minimap2_7klibR1R2.sh` and
-edit the three paths in its `CONFIG` block at the top — `REFERENCE`, `ADAPTOR_LIST`, and
-`INPUT` — to point at your own copies. `INPUT` is a text file listing one sample folder per
-line, so regenerate it for wherever you unpacked the archive:
+point the three paths in its `CONFIG` block at your own copies: `REFERENCE`, `ADAPTOR_LIST`
+and `INPUT`. `INPUT` is a text file listing one sample folder per line, so regenerate it for
+wherever you unpacked the archive:
 
 ```bash
 ls -d <unpack path>/Doug_7k_* > my_input_7k.txt
 ```
 
-Then run that script, and its `30k` twin, and compare the read counts it produces against
+Then run that script and its `30k` counterpart, and check the read counts they produce against
 the md5 from test 3.
 
-The archive also already contains every intermediate — trimmed reads, alignments, and the
-read counts themselves — so you can check any single step without rerunning the whole thing.
+The archive also holds every intermediate: trimmed reads, alignments and the read counts
+themselves. You can check any single step without rerunning the whole thing.
 
 ---
 
 ## Rebuilding the labels yourself
 
-The most direct test of the statistics step. Independent of the tests above.
+The most direct check on the statistics step, and independent of the tests above.
 
 ```bash
 cd R_scripts/Deseq2_pipeline
@@ -213,20 +213,20 @@ lib   source run                rows  toxic   current labels
 30k   <your timestamp>         29957   2200   same labels (bytes differ — float formatting only)
 ```
 
-`same labels` is the pass. It compares which sequences are called toxic, not the raw bytes,
-because rerunning the statistics shifts the last few decimal places without changing a single
-call. Add `--force` to adopt your run as the labels.
+`same labels` is the pass. It compares which sequences are called toxic rather than the raw
+bytes, because rerunning the statistics shifts the last few decimal places without changing a
+single call. Add `--force` to adopt your run as the labels.
 
 ---
 
 ## Things that are supposed to differ
 
-Not failures:
+None of these are failures.
 
 | | |
 |---|---|
 | **Rerunning `00_cluster_and_split.py`** | The clustering step has no fixed random seed, so you get a different split (about 4.6% of sequences move) and slightly different retrained models. Use the bundled splits to match the paper. |
 | **Retraining the models** | Follows from the above. The shipped models go with the shipped splits. |
-| **The rescue pipeline** | It samples sequences randomly. Expect the same shape of funnel (10,002 → 8,937 → 3,873 → 601 → 27) and the same trend, not the same sequences. |
-| **SHAP rankings** | No fixed seed. The top entries are stable; the tail reorders between identical runs. |
+| **The rescue pipeline** | It samples sequences at random. You should get the same funnel shape (10,002 → 8,937 → 3,873 → 601 → 27) and the same trend, but not the same sequences. |
+| **SHAP rankings** | No fixed seed. The top entries hold steady while the tail reorders between identical runs. |
 | **Byte-for-byte CSV equality after rerunning DESeq2** | Decimals drift around 1e-7. Compare the toxic calls, not the bytes. |

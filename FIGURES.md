@@ -43,7 +43,7 @@ bash tools/render_all_figures.sh --collect-only
 python figures/scripts/collect_figures.py --check   # staleness only
 ```
 
-**`cwd` is load-bearing** — several scripts write to relative paths. `root` = repo root,
+**`cwd` is important** — several scripts write to relative paths. `root` = repo root,
 `own` = the script's own directory, `any` = repo-anchored, cwd-independent.
 
 Path shorthand: `PIPE/` = `ToxNatFilterPipeline/`, `MONO/` = `validation/monoculture/Plotting_monoculture/`.
