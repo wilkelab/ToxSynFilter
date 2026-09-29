@@ -6,31 +6,13 @@ temporary renders go to `_renders/`.
 
 ## Regenerate panels
 
-Run producers with their stored inputs available, then collect the outputs. For example,
-from the repository root:
-
-```bash
-python figures/scripts/render_confusion_matrices.py
-python figures/scripts/panel_toxicity_funnel_5seed.py
-python figures/scripts/cart_doublefilter_recovery.py
-python figures/scripts/natfilter_alone_enrichment.py
-python figures/scripts/collect_figures.py --check
-python figures/scripts/collect_figures.py
-```
+Use [tools/render_all_figures.sh](../tools/render_all_figures.sh). It is a dry run by
+default; `--list` prints every target with its tier and the working directory it must run
+from, which differs per producer. `--run` renders and then collects.
 
 The collector copies outputs; it does not run producers. A clone includes rendered
 galleries, but regeneration can require the [external data bundle](../docs/BUNDLE.md).
 Schematics drawn outside the repository are listed separately in the panel map.
-
-| Renderer | Panels |
-|---|---|
-| `render_confusion_matrices.py` | 3c, 3d, 4c, 5b, five-class supplemental |
-| `panel_toxicity_funnel_5seed.py` | 3e |
-| `cart_doublefilter_recovery.py` | 5e |
-| `natfilter_alone_enrichment.py` | CAR-T enrichment supplemental |
-| `replot_01_curves.py` | ToxFilter PR/ROC curves from saved tables |
-| `replot_natfilter_auroc.py` | NatFilter ROC from saved tables |
-| `aux_replot_pr_overlay_matched.py` | Optional Figure 3b restyle |
 
 See [CAR-T panel notes](scripts/README_fig5_cart.md) for group and error-bar definitions.
 

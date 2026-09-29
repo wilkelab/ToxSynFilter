@@ -15,8 +15,7 @@ a figure from scratch.
 | `NGS_raw_toxicity.tar.gz` | 18.2 GB | The whole sequencing stage, 30 samples. Rebuild the toxicity labels from the reads. |
 | Analysis data bundle | 7.3 GB | Splits, embeddings and assay inputs. Retrain models and rebuild figures. |
 
-The sequencing archive is deposited on Zenodo. The analysis bundle isn't uploaded yet, so it
-has no DOI; for now you have to request it directly.
+The repository README says where to obtain both.
 
 To build the analysis bundle yourself, run `python tools/package_for_release.py --out-dir
 <path> --no-fastq`. Pass `--no-fastq`, since the reads already ship as the archive above.

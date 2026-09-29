@@ -75,10 +75,8 @@ export BITS_TO_BINDERS_DATA="$TOXFILTER_EXTERNAL_DATA/bits_to_binders_data"
 ```
 
 [data_paths.py](data_paths.py) then finds the reference FASTAs, rescue inputs and UMAP
-cache in whichever layout is present, so no edit is needed. One exception:
-[R_scripts/plot_tox_score_dist.R](R_scripts/plot_tox_score_dist.R) reads supplemental
-prediction tables from a lab archive path that is not part of the bundle.
-Rescue generation also requires separate LigandMPNN and BindCraft environments;
+cache in whichever layout is present, so no edit is needed.
+Rescue generation requires separate LigandMPNN and BindCraft environments;
 see its [workflow](ToxNatFilterPipeline/bindcraft_rescue_pipeline/README.md).
 
 **Evaluate the bundled models** on the stored test and CAR-T embeddings:
