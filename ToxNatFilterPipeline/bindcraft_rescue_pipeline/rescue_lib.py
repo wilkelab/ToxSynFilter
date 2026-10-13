@@ -178,6 +178,41 @@ def predict_proba_class(bundle, X):
     raise TypeError("Unsupported bundle format for class probabilities")
 
 
+# ---- NatFilter decision rule: the Option-B ratio override -------------------------------
+NAT_RATIO_DEFAULT = 0.2   # the operating point when the override is enabled
+
+
+def apply_nat_ratio(proba, base_pred, threshold):
+    """Override bindcraft -> metagenomic when P(meta)/(P(meta)+P(bc)) >= threshold.
+
+    Mirrors inference/03_combined_inference.py:201-203, which is the only other place this
+    rule lives. The override is MONOTONE: it can only move bindcraft -> metagenomic, so
+    "looks natural" (pred != BC_IDX) can only flip False -> True. Nothing that passes the
+    naturalness filter under the plain rule can stop passing under this one.
+
+    `threshold` of 0 / None disables it and returns `base_pred` untouched, so every caller
+    defaults to byte-identical behaviour versus the plain per-seed rule.
+
+    `base_pred` MUST come from the estimator's own `predict()` -- one-vs-one decision-function
+    voting for a multiclass SVC -- and NOT from `proba.argmax(1)`. sklearn documents that the
+    two can disagree; measured here they differ on ~1% of rows, and every shipped output tree
+    was produced with `predict()`. Passing argmax reproduces neither tree.
+    """
+    if not threshold or threshold <= 0:
+        return base_pred
+    ratio = proba[:, META_IDX] / (proba[:, META_IDX] + proba[:, BC_IDX] + 1e-12)
+    return np.where((base_pred == BC_IDX) & (ratio >= threshold), META_IDX, base_pred)
+
+
+def nat_out_suffix(threshold):
+    """Suffix marking a relaxed-rule output dir, so it can never overwrite a base-rule one.
+
+    No artifact records which rule produced it -- column names are identical under both -- so
+    the directory name is the only marker. Keep it.
+    """
+    return "_natrelaxed" if threshold and threshold > 0 else ""
+
+
 def threshold_from_bundle(bundle, precision_target):
     thresholds = bundle.get("thresholds", {})
     for key in [precision_target, round(precision_target, 2), str(precision_target),

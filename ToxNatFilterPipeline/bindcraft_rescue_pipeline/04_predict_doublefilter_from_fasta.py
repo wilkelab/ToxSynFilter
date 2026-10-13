@@ -45,6 +45,10 @@ def parse_args():
     p.add_argument("--min-nontoxic-seeds", type=int, default=5, help="Seeds nontoxic for toxfilter_pass (unanimous 5/5).")
     p.add_argument("--min-natural-seeds", type=int, default=5, help="Seeds natural(meta|uniref) for naturalness_pass (unanimous 5/5).")
     p.add_argument("--min-double-seeds", type=int, default=5, help="Seeds passing BOTH for doublefilter_pass (unanimous 5/5).")
+    p.add_argument("--nat-threshold", type=float, default=0.0,
+                   help="Option-B ratio override for NatFilter. 0 (default) = plain per-seed "
+                        "rule, byte-identical to shipped runs. 0.2 = relaxed; --out-csv then "
+                        "gains a `_natrelaxed` stem suffix so it cannot overwrite a base run.")
     p.add_argument("--encode-only", action="store_true",
                    help="ESMC-encode the FASTA, cache --embeddings-csv, then STOP (run in the ESMC GPU env). "
                         "Re-run later with the cached --embeddings-csv (CPU env) to double-filter.")
@@ -84,6 +88,12 @@ def get_embeddings(args):
 
 def main():
     args = parse_args()
+    # Nothing in the output records which rule produced it except the filename.
+    if args.nat_threshold:
+        args.out_csv = args.out_csv.with_name(
+            args.out_csv.stem + RL.nat_out_suffix(args.nat_threshold) + args.out_csv.suffix)
+        print(f"NatFilter: Option-B ratio override ENABLED at {args.nat_threshold} "
+              f"-> {args.out_csv}")
     if args.out_csv.exists() and not args.force:
         sys.exit(f"ERROR: {args.out_csv} exists. Use --force to overwrite.")
 
@@ -112,7 +122,11 @@ def main():
         thr = RL.threshold_from_bundle(bc_bundle, args.bc_precision_target)
         bc_prob = RL.predict_scores(bc_bundle, X)
         pred_tox = bc_prob >= thr
+        # Base call from predict() (OvO voting), NOT proba.argmax -- see RL.apply_nat_ratio.
         nat_idx = RL.predict_class(nat_bundle, X)
+        if args.nat_threshold:
+            nat_idx = RL.apply_nat_ratio(RL.predict_proba_class(nat_bundle, X), nat_idx,
+                                         args.nat_threshold)
         nontoxic = ~pred_tox
         natural = (nat_idx == RL.META_IDX) | (nat_idx == RL.UNIREF_IDX)
 

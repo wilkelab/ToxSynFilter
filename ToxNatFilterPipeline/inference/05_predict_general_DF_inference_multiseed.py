@@ -24,8 +24,8 @@ import pandas as pd
 # Reuse the shared bundle-loading and prediction helpers.
 sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
 from rescue_lib import (  # noqa: E402
-    ALL_SEEDS, SEED_DIRS, _glob_single, load_bundle, predict_class,
-    predict_proba_class, predict_scores, threshold_from_bundle,
+    ALL_SEEDS, SEED_DIRS, _glob_single, apply_nat_ratio, load_bundle, nat_out_suffix,
+    predict_class, predict_proba_class, predict_scores, threshold_from_bundle,
 )
 
 # ==================== CONFIGURATION ====================
@@ -82,6 +82,10 @@ def parse_args():
     p.add_argument("--seeds", nargs="+", default=ALL_SEEDS,
                    help="Seeds to run (default: all). Options: " + " ".join(ALL_SEEDS))
     p.add_argument("--models-root", type=Path, default=MODELS_ROOT_DEFAULT)
+    p.add_argument("--nat-threshold", type=float, default=0.0,
+                   help="Option-B ratio override for NatFilter. 0 (default) = plain per-seed "
+                        "rule, byte-identical to shipped runs. 0.2 = relaxed; the output dir "
+                        "then gains a `_natrelaxed` suffix so it cannot overwrite a base run.")
 
     args = p.parse_args()
 
@@ -120,6 +124,13 @@ def main():
     unknown = [s for s in args.seeds if s not in SEED_DIRS]
     if unknown:
         sys.exit(f"ERROR: Unknown seeds: {unknown}. Known: {ALL_SEEDS}")
+
+    # --output-dir has no default here, so suffix whatever was given. Nothing records which
+    # rule produced an output except the directory name -- keep the two trees separate.
+    if args.nat_threshold:
+        args.output_dir = str(args.output_dir).rstrip("/") + nat_out_suffix(args.nat_threshold)
+        print(f"NatFilter: Option-B ratio override ENABLED at {args.nat_threshold} "
+              f"-> {args.output_dir}")
 
     os.makedirs(args.output_dir, exist_ok=True)
     feature_cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]
@@ -170,9 +181,12 @@ def main():
 
         bc_scores = predict_scores(bc_bundle, X)
         pred_tox = (bc_scores >= bc_threshold).astype(int)
+        # Base call from predict() (OvO voting), NOT proba.argmax -- see rescue_lib.apply_nat_ratio.
         pred_nat_idx = predict_class(nat_bundle, X)
+        nat_proba = predict_proba_class(nat_bundle, X)
+        pred_nat_idx = apply_nat_ratio(nat_proba, pred_nat_idx, args.nat_threshold)
         # P(bindcraft): class 0 column (classes_ asserted == [0,1,2] above)
-        bc_nat_prob = predict_proba_class(nat_bundle, X)[:, 0]
+        bc_nat_prob = nat_proba[:, 0]
         nat_str_map = {i: c for i, c in enumerate(NAT_CLASSES)}
         pred_nat_str = np.array([nat_str_map.get(p, str(p)) for p in pred_nat_idx])
         natfilter_pass = (pred_nat_idx == META_IDX) | (pred_nat_idx == UNIREF_IDX)

@@ -1,6 +1,10 @@
 """Evaluate three-class NatFilter on BindCraft, RFdiffusion3, and BoltzGen designs.
 
-Uses plain argmax across five seed models, without the ratio override.
+Defaults to the plain per-seed rule across five seed models, with no ratio override --
+byte-identical to every previously shipped run. Pass --nat-threshold 0.2 to apply the
+Option-B ratio override instead; the output directory then gains a `_natrelaxed` suffix so
+a relaxed run can never overwrite a base-rule one.
+
 Reads joint embeddings and writes per-seed confusion counts, a row-normalized
 mean-recall matrix, and non-BindCraft prediction percentages to --output-dir.
 """
@@ -15,6 +19,10 @@ if _REPO is None:
 import sys as _sys
 _sys.path.insert(0, str(_REPO))
 from data_paths import JOINT_UNTESTED  # noqa: E402
+
+# Single source of truth for the NatFilter ratio override (see rescue_lib.apply_nat_ratio).
+_sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
+from rescue_lib import apply_nat_ratio, nat_out_suffix  # noqa: E402
 
 # ==================== CONFIGURATION ====================
 MODELS_ROOT    = str(_REPO / "models/mfix0611")
@@ -56,12 +64,20 @@ parser.add_argument("--models-root",    default=MODELS_ROOT)
 parser.add_argument("--natfilter-pkl",  default=NATFILTER_PKL)
 parser.add_argument("--embeddings-dir", default=EMBEDDINGS_DIR)
 parser.add_argument("--output-dir",     default=OUTPUT_DIR)
+parser.add_argument("--nat-threshold",  type=float, default=0.0,
+                    help="Option-B ratio override for NatFilter. 0 (default) = plain "
+                         "per-seed rule, byte-identical to shipped runs. 0.2 = relaxed.")
 args = parser.parse_args()
 
 MODELS_ROOT    = args.models_root
 NATFILTER_PKL  = args.natfilter_pkl
 EMBEDDINGS_DIR = args.embeddings_dir
-OUTPUT_DIR     = args.output_dir
+NAT_THRESHOLD  = args.nat_threshold
+# Only suffix the DEFAULT; an explicit --output-dir is respected as given.
+OUTPUT_DIR     = (args.output_dir + nat_out_suffix(NAT_THRESHOLD)
+                  if args.output_dir == parser.get_default("output_dir") else args.output_dir)
+if NAT_THRESHOLD:
+    print(f"NatFilter: Option-B ratio override ENABLED at {NAT_THRESHOLD} -> {OUTPUT_DIR}")
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 feature_cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]
@@ -114,7 +130,11 @@ for seed, pkl_path in zip(seeds, seed_paths):
     nonbc  = {}
     for ai, actual in enumerate(ACTUAL_ORDER):
         X = X_by_actual[actual]
-        y_pred = clf.predict(pca.transform(X))          # CPU-only sklearn predict
+        Xt = pca.transform(X)
+        # Base call from predict() (OvO voting), NOT proba.argmax -- see rescue_lib.apply_nat_ratio.
+        y_pred = clf.predict(Xt)                        # CPU-only sklearn predict
+        if NAT_THRESHOLD:
+            y_pred = apply_nat_ratio(clf.predict_proba(Xt), y_pred, NAT_THRESHOLD)
         n_nonbc = int((y_pred != bc_label).sum())
         nonbc[actual] = 100.0 * n_nonbc / len(y_pred)
         for lbl in np.unique(y_pred):

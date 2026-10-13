@@ -25,7 +25,8 @@ sys.path.insert(0, str(_REPO))
 # Reuse the shared bundle-loading and prediction helpers.
 sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
 from rescue_lib import (  # noqa: E402
-    load_bundle, predict_class, predict_scores, threshold_from_bundle,
+    apply_nat_ratio, load_bundle, nat_out_suffix, predict_class, predict_proba_class,
+    predict_scores, threshold_from_bundle,
 )
 
 # ==================== CONFIGURATION ====================
@@ -65,11 +66,19 @@ def parse_args():
     p.add_argument("--output-dir", default=OUTPUT_DIR)
     p.add_argument("--bc-precision-target", type=float, default=BC_PRECISION_TARGET)
     p.add_argument("--no-twist-filter", action="store_true")
+    p.add_argument("--nat-threshold", type=float, default=0.0,
+                   help="Option-B ratio override for NatFilter. 0 (default) = plain per-seed "
+                        "rule, byte-identical to shipped runs. 0.2 = relaxed.")
     return p.parse_args()
 
 
 def main():
     args = parse_args()
+    # Nothing in the output records which rule produced it except the directory name.
+    if args.nat_threshold:
+        args.output_dir = str(args.output_dir).rstrip("/") + nat_out_suffix(args.nat_threshold)
+        print(f"NatFilter: Option-B ratio override ENABLED at {args.nat_threshold} "
+              f"-> {args.output_dir}")
     os.makedirs(args.output_dir, exist_ok=True)
     feature_cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]
 
@@ -121,7 +130,11 @@ def main():
     print("\nRunning predictions ...")
     bc_scores = predict_scores(bc_bundle, X)
     pred_tox_bc = (bc_scores >= bc_threshold).astype(int)
+    # Base call from predict() (OvO voting), NOT proba.argmax -- see rescue_lib.apply_nat_ratio.
     pred_nat = predict_class(nat_bundle, X)
+    if args.nat_threshold:
+        pred_nat = apply_nat_ratio(predict_proba_class(nat_bundle, X), pred_nat,
+                                   args.nat_threshold)
     # metagenomic OR uniref -- both are natural sources, so naturalness is "not
     # BindCraft" rather than "metagenomic". On this CAR-T set 2,692 sequences are
     # uniref-called, so the distinction moves the panel.

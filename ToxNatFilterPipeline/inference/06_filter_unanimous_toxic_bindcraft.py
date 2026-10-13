@@ -27,8 +27,8 @@ from data_paths import splits_dir  # noqa: E402
 # Reuse the shared bundle-loading and prediction helpers.
 sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
 from rescue_lib import (  # noqa: E402
-    ALL_SEEDS, SEED_DIRS, _glob_single, load_bundle, predict_class,
-    predict_scores, threshold_from_bundle,
+    ALL_SEEDS, SEED_DIRS, _glob_single, apply_nat_ratio, load_bundle, nat_out_suffix,
+    predict_class, predict_proba_class, predict_scores, threshold_from_bundle,
 )
 
 # ==================== CONFIGURATION ====================
@@ -89,6 +89,11 @@ def parse_args():
     p.add_argument("--test-bindcraft", type=Path, default=TEST_BC_DEFAULT)
     p.add_argument("--deseq-csv", type=Path, default=DESEQ_DEFAULT)
     p.add_argument("--id-col", default="ID")
+    p.add_argument("--nat-threshold", type=float, default=0.0,
+                   help="Option-B ratio override for NatFilter. 0 (default) = plain per-seed "
+                        "rule, byte-identical to shipped runs. 0.2 = relaxed. NOTE: this is "
+                        "the repo's only EXCLUSION-polarity use of naturalness -- relaxing "
+                        "SHRINKS removed_unanimous_toxic.csv (6,697 -> 6,641 measured).")
     return p.parse_args()
 
 
@@ -171,7 +176,11 @@ def run_seeds(df, X, seeds, models_root, precision_target):
 
         bc_scores = predict_scores(bc_bundle, X)
         pred_tox = (bc_scores >= bc_threshold).astype(int)
+        # Base call from predict() (OvO voting), NOT proba.argmax -- see rescue_lib.apply_nat_ratio.
         pred_nat_idx = predict_class(nat_bundle, X)
+        if args.nat_threshold:
+            pred_nat_idx = apply_nat_ratio(predict_proba_class(nat_bundle, X), pred_nat_idx,
+                                           args.nat_threshold)
         nat_str_map = {i: c for i, c in enumerate(NAT_CLASSES)}
         pred_nat_str = np.array([nat_str_map.get(p, str(p)) for p in pred_nat_idx])
         nat_is_bindcraft = (pred_nat_idx == BC_IDX)
@@ -242,6 +251,11 @@ def merge_deseq(df_meta, deseq_csv, id_col):
 
 
 def write_outputs(df_meta, summary_rows, n_matched, args):
+    # Nothing in the output records which rule produced it except the directory name.
+    if args.nat_threshold:
+        args.output_dir = str(args.output_dir).rstrip("/") + nat_out_suffix(args.nat_threshold)
+        print(f"NatFilter: Option-B ratio override ENABLED at {args.nat_threshold} "
+              f"-> {args.output_dir}")
     os.makedirs(args.output_dir, exist_ok=True)
 
     removed = df_meta[df_meta["removed_unanimous_toxic"]].copy()
