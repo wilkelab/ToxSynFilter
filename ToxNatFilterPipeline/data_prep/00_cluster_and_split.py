@@ -1,6 +1,7 @@
 """Build homology-aware 80/20 train/test splits after holding out sentinel clusters."""
 
 import sys as _sys
+from pathlib import Path
 
 _REPO = next((_p for _p in Path(__file__).resolve().parents
               if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)

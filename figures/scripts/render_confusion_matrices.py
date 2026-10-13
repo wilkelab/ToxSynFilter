@@ -15,6 +15,7 @@ RENDER = ["tox", "natgen", "nattest", "leah", "nat5"]
 # Palettes come from the repo-root colors.py so the pipeline CMs and these
 # manuscript panels stay in sync — change the ramp there, not here.
 import sys as _sys                                                   # noqa: E402
+from pathlib import Path                                             # noqa: E402
 
 
 _REPO = next((_p for _p in Path(__file__).resolve().parents
@@ -181,7 +182,8 @@ def build_leah(spec, fill_limits):
         + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
         + pln.scale_y_discrete(limits=["recovered", "not recovered"])
         + pln.coord_fixed(ratio=1)
-        + pln.labs(x="Predicted", y="Actual", fill="% of predicted")
+        + pln.labs(x="Predicted $\\it{E.\\,coli}$ toxicity", y="Actual CAR-T recovery",
+                   fill="% of predicted")
         + pln.theme_minimal()
         + cm_style("one_col")
         + pln.theme(axis_title=pln.element_text(size=15), axis_text=pln.element_text(size=13),
