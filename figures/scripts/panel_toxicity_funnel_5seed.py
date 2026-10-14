@@ -46,8 +46,11 @@ STAGE_EDGE = {"all": "#6f6f6f", "tox_pass": "#6f6f6f", "double": "#6f6f6f"}
 RNG_SEED = 0
 
 
+TREE = "outputs_03_threshnat_p75"   # canonical: ratio override over BOTH natural classes
+
+
 def predictions_path(seed: int) -> Path:
-    return OUTPUTS_ROOT / f"seed_{seed}/outputs_03_thresh_p75/test_combined_all_predictions.csv"
+    return OUTPUTS_ROOT / f"seed_{seed}/{TREE}/test_combined_all_predictions.csv"
 
 
 def stars(p: float) -> str:
@@ -92,10 +95,16 @@ def per_seed_pct_toxic(seed: int):
 
 
 def main():
+    global TREE
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--seeds", nargs="+", type=int, default=DEF_SEEDS)
     ap.add_argument("--output-dir", default=str(DEF_OUT))
     ap.add_argument("--stem", default="panel_toxicity_funnel_5seed")
+    ap.add_argument("--tree", default=TREE,
+                    help="Which 03 output tree to read. Default is the canonical "
+                         "natural-arm ratio tree. Pass outputs_03_thresh_p75 for the legacy "
+                         "metagenomic-only tree that produced the originally published panel, "
+                         "or outputs_03_DoubleFilter_inference_p75 for no override at all.")
     # 2.7625 = 1.3 x the original 2.125 in placement width. save_figure scales the
     # canvas uniformly, and FS point sizes do NOT scale with it — so the type stays
     # 8/9 pt in the output and simply gets more room around it.
@@ -104,6 +113,7 @@ def main():
                     help="Error-bar meaning across the 5 seeds: sd = seed-to-seed "
                          "spread (default); sem = SD/sqrt(n) uncertainty of the mean.")
     args = ap.parse_args()
+    TREE = args.tree
 
     # per-seed % toxic and n at each stage
     pct = {s: [] for s in STAGE_ORDER}

@@ -73,6 +73,10 @@ parser.add_argument("--nat-model", default=NAT_MODEL)
 parser.add_argument("--output-dir", default=OUTPUT_DIR)
 parser.add_argument("--output-dir-thresh", default=OUTPUT_DIR_THRESH)
 parser.add_argument("--nat-threshold", type=float, default=NAT_THRESHOLD)
+parser.add_argument("--nat-arm", choices=["natural", "meta"], default="natural",
+                    help="Which classes the ratio override promotes toward. 'natural' "
+                         "(default, canonical) = metagenomic OR uniref. 'meta' = the legacy "
+                         "metagenomic-only numerator that produced outputs_03_thresh_p75.")
 parser.add_argument("--tox-precision-target", type=float, default=TOX_PRECISION_TARGET,
                     help="Precision target key used to pull threshold from the BC tox bundle.")
 parser.add_argument("--bc-tox-threshold", type=float, default=None,
@@ -85,6 +89,11 @@ NAT_MODEL = args.nat_model
 OUTPUT_DIR = args.output_dir
 OUTPUT_DIR_THRESH = args.output_dir_thresh
 NAT_THRESHOLD = args.nat_threshold
+NAT_ARM = args.nat_arm
+# The legacy meta-only tree keeps its shipped name; the canonical natural-arm tree gets its
+# own, so a canonical run can never overwrite the published meta-only figures' inputs.
+if NAT_ARM == "natural":
+    OUTPUT_DIR_THRESH = OUTPUT_DIR_THRESH.replace("outputs_03_thresh_", "outputs_03_threshnat_")
 TOX_PRECISION_TARGET = args.tox_precision_target
 
 for d in [OUTPUT_DIR, OUTPUT_DIR_THRESH]:
@@ -198,8 +207,16 @@ def threshold_from_bundle(bundle, precision_target, explicit_threshold=None):
     )
 
 
-def apply_ratio_threshold(proba, base_pred, threshold):
-    ratio = proba[:, META_IDX] / (proba[:, META_IDX] + proba[:, BC_IDX] + 1e-12)
+def apply_ratio_threshold(proba, base_pred, threshold, arm="natural"):
+    """Thin wrapper over rescue_lib.apply_nat_ratio -- see there for the full contract.
+
+    arm="natural" (CANONICAL): ratio over BOTH natural classes, == P(bc) <= 1 - threshold.
+    arm="meta"    (LEGACY):    metagenomic-only numerator; reproduces outputs_03_thresh_p75.
+    """
+    num = (proba[:, META_IDX] + proba[:, UNIREF_IDX]) if arm == "natural" else proba[:, META_IDX]
+    if arm not in ("natural", "meta"):
+        raise ValueError(f"arm must be 'natural' or 'meta', got {arm!r}")
+    ratio = num / (num + proba[:, BC_IDX] + 1e-12)
     return np.where((base_pred == BC_IDX) & (ratio >= threshold), META_IDX, base_pred)
 
 
@@ -351,9 +368,10 @@ bc_tox_scores = predict_scores(tox_bc, X_raw)
 pred_tox_bc = (bc_tox_scores >= bc_threshold).astype(int)
 pred_nat = predict_class(nat, X_raw)
 proba_nat = predict_proba_multiclass(nat, X_raw)
-pred_nat_thresh = apply_ratio_threshold(proba_nat, pred_nat, NAT_THRESHOLD)
+pred_nat_thresh = apply_ratio_threshold(proba_nat, pred_nat, NAT_THRESHOLD, NAT_ARM)
 n_overridden = int(((pred_nat == BC_IDX) & (pred_nat_thresh == META_IDX)).sum())
-print(f"  Ratio threshold {NAT_THRESHOLD}: {n_overridden} bindcraft->metagenomic overrides")
+print(f"  Ratio threshold {NAT_THRESHOLD} (arm={NAT_ARM}): {n_overridden} "
+      f"bindcraft->natural overrides -> {OUTPUT_DIR_THRESH}")
 
 y_nat_true_all = test_df["source_class"].map_elements(
     lambda c: NAT_LABEL_MAP.get(c, -1), return_dtype=pl.Int32
@@ -388,10 +406,10 @@ run_analysis(
     y_nat_true_all, OUTPUT_DIR, tag="standard",
 )
 
-print(f"\n{'=' * 60}\nTHRESHOLDED NATFILTER (ratio={NAT_THRESHOLD})\n{'=' * 60}")
+print(f"\n{'=' * 60}\nTHRESHOLDED NATFILTER (ratio={NAT_THRESHOLD}, arm={NAT_ARM})\n{'=' * 60}")
 run_analysis(
     test_df, pred_nat_thresh, pred_tox_bc, bc_tox_scores,
-    y_nat_true_all, OUTPUT_DIR_THRESH, tag=f"thresh={NAT_THRESHOLD}",
+    y_nat_true_all, OUTPUT_DIR_THRESH, tag=f"thresh={NAT_THRESHOLD},arm={NAT_ARM}",
 )
 
 print("\nAll outputs saved.")

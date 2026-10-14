@@ -182,11 +182,23 @@ def predict_proba_class(bundle, X):
 NAT_RATIO_DEFAULT = 0.2   # the operating point when the override is enabled
 
 
-def apply_nat_ratio(proba, base_pred, threshold):
-    """Override bindcraft -> metagenomic when P(meta)/(P(meta)+P(bc)) >= threshold.
+def apply_nat_ratio(proba, base_pred, threshold, arm="natural"):
+    """Override a bindcraft call toward natural on a probability ratio.
 
-    Mirrors inference/03_combined_inference.py:201-203, which is the only other place this
-    rule lives. The override is MONOTONE: it can only move bindcraft -> metagenomic, so
+    arm="natural" (CANONICAL, default)
+        ratio = [P(meta) + P(uniref)] / [P(meta) + P(uniref) + P(bc)]
+        Naturalness is metagenomic OR uniref everywhere else in this repo, so the override
+        is taken over BOTH natural classes. Because predict_proba rows sum to 1, this ratio
+        is just 1 - P(bindcraft), i.e. the rule reduces to "natural if P(bc) <= 1 - threshold".
+
+    arm="meta" (LEGACY -- reproduces the shipped outputs_03_thresh_p75 tree)
+        ratio = P(meta) / [P(meta) + P(bc)]
+        Promotes toward metagenomic only. This is the same metagenomic-only asymmetry that
+        was removed from the pass/fail rule on 2026-09-03 as a conceptual error (uniref is a
+        natural class); it survived one layer down in the override until it was broadened.
+        Kept solely so the published meta-only figures remain reproducible.
+
+    The override is MONOTONE under either arm: it can only move bindcraft -> natural, so
     "looks natural" (pred != BC_IDX) can only flip False -> True. Nothing that passes the
     naturalness filter under the plain rule can stop passing under this one.
 
@@ -197,10 +209,19 @@ def apply_nat_ratio(proba, base_pred, threshold):
     voting for a multiclass SVC -- and NOT from `proba.argmax(1)`. sklearn documents that the
     two can disagree; measured here they differ on ~1% of rows, and every shipped output tree
     was produced with `predict()`. Passing argmax reproduces neither tree.
+
+    Overridden rows are labelled META_IDX under both arms. The label is not a claim that the
+    sequence is metagenomic rather than uniref -- only `pred != BC_IDX` is ever consumed.
     """
     if not threshold or threshold <= 0:
         return base_pred
-    ratio = proba[:, META_IDX] / (proba[:, META_IDX] + proba[:, BC_IDX] + 1e-12)
+    if arm == "natural":
+        num = proba[:, META_IDX] + proba[:, UNIREF_IDX]
+    elif arm == "meta":
+        num = proba[:, META_IDX]
+    else:
+        raise ValueError(f"arm must be 'natural' or 'meta', got {arm!r}")
+    ratio = num / (num + proba[:, BC_IDX] + 1e-12)
     return np.where((base_pred == BC_IDX) & (ratio >= threshold), META_IDX, base_pred)
 
 

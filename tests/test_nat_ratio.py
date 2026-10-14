@@ -24,8 +24,10 @@ import numpy as np
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
 from rescue_lib import (  # noqa: E402
-    BC_IDX, META_IDX, NAT_RATIO_DEFAULT, apply_nat_ratio, nat_out_suffix,
+    BC_IDX, META_IDX, NAT_RATIO_DEFAULT, UNIREF_IDX, apply_nat_ratio, nat_out_suffix,
 )
+
+ARMS = ("natural", "meta")
 
 
 class NatRatioOverrideTest(unittest.TestCase):
@@ -43,27 +45,50 @@ class NatRatioOverrideTest(unittest.TestCase):
         self.assertEqual(nat_out_suffix(None), "")
 
     def test_monotone_natural_pass(self):
-        """Relaxed natural-pass is a strict SUPERSET of the base natural-pass."""
-        out = apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT)
-        base_nat, relaxed_nat = self.base != BC_IDX, out != BC_IDX
-        self.assertTrue(np.all(base_nat <= relaxed_nat))
-        self.assertGreaterEqual(relaxed_nat.sum(), base_nat.sum())
+        """Relaxed natural-pass is a strict SUPERSET of the base natural-pass, both arms."""
+        for arm in ARMS:
+            out = apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT, arm=arm)
+            base_nat, relaxed_nat = self.base != BC_IDX, out != BC_IDX
+            self.assertTrue(np.all(base_nat <= relaxed_nat), arm)
+            self.assertGreaterEqual(relaxed_nat.sum(), base_nat.sum(), arm)
 
     def test_only_bindcraft_rows_move_and_only_to_meta(self):
-        out = apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT)
-        moved = out != self.base
-        self.assertTrue(np.all(self.base[moved] == BC_IDX))
-        self.assertTrue(np.all(out[moved] == META_IDX))
-        # non-bindcraft calls are never touched
-        keep = self.base != BC_IDX
-        np.testing.assert_array_equal(out[keep], self.base[keep])
+        for arm in ARMS:
+            out = apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT, arm=arm)
+            moved = out != self.base
+            self.assertTrue(np.all(self.base[moved] == BC_IDX), arm)
+            self.assertTrue(np.all(out[moved] == META_IDX), arm)
+            keep = self.base != BC_IDX          # non-bindcraft calls are never touched
+            np.testing.assert_array_equal(out[keep], self.base[keep])
 
     def test_fires_exactly_on_the_ratio(self):
         thr = NAT_RATIO_DEFAULT
-        out = apply_nat_ratio(self.proba, self.base, thr)
-        ratio = self.proba[:, META_IDX] / (self.proba[:, META_IDX] + self.proba[:, BC_IDX])
-        expected = (self.base == BC_IDX) & (ratio >= thr)
+        p, bc = self.proba, BC_IDX
+        for arm, num in (("natural", p[:, META_IDX] + p[:, UNIREF_IDX]),
+                         ("meta", p[:, META_IDX])):
+            out = apply_nat_ratio(p, self.base, thr, arm=arm)
+            expected = (self.base == bc) & (num / (num + p[:, bc]) >= thr)
+            np.testing.assert_array_equal(out != self.base, expected, err_msg=arm)
+
+    def test_canonical_arm_is_natural_and_is_a_superset_of_meta(self):
+        """The default arm counts BOTH natural classes, so it flips >= what meta-only flips."""
+        default = apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT)
+        nat = apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT, arm="natural")
+        meta = apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT, arm="meta")
+        np.testing.assert_array_equal(default, nat)       # canonical default
+        self.assertTrue(np.all((meta != BC_IDX) <= (nat != BC_IDX)))
+        self.assertGreater((nat != BC_IDX).sum(), (meta != BC_IDX).sum())
+
+    def test_natural_arm_reduces_to_a_p_bindcraft_cutoff(self):
+        """proba rows sum to 1, so the natural arm is exactly P(bc) <= 1 - threshold."""
+        thr = NAT_RATIO_DEFAULT
+        out = apply_nat_ratio(self.proba, self.base, thr, arm="natural")
+        expected = (self.base == BC_IDX) & (self.proba[:, BC_IDX] <= 1 - thr + 1e-12)
         np.testing.assert_array_equal(out != self.base, expected)
+
+    def test_bad_arm_raises(self):
+        with self.assertRaises(ValueError):
+            apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT, arm="uniref")
 
     def test_suffix_marks_relaxed_runs(self):
         """The directory/file suffix is the ONLY marker of which rule produced an output."""
