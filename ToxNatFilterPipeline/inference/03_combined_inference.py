@@ -107,6 +107,7 @@ NAT_LABEL_MAP = {cls: i for i, cls in enumerate(NAT_CLASSES)}
 NAT_IDX_TO_STR = {i: cls for i, cls in enumerate(NAT_CLASSES)}
 META_IDX = NAT_CLASSES.index("metagenomic")
 BC_IDX = NAT_CLASSES.index("bindcraft")
+UNIREF_IDX = NAT_CLASSES.index("uniref")
 
 
 def load_bundle(path):
