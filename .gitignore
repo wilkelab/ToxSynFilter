@@ -252,6 +252,8 @@ figures/standardized_heavy/
 # funnel/CAR-T panels). The tracked galleries are main/ and supplemental/; this is
 # the working tree behind them and is regenerated on demand.
 figures/_renders/
+# Same, for side-by-side rule comparisons (tools/run_relaxed_natfilter.sh).
+figures/_renders_*/
 
 # FIG_AUDIT=1 sidecars. Advisory self-check output, regenerated on demand and
 # never read by anything -- see figures/README.md.
