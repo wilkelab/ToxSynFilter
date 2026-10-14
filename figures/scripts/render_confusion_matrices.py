@@ -322,7 +322,24 @@ BUILDERS = {
 
 
 def main():
-    for key in RENDER:
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--keys", nargs="+", default=None,
+                    help="Which matrices to render (default: the module's RENDER list).")
+    ap.add_argument("--natgen-csv", type=Path, default=None,
+                    help="Override the Fig 4c source table, e.g. the _canonical dir written "
+                         "by eval_natfilter_3class_on_generated.py --nat-threshold 0.2.")
+    ap.add_argument("--out-dir", type=Path, default=None,
+                    help="Where to write (default: the module's RENDERS dir).")
+    a = ap.parse_args()
+    global NATGEN_CSV, RENDERS
+    if a.natgen_csv:
+        NATGEN_CSV = a.natgen_csv
+        print(f"natgen source -> {NATGEN_CSV}")
+    if a.out_dir:
+        RENDERS = a.out_dir
+        RENDERS.mkdir(parents=True, exist_ok=True)
+    for key in (a.keys or RENDER):
         builder, spec, limits = BUILDERS[key]
         plot, save_kw = builder(spec, limits)
         stem = str(RENDERS / f"cm_playground_{key}")
