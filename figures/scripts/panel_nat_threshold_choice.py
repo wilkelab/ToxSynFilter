@@ -23,6 +23,7 @@ sys.path.insert(0, str(repo))
 
 import matplotlib.pyplot as plt  # noqa: E402
 from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
+from colors import GENERATED, NATURAL  # noqa: E402
 
 SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 BC = 0
@@ -31,6 +32,8 @@ PRED = repo / ("ToxNatFilterPipeline/outputs_model_training_0611/seed_{s}"
                "/outputs_03_DoubleFilter_inference_p75/test_combined_all_predictions.csv")
 OUT = repo / "figures/_renders_natrelaxed/panel_nat_threshold_choice"
 CHOSEN_T = 0.2
+RELAXED_C = GENERATED   # purple -- the relaxed cut
+STRINGENT_C = NATURAL   # green  -- the original stringent (plain per-seed) boundary
 
 
 def load():
@@ -44,30 +47,43 @@ def load():
     bc = j[(j.source_class.astype(str).str.strip() == "bindcraft") & (j.pred_base == BC)].copy()
     bc = bc[bc.label.notna()]
     bc["label"] = bc.label.astype(int)
-    return bc
+    allbc = j[j.source_class.astype(str).str.strip() == "bindcraft"].copy()
+    return bc, allbc
 
 
 def main():
     apply_style()
-    bc = load()
+    bc, allbc = load()
     n_seeds = bc.seed.nunique()
+    # empirical stringent boundary: where the two base calls coexist in P(bc)
+    lo_bc = float(allbc.loc[allbc.pred_base == BC, "p_bc"].min())
+    hi_nat = float(allbc.loc[allbc.pred_base != BC, "p_bc"].max())
+    print(f"stringent (plain-rule) boundary band: P(bc) {lo_bc:.3f} - {hi_nat:.3f}")
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 2.6))
 
     # ---- (a) how saturated P(bindcraft) is -------------------------------------------
     ax1.hist(bc.p_bc, bins=np.linspace(0, 1, 51), color="#9aa6b2", edgecolor="none")
     ax1.set_yscale("log")
-    ax1.axvline(1 - CHOSEN_T, color="#9a4cb2", lw=1.3, zorder=5)
+    # The stringent (plain) rule is one-vs-one voting, NOT a P(bc) cutoff, so its boundary is
+    # a BAND: the range where bindcraft and natural base calls coexist. Measured, not assumed.
+    ax1.axvspan(lo_bc, hi_nat, color=STRINGENT_C, alpha=0.30, lw=0, zorder=2)
+    ax1.axvline(lo_bc, color=STRINGENT_C, lw=1.1, zorder=5)
+    ax1.axvline(hi_nat, color=STRINGENT_C, lw=1.1, zorder=5)
+    ax1.axvline(1 - CHOSEN_T, color=RELAXED_C, lw=1.3, zorder=5)
     ax1.text(1 - CHOSEN_T - 0.03, ax1.get_ylim()[1] * 0.45,
-             f"t = {CHOSEN_T}\n$P_{{bc}}\\leq${1 - CHOSEN_T:.1f}",
-             ha="right", va="top", fontsize=FS["annot"], color="#9a4cb2")
+             f"relaxed t = {CHOSEN_T}\n$P_{{bc}}\\leq${1 - CHOSEN_T:.1f}",
+             ha="right", va="top", fontsize=FS["annot"], color=RELAXED_C)
+    ax1.text(hi_nat + 0.03, ax1.get_ylim()[1] * 0.012,
+             f"original\nstringent rule\n{lo_bc:.2f}-{hi_nat:.2f}",
+             ha="left", va="bottom", fontsize=FS["annot"], color=STRINGENT_C)
     ax1.set_xlabel("P(bindcraft)", fontsize=FS["axis"])
     ax1.set_ylabel("designs (log)", fontsize=FS["axis"])
     ax1.set_title("Saturated: 98.9% sit above 0.8", fontsize=FS["title"])
     ax1.tick_params(labelsize=FS["tick"])
 
     # ---- (b) toxicity of the admitted tail vs the cutoff ------------------------------
-    ts = [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50]
+    ts = [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50, 0.60, 0.70]
     pct, ns = [], []
     for t in ts:
         m = bc.p_bc <= (1 - t)
@@ -75,11 +91,27 @@ def main():
         ns.append(int(m.sum()) / n_seeds)
     base_rate = 100 * bc.label.mean()
 
-    ax2.plot(ts, pct, marker="o", ms=4, lw=1.4, color="#9a4cb2", zorder=4)
+    # Past t = 1 - lo_bc the override admits nothing: the rule collapses to the stringent one.
+    t_noop = 1 - lo_bc
+    ax2.axvspan(t_noop, 0.78, color=STRINGENT_C, alpha=0.18, lw=0, zorder=0)
+    ax2.axvline(t_noop, color=STRINGENT_C, lw=1.1, zorder=3)
+    ax2.text(t_noop + 0.015, 26.5, "override is\na no-op =\nstringent\nrule",
+             ha="left", va="top", fontsize=FS["annot"], color=STRINGENT_C)
+    MIN_N = 5
+    solid = [i for i, n in enumerate(ns) if n >= MIN_N]
+    thin = [i for i, n in enumerate(ns) if 0 < n < MIN_N]
+    ax2.plot([ts[i] for i in solid], [pct[i] for i in solid],
+             marker="o", ms=4, lw=1.4, color=RELAXED_C, zorder=4)
+    ax2.plot([ts[i] for i in thin], [pct[i] for i in thin], ls="none", marker="o", ms=4,
+             mfc="white", mec=RELAXED_C, mew=1.1, zorder=4)
+    ax2.plot([], [], ls="none", marker="o", ms=4, mfc="white", mec=RELAXED_C, mew=1.1,
+             label=f"n < {MIN_N}/seed")
+    ax2.legend(loc="lower left", fontsize=FS["legend"], frameon=False,
+               handletextpad=0.4, borderpad=0.2)
     ax2.axhline(base_rate, ls="--", lw=1.0, color="#777777", zorder=2)
-    ax2.text(0.505, base_rate + 0.6, f"no override ({base_rate:.1f}%)",
-             ha="right", va="bottom", fontsize=FS["annot"], color="#777777")
-    ax2.axvline(CHOSEN_T, color="#9a4cb2", lw=1.0, alpha=0.35, zorder=1)
+    ax2.text(0.06, base_rate + 0.8, f"no override ({base_rate:.1f}%)",
+             ha="left", va="bottom", fontsize=FS["annot"], color="#777777")
+    ax2.axvline(CHOSEN_T, color=RELAXED_C, lw=1.0, alpha=0.40, zorder=1)
     for t, y, n in zip(ts, pct, ns):
         ax2.annotate(f"{n:.0f}", (t, y), textcoords="offset points", xytext=(0, 7),
                      ha="center", fontsize=FS["annot"], color="#444444")
@@ -88,7 +120,7 @@ def main():
     ax2.set_title("Elbow at t = 0.2; labels = designs/seed", fontsize=FS["title"])
     ax2.tick_params(labelsize=FS["tick"])
     ax2.set_ylim(0, max(base_rate, np.nanmax(pct)) * 1.25)
-    ax2.margins(x=0.08)
+    ax2.set_xlim(0.0, 0.78)
 
     fig.tight_layout()
     size = save_figure(fig, str(OUT), width_class="two_col")
