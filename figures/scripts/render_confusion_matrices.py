@@ -72,7 +72,8 @@ from figures.plotnine_style import save_plotnine                # noqa: E402
 
 PIPE = REPO / "ToxNatFilterPipeline"
 TOX_CSV     = PIPE / "outputs_model_training_0611/seed_5132030/outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv"
-NATGEN_CSV  = PIPE / "outputs/eval_natfilter_3class_on_generated/confusion_matrix_summary.csv"
+NATGEN_CSV  = PIPE / "outputs/eval_natfilter_3class_on_generated/confusion_matrix_summary_canonical.csv"
+NATTEST_CSV = PIPE / "outputs/natfilter_test_cm/nattest_cm_counts_canonical.csv"
 NAT5_CSV    = PIPE / "outputs/5class/outputs_natfilter_5class_mfix/confusion_matrix.csv"
 
 
@@ -233,12 +234,22 @@ def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
 
 
 # ---------------- nattest : NatFilter test-set CM (Precision %) ----------
-# Counts from seed_5132030/outputs_03_thresh_p75/test_combined_all_predictions.csv
-# (NatFilter ratio override 0.2); they reconcile to the column-normalized precision %.
-# These are literal counts, not dynamically loaded: re-check after an upstream refresh.
+# Counts are READ, not literal. They were a hardcoded array until 2026-10-14, which made this
+# the one panel in the repo whose numbers could not respond to a rule change at all -- its
+# UniRef50 column stayed frozen under every threshold. Regenerate the table with:
+#     python tools/natfilter_cm_tables.py --arm {none,meta,natural}
+# and point at a specific one with --nattest-csv. The filename records the rule, because
+# nothing inside the file does.
 def build_nattest(spec, fill_limits):
     labels = ["BindCraft", "Metagenomic", "Uniref50"]
-    counts = np.array([[1322, 22, 0], [27, 4678, 905], [10, 2360, 7614]])
+    pred_order = ["BindCraft", "Metagenomic", "UniRef50"]
+    test_rows = ["bindcraft", "metagenomic", "uniref"]
+    if not NATTEST_CSV.exists():
+        raise SystemExit(f"missing {NATTEST_CSV}\nGenerate it with:\n"
+                         f"  python tools/natfilter_cm_tables.py --arm natural")
+    t = pd.read_csv(NATTEST_CSV)
+    counts = (t.pivot(index="actual", columns="predicted", values="count")
+              .reindex(index=test_rows, columns=pred_order).to_numpy().astype(int))
     pct = col_normalize(counts)
     pct_labels = {(i, j): f"({pct[i, j]:.1f}%)" for i in range(3) for j in range(3)}
     return build_nat3(spec, fill_limits, counts, labels, labels,
@@ -329,13 +340,19 @@ def main():
     ap.add_argument("--natgen-csv", type=Path, default=None,
                     help="Override the Fig 4c source table, e.g. the _canonical dir written "
                          "by eval_natfilter_3class_on_generated.py --nat-threshold 0.2.")
+    ap.add_argument("--nattest-csv", type=Path, default=None,
+                    help="Override the Fig 3d source table, written by "
+                         "tools/natfilter_cm_tables.py --arm {none,meta,natural}.")
     ap.add_argument("--out-dir", type=Path, default=None,
                     help="Where to write (default: the module's RENDERS dir).")
     a = ap.parse_args()
-    global NATGEN_CSV, RENDERS
+    global NATGEN_CSV, NATTEST_CSV, RENDERS
     if a.natgen_csv:
         NATGEN_CSV = a.natgen_csv
         print(f"natgen source -> {NATGEN_CSV}")
+    if a.nattest_csv:
+        NATTEST_CSV = a.nattest_csv
+        print(f"nattest source -> {NATTEST_CSV}")
     if a.out_dir:
         RENDERS = a.out_dir
         RENDERS.mkdir(parents=True, exist_ok=True)

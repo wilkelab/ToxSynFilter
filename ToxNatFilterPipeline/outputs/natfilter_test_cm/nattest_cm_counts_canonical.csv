@@ -1,0 +1,10 @@
+actual,predicted,count
+bindcraft,BindCraft,1318
+bindcraft,Metagenomic,25
+bindcraft,UniRef50,1
+metagenomic,BindCraft,24
+metagenomic,Metagenomic,4680
+metagenomic,UniRef50,906
+uniref,BindCraft,9
+uniref,Metagenomic,2357
+uniref,UniRef50,7618

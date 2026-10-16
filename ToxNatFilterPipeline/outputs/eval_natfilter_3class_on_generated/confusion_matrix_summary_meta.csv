@@ -1,0 +1,10 @@
+actual,predicted,mean_count,std_count,mean_recall_pct,std_recall_pct
+BindCraft,BindCraft,2907.8,5.54,96.67,0.18
+BindCraft,Metagenomic,94.2,6.38,3.13,0.21
+BindCraft,UniRef50,6.0,3.46,0.2,0.12
+RFdiffusion3,BindCraft,2053.4,20.62,84.92,0.85
+RFdiffusion3,Metagenomic,335.0,22.24,13.85,0.92
+RFdiffusion3,UniRef50,29.6,5.81,1.22,0.24
+BoltzGen,BindCraft,3431.4,22.24,85.89,0.56
+BoltzGen,Metagenomic,439.6,33.51,11.0,0.84
+BoltzGen,UniRef50,124.0,25.02,3.1,0.63

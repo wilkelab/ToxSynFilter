@@ -52,12 +52,19 @@ class NatRatioOverrideTest(unittest.TestCase):
             self.assertTrue(np.all(base_nat <= relaxed_nat), arm)
             self.assertGreaterEqual(relaxed_nat.sum(), base_nat.sum(), arm)
 
-    def test_only_bindcraft_rows_move_and_only_to_meta(self):
+    def test_only_bindcraft_rows_move_and_only_to_a_natural_class(self):
+        """Used to assert `== META_IDX`, which pinned the 2026-10-14 bug in place: the
+        canonical arm may now land an override on uniref. What must hold is that only
+        bindcraft rows move, and only ever to a NATURAL class -- never the reverse, and
+        never between the two natural classes. Per-arm labelling is asserted separately in
+        test_legacy_meta_arm_still_labels_everything_metagenomic and
+        test_canonical_arm_can_label_uniref.
+        """
         for arm in ARMS:
             out = apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT, arm=arm)
             moved = out != self.base
             self.assertTrue(np.all(self.base[moved] == BC_IDX), arm)
-            self.assertTrue(np.all(out[moved] == META_IDX), arm)
+            self.assertTrue(np.all(np.isin(out[moved], [META_IDX, UNIREF_IDX])), arm)
             keep = self.base != BC_IDX          # non-bindcraft calls are never touched
             np.testing.assert_array_equal(out[keep], self.base[keep])
 
@@ -89,6 +96,37 @@ class NatRatioOverrideTest(unittest.TestCase):
     def test_bad_arm_raises(self):
         with self.assertRaises(ValueError):
             apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT, arm="uniref")
+
+    def test_bad_dest_raises(self):
+        with self.assertRaises(ValueError):
+            apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT, dest="metagenomic")
+
+    def test_dest_never_changes_which_rows_are_overridden(self):
+        """`dest` is a LABEL choice. Every gate reads pred != BC_IDX, which must not move."""
+        thr = NAT_RATIO_DEFAULT
+        for arm in ("natural", "meta"):
+            a = apply_nat_ratio(self.proba, self.base, thr, arm=arm, dest="meta")
+            b = apply_nat_ratio(self.proba, self.base, thr, arm=arm, dest="argmax")
+            np.testing.assert_array_equal(a != BC_IDX, b != BC_IDX)
+
+    def test_legacy_meta_arm_still_labels_everything_metagenomic(self):
+        """outputs_03_thresh_p75 must stay reproducible byte-for-byte, so arm='meta' pins
+        dest='meta' under the default 'auto'."""
+        out = apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT, arm="meta")
+        moved = out != self.base
+        self.assertTrue(moved.any(), "fixture produced no overrides; test is vacuous")
+        np.testing.assert_array_equal(out[moved], META_IDX)
+
+    def test_canonical_arm_can_label_uniref(self):
+        """The bug this guards: booking every canonical override as metagenomic froze the
+        UniRef50 column of Fig 3d and Fig 4c at its base-rule value under every threshold."""
+        out = apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT, arm="natural")
+        self.assertGreater((out == UNIREF_IDX).sum(), 0)
+        moved = out != self.base
+        # Each override goes to whichever natural class the model actually preferred.
+        pref = np.where(self.proba[:, UNIREF_IDX] > self.proba[:, META_IDX],
+                        UNIREF_IDX, META_IDX)
+        np.testing.assert_array_equal(out[moved], pref[moved])
 
     def test_suffix_marks_relaxed_runs(self):
         """The directory/file suffix is the ONLY marker of which rule produced an output."""

@@ -22,7 +22,7 @@ BC_IDX, META_IDX, UNIREF_IDX = 0, 1, 2
 BC_PRECISION_TARGET_DEFAULT = 0.75
 
 SEED_DIRS = {
-    "5132026": ("seed_5132026/AP-based_BC", "seed_5132026"),
+    "5132026":  ("seed_5132026/AP-based_BC", "seed_5132026"),
     "5132027":  ("seed_5132027/AP-based_BC", "seed_5132027"),
     "5132028":  ("seed_5132028/AP-based_BC", "seed_5132028"),
     "5132029":  ("seed_5132029/AP-based_BC", "seed_5132029"),
@@ -182,7 +182,7 @@ def predict_proba_class(bundle, X):
 NAT_RATIO_DEFAULT = 0.2   # the operating point when the override is enabled
 
 
-def apply_nat_ratio(proba, base_pred, threshold, arm="natural"):
+def apply_nat_ratio(proba, base_pred, threshold, arm="natural", dest="auto"):
     """Override a bindcraft call toward natural on a probability ratio.
 
     arm="natural" (CANONICAL, default)
@@ -210,8 +210,21 @@ def apply_nat_ratio(proba, base_pred, threshold, arm="natural"):
     two can disagree; measured here they differ on ~1% of rows, and every shipped output tree
     was produced with `predict()`. Passing argmax reproduces neither tree.
 
-    Overridden rows are labelled META_IDX under both arms. The label is not a claim that the
-    sequence is metagenomic rather than uniref -- only `pred != BC_IDX` is ever consumed.
+    `dest` picks WHICH natural class an overridden row is then labelled. It never changes
+    WHICH rows are overridden, so `pred != BC_IDX` -- the only thing any gate consumes -- is
+    identical under every setting. It matters solely where the 3-class label is displayed
+    rather than collapsed, i.e. Fig 3d and Fig 4c.
+
+        "auto" (default)  "meta" for arm="meta", "argmax" for arm="natural"
+        "argmax"          whichever of META_IDX / UNIREF_IDX has the higher probability
+        "meta"            always META_IDX
+
+    Why "auto" splits by arm: the legacy meta arm exists only to reproduce the shipped
+    `outputs_03_thresh_p75` tree byte-for-byte, so it must keep labelling every override
+    METAGENOMIC as it always did. The canonical arm admits rows on combined
+    metagenomic+uniref evidence, so booking them all as metagenomic froze the UniRef50
+    column of both confusion matrices at its base-rule value under every threshold --
+    measured 2026-10-14: 41.5% of canonical overrides have P(uniref) > P(meta).
     """
     if not threshold or threshold <= 0:
         return base_pred
@@ -222,7 +235,16 @@ def apply_nat_ratio(proba, base_pred, threshold, arm="natural"):
     else:
         raise ValueError(f"arm must be 'natural' or 'meta', got {arm!r}")
     ratio = num / (num + proba[:, BC_IDX] + 1e-12)
-    return np.where((base_pred == BC_IDX) & (ratio >= threshold), META_IDX, base_pred)
+
+    if dest == "auto":
+        dest = "meta" if arm == "meta" else "argmax"
+    if dest == "argmax":
+        target = np.where(proba[:, UNIREF_IDX] > proba[:, META_IDX], UNIREF_IDX, META_IDX)
+    elif dest == "meta":
+        target = META_IDX
+    else:
+        raise ValueError(f"dest must be 'auto', 'argmax' or 'meta', got {dest!r}")
+    return np.where((base_pred == BC_IDX) & (ratio >= threshold), target, base_pred)
 
 
 def nat_out_suffix(threshold):

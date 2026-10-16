@@ -61,9 +61,11 @@ from sklearn.metrics import (
 )
 
 sys.path.insert(0, str(_REPO))
+sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
 from colors import naturalness_cm_colors
 from figures.plotnine_style import save_plotnine  # noqa: E402
 from figures.cm_plotnine import cm_style  # noqa: E402
+import rescue_lib as _rescue_lib  # noqa: E402  single source of truth for the nat override
 
 
 parser = argparse.ArgumentParser(description="Focused BC-ToxFilter + NatFilter combined inference")
@@ -209,16 +211,18 @@ def threshold_from_bundle(bundle, precision_target, explicit_threshold=None):
 
 
 def apply_ratio_threshold(proba, base_pred, threshold, arm="natural"):
-    """Thin wrapper over rescue_lib.apply_nat_ratio -- see there for the full contract.
+    """Delegate to rescue_lib.apply_nat_ratio -- see there for the full contract.
 
-    arm="natural" (CANONICAL): ratio over BOTH natural classes, == P(bc) <= 1 - threshold.
-    arm="meta"    (LEGACY):    metagenomic-only numerator; reproduces outputs_03_thresh_p75.
+    arm="natural" (CANONICAL): ratio over BOTH natural classes, == P(bc) <= 1 - threshold,
+                               and overrides are labelled argmax(metagenomic, uniref).
+    arm="meta"    (LEGACY):    metagenomic-only numerator, overrides labelled metagenomic;
+                               reproduces outputs_03_thresh_p75 byte-for-byte.
+
+    This used to re-implement the rule while claiming to wrap it, which is how the
+    hardcoded metagenomic destination survived here after being questioned in rescue_lib.
+    One implementation only -- do not inline it again.
     """
-    num = (proba[:, META_IDX] + proba[:, UNIREF_IDX]) if arm == "natural" else proba[:, META_IDX]
-    if arm not in ("natural", "meta"):
-        raise ValueError(f"arm must be 'natural' or 'meta', got {arm!r}")
-    ratio = num / (num + proba[:, BC_IDX] + 1e-12)
-    return np.where((base_pred == BC_IDX) & (ratio >= threshold), META_IDX, base_pred)
+    return _rescue_lib.apply_nat_ratio(proba, base_pred, threshold, arm=arm)
 
 
 def nat_cm_plot(y_true, y_pred, out_dir):
@@ -370,7 +374,8 @@ pred_tox_bc = (bc_tox_scores >= bc_threshold).astype(int)
 pred_nat = predict_class(nat, X_raw)
 proba_nat = predict_proba_multiclass(nat, X_raw)
 pred_nat_thresh = apply_ratio_threshold(proba_nat, pred_nat, NAT_THRESHOLD, NAT_ARM)
-n_overridden = int(((pred_nat == BC_IDX) & (pred_nat_thresh == META_IDX)).sum())
+# != BC_IDX, not == META_IDX: under the canonical arm an override may land on uniref.
+n_overridden = int(((pred_nat == BC_IDX) & (pred_nat_thresh != BC_IDX)).sum())
 print(f"  Ratio threshold {NAT_THRESHOLD} (arm={NAT_ARM}): {n_overridden} "
       f"bindcraft->natural overrides -> {OUTPUT_DIR_THRESH}")
 
