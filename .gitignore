@@ -303,6 +303,14 @@ ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated/*.pdf
 ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/predictions_all_bindcraft.csv
 ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/remaining_bindcraft.csv
 
+# Figure 3d — NatFilter test-set confusion matrix. These counts were a literal array inside
+#   render_confusion_matrices.py until 2026-10-14, which made 3d the one panel that could not
+#   respond to a rule change; its UniRef50 column was frozen under every threshold. Now a
+#   table, so it is a figure INPUT like the two above and must stay tracked.
+#   The suffix records the rule -- nothing inside the file does.
+#   producer: python tools/natfilter_cm_tables.py --arm {none,meta,natural}
+!ToxNatFilterPipeline/outputs/natfilter_test_cm/
+
 
 # Rendered monoculture / validation figure outputs (regenerate from the scripts in
 # validation/monoculture/Plotting_monoculture/ -- see FIGURES.md)
@@ -391,3 +399,10 @@ figures/temp/
 # Internal working notes — not part of the published repo.
 TODO.md
 ToxNatFilterPipeline/bindcraft_rescue_pipeline/AGENTS.md
+
+# Working analysis write-ups for the NatFilter rule comparison. Kept on disk, deliberately
+# NOT tracked (author's call 2026-10-15). docs/BUNDLE.md and docs/VERIFY_BUNDLE.md stay tracked.
+# NATFILTER_RELAXED_SENSITIVITY.md was tracked until then; recover the last tracked copy with
+#   git show 240992f:docs/NATFILTER_RELAXED_SENSITIVITY.md
+docs/NATFILTER_*.md
+docs/sentinel_withhold_followup_*.md
