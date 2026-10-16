@@ -1,5 +1,8 @@
 #!/usr/bin/env python
-"""Fig 4d under the canonical naturalness rule, for all three untested design sets.
+"""Fig 4d: mean predicted toxicity by unanimous 5-seed verdict, all three untested design sets.
+
+Replaces the three separate single-dataset densities that 05b_venn_unanimous_per_seed.py used
+to emit (fig4d BoltzGen + supplemental BindCraft/RFdiffusion3), retired 2026-10-15.
 
 The shipped panel (05b_venn_unanimous_per_seed.py) splits designs into two groups by
 unanimous 5-seed verdict and plots their mean BC toxicity score:
@@ -17,7 +20,7 @@ inference; the base rule is reproduced from the same table and asserted against 
 shipped `double_pass__<seed>` columns before anything is plotted.
 
 Run from the repo root:
-    python figures/scripts/panel_untested_groups_canonical.py
+    python figures/scripts/panel_untested_score_dist.py
 """
 from pathlib import Path
 
@@ -41,8 +44,8 @@ SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 PROBS = _REPO / ("ToxNatFilterPipeline/outputs_natfilter_rule_sensitivity"
                  "/joint_untested_per_seed.csv.gz")
 PRED = _REPO / "ToxNatFilterPipeline/outputs/untested_{name}/predictions_per_seed.csv"
-OUT_DIR = _REPO / "figures/_renders_natrelaxed"
-STEM = "untested_groups_canonical"
+OUT_DIR = _REPO / "figures/_renders"
+STEM = "fig4d_untested_score_dist"
 SETS = {"BindCraft": "bindcraft", "BoltzGen": "boltzgen", "RFdiffusion3": "rfdiffusion3"}
 BC_IDX, NAT_T = 0, 0.2
 

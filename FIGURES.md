@@ -62,12 +62,12 @@ outside this repo and have no producer.
 | 3a | Filter design | — schematic, external | — |
 | 3b | PR overlay, matched tests | `PIPE/train/01b_crosscheck_toxfilter.py` | root |
 | 3c | ToxFilter CM, BC head | `figures/scripts/render_confusion_matrices.py` → key `tox` | root |
-| 3d | NatFilter CM, held-out test | `figures/scripts/render_confusion_matrices.py` → key `nattest` (counts hardcoded; ratio-0.2 tree) | root |
-| 3e | % toxic funnel, 5 seeds | `figures/scripts/panel_toxicity_funnel_5seed.py` (ratio-0.2 tree) | root |
+| 3d | NatFilter CM, held-out test | `figures/scripts/render_confusion_matrices.py` → key `nattest`; counts come from `PIPE/outputs/natfilter_test_cm/` (regenerate with `tools/natfilter_cm_tables.py`) | root |
+| 3e | % toxic funnel, 5 seeds | `figures/scripts/panel_toxicity_funnel_5seed.py` (canonical `outputs_03_threshnat_p75` tree; `--tree` selects another) | root |
 | 4a | Generated-design evaluation | — schematic, external | — |
 | 4b | UMAP, all 5 datasets | `PIPE/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py` | any |
-| 4c | NatFilter CM on generated | `figures/scripts/render_confusion_matrices.py` → key `natgen` | root |
-| 4d | Mean BC score dist (BoltzGen) | `PIPE/inference/05b_venn_unanimous_per_seed.py --input-csv PIPE/outputs/untested_BoltzGen/predictions_per_seed.csv --out-dir PIPE/outputs/untested_BoltzGen` | root |
+| 4c | NatFilter CM on generated | `figures/scripts/render_confusion_matrices.py` → key `natgen`; source table from `tools/natfilter_cm_tables.py` | root |
+| 4d | Mean BC score dist, all 3 untested sets | `figures/scripts/panel_untested_score_dist.py` | root |
 | 4e | Growth, BC / RFd3 / BoltzGen | `MONO/plot_monoculture_three_datasets.py --only growth` | own |
 | 5a | CAR-T transfer | — schematic, external | — |
 | 5b | ToxFilter CM, Leah CAR-T | `figures/scripts/render_confusion_matrices.py` → key `leah` | root |
@@ -87,7 +87,7 @@ outside this repo and have no producer.
 | Step-01 PR / AUROC curves | `figures/scripts/replot_01_curves.py` (re-render only) | root |
 | Dataset-ablation QC | `PIPE/qc/aux_matched_hyperparam_comparison.py --seed <S> --splits-dir <data-root>/splits_mfix0611_seed<S> --output-dir PIPE/outputs_model_training_0611/seed_<S>/outputs_dataset_ablation_QC` | root |
 | 5-seed test-set overlap Venn | `PIPE/inference/05c_venn_testset_overlap.py` | root |
-| Untested-design panels (BC / BoltzGen / RFd3) | `PIPE/inference/05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` | root |
+| Untested-design predictions (BC / BoltzGen / RFd3) | `PIPE/inference/05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` (Venns + unanimous CSVs; the three separate score-dist panels it used to emit were folded into main 4d on 2026-10-15) | root |
 | 5-class NatFilter CM | `figures/scripts/render_confusion_matrices.py` → key `nat5` (re-render only) | root |
 | 3-class NatFilter on generated designs | `PIPE/inference/eval_natfilter_3class_on_generated.py` | `PIPE/` |
 | SHAP PC↔property analysis | `PropertyAnalysis/09_shap_pc_property_analysis.py` (NatFilter: `--filters NAT --svm-decision-function`); re-render `09c_regenerate_heatmaps.py` | root |

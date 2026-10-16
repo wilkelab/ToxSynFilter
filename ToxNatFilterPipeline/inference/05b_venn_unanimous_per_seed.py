@@ -18,14 +18,11 @@ if _REPO is None:
 
 import matplotlib.pyplot as plt
 import pandas as pd
-import plotnine as pln
 from venn import venn
 
 REPO_ROOT = _REPO
 sys.path.insert(0, str(REPO_ROOT))
-from colors import TOXIC, NATURAL  # noqa: E402
 from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
-from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
 apply_style()
 
@@ -120,25 +117,12 @@ def main():
     plt.close()
     print("Saved: venn_unanimous_toxic.png")
 
-    long = pd.concat([
-        df[df["design_id"].isin(unanimous_pass)].assign(group="Nontoxic + Natural")[["mean_bc_score", "group"]],
-        df[df["design_id"].isin(unanimous_toxic)].assign(group="Toxic")[["mean_bc_score", "group"]],
-    ], ignore_index=True)
-
-    palette = {"Nontoxic + Natural": NATURAL, "Toxic": TOXIC}
-    p = (pln.ggplot(long, pln.aes(x="mean_bc_score", fill="group", color="group"))
-         + pln.geom_density(alpha=0.42, size=0.8)
-         + pln.scale_fill_manual(values=palette)
-         + pln.scale_color_manual(values=palette)
-         + pln.labs(x="Mean predicted toxicity (over 5 training seeds)",
-                    y="Relative density",
-                    fill="Groups by prediction", color="Groups by prediction")
-         + pln.theme_bw() + paper_theme())
-    # Shrink toward 75% width (0.75 x intermediate = 3.366 in); bbox_inches="tight"
-    # stops the fixed-size x-title/legend from clipping when it can't reach full 75%.
-    save_plotnine(p, args.out_dir / "mean_bc_score_distribution",
-                  width_in=3.366, aspect=4.5 / 7, bbox_inches="tight")
-    print("Saved: mean_bc_score_distribution.png")
+    # The per-dataset mean-BC-score density was retired 2026-10-15. It emitted one single-
+    # dataset panel per run (fig4d BoltzGen + supplemental BindCraft/RFdiffusion3), and its
+    # groups came from the stored base-rule `double_pass__<seed>` columns, so it could not
+    # follow a naturalness-rule change without re-running stage 05. The replacement is
+    # figures/scripts/panel_untested_score_dist.py: one three-panel figure that recomputes
+    # naturalness from the stored per-seed probabilities instead.
 
 
 if __name__ == "__main__":
