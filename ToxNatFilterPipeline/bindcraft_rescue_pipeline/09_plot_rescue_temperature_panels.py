@@ -6,6 +6,8 @@ from cached embeddings using models/mfix0611; stored toxicity is diagnostic only
 --panel aa shows amino-acid composition for selected temperatures.
 --panel bars (Figure 6c) uses summary_unan5 counts: unanimous double-filter
 survival followed by Tier-1 AF2 confidence. Bars show parent means +/- SD.
+--with-tier2 adds a 4th bar for BindCraft's Tier-2 filters, labelled
+"Tox+Nat+AF2+Energetics" (see --help for what that gate actually covers).
 
 Writes panels and rescue_panel_stats.csv to outputs_rescue_figure/.
 Violin tests: Kruskal-Wallis and BH-adjusted Mann-Whitney versus T=0.3, with
@@ -77,8 +79,21 @@ BAR_ORDER = ["0.3", "0.5", "0.7", "1.0", "10", "100"]
 REF_TEMP = "0.3"  # reference rung for pairwise tests
 
 STAGES = ["ToxFilter", "Tox+Nat", "Tox+Nat+AF2"]
+# Optional 4th stage (--with-tier2): BindCraft's own Tier-2 filters, applied to the AF2 passers.
+# Near-black rather than a darker navy, because Tox+Nat+AF2 already owns #1F4E79. Off by default
+# so the shipped Fig 6c keeps rendering as three bars.
+#
+# "Energetics" is the headline, not the whole gate. Tier-1 already spent the AF2 *complex*
+# confidence filters (pLDDT/pTM/i_pTM/i_pAE), so what Tier-2 adds on top is 54 active filters from
+# default_filters.json: PyRosetta interface energetics (dG, Binder_Energy_Score), interface packing
+# (ShapeComplementarity, dSASA, InterfaceHbonds/UnsatHbonds/Residues), surface hydrophobicity, and
+# binder-alone refold agreement (Binder_pLDDT, Binder_RMSD, Hotspot_RMSD). Energetics is the
+# largest conceptual addition but the label does NOT mean "a dG cut" -- do not describe it that way
+# in the caption.
+TIER2_STAGE = "Tox+Nat+AF2+Energetics"
 # Tox+Nat fill is hardcoded to the original teal, not C.NATURAL (which is now green).
-STAGE_FILL = {"ToxFilter": "#B7C9DE", "Tox+Nat": "#00BFC4", "Tox+Nat+AF2": "#1F4E79"}
+STAGE_FILL = {"ToxFilter": "#B7C9DE", "Tox+Nat": "#00BFC4", "Tox+Nat+AF2": "#1F4E79",
+              TIER2_STAGE: "#0D1B2A"}
 
 # 20 AAs grouped hydrophobic -> polar -> positive -> negative (K/E adjacent). C dropped
 # (SolubleMPNN never samples it -> constant 0).
@@ -354,31 +369,44 @@ def plot_panel2_grouped():
 
 
 # ------------------------------------------------------------------ panel 3 data + plot
-def build_funnel():
+def build_funnel(with_tier2=False):
     frames = [pd.read_csv(f) for f in FUNNELS]
     d = pd.concat(frames, ignore_index=True)
     d = d[d["parent_identifier"].isin(PARENTS)].copy()
     d["temperature"] = d["temperature"].astype(str)
     d = d[d["temperature"] != "control"]
     keep = ["n_generated", "n_toxfilter_pass", "n_doublefilter_pass", "n_af2_pass"]
+    if with_tier2:
+        # 06 writes this empty when it is handed no --tier2-csv, which draws a flat zero bar
+        # rather than failing. tools/rescue_tier2_counts.py produces a funnel that fills it.
+        if "n_tier2_allfilters_pass" not in d.columns:
+            sys.exit("ERROR: --with-tier2 needs an 'n_tier2_allfilters_pass' column in the "
+                     "funnel CSV; regenerate it with tools/rescue_tier2_counts.py")
+        d["n_tier2_allfilters_pass"] = d["n_tier2_allfilters_pass"].fillna(0)
+        if d["n_tier2_allfilters_pass"].sum() == 0:
+            sys.exit("ERROR: 'n_tier2_allfilters_pass' is zero in every row -- this funnel was "
+                     "built without --tier2-csv. Rebuild it with tools/rescue_tier2_counts.py")
+        keep.append("n_tier2_allfilters_pass")
     agg = d.groupby(["parent_identifier", "temperature"], as_index=False)[keep].max()
     agg["ToxFilter"] = agg["n_toxfilter_pass"] / agg["n_generated"]
     agg["Tox+Nat"] = agg["n_doublefilter_pass"] / agg["n_generated"]
     agg["Tox+Nat+AF2"] = agg["n_af2_pass"] / agg["n_generated"]
+    if with_tier2:
+        agg[TIER2_STAGE] = agg["n_tier2_allfilters_pass"] / agg["n_generated"]
     agg["temp_label"] = agg["temperature"].map(TEMP_LABEL)
     return agg
 
 
-def plot_panel3(agg):
-    long = agg.melt(id_vars=["parent_identifier", "temp_label", "temperature",
-                             "n_generated", "n_toxfilter_pass", "n_doublefilter_pass", "n_af2_pass"],
-                    value_vars=STAGES, var_name="stage", value_name="frac")
+def plot_panel3(agg, with_tier2=False):
+    stages = STAGES + [TIER2_STAGE] if with_tier2 else STAGES
+    long = agg.melt(id_vars=[c for c in agg.columns if c not in stages],
+                    value_vars=stages, var_name="stage", value_name="frac")
     summ = long.groupby(["temp_label", "temperature", "stage"], as_index=False)["frac"].agg(
         mean="mean", sd="std")
     summ["sd"] = summ["sd"].fillna(0.0)
     for dd in (summ, long):
         dd["temp_label"] = pd.Categorical(dd["temp_label"], categories=BAR_ORDER, ordered=True)
-        dd["stage"] = pd.Categorical(dd["stage"], categories=STAGES, ordered=True)
+        dd["stage"] = pd.Categorical(dd["stage"], categories=stages, ordered=True)
 
     dodge = position_dodge(width=0.8)
     p = (ggplot(summ, aes("temp_label", "mean", fill="stage"))
@@ -394,14 +422,20 @@ def plot_panel3(agg):
          + theme_bw() + paper_theme()
          # legend swatch matched to the drawn bar width (6.7 pt incl. outline at 4.05 in)
          + theme(legend_key_width=7.5, legend_key_height=7.5))
-    save_plotnine(p, OUTDIR / "panel3_survival_bars", width_in=4.05, aspect=2.475 / 4.05,
-                  bbox_inches="tight")
+    # Wider only for the 4-bar variant: "Tox+Nat+AF2+Energetics" is the longest label in the
+    # figure and the legend is drawn inside the saved width, so at 4.05 in it eats the panel.
+    # Separate stem so the shipped 3-bar PNG stands.
+    stem, width = (("panel3_survival_bars_tier2", 5.2) if with_tier2
+                   else ("panel3_survival_bars", 4.05))
+    save_plotnine(p, OUTDIR / stem, width_in=width, aspect=2.475 / 4.05, bbox_inches="tight")
 
     # ---- stats: pooled counts across parents, per stage ----
     count_col = {"ToxFilter": "n_toxfilter_pass", "Tox+Nat": "n_doublefilter_pass",
                  "Tox+Nat+AF2": "n_af2_pass"}
+    if with_tier2:
+        count_col[TIER2_STAGE] = "n_tier2_allfilters_pass"
     pooled = agg.groupby("temperature", as_index=False)[
-        ["n_generated", "n_toxfilter_pass", "n_doublefilter_pass", "n_af2_pass"]].sum()
+        ["n_generated"] + list(count_col.values())].sum()
     pooled = pooled[pooled["temperature"].isin(BAR_ORDER + ["10.0", "100.0"])]
     pooled["order"] = pooled["temperature"].map({t: i for i, t in enumerate(
         ["0.3", "0.5", "0.7", "1.0", "10.0", "100.0"])})
@@ -444,6 +478,14 @@ def main():
                     help="Override the combined doublefilter_predictions.csv (panels 1 and 2).")
     ap.add_argument("--out-dir", type=Path, default=None,
                     help="Override the output directory. Default: ./outputs_rescue_figure.")
+    ap.add_argument("--with-tier2", action="store_true",
+                    help="Add a 4th bar (legend: 'Tox+Nat+AF2+Energetics') for BindCraft's Tier-2 "
+                         "filters applied to the AF2 passers -- PyRosetta interface energetics and "
+                         "packing plus binder-alone refold agreement, not a dG cut alone. "
+                         "Needs a populated 'n_tier2_allfilters_pass' column, which "
+                         "06 only writes when given --tier2-csv; tools/rescue_tier2_counts.py "
+                         "builds one. Writes panel3_survival_bars_tier2.png, leaving the shipped "
+                         "3-bar panel alone.")
     args = ap.parse_args()
 
     # Rebind the module-level path constants so the panel functions pick up the overrides.
@@ -470,7 +512,7 @@ def main():
         plot_panel2_grouped()
     if args.panel in ("bars", "all"):
         print("Panel 3: filter-survival bars...")
-        all_stats += plot_panel3(build_funnel())
+        all_stats += plot_panel3(build_funnel(args.with_tier2), args.with_tier2)
 
     if all_stats:
         cols = ["panel", "metric_or_stage", "test", "comparison", "statistic",
