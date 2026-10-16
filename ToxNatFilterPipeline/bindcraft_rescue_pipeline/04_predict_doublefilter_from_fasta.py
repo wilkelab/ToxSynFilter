@@ -45,10 +45,12 @@ def parse_args():
     p.add_argument("--min-nontoxic-seeds", type=int, default=5, help="Seeds nontoxic for toxfilter_pass (unanimous 5/5).")
     p.add_argument("--min-natural-seeds", type=int, default=5, help="Seeds natural(meta|uniref) for naturalness_pass (unanimous 5/5).")
     p.add_argument("--min-double-seeds", type=int, default=5, help="Seeds passing BOTH for doublefilter_pass (unanimous 5/5).")
-    p.add_argument("--nat-threshold", type=float, default=0.0,
-                   help="Option-B ratio override for NatFilter. 0 (default) = plain per-seed "
-                        "rule, byte-identical to shipped runs. 0.2 = relaxed; --out-csv then "
-                        "gains a `_natrelaxed` stem suffix so it cannot overwrite a base run.")
+    p.add_argument("--nat-threshold", type=float, default=RL.NAT_RATIO_DEFAULT,
+                   help="Option-B ratio override for NatFilter, over BOTH natural classes "
+                        "(canonical) -- equivalently P(bindcraft) <= 1 - t. 0.2 is the default "
+                        "as of 2026-10-15; pass 0 for the plain per-seed rule that reproduces "
+                        "the pre-canonical runs. A non-zero value gives --out-csv a "
+                        "`_natrelaxed` stem suffix so it cannot overwrite a base run.")
     p.add_argument("--encode-only", action="store_true",
                    help="ESMC-encode the FASTA, cache --embeddings-csv, then STOP (run in the ESMC GPU env). "
                         "Re-run later with the cached --embeddings-csv (CPU env) to double-filter.")

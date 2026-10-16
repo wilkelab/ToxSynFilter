@@ -32,7 +32,7 @@ from figures.figure_style import apply_style, FS, save_figure
 from figures.scripts.natfilter_alone_enrichment import team_clustered_ci  # noqa: E402
 from data_paths import LEAH_RESULTS  # noqa: E402
 
-DEF_IN = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter"
+DEF_IN = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_canonical_natrelaxed"
 DEF_RESULTS = str(LEAH_RESULTS)
 DEF_OUT = _REPO / "figures/_renders"
 
