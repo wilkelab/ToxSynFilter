@@ -1,7 +1,9 @@
 """Compute SHAP importance and PC-property correlations for BC, META, and NatFilter.
 
 Reads model bundles and precomputed embeddings from each seed's test split.
-Uses BC sequences for BC, metagenomic sequences for META, and their union for NAT.
+Uses BC sequences for BC, metagenomic sequences for META, and the full
+bindcraft/metagenomic/uniref test split for NAT -- NatFilter's 3-class input
+domain. NAT's SHAP target is P(bindcraft), not the natfilter_pass rule.
 Writes beeswarms, importance tables, correlations, and full absolute-rho heatmaps.
 KernelSHAP uses test-PC k-means centers as its background (default k=50).
 
@@ -60,7 +62,9 @@ FILTER_CONFIG = {
     },
     "NAT":  {
         "bundle":  "natfilter_pca20.pkl",
-        "src_class_subset": ["bindcraft", "metagenomic"],   # uniref excluded
+        # NatFilter is a 3-class model fit on bindcraft/metagenomic/uniref
+        # The SHAP target is P(bindcraft) via bc_idx 
+        "src_class_subset": ["bindcraft", "metagenomic", "uniref"],
         "decision": "multiclass_bindcraft",  # P(bindcraft) via bc_idx
         "decision_label": "P(bindcraft)",
         # Wording kept identical to the retired 09b so the NAT panel regenerates
@@ -147,7 +151,7 @@ def make_decision_fn(clf, cfg: dict, extras: dict, use_decision_function: bool =
 
 def plot_shap_beeswarm(shap_values: np.ndarray, pc_scores: np.ndarray,
                        pc_indices: list[int], decision_label: str,
-                       title: str, out_path: Path):
+                       out_path: Path):
     """SHAP beeswarm for top-N PCs.
 
     shap_values: (n_samples, n_features) — only columns in pc_indices are plotted
@@ -164,15 +168,17 @@ def plot_shap_beeswarm(shap_values: np.ndarray, pc_scores: np.ndarray,
     )
     shap.plots.beeswarm(expl, max_display=len(feature_names), show=False)
     fig = plt.gcf(); ax = plt.gca()
-    ax.set_title(title, fontsize=FS["subtitle"])
     ax.set_xlabel(f"SHAP value (impact on {decision_label})", fontsize=FS["axis"])
     ax.tick_params(labelsize=FS["tick"])
     for _cb_ax in fig.axes[1:]:  # shap beeswarm colorbar ("Feature value")
         _cb_ax.tick_params(labelsize=FS["cbar_tick"])
         if _cb_ax.get_ylabel():
             _cb_ax.yaxis.label.set_size(FS["cbar_label"])
+    _wc = "intermediate"
+    _w0, _h0 = fig.get_size_inches()
+    fig.set_size_inches(WIDTHS[_wc], _h0 * WIDTHS[_wc] / _w0)
     plt.tight_layout()
-    save_figure(fig, Path(str(out_path).rsplit(".", 1)[0]), width_class="intermediate")
+    save_figure(fig, Path(str(out_path).rsplit(".", 1)[0]), width_class=_wc)
     plt.close()
     print(f"    Saved: {out_path} (standardized)")
 
@@ -223,7 +229,9 @@ def plot_corr_heatmap(corr_df: pd.DataFrame, title: str, out_path: Path):
 def analyze_filter(filter_name: str, seed: int, out_root: Path,
                    top_n: int, bg_k: int, shap_nsamples: int,
                    max_test: int | None = None,
-                   use_decision_function: bool = False):
+                   use_decision_function: bool = False,
+                   row_slice: tuple[int, int] | None = None,
+                   from_slices: bool = False):
     cfg = FILTER_CONFIG[filter_name]
     print(f"\n{'='*60}\nFilter: {filter_name}\n{'='*60}")
 
@@ -259,14 +267,37 @@ def analyze_filter(filter_name: str, seed: int, out_root: Path,
         print(f"  Using decision_function (margin) instead of predict_proba — fast path")
     print(f"  SHAP target: {decision_label}")
     print(f"  Building KernelSHAP background (kmeans, k={bg_k}) ...")
+    # For higher SHAP throughput. Built from the FULL X_pc before any row slicing, and shap.kmeans pins
+    # random_state=0 (shap/utils/_legacy.py:41), so every --row-slice worker
+    # derives a bit-identical background. Slicing changes no SHAP math at all,
+    # only which process computes which rows.
     bg = shap.kmeans(X_pc, bg_k)
-    print(f"  Running KernelSHAP (nsamples={shap_nsamples}) ...")
-    t0 = time.perf_counter()
-    explainer = shap.KernelExplainer(decision_fn, bg)
-    shap_values = explainer.shap_values(X_pc, nsamples=shap_nsamples, silent=False)
-    t_elapsed = time.perf_counter() - t0
-    print(f"  KernelSHAP done in {t_elapsed:.1f}s "
-          f"({t_elapsed/len(X_pc)*1000:.1f}ms / sequence)")
+    slice_dir = out_dir / "_shap_slices"
+
+    if from_slices:
+        parts = sorted(slice_dir.glob("shap_*.npy"))
+        shap_values = np.vstack([np.load(p) for p in parts])
+        if len(shap_values) != len(X_pc):
+            raise RuntimeError(
+                f"{slice_dir} holds {len(shap_values)} rows across {len(parts)} slice "
+                f"file(s) but the test set has {len(X_pc)} rows — a slice is missing.")
+        print(f"  Loaded {len(shap_values)} SHAP rows from {len(parts)} slice files")
+    else:
+        rows = (np.arange(len(X_pc)) if row_slice is None else
+                np.array_split(np.arange(len(X_pc)), row_slice[1])[row_slice[0]])
+        print(f"  Running KernelSHAP (nsamples={shap_nsamples}) on {len(rows)} rows ...")
+        t0 = time.perf_counter()
+        explainer = shap.KernelExplainer(decision_fn, bg)
+        shap_values = explainer.shap_values(X_pc[rows], nsamples=shap_nsamples, silent=False)
+        t_elapsed = time.perf_counter() - t0
+        print(f"  KernelSHAP done in {t_elapsed:.1f}s "
+              f"({t_elapsed/len(rows)*1000:.1f}ms / sequence)")
+        if row_slice is not None:
+            slice_dir.mkdir(parents=True, exist_ok=True)
+            dest = slice_dir / f"shap_{row_slice[0]:03d}.npy"
+            np.save(dest, shap_values)
+            print(f"  Saved slice {row_slice[0]}/{row_slice[1]} -> {dest}")
+            return
 
     # 5. Rank PCs by mean |SHAP|
     mean_abs_shap = np.abs(shap_values).mean(axis=0)
@@ -286,9 +317,6 @@ def analyze_filter(filter_name: str, seed: int, out_root: Path,
     # 6. SHAP beeswarm for top-N PCs
     plot_shap_beeswarm(
         shap_values, X_pc, list(top_idx), decision_label,
-        title=f"{filter_name} ToxFilter — top {top_n} PCs by mean |SHAP|"
-              if filter_name != "NAT" else
-              f"NatFilter — {decision_label} — top {top_n} PCs by mean |SHAP|",
         out_path=out_dir / "shap_beeswarm_top10_PCs.png",
     )
 
@@ -354,7 +382,25 @@ def main():
                     help="Explain decision_function scores instead of probabilities when supported "
                          "(including SVM and LogisticRegression); otherwise use predict_proba. "
                          "This changes the SHAP target and may change PC rankings; writes _dscore.")
+    ap.add_argument("--row-slice", default=None, metavar="I/N",
+                    help="Meant for multiprocessing. Explain only slice I of N contiguous row blocks, write the raw "
+                         "SHAP matrix to <out>/_shap_slices/shap_III.npy, and stop before "
+                         "plotting. For running the row loop across processes; the k-means "
+                         "background is built from the full test set first, so results are "
+                         "identical to an unsliced run.")
+    ap.add_argument("--from-slices", action="store_true",
+                    help="Skip KernelSHAP; concatenate <out>/_shap_slices/shap_*.npy in "
+                         "order and carry on with ranking, beeswarm and correlations. "
+                         )
     args = ap.parse_args()
+
+    if args.row_slice is not None:
+        i, n = (int(v) for v in args.row_slice.split("/"))
+        if not 0 <= i < n:
+            ap.error(f"--row-slice {args.row_slice}: need 0 <= I < N")
+        args.row_slice = (i, n)
+    if args.row_slice is not None and args.from_slices:
+        ap.error("--row-slice and --from-slices are mutually exclusive")
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     print(f"Seeds: {args.seed}")
@@ -370,6 +416,8 @@ def main():
                 shap_nsamples=args.shap_nsamples,
                 max_test=args.max_test,
                 use_decision_function=args.svm_decision_function,
+                row_slice=args.row_slice,
+                from_slices=args.from_slices,
             )
 
     print("\nAll done.")
