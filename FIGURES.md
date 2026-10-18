@@ -76,7 +76,7 @@ outside this repo and have no producer.
 | 5e | Double-filter recovery, CAR-T | `figures/scripts/cart_doublefilter_recovery.py` | root |
 | 6a | Rescue workflow | — schematic, external | — |
 | 6b | Rescue temp-panel UMAP | `PIPE/bindcraft_rescue_pipeline/07b_plot_temp_panels_umap_grouped.py --palette damped --parent all` | own |
-| 6c | Rescue survival bars, 5/5 | `PIPE/bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel bars` | own |
+| 6c | Rescue survival bars, 5/5 | `PIPE/bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel bars`; reads the tracked canonical funnel in `PIPE/outputs/rescue_funnel/` (`--funnels` selects `_base` / `_relaxed_meta`) | own |
 | 6d | Rescue monoculture | `MONO/Rescue/tidy_monoculture_od.py` then `MONO/Rescue/plot_monoculture_rescue.py` (no arguments) | own |
 
 ## Supplemental

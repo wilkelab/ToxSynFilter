@@ -50,7 +50,14 @@ COMBINED_PRED = DATA / "bindcraft_rescue_mfix_T10" / "combined_final" / "doublef
 COMBINED_EMB = DATA / "bindcraft_rescue_mfix_T10" / "combined_final" / "combined_embeddings.csv"
 NOFIX_EMB = DATA / "bindcraft_rescue_mfix_T100_nofix" / "mpnn_variants" / "mpnn_variants_embeddings.csv"
 NOFIX_META = DATA / "bindcraft_rescue_mfix_T100_nofix" / "mpnn_variants" / "mpnn_variants_metadata.csv"
-FUNNELS = [
+# Figure 6c input, TRACKED in the repo as of 2026-10-18 so the shipped panel is reproducible
+# from a clean clone. It used to default to the three summary_unan5 dirs under ToxFilter_data
+# (listed below), which are dated 2026-08 and predate BOTH the 2026-09-03 naturalness fix and
+# the 2026-10-15 canonical switch -- running the documented command rebuilt a figure that
+# matched nothing shipped. Pass --funnels to render another rule; _base and _relaxed_meta sit
+# alongside this file for the three-way comparison.
+FUNNELS = [REPO_ROOT / "ToxNatFilterPipeline/outputs/rescue_funnel/funnel_per_temperature_canonical.csv"]
+LEGACY_FUNNELS = [
     DATA / "bindcraft_rescue_mfix_T01A1011" / "summary_unan5" / "funnel_per_temperature.csv",
     DATA / "bindcraft_rescue_mfix" / "summary_unan5" / "funnel_per_temperature.csv",
     DATA / "bindcraft_rescue_mfix_T10" / "summary_unan5" / "funnel_per_temperature.csv",
@@ -431,8 +438,8 @@ def main():
     ap.add_argument("--panel", choices=["violin", "aa", "aa_grouped", "bars", "all"], default="all")
     ap.add_argument("--funnels", type=Path, nargs="+", default=None,
                     help="Override the funnel_per_temperature.csv inputs for panel 3 (e.g. a re-run "
-                         "under a different seed-vote rule). Default: summary_unan5 in the three "
-                         "canonical run dirs (unanimous 5/5 ToxFilter and double-filter votes).")
+                         "under a different seed-vote rule). Default: the tracked canonical funnel in "
+                         "ToxNatFilterPipeline/outputs/rescue_funnel/.")
     ap.add_argument("--pred-csv", type=Path, default=None,
                     help="Override the combined doublefilter_predictions.csv (panels 1 and 2).")
     ap.add_argument("--out-dir", type=Path, default=None,

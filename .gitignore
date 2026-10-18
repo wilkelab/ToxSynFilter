@@ -406,3 +406,10 @@ ToxNatFilterPipeline/bindcraft_rescue_pipeline/AGENTS.md
 #   git show 240992f:docs/NATFILTER_RELAXED_SENSITIVITY.md
 docs/NATFILTER_*.md
 docs/sentinel_withhold_followup_*.md
+
+# Figure 6c INPUT. The canonical funnel lived only in ToxFilter_data/ (outside the repo), and
+# 09's --funnels default pointed at the Aug-2026 summary_unan5 dirs, which predate both the
+# 2026-09-03 naturalness fix and the 2026-10-15 canonical switch -- so the documented command
+# regenerated a figure that matched nothing shipped. Tracked here like the 3d/4c tables.
+#   producer: tools/rescue_tier2_counts.py (branch) / the stage 04->06 funnel build
+!ToxNatFilterPipeline/outputs/rescue_funnel/
