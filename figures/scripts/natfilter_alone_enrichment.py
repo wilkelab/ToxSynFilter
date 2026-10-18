@@ -25,6 +25,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(_REPO))
+from figures.cart_teams import resolve_teams  # noqa: E402
 from figures.figure_style import apply_style, FS, save_figure
 from data_paths import LEAH_RESULTS  # noqa: E402
 
@@ -48,10 +49,6 @@ GROUP_LABEL = {
 N_BOOT = 2000
 RNG_SEED = 0
 
-
-
-class _TeamAlreadyPresent(Exception):
-    """`team` came in with the predictions table; skip the external join."""
 
 
 def team_clustered_ci(df, groupcol, teamcol, groups, n_boot=N_BOOT, seed=RNG_SEED):
@@ -98,24 +95,7 @@ def main():
     df = pd.read_csv(ind / "predictions.csv")
 
     # team join for clustered CI
-    try:
-        if "team" in df.columns:
-            # The tracked slim table already carries `team`, so a clean clone needs no access
-            # to the external LEAH results file. Re-merging would collide into team_x/team_y
-            # and drop every sequence to its own cluster, shrinking the CI ~13x.
-            raise _TeamAlreadyPresent
-        teams = pd.read_csv(args.results_csv, usecols=[args.id_col, "team"])
-        df = df.merge(teams, on=args.id_col, how="left")
-        miss = int(df["team"].isna().sum())
-        if miss:
-            df.loc[df["team"].isna(), "team"] = [f"_solo_{i}" for i in range(miss)]
-        teamcol, clustered = "team", True
-    except _TeamAlreadyPresent:
-        teamcol, clustered = "team", True
-    except Exception as e:  # noqa: BLE001
-        print(f"  WARNING: team join failed ({e}); sequence-level bootstrap.")
-        df["_seq"] = np.arange(len(df))
-        teamcol, clustered = "_seq", False
+    df, teamcol, clustered = resolve_teams(df, args.results_csv, args.id_col)
 
     # merge uniref + metagenomic into a single "natural" group
     df["pred_nat_group"] = df["pred_nat_str"].map(NAT_GROUP).fillna(df["pred_nat_str"])

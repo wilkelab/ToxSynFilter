@@ -28,6 +28,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(_REPO))
+from figures.cart_teams import resolve_teams  # noqa: E402
 from figures.figure_style import apply_style, FS, save_figure
 from figures.scripts.natfilter_alone_enrichment import team_clustered_ci  # noqa: E402
 from data_paths import LEAH_RESULTS  # noqa: E402
@@ -68,10 +69,6 @@ RNG_SEED = 0
 NARROW_W_IN = 3  # physical width (in); narrower than one_col (3.425 in)
 NARROW_H_IN = 3   # physical height (in); taller than wide
 
-
-
-class _TeamAlreadyPresent(Exception):
-    """`team` came in with the predictions table; skip the external join."""
 
 
 def assign_group(df):
@@ -126,29 +123,7 @@ def main():
     labels = GROUP_LABEL
 
     # join team (needed for --errorbar sd; ignored by se)
-    teams_ok = True
-    try:
-        if "team" in df.columns:
-            # The tracked slim table carries `team` already, so a clean clone needs no access
-            # to the external LEAH results file. Re-merging it here would collide into
-            # team_x/team_y and silently drop every sequence to its own cluster, shrinking
-            # the bootstrap CI ~13x -- do not remove this branch.
-            raise _TeamAlreadyPresent
-        teams = pd.read_csv(args.results_csv, usecols=[args.id_col, "team"])
-        df = df.merge(teams, on=args.id_col, how="left")
-        n_missing = int(df["team"].isna().sum())
-        if n_missing:
-            print(f"  WARNING: {n_missing} rows without a team; assigning them singleton teams.")
-            df.loc[df["team"].isna(), "team"] = [f"_solo_{i}" for i in range(n_missing)]
-        teamcol = "team"
-    except _TeamAlreadyPresent:
-        teamcol = "team"
-    except Exception as e:  # noqa: BLE001
-        print(f"  WARNING: team join failed ({e}); each sequence is its own team "
-              f"(--errorbar sd degenerates -- use --errorbar se).")
-        df["_seq"] = np.arange(len(df))
-        teamcol = "_seq"
-        teams_ok = False
+    df, teamcol, teams_ok = resolve_teams(df, args.results_csv, args.id_col)
 
     rates, counts = {}, {}
     for g in GROUP_ORDER:
