@@ -49,8 +49,16 @@ RNG_SEED = 0
 TREE = "outputs_03_threshnat_p75"   # canonical: ratio override over BOTH natural classes
 
 
+# Tracked 4-column slim copy, so a clean clone can render this panel without the gitignored
+# inference tree. Regenerate with tools/export_figure_tables.py --panel 3e.
+TRACKED = _REPO / "ToxNatFilterPipeline/outputs/figure_tables"
+
+
 def predictions_path(seed: int) -> Path:
-    return OUTPUTS_ROOT / f"seed_{seed}/{TREE}/test_combined_all_predictions.csv"
+    """Prefer the tracked slim table; fall back to the full inference tree when present."""
+    slim = TRACKED / f"funnel_seed_{seed}.csv"
+    return slim if slim.exists() else (
+        OUTPUTS_ROOT / f"seed_{seed}/{TREE}/test_combined_all_predictions.csv")
 
 
 def stars(p: float) -> str:

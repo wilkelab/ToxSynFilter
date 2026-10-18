@@ -413,3 +413,10 @@ docs/sentinel_withhold_followup_*.md
 # regenerated a figure that matched nothing shipped. Tracked here like the 3d/4c tables.
 #   producer: tools/rescue_tier2_counts.py (branch) / the stage 04->06 funnel build
 !ToxNatFilterPipeline/outputs/rescue_funnel/
+
+# Fig 3e / 4d / 5e INPUTS. Those panels read stage 03/04b/05 outputs, which `**/outputs_*/`
+# excludes, so a clean clone could not reproduce them even though the figures were correct.
+# These are the SLIM copies -- only the columns each panel reads, `sequence` dropped, 5.1 MB
+# instead of ~25 MB. Same pattern as the 3d/4c/6c tables above.
+#   producer: python tools/export_figure_tables.py --panel all
+!ToxNatFilterPipeline/outputs/figure_tables/

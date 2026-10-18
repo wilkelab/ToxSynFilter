@@ -28,7 +28,12 @@ sys.path.insert(0, str(_REPO))
 from figures.figure_style import apply_style, FS, save_figure
 from data_paths import LEAH_RESULTS  # noqa: E402
 
-DEF_IN = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_canonical_natrelaxed"
+# Tracked slim copy (canonical rule, `team` folded in) so a clean clone can render this.
+# Regenerate with tools/export_figure_tables.py --panel 5e; pass --input-dir to use a
+# full stage-04b tree instead.
+_TRACKED_IN = _REPO / "ToxNatFilterPipeline/outputs/figure_tables/leah_canonical"
+_FULL_IN = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_canonical_natrelaxed"
+DEF_IN = _TRACKED_IN if (_TRACKED_IN / "predictions.csv").exists() else _FULL_IN
 DEF_RESULTS = str(LEAH_RESULTS)
 DEF_OUT = _REPO / "figures/_renders"
 
@@ -42,6 +47,11 @@ GROUP_LABEL = {
 }
 N_BOOT = 2000
 RNG_SEED = 0
+
+
+
+class _TeamAlreadyPresent(Exception):
+    """`team` came in with the predictions table; skip the external join."""
 
 
 def team_clustered_ci(df, groupcol, teamcol, groups, n_boot=N_BOOT, seed=RNG_SEED):
@@ -89,11 +99,18 @@ def main():
 
     # team join for clustered CI
     try:
+        if "team" in df.columns:
+            # The tracked slim table already carries `team`, so a clean clone needs no access
+            # to the external LEAH results file. Re-merging would collide into team_x/team_y
+            # and drop every sequence to its own cluster, shrinking the CI ~13x.
+            raise _TeamAlreadyPresent
         teams = pd.read_csv(args.results_csv, usecols=[args.id_col, "team"])
         df = df.merge(teams, on=args.id_col, how="left")
         miss = int(df["team"].isna().sum())
         if miss:
             df.loc[df["team"].isna(), "team"] = [f"_solo_{i}" for i in range(miss)]
+        teamcol, clustered = "team", True
+    except _TeamAlreadyPresent:
         teamcol, clustered = "team", True
     except Exception as e:  # noqa: BLE001
         print(f"  WARNING: team join failed ({e}); sequence-level bootstrap.")

@@ -32,7 +32,12 @@ from figures.figure_style import apply_style, FS, save_figure
 from figures.scripts.natfilter_alone_enrichment import team_clustered_ci  # noqa: E402
 from data_paths import LEAH_RESULTS  # noqa: E402
 
-DEF_IN = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_canonical_natrelaxed"
+# Tracked slim copy (canonical rule, `team` folded in) so a clean clone can render this.
+# Regenerate with tools/export_figure_tables.py --panel 5e; pass --input-dir to use a
+# full stage-04b tree instead.
+_TRACKED_IN = _REPO / "ToxNatFilterPipeline/outputs/figure_tables/leah_canonical"
+_FULL_IN = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_canonical_natrelaxed"
+DEF_IN = _TRACKED_IN if (_TRACKED_IN / "predictions.csv").exists() else _FULL_IN
 DEF_RESULTS = str(LEAH_RESULTS)
 DEF_OUT = _REPO / "figures/_renders"
 
@@ -62,6 +67,11 @@ N_BOOT = 5000
 RNG_SEED = 0
 NARROW_W_IN = 3  # physical width (in); narrower than one_col (3.425 in)
 NARROW_H_IN = 3   # physical height (in); taller than wide
+
+
+
+class _TeamAlreadyPresent(Exception):
+    """`team` came in with the predictions table; skip the external join."""
 
 
 def assign_group(df):
@@ -118,12 +128,20 @@ def main():
     # join team (needed for --errorbar sd; ignored by se)
     teams_ok = True
     try:
+        if "team" in df.columns:
+            # The tracked slim table carries `team` already, so a clean clone needs no access
+            # to the external LEAH results file. Re-merging it here would collide into
+            # team_x/team_y and silently drop every sequence to its own cluster, shrinking
+            # the bootstrap CI ~13x -- do not remove this branch.
+            raise _TeamAlreadyPresent
         teams = pd.read_csv(args.results_csv, usecols=[args.id_col, "team"])
         df = df.merge(teams, on=args.id_col, how="left")
         n_missing = int(df["team"].isna().sum())
         if n_missing:
             print(f"  WARNING: {n_missing} rows without a team; assigning them singleton teams.")
             df.loc[df["team"].isna(), "team"] = [f"_solo_{i}" for i in range(n_missing)]
+        teamcol = "team"
+    except _TeamAlreadyPresent:
         teamcol = "team"
     except Exception as e:  # noqa: BLE001
         print(f"  WARNING: team join failed ({e}); each sequence is its own team "

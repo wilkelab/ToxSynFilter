@@ -41,9 +41,17 @@ from colors import TOXIC, NATURAL, GENERATED  # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
 SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
-PROBS = _REPO / ("ToxNatFilterPipeline/outputs_natfilter_rule_sensitivity"
-                 "/joint_untested_per_seed.csv.gz")
-PRED = _REPO / "ToxNatFilterPipeline/outputs/untested_{name}/predictions_per_seed.csv"
+# Tracked slim copies first, so a clean clone can render this without the gitignored
+# inference trees. Regenerate with tools/export_figure_tables.py --panel 4d.
+_TRACKED = _REPO / "ToxNatFilterPipeline/outputs/figure_tables"
+_FULL_PROBS = _REPO / ("ToxNatFilterPipeline/outputs_natfilter_rule_sensitivity"
+                       "/joint_untested_per_seed.csv.gz")
+PROBS = _TRACKED / "untested_probs.csv.gz"
+if not PROBS.exists():
+    PROBS = _FULL_PROBS
+PRED = (str(_TRACKED / "untested_preds_{name}.csv")
+        if (_TRACKED / "untested_preds_BoltzGen.csv").exists()
+        else str(_REPO / "ToxNatFilterPipeline/outputs/untested_{name}/predictions_per_seed.csv"))
 OUT_DIR = _REPO / "figures/_renders"
 STEM = "fig4d_untested_score_dist"
 SETS = {"BindCraft": "bindcraft", "BoltzGen": "boltzgen", "RFdiffusion3": "rfdiffusion3"}
