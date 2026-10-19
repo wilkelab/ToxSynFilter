@@ -8,7 +8,7 @@ Upstream of the figures: [`PROVENANCE.md`](PROVENANCE.md).
 bash tools/render_all_figures.sh --list    # targets, tiers, working dirs
 bash tools/render_all_figures.sh           # dry run of the quick set — touches nothing
 bash tools/render_all_figures.sh --run     # quick set (27 targets), then collect + --check
-bash tools/render_all_figures.sh --run --full      # everything (33), hours
+bash tools/render_all_figures.sh --run --full      # everything (34), hours
 bash tools/render_all_figures.sh --run ablation    # one slow target by name
 ```
 
@@ -31,6 +31,7 @@ What the slow steps cost, and what stands in for them on a quick run:
 | `ablation` | the only target that genuinely refits models (`pipe.fit`) | none |
 | `3b` | full inference over the external splits | none that is the shipped panel — `aux_replot_pr_overlay_matched.py` uses a different palette |
 | `suppke` | 12k CAR-T inference | none |
+| `suppnomp` | the no-MPNN CAR-T arm — only ~1 min, but needs the external embeddings | none |
 | `1b`, `deseq30k` | DESeq2 (~1 min each) — but `1b` rewrites the toxicity-label directory | none |
 
 `4a`, `5b`, `5c`, `curves01`, `natauroc` and `umapclust` are already cache- or
@@ -92,11 +93,12 @@ outside this repo and have no producer.
 | UMAP lookalikes | `umap_neighbors_sweep.py --report-only` → `summarize_overlap_report.py --report-csv ... --out-suffix _nn15_rs{S}` (per seed) → `analyze_lookalike_toxicity.py` | any |
 | ESM-C pLL baseline — `pll_auroc_and_roc` + `pll_auroc_by_generator` | `PropertyAnalysis/esmc_pll_vs_natfilter.ipynb`, run top to bottom — both panels, one run. Scores from `compute_esmc_pll.py`, control from `validate_esmc_pll_shuffle.py`; see "ESM-C pLL run order" below | any |
 | UMAP before/after clustering | `PIPE/naturalness_analysis/umap_before_after_clustering.py` | any |
-| log2FC densities, read-count distributions | `R_scripts/log2fold-toxic-nontoxic.R`, `R_scripts/PlotDistribution.R` | `R_scripts/` |
+| log2FC densities (`dist_log2FC_BC` + `dist_log2FC_meta`), read-count distributions | `Rscript R_scripts/log2fold-toxic-nontoxic.R` (no arguments — writes **both** log2FC panels, 7k and 30k), `Rscript R_scripts/PlotDistribution.R` | any |
 | Replicate scatter + 3-panel volcano, both libs | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426.R {7k,30k}` | `R_scripts/Deseq2_pipeline/` |
 | IVTT toxicity vs NGS log2FC | `validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py` (no model, no prediction) | root |
-| Leah PR/ROC and no-MPNN controls | `PIPE/inference/04_predict_leah.py` | root |
+| Leah PR/ROC, MPNN arm | `PIPE/inference/04_predict_leah.py` (no arguments) | root |
 | `ke_toxic_vs_nontoxic` — K+E, predicted toxic vs not | `PIPE/inference/04_predict_leah.py` (same run as the row above) | root |
+| `leah_no_mpnn_cm_BC`, `leah_no_mpnn_roc` — CAR-T no-MPNN control arm | `PIPE/inference/04_predict_leah.py --embeddings $TOXFILTER_DATA_ROOT/12k_esmc_embeddings_no_mpnn.csv --output-dir PIPE/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_no_mpnn` — every other flag stays default (Twist filter on, label `leah_12k_detected`, META threshold from the bundle). The output directory **must** contain `no_mpnn`: `04_predict_leah.py:417` reads it to move the ROC legend. n=2835, AUROC 0.342, ~1 min | root |
 | `leah_monoculture` — Leah monoculture, 0–12 h | `MONO/RFD3/plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv --outdir ../LEAH --stem leah_monoculture_to12h_purple --tmax 12 --only single --toxic-color '#650762' --safe-color '#92A3CD' --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'` | `MONO/RFD3/` |
 | NatFilter-alone CAR-T enrichment | `figures/scripts/natfilter_alone_enrichment.py` | root |
 | RFd3 / BC / BoltzGen / Leah monoculture by replicate | `MONO/RFD3/plot_monoculture_rfd3.py --only bytrial_both` — once with `--outdir .`, then `--tidy ../BC/bc_monoculture_od_tidy.csv --stem bc_monoculture --outdir ../BC`, then the BoltzGen and LEAH equivalents (LEAH keeps `leah_monoculture`'s colour/label flags) | `MONO/RFD3/` |

@@ -18,6 +18,9 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+Tests 1–6 are Python. Test 7 and the DESeq2 section below need `Rscript` plus the packages
+listed in `requirements-R.txt`.
+
 Cloning names that folder after the repo, so it is `ToxicityFilter/` unless you renamed it.
 Substitute your own name wherever it appears below.
 
@@ -153,17 +156,25 @@ cd ..           # repo root
 python figures/scripts/render_confusion_matrices.py
 ```
 
-**Expect** `figures/_renders/cm_playground_natgen.png`, top row reading **2954 / 48 / 6** and
-**98.2% ± 0.1 / 1.6% ± 0.1 / 0.2% ± 0.1**.
+**Expect** `figures/_renders/cm_playground_natgen.png`, top row reading **2888 / 108 / 12** and
+**96.0% ± 0.2 / 3.6% ± 0.1 / 0.4% ± 0.1**.
+
+Those are the canonical relaxed-NatFilter numbers, in since 2026-10-15. This page used to
+expect 2954 / 48 / 6 — that is the plain-argmax rule, still on disk beside the canonical
+table as `confusion_matrix_summary.csv`, and no longer what the panel reads.
 
 To rebuild its input instead of trusting the copy in the repo:
 
 ```bash
-cd ToxNatFilterPipeline && python eval_natfilter_3class_on_generated.py
+python tools/natfilter_cm_tables.py --arm natural
 ```
 
-About 2 minutes on CPU. Run it from inside `ToxNatFilterPipeline/`, since it writes to a
-folder relative to wherever you launch it.
+Seconds, from the repo root. This is the producer of the `_canonical` tables the panel
+reads — note that `inference/eval_natfilter_3class_on_generated.py` writes the unsuffixed
+`confusion_matrix_summary.csv`, which the panel does not read. It needs
+`ToxNatFilterPipeline/outputs_natfilter_rule_sensitivity/joint_untested_per_seed.csv.gz`,
+which is gitignored and not in the bundle, so on a fresh clone the stored
+`_canonical` table is the only copy and this step has to be skipped.
 
 ---
 

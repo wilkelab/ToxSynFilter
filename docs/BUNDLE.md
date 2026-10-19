@@ -43,6 +43,9 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt         # stage 00 also needs MMseqs2 on your PATH
 ```
 
+The DESeq2 step and the other Rscript panels need `Rscript` and the packages in
+`requirements-R.txt`; nothing else in the pipeline does.
+
 Those two variables are the whole configuration. `data_paths.py` reads them and finds
 everything else, so you don't edit any files. There's a third, `TOXFILTER_EXTERNAL_DATA`, if
 you want to point at the bundle root explicitly.

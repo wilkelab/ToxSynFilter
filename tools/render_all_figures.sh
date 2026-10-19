@@ -18,7 +18,8 @@
 # --full; slow = only with --full or by name. Naming a target runs it whatever its tier.
 #
 # Each target runs in its own required working directory. Uses whatever python is active
-# (.venv: sklearn/plotnine); R targets need Rscript on PATH.
+# (.venv: sklearn/plotnine); R targets need Rscript on PATH plus the packages listed in
+# requirements-R.txt.
 
 set -uo pipefail
 
@@ -69,7 +70,8 @@ TARGETS=(
 "1b|slow|R_scripts/Deseq2_pipeline|Rscript DESEQ2_pipeline_080426.R 7k|~1 min, but writes a NEW timestamped dir AND the toxicity labels; the collector takes newest by mtime"
 "deseq30k|slow|R_scripts/Deseq2_pipeline|Rscript DESEQ2_pipeline_080426.R 30k|replicate scatter + 3-panel volcano; same timestamped-dir caveat"
 "3b|slow|.|python ${PIPE}/train/01b_crosscheck_toxfilter.py|full inference over the external splits. aux_replot_pr_overlay_matched.py is cheaper but uses a DIFFERENT palette, so it is not the shipped panel"
-"suppke|slow|.|python ${PIPE}/inference/04_predict_leah.py|12k inference; the K+E panel plus the Leah PR/ROC and no-MPNN supplementals"
+"suppke|slow|.|python ${PIPE}/inference/04_predict_leah.py|12k inference; the K+E panel plus the Leah PR/ROC supplementals. The no-MPNN arm is its own target"
+"suppnomp|slow|.|python ${PIPE}/inference/04_predict_leah.py --embeddings \${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}/12k_esmc_embeddings_no_mpnn.csv --output-dir ${SEED}/outputs_04_LEAH_no_mpnn|the no-MPNN control arm (n=2835, ~1 min). The output dir MUST contain no_mpnn — 04:417 reads it to place the ROC legend"
 "untested_full|slow|.|python ${PIPE}/inference/05_predict_general_DF_inference_multiseed.py && ${VENN_ALL}|5-seed inference over all three untested arms; quick-tier suppscore re-renders its panel without this"
 "ablation|slow|.|python ${PIPE}/qc/aux_matched_hyperparam_comparison.py --seed 5132030 --splits-dir \${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}/splits_mfix0611_seed5132030 --output-dir ${SEED}/outputs_dataset_ablation_QC|the ONLY target that actually refits models; seed 5132030 only, repeat per seed for the full supplemental"
 "shap_full|slow|.|python PropertyAnalysis/09_shap_pc_property_analysis.py && python PropertyAnalysis/09_shap_pc_property_analysis.py --filters NAT --svm-decision-function|recomputes SHAP from scratch. KernelSHAP is unseeded, so this does NOT reproduce the shipped beeswarms -- --from-slices does. Second run writes NAT_dscore/"
