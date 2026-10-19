@@ -6,8 +6,16 @@ for exact replay. --replot uses caches; --recompute refits.
 
 --report-only produces nn15 reports for seeds 0-9 (seed 0 is canonical), used by
 summarize_overlap_report.py and analyze_lookalike_toxicity.py. Existing reports
-require --force-report to replace. The unsuffixed legacy nn10 report is retained.
+require --force-report to replace.
 Outputs are under ToxNatFilterPipeline/outputs/neighbors_sweep/.
+
+"n_neighbors" means three separate things here; keep them apart:
+  N_NEIGHBORS_LIST         UMAP n_neighbors swept for the panels (4-20).
+  REPORT_N_NEIGHBORS_UMAP  UMAP n_neighbors for the report fit (15). The "nn15"
+                           in every report filename is this one.
+  REPORT_KNN_K             how many 2-D neighbours are counted per sequence in
+                           the report (10). Downstream thresholds are out of
+                           this, not out of 15.
 """
 
 import argparse
@@ -38,7 +46,7 @@ from colors import UMAP_DATASET_COLORS  # noqa: E402
 from data_paths import EMBEDDINGS_PCA_UMAP  # noqa: E402
 from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
 
-# ── config (mirrors PlotEmbeddingsPCA_UMAP.py) ────────────────────────────────
+# ── config ────────────────────────────────────────────────────────────────────
 EMBED_DIR = str(EMBEDDINGS_PCA_UMAP)
 OUT_DIR   = _REPO / "ToxNatFilterPipeline" / "outputs" / "neighbors_sweep"
 CACHE_DIR = OUT_DIR / "umap_sweep_cache"
@@ -69,7 +77,7 @@ ID_COLS = {
 }
 
 # Draw order: first entry drawn first = bottom layer, so the two large natural sets sit
-# under the three synthetic ones. Same stacking as Fig 4b.
+# under the three synthetic ones.
 DRAW_ORDER = ["Uniref50 (control)", "Metagenomically mined",
               "RFDiffusion3", "Boltzgen", "BindCraft"]
 # Legend order is decoupled from the draw order so reordering one cannot change the other.
@@ -79,8 +87,7 @@ LEGEND_ORDER = ["BindCraft", "Boltzgen", "RFDiffusion3",
 POINT_SIZE  = 0.6
 POINT_ALPHA = 0.35
 
-# Use nn=15 for manuscript overlap reports. Parameter-tagged filenames
-# keep these separate from the retained, unsuffixed nn=10 reports.
+# UMAP n_neighbors for the overlap-report fit; the "nn15" in report filenames.
 REPORT_N_NEIGHBORS_UMAP = 15
 REPORT_MIN_DIST_UMAP    = 0.1
 REPORT_RANDOM_STATE     = 0    # seeded so the CSV is reproducible
@@ -96,7 +103,7 @@ SYNTHETIC_DATASETS = {"BindCraft", "Boltzgen", "RFDiffusion3"}
 
 
 def _md_tag(min_dist):
-    """0.01 -> 'mindist0p01'. Matches the historical output filenames."""
+    """0.01 -> 'mindist0p01'."""
     return f"mindist{str(min_dist).replace('.', 'p')}"
 
 
@@ -105,11 +112,7 @@ def _coords_path(min_dist, n_nbrs):
 
 
 def _report_tag(n_nbrs, random_state):
-    """'nn15_rs0'. Parameter-tags every overlap-report artefact.
-
-    The legacy nn=10 report is deliberately *not* tagged -- it keeps the bare
-    umap_overlap_report.csv name so the figures already built on it stay reproducible.
-    """
+    """'nn15_rs0'. Parameter-tags every overlap-report artefact."""
     return f"nn{n_nbrs}_rs{random_state}"
 
 
@@ -155,7 +158,10 @@ def load_embeddings():
 
 
 def load_meta():
-    """Sequence ids + dataset labels from the cache (written on the first compute run)."""
+    """Sequence ids + dataset labels from the cache, written on the first compute run.
+
+    "meta" here is metadata, not metagenomic!!
+    """
     df = pl.read_csv(META_CSV)
     return np.array(df["dataset"].to_list()), np.array([str(v) for v in df["seq_id"].to_list()])
 
@@ -230,8 +236,8 @@ def write_overlap_report(all_feats, all_labels, all_ids,
                          report_path=None):
     """Fit one seeded report UMAP and write its per-sequence neighbour table.
 
-    Called once per replicate seed. ``report_path`` defaults to the parameter-tagged name;
-    pass it explicitly only to reproduce the legacy unsuffixed nn=10 file.
+    Called once per replicate seed. Counts REPORT_KNN_K nearest neighbours in the 2-D
+    embedding for each sequence; ``report_path`` defaults to the parameter-tagged name.
     """
     if report_path is None:
         report_path = _report_csv_path(n_neighbors, random_state)
@@ -333,9 +339,7 @@ def main():
         (md, nn) for md in args.min_dist for nn in args.n_neighbors
         if args.recompute or not _coords_path(md, nn).exists()]
 
-    # One report per seed, parameter-tagged. The legacy unsuffixed umap_overlap_report.csv
-    # (nn=10) is never written here -- it stays as the historical record for the figures
-    # already built on it.
+    # One report per seed, parameter-tagged.
     report_todo = [s for s in args.report_seeds
                    if args.force_report
                    or not _report_csv_path(args.report_n_neighbors, s).exists()]
