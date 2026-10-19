@@ -1,0 +1,5 @@
+{
+  "best_oof_threshold": 0.11635930179258544,
+  "best_oof_mcc": 0.22726318521780217,
+  "n_pred_toxic_at_best": 4628
+}
