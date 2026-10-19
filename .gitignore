@@ -524,8 +524,10 @@ ToxNatFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix/*
 !ToxNatFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix/confusion_matrix.csv
 
 # ---- UMAP lookalikes + neighbours sweep ------------------------------------
-# Panels: lookalike_toxicity_panels, dist_log2FC_BC_lookalikes,
-#   umap_neighbors_sweep_mindist0p1. The sweep fits pass no random_state
+# Panels: lookalike_toxicity_panels, umap_neighbors_sweep_mindist0p1.
+#   dist_log2FC_BC_lookalikes was retired 2026-10-18 and its R producer deleted, but
+#   analyze_lookalike_toxicity.py still reads these CSVs, so they stay tracked.
+# The sweep fits pass no random_state
 # (umap_neighbors_sweep.py:370), so a refit cannot reproduce the published panel --
 # the cache IS the figure. Only min_dist=0.1 is collected; 0.01 and 0.5 stay out,
 # as do the ten 6.8 MB overlap reports and the legacy unsuffixed nn=10 CSVs.

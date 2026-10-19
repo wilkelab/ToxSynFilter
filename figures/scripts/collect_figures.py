@@ -101,9 +101,6 @@ SUPPLEMENTAL = [
      f"{PIPE}/outputs/neighbors_sweep/lookalike_toxicity_panels.png",
      "produced by naturalness_analysis/analyze_lookalike_toxicity.py "
      "(replaced lookalike_toxicity_pies 2026-08-16)"),
-    ("dist_log2FC_BC_lookalikes",
-     f"{PIPE}/outputs/neighbors_sweep/log2fold-toxic-nontoxic_BC_GSAF_lookalikes.png",
-     "produced by R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R"),
 
     # Volcanoes, newest run per library. 7k T2_M1_vs_M2 is Fig 1b and is not repeated.
     ("volcano_7k_panel3",        ("newest", f"{SUPP_DESEQ}_7k/*/volcano_panel_3.png"),

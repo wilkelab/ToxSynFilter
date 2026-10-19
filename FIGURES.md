@@ -93,7 +93,6 @@ outside this repo and have no producer.
 | ESM-C pLL baseline — `pll_auroc_and_roc` + `pll_auroc_by_generator` | `PropertyAnalysis/esmc_pll_vs_natfilter.ipynb`, run top to bottom — both panels, one run. Scores from `compute_esmc_pll.py`, control from `validate_esmc_pll_shuffle.py`; see "ESM-C pLL run order" below | any |
 | UMAP before/after clustering | `PIPE/naturalness_analysis/umap_before_after_clustering.py` | any |
 | log2FC densities, read-count distributions | `R_scripts/log2fold-toxic-nontoxic.R`, `R_scripts/PlotDistribution.R` | `R_scripts/` |
-| log2FC densities for UMAP lookalikes | `R_scripts/supplemental/log2fold-toxic-nontoxic-lookalikes.R` | `R_scripts/supplemental/` |
 | Replicate scatter + 3-panel volcano, both libs | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426.R {7k,30k}` | `R_scripts/Deseq2_pipeline/` |
 | IVTT toxicity vs NGS log2FC | `validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py` (no model, no prediction) | root |
 | Leah PR/ROC and no-MPNN controls | `PIPE/inference/04_predict_leah.py` | root |

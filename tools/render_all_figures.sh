@@ -58,7 +58,6 @@ TARGETS=(
 "natgen|always|${PIPE}|python inference/eval_natfilter_3class_on_generated.py|cwd MUST be ${PIPE} — its OUTPUT_DIR is cwd-relative"
 "umapclust|always|.|python ${PIPE}/naturalness_analysis/umap_before_after_clustering.py|reuses stored coordinates unless --recompute"
 "log2fc|always|R_scripts|Rscript log2fold-toxic-nontoxic.R && Rscript PlotDistribution.R|"
-"lookalike_log2fc|always|R_scripts/supplemental|Rscript log2fold-toxic-nontoxic-lookalikes.R|"
 "ivtt|always|.|python validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py|no model, no prediction"
 "natalone|always|.|python figures/scripts/natfilter_alone_enrichment.py|"
 "monobytrial|always|${MONO}/RFD3|python plot_monoculture_rfd3.py --only bytrial_both --outdir . && python plot_monoculture_rfd3.py --tidy ../BC/bc_monoculture_od_tidy.csv --stem bc_monoculture --outdir ../BC --only bytrial_both && python plot_monoculture_rfd3.py --tidy ../BoltzGen/boltzgen_monoculture_od_tidy.csv --stem boltzgen_monoculture --outdir ../BoltzGen --only bytrial_both && python plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv --stem leah_monoculture_purple_colony --outdir ../LEAH --only bytrial_both --toxic-color '#650762' --safe-color '#92A3CD' --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'|four plates"
