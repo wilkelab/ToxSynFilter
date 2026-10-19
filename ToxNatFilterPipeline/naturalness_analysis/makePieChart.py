@@ -28,12 +28,27 @@ OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs")
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-# Load train + test for each library
+_COLS = ['ID', 'sequence', 'label', 'source_class']
+
+# Load train + test for each library, PLUS the withheld sentinels.
+#
+# Why sentinels are included here: this panel describes what the LIBRARIES contain, not
+# what the models were fit on. The sentinels (4 functional_nontoxic_enzyme_inhibitory
+# constructs and their 4 same-cluster mates, 6 nontoxic / 2 toxic) are real library
+# members held out of train/test to keep their cluster intact -- see
+# <splits>/sentinel.csv and sentinel_cluster_summary.csv. Dropping them understated
+# BindCraft at 6,751; with them it is 6,759 and the toxic count is 2,032, which matches
+# the DESeq2 label table (BUNDLE.md: "7,330 rows with 2,032 toxic"). Added 2026-10-18.
+# Class proportions are unchanged (30.1% / 69.9% either way) -- only the n labels move.
+#
+# Do NOT copy this to a modelling script: sentinels stay withheld everywhere that fits
+# or evaluates a model. The split CSVs exclude them by construction.
 df = pl.concat([
-    pl.read_csv(f"{SPLITS_DIR}/Train_bindcraft.csv").select(['ID', 'sequence', 'label', 'source_class']),
-    pl.read_csv(f"{SPLITS_DIR}/Test_bindcraft.csv").select(['ID', 'sequence', 'label', 'source_class']),
-    pl.read_csv(f"{SPLITS_DIR}/Train_metagenomic.csv").select(['ID', 'sequence', 'label', 'source_class']),
-    pl.read_csv(f"{SPLITS_DIR}/Test_metagenomic.csv").select(['ID', 'sequence', 'label', 'source_class']),
+    pl.read_csv(f"{SPLITS_DIR}/Train_bindcraft.csv").select(_COLS),
+    pl.read_csv(f"{SPLITS_DIR}/Test_bindcraft.csv").select(_COLS),
+    pl.read_csv(f"{SPLITS_DIR}/Train_metagenomic.csv").select(_COLS),
+    pl.read_csv(f"{SPLITS_DIR}/Test_metagenomic.csv").select(_COLS),
+    pl.read_csv(f"{SPLITS_DIR}/sentinel.csv").select(_COLS),
 ])
 
 groups = {
