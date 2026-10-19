@@ -32,18 +32,35 @@ OUT         = DATA / "embeddings_PCA_UMAP_mfix"
 
 
 def build_bindcraft():
-    """GSAF BindCraft class = union of the M-fixed Train/Test bindcraft splits, +source_class."""
+    """GSAF BindCraft class = Train + Test + the withheld sentinels, +source_class.
+
+    The 8 sentinels (4 functional_nontoxic_enzyme_inhibitory constructs and their 4
+    same-cluster mates) are withheld from the TOXICITY splits only, so their cluster is
+    never split across train/test. They are ordinary library members for every consumer
+    of this directory, all of which ask about source/naturalness rather than toxicity:
+    the 5-class NatFilter, Fig 4a's UMAP and the neighbours sweep. Leaving them out is
+    what silently cut this file from 6,759 to 6,751 on 2026-08-08, which in turn put the
+    shipped Fig 4a (rendered the day before, from a 6,759 cache) out of step with its own
+    input. Expected output: 6,759 rows.
+
+    Do NOT instead drop sentinel.csv into OUT as its own file -- every consumer globs
+    this directory, so it would be picked up as a sixth dataset.
+    """
     tr = pl.read_csv(SPLITS / "Train_bindcraft.csv")
     te = pl.read_csv(SPLITS / "Test_bindcraft.csv")
+    sn = pl.read_csv(SPLITS / "sentinel.csv")
     if tr.columns != te.columns:
         sys.exit(f"ERROR: Train/Test bindcraft columns differ:\n  {tr.columns}\n  {te.columns}")
-    bc = pl.concat([tr, te], how="vertical")
+    if sn.columns != tr.columns:
+        sys.exit(f"ERROR: sentinel/split columns differ:\n  {sn.columns}\n  {tr.columns}")
+    bc = pl.concat([tr, te, sn], how="vertical")
     bc = bc.with_columns(pl.lit("bindcraft").alias("source_class"))
     dst = OUT / "GSAF_bindcraft.csv"
     bc.write_csv(dst)
     mm = bc.filter(pl.col("sequence").str.starts_with("MM")).height
     print(f"  GSAF_bindcraft.csv        WRITE  {bc.height:,} rows "
-          f"({tr.height:,} train + {te.height:,} test), {mm} 'MM' starts, +source_class")
+          f"({tr.height:,} train + {te.height:,} test + {sn.height} sentinel), "
+          f"{mm} 'MM' starts, +source_class")
 
 
 def link(src: Path, name: str, note: str):
