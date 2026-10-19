@@ -61,7 +61,11 @@ def seed_file_map(seed):
             bc_sentinel_preds = bc_oof / f"Precision_{pct}pct/sentinel_predictions_bc.csv",
             bc_pr_curves      = bc_oof / "pr_curves_bc.csv",
             crosscheck        = base / "outputs_01b_crosscheck_toxfilters/performance_metrics.csv",
-            inference_counts  = base / "outputs_03_thresh_p75/summary_counts.csv",
+            # Canonical tree. This read outputs_03_thresh_p75 -- the legacy
+            # metagenomic-only arm, which current runs no longer even write
+            # (03 renames the dir to outputs_03_threshnat_p75 when --nat-arm is
+            # natural, the default). The report was describing a retired rule.
+            inference_counts  = base / "outputs_03_threshnat_p75/summary_counts.csv",
             natfilter_auroc   = base / "outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.csv",
             leah_metrics      = base / "outputs_04_LEAH_mpnn/performance_metrics.csv",
             bc_model_glob     = str(MODELS_ROOT / f"seed_{seed}/AP-based_BC/toxfilter_bc_pca*_oof.pkl"),
