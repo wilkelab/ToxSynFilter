@@ -407,6 +407,23 @@ ToxNatFilterPipeline/bindcraft_rescue_pipeline/AGENTS.md
 docs/NATFILTER_*.md
 docs/sentinel_withhold_followup_*.md
 
+# ESM-C pLL score tables — figure INPUTS, tracked on purpose (author's call 2026-10-15).
+# `**/outputs_*/` above would ignore the whole directory, so re-include the directory
+# first and then re-ignore its contents; without that pair the negations below are inert.
+# Only the scored tables the notebook READS are tracked (~16 MB). Recomputing them means
+# one masked forward pass per residue over 75k sequences, which needs a GPU, so a clone
+# that only wants the figures must not have to. Everything else there stays ignored:
+# the _input_* CSVs are rebuilt by PropertyAnalysis/build_pll_inputs.py, the summary
+# tables and PNGs are rewritten on every notebook run, and pll_all_classes.csv (7 MB)
+# is an orphan that no current cell reads or writes.
+!PropertyAnalysis/outputs_esmc_pll/
+PropertyAnalysis/outputs_esmc_pll/*
+!PropertyAnalysis/outputs_esmc_pll/pll_natural_gpu*.csv
+!PropertyAnalysis/outputs_esmc_pll/pll_labelled_bindcraft.csv
+!PropertyAnalysis/outputs_esmc_pll/pll_untested_*.csv
+!PropertyAnalysis/outputs_esmc_pll/pll_shuffle_control.csv
+!PropertyAnalysis/outputs_esmc_pll/_natural_manifest.csv
+
 # Figure 6c INPUT. The canonical funnel lived only in ToxFilter_data/ (outside the repo), and
 # 09's --funnels default pointed at the Aug-2026 summary_unan5 dirs, which predate both the
 # 2026-09-03 naturalness fix and the 2026-10-15 canonical switch -- so the documented command

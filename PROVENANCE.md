@@ -56,9 +56,16 @@ flowchart TD
     EXP --> RES["bindcraft_rescue_pipeline/ 00→09<br/>SolubleMPNN → double filter → AF2 → Fig 6"]
     OUT --> ORD["validation/order_list/<br/>collated_order_list_draft_0710_26_NT_v3.xlsx"]
 
+    SPL --> PLLI["PropertyAnalysis/build_pll_inputs.py<br/>natural 68,199 · labelled BindCraft 6,751"]
+    PLLI --> PLLS["compute_esmc_pll.py — ESM-C masked marginals, GPU<br/>+ validate_esmc_pll_shuffle.py (residue-order control)"]
+    OUT --> PLLS
+    PLLS --> PLLO["PropertyAnalysis/outputs_esmc_pll/<br/>pll_*.csv — <b>TRACKED</b>, so the notebook needs no GPU"]
+    PLLO --> PLLF["esmc_pll_vs_natfilter.ipynb<br/>pll_auroc_and_roc · pll_auroc_by_generator"]
+
     style UNI fill:#eef,stroke:#66c
     style LAB fill:#dfd,stroke:#0a0
     style MM fill:#eef,stroke:#66c
+    style PLLO fill:#dfd,stroke:#0a0
 ```
 
 **Driver for the middle of the chain:** `ToxNatFilterPipeline/orchestrate_seed_sensitivity.py`
@@ -66,3 +73,10 @@ runs 00_cluster_and_split → 01 → 02 → 01b → 03 → 04 → 04b per seed. 
 covering the complete upstream/downstream chain. Individual scripts and notebooks provide
 other branches, including `PropertyAnalysis/paper_comparison_summary_KE_ratios.ipynb`;
 there is no single command here that rebuilds every stage from FASTQ.
+
+**The ESM-C pLL branch is the one stage whose intermediates are tracked rather than
+regenerated.** Scoring is a masked forward pass per residue over 75k sequences, so the
+`pll_*.csv` tables are committed and a clone reproduces both panels on CPU from the notebook
+alone. `build_pll_inputs.py` exists to rebuild the step's inputs from the splits when the
+scores do need recomputing. Per-step commands and the orphan files in that directory are in
+[`FIGURES.md`](FIGURES.md) under "ESM-C pLL run order".

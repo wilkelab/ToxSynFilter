@@ -245,14 +245,21 @@ SUPPLEMENTAL = [
      "per-residue Spearman vs log2FC, with the Proteina-Complexa B.5 control groups "
      "(charge R/D, A-rich codon N/Q, helix A/M/L) highlighted"),
 
-    # ESM-C pseudo-likelihood baseline. Written by PropertyAnalysis/esmc_pll_vs_natfilter.ipynb
-    # into a gitignored outputs_* dir, the same arrangement as the SHAP and KE entries above,
-    # so --check reports MISSING until the notebook has been run.
+    # ESM-C pseudo-likelihood baseline. Both written by the same run of
+    # PropertyAnalysis/esmc_pll_vs_natfilter.ipynb into a gitignored outputs_* dir, the
+    # same arrangement as the SHAP and KE entries above, so --check reports MISSING until
+    # the notebook has been run. Unlike those two, the notebook's scored inputs ARE
+    # tracked (see .gitignore), so running it needs no GPU -- see FIGURES.md.
     ("pll_auroc_by_generator",
      f"{PLL_OUT}/pll_auroc_by_generator.png",
      "designed-vs-natural AUROC per generator: NatFilter against four training-free "
      "baselines. ESM-C pseudo-likelihood is near-chance on BindCraft (0.53), the class "
      "this pipeline targets, and is beaten by Lys+Glu fraction throughout"),
+    ("pll_auroc_and_roc",
+     f"{PLL_OUT}/pll_auroc_and_roc.png",
+     "the same five scores pooled over all three generators: AUROC with bootstrap CIs "
+     "(left) and the ROC curves behind them (right), on matched held-out data. NatFilter "
+     "reaches 0.993, ESM-C pseudo-likelihood 0.635, behind both composition baselines"),
 ]
 
 
