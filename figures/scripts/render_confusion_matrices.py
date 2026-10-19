@@ -75,6 +75,7 @@ TOX_CSV     = PIPE / "outputs_model_training_0611/seed_5132030/outputs_01b_cross
 NATGEN_CSV  = PIPE / "outputs/eval_natfilter_3class_on_generated/confusion_matrix_summary_canonical.csv"
 NATTEST_CSV = PIPE / "outputs/natfilter_test_cm/nattest_cm_counts_canonical.csv"
 NAT5_CSV    = PIPE / "outputs/5class/outputs_natfilter_5class_mfix/confusion_matrix.csv"
+LEAH_CSV    = PIPE / "outputs/figure_tables/leah_canonical/predictions.csv"
 
 
 # ---------------------------------------------------------------- helpers
@@ -154,12 +155,19 @@ def build_tox(spec, fill_limits):
 # ---------------------------------------------------------------- leah 2x2
 def build_leah(spec, fill_limits):
     cmap = make_cmap(spec)
-    # BC ToxFilter on the Leah cross-kingdom host-burden set
-    # (seed 5132030, outputs_04_LEAH_mpnn/confusion_matrix_BC).
+    # BC ToxFilter on the Leah cross-kingdom host-burden set, seed 5132030.
     # rows = actual [recovered, not recovered]; cols = predicted [nontoxic, toxic].
     # Counts reconcile exactly to the displayed column-normalized % of predicted.
+    #
+    # Read from the tracked table rather than a literal. These counts were
+    # `np.array([[4020, 13], [4723, 205]])` until 2026-10-18 -- the same defect fixed
+    # for 3d on 2026-10-14, which left that panel unable to respond to a rule change.
+    # The table was already tracked for 4e, so this cost no new data; the derived
+    # matrix is identical to the retired literal (verified, 8,961 rows).
     labels = ["recovered", "not recovered"]
-    cm = np.array([[4020, 13], [4723, 205]])
+    d = pd.read_csv(LEAH_CSV)
+    cm = pd.crosstab(d["label"], d["pred_tox_bcmodel"]).reindex(
+        index=[0, 1], columns=[0, 1], fill_value=0).to_numpy()
     pct = col_normalize(cm)
     pcts = [float(pct[0, 0]), float(pct[0, 1]), float(pct[1, 0]), float(pct[1, 1])]
     lo, hi = limits_for(pcts, fill_limits)
@@ -245,8 +253,11 @@ def build_nattest(spec, fill_limits):
     pred_order = ["BindCraft", "Metagenomic", "UniRef50"]
     test_rows = ["bindcraft", "metagenomic", "uniref"]
     if not NATTEST_CSV.exists():
-        raise SystemExit(f"missing {NATTEST_CSV}\nGenerate it with:\n"
-                         f"  python tools/natfilter_cm_tables.py --arm natural")
+        # FileNotFoundError, not SystemExit: main() isolates per key on that type, so a
+        # missing 3d table must not take the other four matrices down with it.
+        raise FileNotFoundError(
+            2, "missing -- generate with: python tools/natfilter_cm_tables.py "
+               "--arm natural", str(NATTEST_CSV))
     t = pd.read_csv(NATTEST_CSV)
     counts = (t.pivot(index="actual", columns="predicted", values="count")
               .reindex(index=test_rows, columns=pred_order).to_numpy().astype(int))
@@ -343,25 +354,47 @@ def main():
     ap.add_argument("--nattest-csv", type=Path, default=None,
                     help="Override the Fig 3d source table, written by "
                          "tools/natfilter_cm_tables.py --arm {none,meta,natural}.")
+    ap.add_argument("--leah-csv", type=Path, default=None,
+                    help="Override the Fig 4d source table (slim 04b predictions, written "
+                         "by tools/export_figure_tables.py --panel 4e).")
     ap.add_argument("--out-dir", type=Path, default=None,
                     help="Where to write (default: the module's RENDERS dir).")
     a = ap.parse_args()
-    global NATGEN_CSV, NATTEST_CSV, RENDERS
+    global NATGEN_CSV, NATTEST_CSV, LEAH_CSV, RENDERS
     if a.natgen_csv:
         NATGEN_CSV = a.natgen_csv
         print(f"natgen source -> {NATGEN_CSV}")
     if a.nattest_csv:
         NATTEST_CSV = a.nattest_csv
         print(f"nattest source -> {NATTEST_CSV}")
+    if a.leah_csv:
+        LEAH_CSV = a.leah_csv
+        print(f"leah source -> {LEAH_CSV}")
     if a.out_dir:
         RENDERS = a.out_dir
         RENDERS.mkdir(parents=True, exist_ok=True)
+    # Render each key independently. `tox` is first in RENDER, and until 2026-10-18 a
+    # missing TOX_CSV raised straight out of this loop and took 3d, 4b, 4d and nat5 with
+    # it -- four main panels lost to one absent file. Report and continue instead, and
+    # exit non-zero at the end so a broken input is never silently skipped.
+    failed = []
     for key in (a.keys or RENDER):
         builder, spec, limits = BUILDERS[key]
-        plot, save_kw = builder(spec, limits)
+        try:
+            plot, save_kw = builder(spec, limits)
+        except FileNotFoundError as e:
+            failed.append((key, e.filename or str(e)))
+            print(f"[{key:7s}] SKIPPED -- missing input: {e.filename or e}")
+            continue
         stem = str(RENDERS / f"cm_playground_{key}")
         save_plotnine(plot, stem, **save_kw)
         print(f"[{key:7s}] palette={spec!r}  fill_limits={limits}  ->  {stem}.png")
+    if failed:
+        print(f"\n{len(failed)} of {len(a.keys or RENDER)} panel(s) skipped:")
+        for key, src in failed:
+            print(f"  {key:7s} needs {src}")
+        print("See FIGURES.md for the producer of each input.")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

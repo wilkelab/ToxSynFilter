@@ -27,8 +27,10 @@ _REPO = next((_p for _p in Path(__file__).resolve().parents
               if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
 if _REPO is None:
     raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
+sys.path.insert(0, str(_REPO))
 sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
 import rescue_lib as RL  # noqa: E402
+from data_paths import splits_dir  # noqa: E402
 
 SENS = _REPO / "ToxNatFilterPipeline/outputs_natfilter_rule_sensitivity"
 NATGEN_DIR = _REPO / "ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated"
@@ -37,7 +39,11 @@ NATTEST_DIR = _REPO / "ToxNatFilterPipeline/outputs/natfilter_test_cm"
 # so the filename is the only marker. Same reasoning as rescue_lib.nat_out_suffix. The
 # unsuffixed natgen name is the shipped base-rule table and is never written by this script.
 ARM_SUFFIX = {"none": "_base", "meta": "_meta", "natural": "_canonical"}
-SPLITS = Path("/stor/home/dhc837/ToxFilter_data/splits_mfix0611_seed{seed}/Test_combined.csv")
+# Resolved through data_paths so this works on a clone+bundle machine too; it was a
+# literal /stor/home/dhc837/... until 2026-10-18, which broke the 3d/4b regenerator
+# everywhere but this lab even when every input file was present.
+def _splits(seed):
+    return splits_dir(seed) / "Test_combined.csv"
 NATTEST_SEED = 5132030           # Fig 3d is a single seed, not a 5-seed mean
 
 PRED_ORDER = ["BindCraft", "Metagenomic", "UniRef50"]
@@ -79,7 +85,7 @@ def natgen_table(arm, dest, threshold):
 
 
 def nattest_table(arm, dest, threshold):
-    t = pd.read_csv(SPLITS.as_posix().format(seed=NATTEST_SEED),
+    t = pd.read_csv(_splits(NATTEST_SEED),
                     usecols=["ID", "source_class"])
     t["ID"] = t.ID.astype(str)
     d = pd.read_csv(SENS / "testsplits_per_seed.csv.gz")

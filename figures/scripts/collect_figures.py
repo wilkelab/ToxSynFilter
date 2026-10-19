@@ -158,8 +158,11 @@ SUPPLEMENTAL = [
     # Seed sensitivity + 5-class + overlap
     ("seed_sensitivity_pr_curves",
      f"{PIPE}/outputs_model_training_0611/seed_sensitivity_report/pr_curves_bc_seeds.png", ""),
+    # Reads the renderer's output, like the other four CMs (:50, :51, :55, :61). It
+    # pointed at the PNG inside the gitignored 5class tree until 2026-10-18, so this was
+    # the one CM a clone could never refresh even after its counts table was tracked.
     ("natfilter_5class_cm",
-     f"{PIPE}/outputs/5class/outputs_natfilter_5class_mfix/confusion_matrix.png", ""),
+     "figures/_renders/cm_playground_nat5.png", ""),
     ("venn_testset_overlap_5seeds",
      f"{PIPE}/outputs/testset_overlap/venn_testset_overlap.png", ""),
 
