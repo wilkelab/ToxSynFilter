@@ -93,6 +93,7 @@ outside this repo and have no producer.
 | UMAP lookalikes | `umap_neighbors_sweep.py --report-only` → `summarize_overlap_report.py --report-csv ... --out-suffix _nn15_rs{S}` (per seed) → `analyze_lookalike_toxicity.py` | any |
 | ESM-C pLL baseline — `pll_auroc_and_roc` + `pll_auroc_by_generator` | `PropertyAnalysis/esmc_pll_vs_natfilter.ipynb`, run top to bottom — both panels, one run. Scores from `compute_esmc_pll.py`, control from `validate_esmc_pll_shuffle.py`; see "ESM-C pLL run order" below | any |
 | UMAP before/after clustering | `PIPE/naturalness_analysis/umap_before_after_clustering.py` | any |
+| `fig1a_log2fold-toxic-nontoxic_BC_GSAF` — the copy used in main Fig 1a | kept render, no producer run. `log2fold-toxic-nontoxic.R` reproduces its data but not its bytes (ggplot2 4.x typography), so it is registered EXTERNAL in the collector and `--check` never reports it stale | — |
 | log2FC densities (`dist_log2FC_BC` + `dist_log2FC_meta`), read-count distributions | `Rscript R_scripts/log2fold-toxic-nontoxic.R` (no arguments — writes **both** log2FC panels, 7k and 30k), `Rscript R_scripts/PlotDistribution.R` | any |
 | Replicate scatter + 3-panel volcano, both libs | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426.R {7k,30k}` | `R_scripts/Deseq2_pipeline/` |
 | IVTT toxicity vs NGS log2FC | `validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py` (no model, no prediction) | root |

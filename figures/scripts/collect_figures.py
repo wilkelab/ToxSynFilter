@@ -88,6 +88,15 @@ SUPPLEMENTAL = [
     ("shap_NAT_beeswarm_top10_PCs",     f"{SUPP_SHAP}/NAT_dscore/shap_beeswarm_top10_PCs.png", ""),
     ("shap_NAT_pc_property_heatmap",    f"{SUPP_SHAP}/NAT_dscore/pc_property_heatmap_top10x10.png", ""),
 
+    # Part of main Figure 1a, kept as the render that went into the panel. Deliberately
+    # NOT checked: R_scripts/log2fold-toxic-nontoxic.R still reproduces its DATA, but
+    # ggplot2 4.x lays type out differently on a fixed ggsave canvas than the version that
+    # drew this, so a re-render moves the typography and would read as "stale" forever.
+    # Exact reproduction is not required for this panel. EXTERNAL = collector skips it.
+    ("fig1a_log2fold-toxic-nontoxic_BC_GSAF", EXTERNAL,
+     "kept render, part of Fig 1a; data reproducible via R_scripts/log2fold-toxic-nontoxic.R, "
+     "bytes are not"),
+
     # Read-count and log2FC distributions
     ("dist_read_counts",                "R_scripts/plot_read_count_distribution.png", ""),
     ("dist_log2FC_BC",                  "R_scripts/log2fold-toxic-nontoxic_BC_GSAF.png", ""),
