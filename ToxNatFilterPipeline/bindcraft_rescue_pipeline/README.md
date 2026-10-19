@@ -33,7 +33,7 @@ variant is scored by all five, and the passes are counted. All three rules requi
 
 > **History.** These defaults were **≥4/5 tox, ≥3/5 nat, ≥3/5 double** until 2026-08-16. The
 > historical comparison reported 6,659 versus 6,393 double-filter variants for the then
-> compared inputs; this is not a total for the expanded current Figure 6 temperature grid.
+> compared inputs; this is not a total for the expanded current Figure 5 temperature grid.
 > All 10 rescue variants on the wet-lab order list were already unanimous. Reconstructing
 > the stored runs at 5/5 moved Tier-2 candidate counts from 27 → 20 and 63 → 48.
 > The `--min-*-seeds` flags still accept any threshold if you want to reproduce the old runs.
@@ -84,13 +84,21 @@ geometry terms that need a scored structure:
 `bindcraft_rescue_mfix` run reconstructed at 5/5, 499 Tier-1 passers yielded 20 Tier-2 candidates.
 
 **Figure 5c uses unanimous 5/5 votes.** Run
-`python 09_plot_rescue_temperature_panels.py --panel bars` to render it from the stored
-`summary_unan5/funnel_per_temperature.csv` tables in `bindcraft_rescue_mfix_T01A1011`,
-`bindcraft_rescue_mfix`, and `bindcraft_rescue_mfix_T10`. These tables require all five
-ToxFilter seeds to call nontoxic and all five same-seed ToxFilter/NatFilter pairs to pass
-for double-filter survival. The plot selects parents `T01A1011` and `T01A1470`; its bars
-are mean percent generated ± SD over the two parents. The ordinary `summary/` tables
-retain historical vote settings and are not the plotting defaults.
+`python 09_plot_rescue_temperature_panels.py --panel bars` to render it from the tracked
+canonical funnel `ToxNatFilterPipeline/outputs/rescue_funnel/funnel_per_temperature_canonical.csv`
+— the script's `--funnels` default (`09_plot_rescue_temperature_panels.py:63`).
+`funnel_per_temperature_base.csv` and `_relaxed_meta.csv` sit alongside it for the three-way
+rule comparison and are selected with `--funnels`. The funnel requires all five ToxFilter
+seeds to call nontoxic and all five same-seed ToxFilter/NatFilter pairs to pass for
+double-filter survival. The plot selects parents `T01A1011` and `T01A1470`; its bars are
+mean percent generated ± SD over the two parents.
+
+> **The `summary_unan5/funnel_per_temperature.csv` route is RETIRED.** Those tables, under
+> `ToxFilter_data/bindcraft_rescue_mfix{_T01A1011,,_T10}/`, were `--funnels`' default until
+> 2026-10-18. They are dated 2026-08 and predate both the 2026-09-03 naturalness fix and the
+> 2026-10-15 canonical switch, so the old documented command rebuilt a panel matching nothing
+> shipped. The ordinary `summary/` tables retain historical vote settings and were never a
+> plotting default.
 
 > **Read the axis before comparing numbers.** The survival figure (Fig 5c,
 > `09_plot_rescue_temperature_panels.py`, `build_funnel`) plots `n_af2_pass / n_generated` — its
@@ -104,8 +112,9 @@ retain historical vote settings and are not the plotting defaults.
 
 This stored run used `T01A1279` and `T01A1470`, with 5 temperatures × 1,000 sampled
 sequences per parent plus parent controls. The table is its **5/5 reconstruction**, from
-`summary_unan5/funnel_summary_global.csv`; it is not the combined Figure 6 dataset.
-Figure 6 uses `T01A1011` and `T01A1470`, combining the three run directories named above.
+`summary_unan5/funnel_summary_global.csv`; it is not the combined Figure 5 dataset.
+Figure 5 uses `T01A1011` and `T01A1470`, combining the `bindcraft_rescue_mfix_T01A1011`,
+`bindcraft_rescue_mfix` and `bindcraft_rescue_mfix_T10` run directories.
 The current automatic stage-02 input selects `T01A1279`/`T01A1470`; it does not recover the
 separately included `T01A1011` parent from the manuscript.
 

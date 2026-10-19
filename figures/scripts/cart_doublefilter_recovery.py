@@ -1,7 +1,10 @@
 """Plot CAR-T recovery for model-positive, ToxFilter-only, and double-pass groups.
 
-Reads saved stage-04b MPNN predictions. Natural means metagenomic or UniRef argmax;
-the three groups partition the input. Rates are sequence-weighted.
+Reads saved stage-04b MPNN predictions produced under the CANONICAL relaxed NatFilter
+rule (Option-B ratio override at 0.2, natural arm) -- not plain argmax. Natural means
+metagenomic or UniRef, and because the override promotes a bindcraft call toward natural
+whenever P(bindcraft) <= 0.8, more rows are natural here than under argmax. The three
+groups partition the input. Rates are sequence-weighted.
 
 Default error bars are marginal 95% CIs from whole-team bootstrap resampling.
 --errorbar se assumes independent sequences; sd shows between-team rate spread.

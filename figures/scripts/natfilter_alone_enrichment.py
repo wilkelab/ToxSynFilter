@@ -1,6 +1,9 @@
 """Compare CAR-T recovery between natural-like and BindCraft-like MPNN designs.
 
-Reads saved stage-04b argmax predictions; natural combines metagenomic and UniRef.
+Reads saved stage-04b predictions produced under the CANONICAL relaxed NatFilter rule
+(Option-B ratio override at 0.2, natural arm) -- not plain argmax; a bindcraft call is
+promoted toward natural whenever P(bindcraft) <= 0.8. Natural combines metagenomic and
+UniRef.
 Plots sequence-weighted recovery with team-clustered bootstrap 95% CIs and the
 overall recovery rate. No ToxFilter column is read and no double-filter
 comparison is computed.

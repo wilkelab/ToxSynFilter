@@ -4,8 +4,9 @@
 --panel violin recomputes five-seed toxicity and P(natural)=P(meta)+P(uniref)
 from cached embeddings using models/mfix0611; stored toxicity is diagnostic only.
 --panel aa shows amino-acid composition for selected temperatures.
---panel bars (Figure 5c) uses summary_unan5 counts: unanimous double-filter
-survival followed by Tier-1 AF2 confidence. Bars show parent means +/- SD.
+--panel bars (Figure 5c) reads the tracked canonical funnel in
+ToxNatFilterPipeline/outputs/rescue_funnel/ (override with --funnels): unanimous
+double-filter survival followed by Tier-1 AF2 confidence. Bars show parent means +/- SD.
 --with-tier2 adds a 4th bar for BindCraft's Tier-2 filters, labelled
 "Tox+Nat+AF2+Energetics" (see --help for what that gate actually covers).
 
@@ -53,17 +54,13 @@ COMBINED_EMB = DATA / "bindcraft_rescue_mfix_T10" / "combined_final" / "combined
 NOFIX_EMB = DATA / "bindcraft_rescue_mfix_T100_nofix" / "mpnn_variants" / "mpnn_variants_embeddings.csv"
 NOFIX_META = DATA / "bindcraft_rescue_mfix_T100_nofix" / "mpnn_variants" / "mpnn_variants_metadata.csv"
 # Figure 5c input, TRACKED in the repo as of 2026-10-18 so the shipped panel is reproducible
-# from a clean clone. It used to default to the three summary_unan5 dirs under ToxFilter_data
-# (listed below), which are dated 2026-08 and predate BOTH the 2026-09-03 naturalness fix and
-# the 2026-10-15 canonical switch -- running the documented command rebuilt a figure that
-# matched nothing shipped. Pass --funnels to render another rule; _base and _relaxed_meta sit
-# alongside this file for the three-way comparison.
+# from a clean clone. It used to default to the three ToxFilter_data summary_unan5 dirs
+# (bindcraft_rescue_mfix{_T01A1011,,_T10}/summary_unan5/funnel_per_temperature.csv), which are
+# dated 2026-08 and predate BOTH the 2026-09-03 naturalness fix and the 2026-10-15 canonical
+# switch -- running the documented command rebuilt a figure that matched nothing shipped.
+# Pass --funnels to render another rule; _base and _relaxed_meta sit alongside this file for
+# the three-way comparison.
 FUNNELS = [REPO_ROOT / "ToxNatFilterPipeline/outputs/rescue_funnel/funnel_per_temperature_canonical.csv"]
-LEGACY_FUNNELS = [
-    DATA / "bindcraft_rescue_mfix_T01A1011" / "summary_unan5" / "funnel_per_temperature.csv",
-    DATA / "bindcraft_rescue_mfix" / "summary_unan5" / "funnel_per_temperature.csv",
-    DATA / "bindcraft_rescue_mfix_T10" / "summary_unan5" / "funnel_per_temperature.csv",
-]
 OUTDIR = HERE / "outputs_rescue_figure"
 STATS_CSV = OUTDIR / "rescue_panel_stats.csv"
 

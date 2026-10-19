@@ -63,7 +63,7 @@ TARGETS=(
 "monobytrial|always|${MONO}/RFD3|python plot_monoculture_rfd3.py --only bytrial_both --outdir . && python plot_monoculture_rfd3.py --tidy ../BC/bc_monoculture_od_tidy.csv --stem bc_monoculture --outdir ../BC --only bytrial_both && python plot_monoculture_rfd3.py --tidy ../BoltzGen/boltzgen_monoculture_od_tidy.csv --stem boltzgen_monoculture --outdir ../BoltzGen --only bytrial_both && python plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv --stem leah_monoculture_purple_colony --outdir ../LEAH --only bytrial_both --toxic-color '#650762' --safe-color '#92A3CD' --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'|four plates"
 "sentinel|always|${MONO}|python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --stem sentinel --outdir sentinel_panel --exclude T02A0195 T02A1985 T04A0949 T04A0962 T06A0377 T06A1103 T08A0122|"
 
-"shap|quick|.|python PropertyAnalysis/09c_regenerate_heatmaps.py|HEATMAPS ONLY, from the stored pc_property_correlations.csv. The two beeswarms need shap_full — no SHAP values are stored"
+"shap|quick|.|python PropertyAnalysis/09c_regenerate_heatmaps.py|HEATMAPS ONLY, from the stored pc_property_correlations.csv. The two beeswarms rebuild without KernelSHAP from the tracked seed-5132030 BC/ and NAT_dscore/ _shap_slices: 09_shap_pc_property_analysis.py --from-slices (add --filters NAT --svm-decision-function for the NAT_dscore one). Not wired into a target here; run it by hand"
 "umapsweep|quick|.|python ${PIPE}/naturalness_analysis/umap_neighbors_sweep.py --replot|draws from umap_sweep_cache only; never fits a UMAP"
 
 "1b|slow|R_scripts/Deseq2_pipeline|Rscript DESEQ2_pipeline_080426.R 7k|~1 min, but writes a NEW timestamped dir AND the toxicity labels; the collector takes newest by mtime"
@@ -72,7 +72,7 @@ TARGETS=(
 "suppke|slow|.|python ${PIPE}/inference/04_predict_leah.py|12k inference; the K+E panel plus the Leah PR/ROC and no-MPNN supplementals"
 "untested_full|slow|.|python ${PIPE}/inference/05_predict_general_DF_inference_multiseed.py && ${VENN_ALL}|5-seed inference over all three untested arms; quick-tier suppscore re-renders its panel without this"
 "ablation|slow|.|python ${PIPE}/qc/aux_matched_hyperparam_comparison.py --seed 5132030 --splits-dir \${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}/splits_mfix0611_seed5132030 --output-dir ${SEED}/outputs_dataset_ablation_QC|the ONLY target that actually refits models; seed 5132030 only, repeat per seed for the full supplemental"
-"shap_full|slow|.|python PropertyAnalysis/09_shap_pc_property_analysis.py && python PropertyAnalysis/09_shap_pc_property_analysis.py --filters NAT --svm-decision-function|recomputes SHAP; the only way to rebuild the beeswarms. Second run writes NAT_dscore/"
+"shap_full|slow|.|python PropertyAnalysis/09_shap_pc_property_analysis.py && python PropertyAnalysis/09_shap_pc_property_analysis.py --filters NAT --svm-decision-function|recomputes SHAP from scratch. KernelSHAP is unseeded, so this does NOT reproduce the shipped beeswarms -- --from-slices does. Second run writes NAT_dscore/"
 "umapsweep_full|slow|.|python ${PIPE}/naturalness_analysis/umap_neighbors_sweep.py --recompute|refits every UMAP in the sweep; fits are unseeded, so this MOVES the published coordinates"
 )
 
