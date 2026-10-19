@@ -40,24 +40,17 @@ DATASETS = [
     ("BoltzGen", "BoltzGen"),
 ]
 
-# Same palette and legend title as the per-plate figures (RFD3/plot_monoculture_rfd3.py),
-# so a red curve means the same thing here as it does there.
 CLASS_TOXIC = "Toxic"
 CLASS_SAFE = "Nontoxic and natural"
 CLASS_ORDER = [CLASS_TOXIC, CLASS_SAFE]
 CLASS_LEGEND_TITLE = "Predicted groups"
-# Short forms for the AUC x axis, where the full label does not fit in a 1/3-width panel.
 CLASS_AXIS_LABEL = {CLASS_TOXIC: "Toxic", CLASS_SAFE: "Nontoxic"}
 
-# Asterisk coding for the pairwise Toxic-vs-Nontoxic bracket. Conventional thresholds;
-# "ns" is spelled out rather than left blank so an absent effect is stated, not implied by
-# whitespace.
+# Asterisk coding for the pairwise Toxic-vs-Nontoxic bracket. Conventional thresholds
 SIG_LEVELS = [(0.001, "***"), (0.01, "**"), (0.05, "*")]
 SIG_NS = "ns"
 
-# Which test drives the asterisks. All three are ALWAYS computed and printed -- on this
-# data they disagree about two of the three panels, so showing only the selected one would
-# hide that the call is test-dependent. See pairwise_stats() for what separates them.
+# Which test drives the asterisks. All three are ALWAYS computed and printed
 TESTS = ["mannwhitney", "welch", "student"]
 
 AUC_VALUE = "OD600_corr"   # blank-corrected OD; AUC always integrates this, deliberately not a flag
@@ -283,8 +276,6 @@ def pairwise_stats(units: pd.DataFrame, test: str) -> pd.DataFrame:
     """Compare toxic and nontoxic AUCs per dataset using the selected independent units.
 
     Returns Mann-Whitney, Welch, and Student tests; test selects figure annotations.
-    Mann-Whitney resolution is limited by group sizes. Student assumes equal variances,
-    which these groups do not support; Welch allows unequal variances.
     """
     rows = []
     for ds, g in units.groupby("dataset", observed=True):
@@ -354,25 +345,19 @@ def auc_figure(pts: pd.DataFrame, sig: pd.DataFrame, args) -> p9.ggplot:
     stat["ymin"] = stat["mean"] - stat["sd"]
     stat["ymax"] = stat["mean"] + stat["sd"]
 
-    # Headroom must clear the ERROR BARS, not just the points: a group whose SD exceeds
-    # its point spread (BindCraft nontoxic: mean+SD = 10.8 vs top point 9.4) had its upper
-    # cap clipped off by the panel edge when this was sized on the points alone.
+    # Headroom must clear the ERROR BARS, not just the points.
     vmax = float(max(pts["value"].max(), stat["ymax"].max()))
     draw_br = bool(args.brackets) and not sig.empty
     y_line = vmax * 1.07              # the bracket rail, above every drawn element
     tick = vmax * 0.025               # downward ticks at each end of the rail
     y_text = y_line + vmax * 0.015    # asterisks sit just above the rail
-    # Reclaim the bracket's headroom when nothing is drawn in it, so --no-brackets is a
-    # tighter panel rather than the same panel with a blank band across the top.
+    # Reclaim the bracket's headroom when nothing is drawn in it.
     ytop = (y_line + vmax * 0.17) if draw_br else vmax * 1.08
-    # The axis normally sits flush at 0. A point AT 0 (an added zero) would then be half
-    # cut off by the panel edge, so open a sliver -- and only then, so every other figure
-    # keeps the flush baseline.
+    # Open a sliver below 0 only when a point sits AT 0, so every other figure keeps
+    # the flush baseline.
     ybot = -0.03 * vmax if float(pts["value"].min()) <= 0 else 0.0
 
-    # One 4-point path per panel: down-tick, across, down-tick. Drawn in plain black
-    # rather than a group colour -- the bracket belongs to the COMPARISON, not to either
-    # group, and colouring it would imply it did.
+    # One 4-point path per panel: down-tick, across, down-tick.
     # iterrows() hands back plain strings, so the rebuilt frame must be re-cast to the
     # ordered Categorical. Without it plotnine sees one layer whose `dataset` is unordered
     # and falls back to ALPHABETICAL facets -- BindCraft | BoltzGen | RFdiffusion3.

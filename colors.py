@@ -1,5 +1,5 @@
 # Global color palette for all plots in this repo.
-# Edit here to restyle everything at once.
+# Edit here to restyle (almost) everything at once.
 
 # PCA / scatter point colors
 TOXIC     = "#FC434F"   # red

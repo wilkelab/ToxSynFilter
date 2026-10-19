@@ -39,7 +39,6 @@ STAGE_LABEL = {
     "tox_pass": "ToxFilter pass\n(pred. non-toxic)",
     "double":   "Double-pass\n(Tox + Nat)",
 }
-# All stages use neutral gray; stage identity comes from the y-axis labels.
 STAGE_FILL = {"all": "#9E9E9E", "tox_pass": "#9E9E9E", "double": "#9E9E9E"}
 STAGE_EDGE = {"all": "#6f6f6f", "tox_pass": "#6f6f6f", "double": "#6f6f6f"}
 
@@ -49,8 +48,7 @@ RNG_SEED = 0
 TREE = "outputs_03_threshnat_p75"   # canonical: ratio override over BOTH natural classes
 
 
-# Tracked 4-column slim copy, so a clean clone can render this panel without the gitignored
-# inference tree. Regenerate with tools/export_figure_tables.py --panel 3e.
+# Tracked slim copy; regenerate with tools/export_figure_tables.py --panel 3e.
 TRACKED = _REPO / "ToxNatFilterPipeline/outputs/figure_tables"
 
 
@@ -113,9 +111,7 @@ def main():
                          "natural-arm ratio tree. Pass outputs_03_thresh_p75 for the legacy "
                          "metagenomic-only tree that produced the originally published panel, "
                          "or outputs_03_DoubleFilter_inference_p75 for no override at all.")
-    # 2.7625 = 1.3 x the original 2.125 in placement width. save_figure scales the
-    # canvas uniformly, and FS point sizes do NOT scale with it — so the type stays
-    # 8/9 pt in the output and simply gets more room around it.
+    # 1.3 x the original 2.125 in placement width; save_figure rescales uniformly.
     ap.add_argument("--target-w-in", type=float, default=2.7625)
     ap.add_argument("--errorbar", choices=["sd", "sem"], default="sd",
                     help="Error-bar meaning across the 5 seeds: sd = seed-to-seed "
@@ -155,15 +151,8 @@ def main():
 
     apply_style()
     # Design canvas; save_figure() rescales this uniformly to --target-w-in.
-    # Canvas width stays at 2.5 in so save_figure's uniform rescale to
-    # --target-w-in (2.125) is the same 0.85x the vertical version used. Widening
-    # the canvas instead would shrink the panel relative to the type, which is how
-    # the text ends up oversized and the x-label clipped. Only the height drops:
-    # three horizontal rows need less of it than three vertical bars did.
     fig, ax = plt.subplots(figsize=(2.5, 1.95), layout="constrained")
-    # Reverse the row positions so STAGE_ORDER[0] ('all') sits at the TOP and the
-    # funnel reads downward. Done this way rather than invert_yaxis() so every
-    # later text placement stays in normal (upward-increasing) coordinates.
+    # Reverse the row positions so the funnel reads downward
     ypos = np.arange(len(STAGE_ORDER))[::-1]
     vals = [means[s] for s in STAGE_ORDER]
     lo = [err[s][0] for s in STAGE_ORDER]
@@ -190,13 +179,10 @@ def main():
 
     # unfiltered base-rate reference line (== length of the 'All designs' bar)
     ax.axvline(base_rate, ls="--", lw=0.8, color="#999999", zorder=1)
-    # Label sits ABOVE the top bar rather than below the bottom one: the bars are
-    # rooted at the left, so the area under the shortest bar is occupied.
     ax.text(base_rate, len(STAGE_ORDER) - 0.5, f"base rate {base_rate:.0f}%",
             ha="center", va="bottom", fontsize=FS["annot"], color="#666666")
 
-    # significance brackets (one-sided paired Wilcoxon vs "all"), drawn to the
-    # RIGHT of the bars: inner all -> ToxFilter pass, outer all -> double-pass
+    # significance brackets: one-sided paired Wilcoxon vs "all"
     row = {s: ypos[i] for i, s in enumerate(STAGE_ORDER)}
     draw_bracket(ax, row["all"], row["tox_pass"], x_lo, 0.8, stars(p_all_pass))
     draw_bracket(ax, row["all"], row["double"],   x_hi, 0.8, stars(p_all_double))
@@ -205,9 +191,6 @@ def main():
     ax.set_yticklabels([STAGE_LABEL[s] for s in STAGE_ORDER])
     ax.set_ylim(-0.55, len(STAGE_ORDER) - 0.05)   # headroom for the base-rate label
     ax.set_xlim(0, xlim_right)
-    # Wrapped: the two-line stage labels push the axes right, and an x-label is
-    # centred on the AXES, not the figure — a single-line version overflows the
-    # canvas at this width instead of being shrunk to fit.
     ax.set_xlabel("% toxic\n(labeled BindCraft)")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)

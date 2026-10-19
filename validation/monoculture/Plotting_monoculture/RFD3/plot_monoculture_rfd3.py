@@ -30,19 +30,12 @@ from colors import TOXIC, ENRICHED  # noqa: E402
 
 DEFAULT_TIDY = HERE / "rfd3_monoculture_od_tidy.csv"
 
-# Colors label model predictions here, not measured NGS classes.
-# LEAH overrides: --safe-color "#ADADAD" --safe-label Nontoxic.
-# Alternative LEAH palette: --toxic-color "#650762" --safe-color "#92A3CD";
-# use --toxic-label/--safe-label for its TP/TN legend text.
+# These groups are model PREDICTIONS, not measured NGS classes.
 CLASS_TOXIC = "Toxic"
 CLASS_SAFE = "Nontoxic and natural"
 CLASS_ORDER = [CLASS_TOXIC, CLASS_SAFE]
 CLASS_LEGEND_TITLE = "Predicted groups"
 
-# Facet strip for the by-trial figures. Fixed text, deliberately not a CLI option: on
-# every plate in this directory the two series are replicates of one another, and letting
-# each figure name them differently is how the same quantity ended up called "Trial" on
-# one panel and "Colony" on another.
 TRIAL_STRIP = "Replicate {trial}"
 
 
@@ -144,12 +137,6 @@ def panel(g, args, ew, ylim, ylab, both_conditions: bool, by_trial: bool,
         p += p9.scale_y_log10()
     if args.xbreaks:
         p += p9.scale_x_continuous(breaks=list(args.xbreaks))
-
-    # Facet only on what there is more than one of. A strip that labels the single facet
-    # it contains carries no information -- it just puts a grey bar across the figure.
-    # by_class replaces the trial rows with the predicted-group rows. It is what a 2x2
-    # becomes once the trials have been collapsed into the error term: the trial axis is
-    # gone, so the row dimension is spent on the contrast the figure is actually about.
     if by_class and both_conditions:
         p += p9.facet_grid(rows="cls", cols="condition")
     elif by_class:
@@ -182,17 +169,12 @@ def report_depth(tidy: pd.DataFrame) -> None:
     for cid, n in pooled[pooled < nmax].items():
         print(f"  REDUCED n: {cid} @ n={int(n)} -- plotted, but its mean rests on fewer "
               f"wells than the rest of the figure, so its error bars are not comparable")
-    print("  CAVEAT: the two trials are two COLONIES on the same plate in the same run, "
-          "so pooled error\n          bars carry between-colony variance only -- not "
-          "between-run or between-day.")
+
 
 
 def report_endpoint(tidy: pd.DataFrame, value: str) -> None:
     """Per-construct endpoint OD in each arm -- the number behind each curve's right end.
-
-    Printed because the induced-arm figure is the whole claim: it makes the per-construct
-    outcome auditable without reading the PNG, and shows any construct whose two colonies
-    disagree.
+        added for QC purposes
     """
     last = tidy["time_h"].max()
     end = tidy[tidy["time_h"] == last]
@@ -345,8 +327,8 @@ def main() -> None:
           f"trials (1 d.f. at n=2; on this plate family both trials are COLONIES in one "
           f"run, so this is colony-to-colony, NOT run-to-run)")
 
-    # One y range across all four files so they can be read against each other. The
-    # per-trial frame drives it: n=2 means give wider error bars than the pooled n=4.
+    # One y range across all four files, driven by the per-trial frame: n=2 means give
+    # wider error bars than the pooled n=4.
     ew = (pooled["time_h"].max() - pooled["time_h"].min()) * 0.012  # error-bar cap width
     lo = float(min(pooled["ymin"].min(), per_trial["ymin"].min()))
     hi = float(max(pooled["ymax"].max(), per_trial["ymax"].max()))
@@ -363,10 +345,7 @@ def main() -> None:
                   by_class=True),
             f"{args.stem}_trialunit_{args.error}_classgrid_errorbar",
             args.width_class, args.grid_aspect),
-        # Same trial-unit frame, both predicted groups in one panel per arm. Reads as
-        # "do the two groups separate", where the classgrid reads as "what does each
-        # group do"; the classgrid cannot answer the first because the groups never
-        # share a panel.
+        # Same trial-unit frame, both predicted groups in one panel per arm.
         "trialunit_both": (
             panel(unit, args, ew, ylim_u, ylab, both_conditions=True, by_trial=False,
                   by_class=False),

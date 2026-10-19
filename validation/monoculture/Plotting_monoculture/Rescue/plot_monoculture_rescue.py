@@ -37,24 +37,17 @@ CLASS_RESCUED = "Rescued variant"
 # Validate construct classes so plate-map changes cannot drop wells unnoticed.
 CLASS_ORDER = [CLASS_PARENT, CLASS_RESCUED]
 
-# Sample six fixed viridis slots so colors are stable across tested subsets.
-# Figure 5b darkens the top two slots; this growth plot uses unmodified viridis.
 TEMP_BINS = [0.3, 0.5, 0.7, 1.0, 10.0, 100.0]
 TEMP_LABELS = ["T=0.3", "T=0.5", "T=0.7", "T=1.0", "T=10", "T=100"]
 TEMP_CMAP = "viridis"
 TEMP_LEGEND_TITLE = "MPNN Temperature"
-# Display high-to-low temperature, then the parent, without changing colour assignments
-# or the categorical order used to draw the curves.
-# The parent gets its OWN colour, off the viridis ramp: the ramp already occupies that end
-# of the scale, so the parent retains its separate colour at its original 0.1 temperature.
+# Display high-to-low temperature, then the parent.
 TEMP_PARENT_COLOR = "#FC434F"
 
-# Per-family panel: strip label for facet_wrap. Family values are the parent IDs, written
-# by Rescue/tidy_monoculture_od.py.
+# Family values are the parent IDs, written by Rescue/tidy_monoculture_od.py.
 FAMILY_STRIP = "{family} family"
 
-# Row strip for the by-trial temperature grid. Fixed text, not a CLI option --
-# see the note on TRIAL_STRIP in ../RFD3/plot_monoculture_rfd3.py.
+# Fixed text, not a CLI option: the two series are replicates of one another.
 TRIAL_STRIP = "Replicate {trial}"
 
 # Fixed settings for the two supplemental family panels and main Figure 5d.
@@ -63,10 +56,7 @@ OUTDIR = HERE / "pooled"
 TMAX_H = 12.0
 
 # Panel strip / title text per family. DISPLAY ONLY -- `family` in the tidy table stays the
-# parent design ID. Nothing checks that the words match the NGS result, so if these are
-# ever re-cut by severity, confirm the log2FoldChange ordering in
-# data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv first: at the time of writing T01A1011 is -5.34
-# and T01A1470 is -1.87, which is what "Severe" and "Moderate" are asserting.
+# parent design ID.
 FAMILY_LABEL = {
     "T01A1011": "Severe NGS Depletor",
     "T01A1470": "Moderate NGS Depletor",
@@ -86,12 +76,11 @@ _BASE = dict(
 
 # bytrial: one file per family, within-run SD (three wells).
 # trialunit: both families, SEM across two run means. Each view sets its y limits.
-# Explicit x breaks keep tick labels clear of facet boundaries.
 FIGURES = (
     dict(kind="bytrial", stem="rescue_pooled_to12h",
          over=dict(error="sd", xbreaks=[0, 3, 6, 9, 12],
                    font_scale=1.0, aspect=0.75)),
-    # Figure 5d: thicker parent/variant curves; controls and error bars use line_size.
+    # Figure 5d.
     dict(kind="trialunit", stem="rescue_pooled_to12h_big",
          over=dict(error="sem", data_line_size=1.5, xbreaks=[0, 4, 8, 12],
                    font_scale=1.5, aspect=0.675)),
@@ -118,14 +107,8 @@ def x_scale(args, label_room: bool):
     if args.xbreaks:
         kw["breaks"] = list(args.xbreaks)
     if label_room:
-        # left margin 0.06 rather than plotnine's 0.05: the first break (0) is otherwise
-        # centred on the right panel's left border and clips across the facet seam.
         kw["expand"] = (0.06, 0, args.label_room_frac, 0)
     elif args.x_expand_right != 0.05:
-        # Headroom past the last data point. A break that lands at ~100% of the panel --
-        # e.g. 10 on a run truncated at 9.75 h -- has its label centred ON the border, so
-        # half of it hangs over the facet seam whatever the font size. Pushing the axis
-        # out moves the tick inboard instead of deleting it.
         kw["expand"] = (0.05, 0, args.x_expand_right, 0)
     return p9.scale_x_continuous(**kw) if kw else None
 
@@ -333,8 +316,7 @@ def panel_temperature_bytrial(constructs, controls, args, ew, ylim, ylab, family
     values = {CLASS_PARENT: args.temp_parent_color, **{l: ramp[l] for l in present}}
     con["temp_key"] = pd.Categorical(con["temp_key"], levels, ordered=True)
 
-    # Controls carry their own trial and condition, so unlike panel_temperature (which
-    # facets on `family`, a column controls do not have) they need no replication here.
+    # Controls carry their own trial and condition, so they need no replication here.
     p = p9.ggplot()
     p = G.add_uncertainty(p, con, args, ew, map_to="temp_key", group="construct_id")
     p += p9.geom_line(
@@ -349,17 +331,11 @@ def panel_temperature_bytrial(constructs, controls, args, ew, ylim, ylab, family
     )
     if args.logy:
         p += p9.scale_y_log10()
-    # label_room=False: this grid draws no end-of-curve variant labels, so it needs no
-    # extra right-hand margin (that is the labelled temperature figure's concern).
     xs = x_scale(args, label_room=False)
     if xs is not None:
         p += xs
     p += p9.facet_grid("trial_panel ~ condition")
-    # Family is FIXED here, not faceted, so without a title nothing on the figure says
-    # which family it is -- only the filename does, and a panel gets separated from its
-    # filename the moment it lands in a deck. The label is resolved by the caller against
-    # the FULL family list, so --family-label applies to this figure too (it otherwise
-    # would not, there being no family strip to carry it).
+    # Family is fixed here, not faceted, so only the title names it.
     p += p9.ggtitle(family_label)
     for layer in G.base_theme(args, ylim, ylab):
         p += layer
@@ -384,8 +360,7 @@ def make_bytrial_plots(g: pd.DataFrame, args):
     ew, ylim, ylab = geometry(g, args)
 
     families = sorted(constructs["family"].unique())
-    # Resolve strip text against the FULL family list, so a FAMILY_LABEL typo is caught
-    # once here rather than per panel; each figure then takes its own entry by position.
+    # Resolve against the FULL family list so a FAMILY_LABEL typo is caught once here.
     labels = family_labels(families)
     trials = sorted(int(t) for t in g["trial"].unique())
     print(f"  by-replicate figures: families {families} x replicates {trials}; "
@@ -431,10 +406,8 @@ def main() -> None:
         sys.exit(f"unmapped treatment(s) {bad}; expected {sorted(G.CONDITION_LABEL)}")
     report_depth(tidy)
 
-    # Both canonical figures are replicate-resolved: one facets on the replicate, the
-    # other takes the replicate as its unit of replication. Neither means anything on a
-    # one-plate table, so fail loudly rather than emit a figure whose error bars are not
-    # the quantity its caption claims.
+    # Both canonical figures are replicate-resolved and mean nothing on a one-plate
+    # table, so fail loudly rather than emit misdescribed error bars.
     n_trials = tidy["trial"].nunique()
     if n_trials < 2:
         sys.exit(f"{TIDY.name} holds {n_trials} replicate -- both canonical figures need "

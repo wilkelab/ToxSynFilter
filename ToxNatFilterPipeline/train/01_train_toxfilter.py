@@ -1,7 +1,7 @@
 """Train BC or metagenomic ToxFilters with grouped cross-validation and OOF thresholds.
 
 Searches five model families, refines the best two, refits the winner, and evaluates
-the held-out test set (plus sentinels for BC). Selects by AP unless --refit-metric
+the held-out test set (plus sentinels a.k.a. functional-binders for BC). Selects by AP unless --refit-metric
 specifies recall at a precision target. Saves model bundles and thresholds across
 the OOF precision sweep. --regenerate-canonical targets the canonical seed run.
 """
@@ -17,7 +17,7 @@ if _REPO is None:
 import sys as _sys                                        # noqa: E402
 _sys.path.insert(0, str(_REPO))
 from data_paths import CANONICAL_SPLITS                    # noqa: E402
-SPLITS_DIR   = str(CANONICAL_SPLITS)   # was splits_mfix_real (did not exist)
+SPLITS_DIR   = str(CANONICAL_SPLITS)
 OUTPUT_DIR   = "outputs_replication/single_seed_replica" # Standalone sink; regenerate-canonical retargets paths/seed, not the search grids.
 MODELS_DIR   = str(_REPO / "models/outputs_replication/single_seed_replica")
 SEED         = 5132026
@@ -101,10 +101,9 @@ _parser.add_argument("--regenerate-canonical", action="store_true",
 _args, _ = _parser.parse_known_args()
 
 # ── --regenerate-canonical ────────────────────────────────────────────────────
-# The bare defaults above deliberately write to models/outputs_replication/single_seed_replica so a stray run cannot
-# clobber the canonical bundles. That safety makes `python 01_train_toxfilter.py`
-# target a separate run. This flag retargets paths/seed only; it does not restore
-# the canonical PCA/precision search grids.
+# The defaults below deliberately write to a "replication sink directory" so a stray run cannot
+# overwrite the canonical published bundles. This flag retargets paths/seed only; it does not
+# restore the canonical PCA/precision search grids.
 
 if _args.regenerate_canonical:
     _canon_head = "both" if _args.include_metagenomic else _args.head
@@ -516,7 +515,6 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft", spw=1.0):
                 SVC(random_state=SEED, probability=SVM_PROBABILITY,
                     class_weight="balanced", cache_size=2000)
             ),
-            # PCA capped at 3 values in Stage 2 — full 6-value sweep is too slow on meta (~22k samples)
             [
                 {"pca__n_components": [100, 200, 300],
                  "clf__kernel": ["linear"],
@@ -702,8 +700,7 @@ def save_cm_plot(cm, title, fname, cmap=TOX_CM_CMAP, norm="col"):
         + pln.theme_minimal()
         + cm_style("one_col")
     )
-    # Diagnostic CM: keeps a long title ("OOF confusion matrix - BC @ 75% prec
-    # (thr=0.832)"), which will not fit a one_col panel, so it gets the wider column.
+    # Diagnostic CM: the long title needs the wider column.
     save_plotnine(p, str(fname).removesuffix(".png"),
                   width_in=5.0, aspect=0.70)
 
@@ -789,9 +786,8 @@ def train_head(head_name, splits_dir):
     pipeline_final.fit(X_train, y_train)
     scores_test = estimator_scores(pipeline_final, X_test)
 
-    # Sentinel scoring and PR/ROC plots are deferred to after the Platt block so
-    # that they always use pipeline_final (which may be replaced by pipeline_platt
-    # for SVM winners). See "── Sentinel + PR/ROC (post-Platt)" section below.
+    # Sentinel scoring and PR/ROC plots are deferred until after the Platt block so
+    # they always use pipeline_final, which Platt may replace for SVM winners.
     sent_path = splits_dir / "sentinel.csv"
     sentinel_scores = None   # populated post-Platt
 
@@ -867,9 +863,8 @@ def train_head(head_name, splits_dir):
             {**{k: v for k, v in m_test.items() if k != "cm"}, "split": "Test", "target_p": p_target, "unreachable": False},
         ]).to_csv(os.path.join(prec_dir, f"metrics_{short}.csv"), index=False)
 
-    # Thresholds summary and PR/ROC plots are written after the Platt block so
-    # they reflect the final score space (decision_function for non-SVM, calibrated
-    # probabilities for SVM). See "── Sentinel + PR/ROC (post-Platt)" below.
+    # Thresholds summary and PR/ROC plots are written after the Platt block so they
+    # reflect the final score space: decision_function for non-SVM, probabilities for SVM.
 
     # ── Platt recalibration (SVM winners only) ────────────────────────────────
     platt_applied = False
@@ -1047,8 +1042,7 @@ def train_head(head_name, splits_dir):
         + paper_theme()
         + legend_inside(x=.98, y=.02, xj=1, yj=0)
     )
-    # Wider than the PR curve: the ROC carries two AUC annotations AND a three-entry
-    # legend, which crowd each other at 2.56 in whatever the anchors.
+    # Wider than the PR curve: two AUC annotations plus a three-entry legend.
     save_plotnine(roc_plot, os.path.join(OOF_CV_DIR, f"auroc_curves_{short}"),
                   width_in=3.6, aspect=0.875)
 

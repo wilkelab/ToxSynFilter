@@ -3,7 +3,7 @@
 Reads model bundles and precomputed embeddings from each seed's test split.
 Uses BC sequences for BC, metagenomic sequences for META, and the full
 bindcraft/metagenomic/uniref test split for NAT -- NatFilter's 3-class input
-domain. NAT's SHAP target is P(bindcraft), not the natfilter_pass rule.
+domain.
 Writes beeswarms, importance tables, correlations, and full absolute-rho heatmaps.
 KernelSHAP uses test-PC k-means centers as its background (default k=50).
 
@@ -63,12 +63,9 @@ FILTER_CONFIG = {
     "NAT":  {
         "bundle":  "natfilter_pca20.pkl",
         # NatFilter is a 3-class model fit on bindcraft/metagenomic/uniref
-        # The SHAP target is P(bindcraft) via bc_idx 
         "src_class_subset": ["bindcraft", "metagenomic", "uniref"],
         "decision": "multiclass_bindcraft",  # P(bindcraft) via bc_idx
         "decision_label": "P(bindcraft)",
-        # Wording kept identical to the retired 09b so the NAT panel regenerates
-        # byte-comparably against outputs_shap_pc_property_0611/*/NAT_dscore/.
         "decision_label_df": "decision_function[bindcraft]",
     },
 }
@@ -190,12 +187,6 @@ HEATMAP_WIDTH_CLASS = "two_col"
 def plot_corr_heatmap(corr_df: pd.DataFrame, title: str, out_path: Path):
     """Heatmap of |Spearman rho| (rows = PCs, cols = properties)."""
     n_rows, n_cols = corr_df.shape
-    # Author at the FINAL width so save_figure's uniform rescale is ~1x.
-    # save_figure scales the canvas but text point sizes are absolute, so authoring at
-    # max(10, n_cols*0.30) -- 14.1 in for the real 10x47 matrix -- and then rescaling to
-    # one_col (3.425 in) shrank the canvas 4.1x while leaving 8 pt text at 8 pt. The 47
-    # property labels would collide into an unreadable band. This full matrix uses
-    # two_col; the collector takes the separate top-10-by-10 render produced by 09c.
     _w_in = WIDTHS[HEATMAP_WIDTH_CLASS]
     fig, ax = plt.subplots(figsize=(_w_in, max(2.8, n_rows * 0.28 + 1.5)))
     sns.heatmap(

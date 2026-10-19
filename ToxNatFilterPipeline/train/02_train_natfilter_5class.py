@@ -20,14 +20,19 @@ from data_paths import EMBEDDINGS_PCA_UMAP  # noqa: E402
 # ==================== CONFIGURATION ====================
 # M-fixed inputs: BindCraft rebuilt from the M-fixed splits, boltzgen/rfdiffusion3
 # from the m_conditional re-embeds. Assemble with aux_build_5class_embeddings_mfix.py.
-# Pre-M-fix dir was embeddings_PCA_UMAP (kept for comparison; models/5class_run/).
 EMBEDDINGS_DIR = str(EMBEDDINGS_PCA_UMAP)
 SKIP_FILE      = "bindcraft_joint_embeddings.csv"
-# Repo-anchored, like MODELS_DIR below. It was a bare relative path, so the tables
-# landed wherever the script was launched from while the figures kept reading the
-# canonical copy -- a run could "succeed" and update nothing the panels see.
+# Repo-anchored, like MODELS_DIR below.
 OUTPUT_DIR     = str(_REPO / "ToxNatFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix")
 MODELS_DIR     = str(_REPO / "models/5class_run_mfix/")
+# Not one of the five canonical seeds (5132026-5132030), and deliberately left alone.
+# This script is never run by orchestrate_seed_sensitivity.py, so unlike 02_train_natfilter.py
+# -- where the orchestrator always passes --seed and the module default is inert -- this value
+# is what actually trained the shipped models/5class_run_mfix/ bundle and the collected
+# 5-class confusion matrix. It drives two_way_split(), the PCA, the balancing RandomState and
+# the SVC. Changing it would make the code claim a seed that did not produce those artifacts,
+# and re-running cannot restore agreement: this script does its own unseeded mmseqs
+# easy-cluster pass, which is why FIGURES.md records outputs/5class/ as not regenerable.
 SEED           = 5112026
 N_PCA          = 20
 N_EMBED_DIMS   = 960
@@ -91,7 +96,6 @@ os.makedirs(MODELS_DIR, exist_ok=True)
 np.random.seed(SEED)
 random.seed(SEED)
 
-# Palette comes from colors.UMAP_DATASET_COLORS
 CLASS_COLORS = {
     "bindcraft":    UMAP_DATASET_COLORS["BindCraft"],              # dark purple
     "boltzgen":     UMAP_DATASET_COLORS["Boltzgen"],               # mid purple
@@ -123,34 +127,28 @@ def _infer_source_class(filename: str) -> str:
 def load_embedding_csv(path: Path) -> pl.DataFrame:
     df = pl.read_csv(path, ignore_errors=True)
 
-    # Normalize ID column
     if "ID" not in df.columns:
         if "design_id" in df.columns:
             df = df.rename({"design_id": "ID"})
         else:
             raise ValueError(f"No ID or design_id column in {path.name}")
 
-    # Normalize sequence column
     seq_col = next((c for c in SEQ_COL_CANDIDATES if c in df.columns), None)
     if seq_col is None:
         raise ValueError(f"No sequence column found in {path.name}. Tried: {SEQ_COL_CANDIDATES}")
     if seq_col != "sequence":
         df = df.rename({seq_col: "sequence"})
 
-    # Assign source_class if not present
     if "source_class" not in df.columns:
         sc = _infer_source_class(path.name)
         df = df.with_columns(pl.lit(sc).alias("source_class"))
 
-    # Keep only needed columns
     keep = ["ID", "sequence", "source_class"] + [c for c in feature_cols if c in df.columns]
     df = df.select(keep)
 
-    # Drop rows with missing embeddings
     embed_present = [c for c in feature_cols if c in df.columns]
     df = df.filter(~pl.any_horizontal(pl.col(embed_present).is_null()))
 
-    # Deduplicate
     before = len(df)
     df = df.unique(subset=["ID"], keep="first")
     if len(df) < before:
@@ -467,7 +465,6 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train,
                     legend_text=pln.element_text(size=10),
                     legend_background=pln.element_blank())
     )
-    # Use two-column width for the five-class matrix and its long labels.
     save_plotnine(_cm5, os.path.join(out_dir, "confusion_matrix"),
                   width_in=7.5, aspect=0.88)
     print(f"  Outputs saved to: {out_dir}")

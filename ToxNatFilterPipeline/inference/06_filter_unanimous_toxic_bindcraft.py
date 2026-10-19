@@ -234,7 +234,7 @@ def compute_conditions(df_meta, seeds):
 def merge_deseq(df_meta, deseq_csv, id_col):
     """Left-merge ground-truth DESeq2 stats onto every bindcraft row (reference only).
 
-    log2FoldChange is NOT the label (per CLAUDE.md); these columns are informational.
+    log2FoldChange is NOT the label; these columns are informational.
     Returns (merged, n_matched).
     """
     print(f"\nMerging DESeq2 stats: {deseq_csv}")

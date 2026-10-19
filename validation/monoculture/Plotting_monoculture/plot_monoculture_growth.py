@@ -34,33 +34,27 @@ CONDITION_ORDER = ["Uninduced", "Induced"]
 
 # Constructs dropped from the figure only -- they stay in the tidy table. Override with
 # --exclude ID [ID ...], or pass a bare --exclude to plot everything.
-#EXCLUDE_CONSTRUCTS = ["T08A0122", "T04A0949"]
 EXCLUDE_CONSTRUCTS = []
 
-# Control colours, deliberately outside the 3-class palette
 CTRL = {
     "GFP":           {"color": "#000000", "linetype": "dashed",  "label": "Positive control"},
     "Blank (media)": {"color": "#7F7F7F", "linetype": "dashed", "label": "Blank (media)"},
 }
 CTRL_ORDER = ["GFP", "Blank (media)"]
 
-# Binary NGS toxicity call (padj < 0.05 & log2FC < -1), palette from the repo colors.py.
-# No figure here uses it any more -- it survives because split_series still carries the
-# `tox` column and plot_monoculture_subset.py's family panels colour by it.
+# Binary NGS toxicity call (padj < 0.05 & log2FC < -1).
 TOX_ORDER = ["Toxic", "Nontoxic"]
 
 # NGS classes: padj < 0.05 with log2FC < -1 is Depleted, > +1 is Enriched;
-# all other rows are Not significant. Legend labels describe read-count changes.
+# all other rows are Not significant.
 TOX3_ORDER = ["Depleted", "Not significant", "Enriched"]
 TOX3_COLORS = {"Depleted": TOXIC, "Not significant": NONTOXIC, "Enriched": ENRICHED}
 TOX3_LEGEND_TITLE = "NGS read change"
 ENRICH_LFC_THRESHOLD = 1.0
 PADJ_THRESHOLD = 0.05
 
-# Strip text for the by-trial figures. Fixed, and deliberately NOT a CLI option: every
-# plate in this directory has two series that are replicates of each other, and making the
-# wording configurable is how the same quantity came to be labelled "Trial" on one figure
-# and "Colony" on another.
+# Fixed, deliberately NOT a CLI option: both series on every plate here are replicates
+# of each other, so the wording must not vary between figures.
 TRIAL_STRIP = "Replicate {trial}"
 
 
@@ -110,12 +104,7 @@ def split_series(g: pd.DataFrame):
 
 
 def classify_three(df: pd.DataFrame) -> np.ndarray:
-    """Depleted / Enriched / Not significant from the DESeq2 columns.
-
-    Depleted reuses NGS_toxic_label so this panel can never disagree with the labels the
-    models are trained on. Enriched is computed here as the mirror rule; it needs
-    NGS_padj, which is why build_means carries it through.
-    """
+    """Depleted / Enriched / Not significant from the DESeq2 columns."""
     if "NGS_padj" not in df.columns:
         raise KeyError(
             "classify_three needs NGS_padj; the groupby that built this frame dropped it")
@@ -146,7 +135,6 @@ def add_controls(p, controls, args, ew, legend: bool, yvar="od", group_col="disp
             labels=[CTRL[k]["label"] for k in present],   # display only; keys match data
             name="Control",
         )
-        # legend keys are drawn in the scale's colour, not the layer's, so restate them
         p += p9.guides(linetype=p9.guide_legend(
             override_aes={"color": [CTRL[k]["color"] for k in present]}))
     else:
