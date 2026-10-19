@@ -243,12 +243,10 @@ MMseqs2 is unseeded. **Gap:** nothing checks the *shipped* `cluster_assignments.
 split, and that no sentinel rep appears elsewhere, would make the central claim
 independently checkable on a clone. Recommended, not required.
 
-**Known in-sample exposure, worth disclosing rather than fixing.**
-`06_filter_unanimous_toxic_bindcraft.py:45-47,104-131,325-326` concatenates
-`Train_bindcraft.csv` **and** `Test_bindcraft.csv` from one seed's split directory and scores
-all ~7k rows with all five seeds' bundles. The Fig 5 rescue-parent list therefore rests on
-predominantly **in-sample** predictions. That is defensible for parent *selection* — but it
-should be stated, not discovered by a reader.
+**In-sample by design, and fine.** `06_filter_unanimous_toxic_bindcraft.py` scores
+Train+Test bindcraft together, so the Fig 5 rescue-parent list is predominantly in-sample.
+Rescue is a proof of concept, so parent *selection* does not need a held-out guarantee.
+Author-confirmed 2026-10-19; no change needed.
 
 Similarly, `01_train_toxfilter.py` does model selection (`:349-359`, `:764`) and derives the
 deployed thresholds from OOF scores (`:783`) on the *same* `StratifiedGroupKFold` folds and
@@ -356,18 +354,20 @@ ranked by consequence. Full per-file detail is in the CSV's `verifier_notes` col
    "Monoculture tidy chain" section in `FIGURES.md` documents
    `tidy_monoculture_od.py` (×3, not interchangeable) → `combine_trials.py` →
    `monoculture_od_combined_tidy.csv`, and names the overwrite hazard.
-9. **Rescue parent mismatch** — automatic selection yields `T01A1279`/`T01A1470`; Figure 5
-   uses `T01A1011`/`T01A1470`, and `T01A1011` is absent from the current unanimous-toxic
-   input. Already known, still unrecorded in the public docs.
-10. **`05_predict_general_DF_inference_multiseed.py`** — the broken command is **FIXED
-    2026-10-19** (`untested_full` now runs three explicit arms and `FIGURES.md` records the
-    required flags). **A decision remains:** the shipped untested tables are plain argmax —
-    none of the three `run_args.json` has a `nat_threshold` key, so they predate the flag —
-    while the rest of the repo moved to relaxed. The target therefore passes
-    `--nat-threshold 0` to reproduce what is shipped. Moving this arm to the relaxed rule
-    would regenerate `untested_*`, the slim `figure_tables/` copies, the
-    `untested_score_dist` supplemental and the pLL notebook's cell-10 input. **Your call —
-    I did not change the rule.**
+9. ~~**Rescue parent mismatch**~~ — **RESOLVED 2026-10-19: not a mismatch, it is history.**
+   Both automatic parents (`T01A1279`/`T01A1470`) were run; only `T01A1470` yielded anything
+   testable in monoculture, so `T01A1011` was added from a separate run on higher-magnitude
+   DESeq2 log2FC depletion and 4-of-5 ToxFilter seeds. Recorded in `PROVENANCE.md`.
+10. ~~**`05_predict_general_DF_inference_multiseed.py` cannot run as documented**~~ —
+    **RESOLVED 2026-10-19.** `untested_full` now runs three explicit arms and `FIGURES.md`
+    records the required flags. **There is no rule decision here** — an earlier draft of this
+    section wrongly called one open. The shipped `untested_score_dist` supplemental **is** on
+    the canonical relaxed rule: `panel_untested_score_dist.py` recomputes naturalness itself
+    from the stored per-seed probabilities at ratio 0.2 (`:59`, `:76-80`). The stored
+    `untested_*` tables must therefore stay **argmax**, because `:113-115` asserts the base
+    rule against their `double_pass__<seed>` columns before plotting. So the target's
+    `--nat-threshold 0` is load-bearing, and regenerating those tables relaxed would break
+    the self-check.
 11. **Unresolvable Fig 4b / 5c rebuild inputs** — `outputs_natfilter_rule_sensitivity/` and
     the six Tier-2 AF2 trees are gitignored and not in the bundle plan, so those two
     regeneration paths are broken for any recipient. `docs/VERIFY_BUNDLE.md:175` already

@@ -92,7 +92,7 @@ intermediate: in the historical
 **Figure 5c uses unanimous 5/5 votes.** Run
 `python 09_plot_rescue_temperature_panels.py --panel bars` to render it from the tracked
 canonical funnel `ToxNatFilterPipeline/outputs/rescue_funnel/funnel_per_temperature_canonical.csv`
-— the script's `--funnels` default (`09_plot_rescue_temperature_panels.py:80`).
+— the script's `--funnels` default (`09_plot_rescue_temperature_panels.py:64`, `FUNNELS`).
 `funnel_per_temperature_base.csv` and `_relaxed_meta.csv` sit alongside it for the three-way
 rule comparison and are selected with `--funnels`. The funnel requires all five ToxFilter
 seeds to call nontoxic and all five same-seed ToxFilter/NatFilter pairs to pass for

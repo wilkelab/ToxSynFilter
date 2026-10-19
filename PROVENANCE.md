@@ -52,7 +52,7 @@ flowchart TD
     OUT --> F["figures/ · ToxNatFilterPipeline/ · PropertyAnalysis/<br/>manuscript panels"]
     OUT --> R6["06_filter_unanimous_toxic_bindcraft.py<br/>→ removed_unanimous_toxic.csv"]
     R6 --> SEL["automatic parents T01A1279 / T01A1470"]
-    SEL --> EXP["published experiment: T01A1011 / T01A1470<br/>separate T01A1011 run; selection rationale: Had higher NGS depletion, passed 4 out of 5 ToxFilter seeds for toxicity"]
+    SEL --> EXP["published experiment: T01A1011 / T01A1470<br/>both automatic parents were run; only T01A1470 yielded anything testable in monoculture<br/>T01A1011 was then added from a separate run: higher-magnitude DESeq2 log2FC depletion,<br/>toxic in 4 of 5 ToxFilter seeds"]
     EXP --> RES["bindcraft_rescue_pipeline/ 00→09<br/>SolubleMPNN → double filter → AF2 → Fig 6"]
     OUT --> ORD["validation/order_list/<br/>collated_order_list_draft_0710_26_NT_v3.xlsx"]
 
