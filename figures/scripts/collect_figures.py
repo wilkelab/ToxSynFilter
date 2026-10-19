@@ -17,9 +17,6 @@ import argparse
 import shutil
 import sys
 
-sys.path.insert(0, str(_REPO))
-from data_paths import RESCUE_UMAP_CACHE   # noqa: E402
-
 PIPE = "ToxNatFilterPipeline"
 SEED = "outputs_model_training_0611/seed_5132030"
 RESCUE = f"{PIPE}/bindcraft_rescue_pipeline/outputs_rescue_figure"
@@ -62,12 +59,10 @@ PANELS = [
     ("4e", "fig4e_doublefilter_recovery",
      "figures/_renders/cart_doublefilter_recovery.png", ""),
     ("5a", None,                          EXTERNAL, "schematic - rescue workflow"),
-    # Figure 5b is written beside RESCUE_UMAP_CACHE, outside the repo.
-    # Producer: 07b_plot_temp_panels_umap_grouped.py --palette damped.
+    # Producer: 07b_plot_temp_panels_umap_grouped.py --palette damped. Wrote beside
+    # RESCUE_UMAP_CACHE until 2026-10-19, i.e. into the read-only input bundle.
     ("5b", "fig5b_rescue_umap_grouped",
-     str(RESCUE_UMAP_CACHE.parent
-         / "temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped.png"),
-     "produced under TOXFILTER_DATA_ROOT, not in the repo"),
+     f"{RESCUE}/temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped.png", ""),
     ("5c", "fig5c_rescue_survival",       f"{RESCUE}/panel3_survival_bars.png", ""),
     # Figure 5d: both retained rescue runs. In Plotting_monoculture/Rescue,
     # run tidy_monoculture_od.py, then plot_monoculture_rescue.py (no arguments).
@@ -186,16 +181,14 @@ SUPPLEMENTAL = [
     # IVTT
     ("ivtt_log2FC_by_ivtt",  f"{PIPE}/outputs/KACI_IVTT_vs_NGS/log2FC_by_ivtt.png", ""),
 
-    # Rescue. The per-parent UMAP grids live under TOXFILTER_DATA_ROOT, same as Fig 5b,
-    # and share its viridis-damped palette -- see the 5b comment for why damped.
+    # Rescue. The per-parent UMAP grids come from 07b --parent each, same producer and
+    # viridis-damped palette as Fig 5b -- see the 5b comment for why damped.
     ("rescue_umap_T01A1011",
-     str(RESCUE_UMAP_CACHE.parent
-         / "temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped_T01A1011.png"),
-     "under TOXFILTER_DATA_ROOT"),
+     f"{RESCUE}/temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped_T01A1011.png",
+     ""),
     ("rescue_umap_T01A1470",
-     str(RESCUE_UMAP_CACHE.parent
-         / "temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped_T01A1470.png"),
-     "under TOXFILTER_DATA_ROOT"),
+     f"{RESCUE}/temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped_T01A1470.png",
+     ""),
     ("rescue_aa_composition_grouped", f"{RESCUE}/panel2b_aa_composition_grouped.png", ""),
     ("rescue_prob_shift_violin",      f"{RESCUE}/panel1_prob_shift_violin.png", ""),
     # Monoculture wet-lab panels, by REPLICATE. Each plate's two series are replicates of

@@ -15,6 +15,7 @@ import matplotlib.pyplot as plt
 import matplotlib.colors as mc
 from matplotlib.lines import Line2D
 
+HERE = Path(__file__).resolve().parent
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 from figures.figure_style import apply_style, FS, save_figure  # shared manuscript convention
@@ -22,6 +23,10 @@ from data_paths import RESCUE_UMAP_CACHE  # noqa: E402
 
 # ---- data locations (the combined cache 07 writes) --------------------------------------
 CACHE = RESCUE_UMAP_CACHE
+# Panels land beside the script, in the same gitignored dir 09 writes to. Until 2026-10-19
+# they went to CACHE.parent, which under a bundle layout is the read-only rescue_inputs/
+# tree -- so a recipient could not render Fig 5b at all.
+OUT_ROOT = HERE / "outputs_rescue_figure" / "temp_panels_grouped"
 
 # ---- background regrouping: which datasets fall in each group (edit COLORS in CONFIG below) ----
 GROUP_MEMBERS = [
@@ -48,7 +53,7 @@ PARENT_LABEL_ONE = "Parent Sequence"     # used when a single parent is plotted 
 # =========================================================================================
 CONFIG = {
     # --- output ---
-    "out_dir":  str(RESCUE_UMAP_CACHE.parent / "temp_panels_grouped"),
+    "out_dir":  str(OUT_ROOT),
     "out_stem": "umap_temp_grid_grouped",
     "tag":      None,          # filename tag; None = "custom" if temp_colors else the cmap name
 
@@ -135,7 +140,7 @@ PALETTES = {
         "parent_edge_color": "black",
         "legend_group_edge": "black",
         "legend_group_edge_width": 0.5,
-        "out_dir": str(RESCUE_UMAP_CACHE.parent / "temp_panels_grouped" / "viridis"),
+        "out_dir": str(OUT_ROOT / "viridis"),
         "tag": "viridis_damped",
     },
 }
