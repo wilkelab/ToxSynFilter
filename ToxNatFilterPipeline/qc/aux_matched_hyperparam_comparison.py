@@ -52,7 +52,11 @@ N_EMBED_DIMS  = 960
 
 from data_paths import CANONICAL_SPLITS  # noqa: E402
 SPLITS_DIR_DEFAULT = CANONICAL_SPLITS   # was holdoutDoubleFilter_splits_revamped_OOF_0513 (did not exist)
-OUT_DIR_DEFAULT    = _REPO / "ToxNatFilterPipeline" / "outputs_0513/outputs_matched_hyperparam_pca20"
+# was outputs_0513/outputs_matched_hyperparam_pca20 (that tree no longer exists, the same
+# reason SPLITS_DIR_DEFAULT above was repointed). Matches the path FIGURES.md documents and
+# the one the orchestrator passes, so a bare run now lands where the supplemental is read from.
+OUT_DIR_DEFAULT    = (_REPO / "ToxNatFilterPipeline" / "outputs_model_training_0611"
+                      / f"seed_{SEED_DEFAULT}" / "outputs_dataset_ablation_QC")
 
 _parser = argparse.ArgumentParser(description=__doc__)
 _parser.add_argument("--seed",        type=int, default=SEED_DEFAULT)

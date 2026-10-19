@@ -29,7 +29,7 @@ What the slow steps cost, and what stands in for them on a quick run:
 | `umapsweep_full` | refits every UMAP; unseeded, so it moves published coordinates | `umapsweep` → `--replot`, draws from `umap_sweep_cache` and fits nothing |
 | `untested_full` | 5-seed inference over three design sets | `suppscore` → `panel_untested_score_dist.py`, from the tracked `figure_tables/` slim copies |
 | `ablation` | the only target that genuinely refits models (`pipe.fit`) | none |
-| `3b` | full inference over the external splits | none that is the shipped panel — `aux_replot_pr_overlay_matched.py` uses a different palette |
+| `3b` | full inference over the external splits | none — `01b_crosscheck_toxfilter.py` is the only producer of the shipped panel |
 | `suppke` | 12k CAR-T inference | none |
 | `suppnomp` | the no-MPNN CAR-T arm — only ~1 min, but needs the external embeddings | none |
 | `1b`, `deseq30k` | DESeq2 (~1 min each) — but `1b` rewrites the toxicity-label directory | none |

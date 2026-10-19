@@ -368,10 +368,14 @@ ranked by consequence. Full per-file detail is in the CSV's `verifier_notes` col
     rule against their `double_pass__<seed>` columns before plotting. So the target's
     `--nat-threshold 0` is load-bearing, and regenerating those tables relaxed would break
     the self-check.
-11. **Unresolvable Fig 4b / 5c rebuild inputs** — `outputs_natfilter_rule_sensitivity/` and
-    the six Tier-2 AF2 trees are gitignored and not in the bundle plan, so those two
-    regeneration paths are broken for any recipient. `docs/VERIFY_BUNDLE.md:175` already
-    half-admits this.
+11. **Fig 4b / 5c rebuild inputs** — **DOWNGRADED 2026-10-19: not broken.** An earlier draft
+    called this blocking; it is not. Both panels **render on a clean clone**, because their
+    input tables are tracked: Fig 4b's `confusion_matrix_summary_canonical.csv` (5 tracked
+    files in `outputs/eval_natfilter_3class_on_generated/`) and Fig 5c's
+    `outputs/rescue_funnel/` (3 tracked). Only *re-deriving* those tables from scratch is
+    blocked, which needs the gitignored `outputs_natfilter_rule_sensitivity/` and the six
+    Tier-2 AF2 trees. That matches `FIGURES.md`'s existing position that for several of these
+    directories the stored table **is** the figure.
 12. **`validation/.../tidy_monoculture_od.R`** — a 265-line R file beside the 221-line root
     `.py` with the same name and interface. Is the `.R` the superseded predecessor? If so it
     is the one genuine OBSOLETE candidate I did not classify (it is not Python).

@@ -420,7 +420,7 @@ def _roc_legend_corner(output_dir):
 
 
 def plot_curves(curve_df, curve_type, output_dir):
-    # Same spec as the matched overlays in 01b / aux_replot_pr_overlay_matched and as
+    # Same spec as the matched overlays in 01b and as
     # replot_01_curves.py: theme_bw + paper_theme, no title, geom_line 1.1, dashed #CCCCCC
     # baseline, xlim(0,1) with y free, legend inside, 600-dpi PNG at CURVE_W_IN.
     if curve_type == "roc":

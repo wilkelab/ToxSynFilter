@@ -16,9 +16,15 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
-from data_paths import DATA_ROOT, BITS_TO_BINDERS_DATA, SEEDS  # noqa: E402
+from data_paths import (                                        # noqa: E402
+    DATA_ROOT, BITS_TO_BINDERS_DATA, SEEDS,
+    GSAF_ROOT, DARPA_BINDCRAFT_ROOT, SIXKLIB_SCRIPTS,
+)
 
-GSAF = Path("/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun")
+# Every source outside the repo and DATA_ROOT resolves through data_paths, so this
+# script carries no absolute paths of its own. Point it at another machine with
+# TOXFILTER_GSAF_ROOT / TOXFILTER_DARPA_BINDCRAFT_ROOT / TOXFILTER_6KLIB_SCRIPTS.
+GSAF = GSAF_ROOT
 
 # Split files that are read downstream.
 SPLIT_KEEP = [
@@ -32,12 +38,19 @@ SPLIT_KEEP = [
 def plan(include_fastq: bool) -> list[tuple[Path, str]]:
     """Return [(source, path_inside_bundle)] — the single source of truth for the bundle."""
     items: list[tuple[Path, str]] = []
+    missing: list[Path] = []
 
     def add(src: Path, dst: str) -> None:
+        """Record one source. A missing source is collected and raised at the end.
+
+        This used to warn on stderr and continue, which let a bundle be built silently
+        incomplete -- the one failure mode a recipient cannot detect. Collect every
+        miss first so one run reports them all, then refuse to build.
+        """
         if src.exists():
             items.append((src, dst))
         else:
-            print(f"  WARNING missing, skipped: {src}", file=sys.stderr)
+            missing.append(src)
 
     # ---- external data root -------------------------------------------------
     add(DATA_ROOT / "MMseqs2_output/df_original_mfix0603.csv",
@@ -78,7 +91,7 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
               "mega_metadata_final_design_stats.csv"):
         add(rescue / f, f"rescue_inputs/{f}")
 
-    bc_root = Path("/stor/work/Ellington/DougC/DARPA-RIDDL/03_Anti-CRISPRs/BindCraft/SpCas9")
+    bc_root = DARPA_BINDCRAFT_ROOT
     for sub, pdb in (("spcas9_07_026", "spcas9_l73_s252275_mpnn3_model2.pdb"),
                      ("spcas9_07_032", "spcas9_l77_s337118_mpnn1_model1.pdb")):
         add(bc_root / sub / "Accepted" / pdb,
@@ -105,13 +118,9 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
         add(DATA_ROOT / "embeddings_PCA_UMAP_mfix" / f,
             f"ToxFilter_data/embeddings_PCA_UMAP_mfix/{f}")
 
-    # ---- supplemental tox-score distribution --------------------------------
-    # plot_tox_score_dist.R reads these two from the archive; 74 KB, and without them that
-    # supplemental panel has no input.
-    arch = Path("/stor/work/Ellington/DougC/ToxicityFilter_archive/scratch_20260804")
-    for sub in ("bhcas12b_predictions", "lbcas12a_predictions"):
-        add(arch / sub / "predictions_per_seed.csv",
-            f"supplemental/{sub}/predictions_per_seed.csv")
+    # The two archive-only tox-score tables that used to be staged here fed only
+    # R_scripts/plot_tox_score_dist.R, archived 2026-10-19 as OBSOLETE. Nothing reads
+    # them now, so the bundle no longer depends on the lab archive tree.
 
     # ---- NGS stage ----------------------------------------------------------
     for f in ("References/reference7kLib.fa", "References/reference30kLib.fna",
@@ -120,7 +129,9 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
               "scripts/DualReadScripts/minimap2_30klibR1R2.sh",
               "fastqc_input_7k.txt", "fastqc_input_30k.txt"):
         add(GSAF / f, f"BaseSpace/FirstToxGSAFrun/{f}")
-    add(Path("/stor/work/Ellington/DougC/6klib/scripts/count_fasta_occurences.py"),
+    # Lives in a separate lab repo, so it is staged rather than tracked here. It is
+    # redistributed as part of the NGS stage; confirm its licence before publishing.
+    add(SIXKLIB_SCRIPTS / "count_fasta_occurences.py",
         "BaseSpace/FirstToxGSAFrun/scripts/count_fasta_occurences.py")
 
     # ---- raw reads ----------------------------------------------------------
@@ -135,6 +146,14 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
                     continue
                 for fq in sorted(d.glob("*.fastq.gz")):        # top level only: raw, not Trimmed_data/
                     add(fq, f"raw_fastq/{d.name}/{fq.name}")
+    if missing:
+        raise SystemExit(
+            "refusing to build an incomplete bundle -- "
+            f"{len(missing)} source(s) missing:\n  "
+            + "\n  ".join(str(m) for m in missing)
+            + "\n\nOverride the lab roots if this machine uses a different layout: "
+              "TOXFILTER_GSAF_ROOT, TOXFILTER_DARPA_BINDCRAFT_ROOT, TOXFILTER_6KLIB_SCRIPTS "
+              "(see data_paths.py).")
     return items
 
 

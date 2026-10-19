@@ -1,0 +1,19 @@
+name: tests
+
+# Scores the 12 stored embeddings in tests/ with the bundled classifiers and compares
+# against the committed prediction table. No ESM-C weights, no GPU, no data bundle.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover tests -v
