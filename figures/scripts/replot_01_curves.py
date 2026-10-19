@@ -109,7 +109,14 @@ def operating_points(cv_dir: Path, head: str, pr: pd.DataFrame, annotate: str) -
     if annotate == "deployed" and head == "meta":
         return deployed_meta_points(cv_dir, pr)
     ts = cv_dir / f"thresholds_summary_{head}.csv"
-    if annotate == "none" or not ts.exists():
+    if annotate == "none":
+        return pd.DataFrame()
+    if not ts.exists():
+        # Used to return silently, so the panel rendered complete-looking but with no
+        # operating points at all -- a missing marker layer is far harder to notice
+        # than a missing file.
+        print(f"  WARNING: {ts} missing -- {head} PR panel will have NO operating-point\n"
+              f"           markers or labels. The curve itself is unaffected.")
         return pd.DataFrame()
     t = pd.read_csv(ts)
     t = t[~t["unreachable"].astype(bool)]

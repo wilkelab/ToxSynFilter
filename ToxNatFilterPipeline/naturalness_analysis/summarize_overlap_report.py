@@ -17,7 +17,14 @@ if _REPO is None:
 
 import polars as pl
 
-REPORT_CSV = _REPO / "ToxNatFilterPipeline" / "outputs" / "neighbors_sweep" / "umap_overlap_report.csv"
+# Default to the CANONICAL seed-0 nn15 report. It used to default to the unsuffixed
+# umap_overlap_report.csv -- the nn=10 run retired 2026-08-16 -- which is still on disk
+# and still looks valid, so a bare run silently summarised the wrong sweep AND
+# overwrote the unsuffixed lookalike CSVs. Change REPORT_CSV and DEFAULT_SUFFIX
+# together; they name the same run.
+DEFAULT_SUFFIX = "_nn15_rs0"
+REPORT_CSV = (_REPO / "ToxNatFilterPipeline" / "outputs" / "neighbors_sweep"
+              / f"umap_overlap_report{DEFAULT_SUFFIX}.csv")
 OUT_DIR    = REPORT_CSV.parent
 
 NATURAL   = ["Metagenomically mined", "Uniref50 (control)"]
@@ -30,10 +37,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--report-csv", type=Path, default=REPORT_CSV,
-                    help="Overlap report to summarise (default: the legacy nn=10 CSV).")
-    ap.add_argument("--out-suffix", default="",
-                    help="Appended to both output stems, e.g. '_nn15_rs3'. Empty (default) "
-                         "overwrites the legacy unsuffixed lookalike CSVs.")
+                    help=f"Overlap report to summarise (default: the canonical "
+                         f"{DEFAULT_SUFFIX} report).")
+    ap.add_argument("--out-suffix", default=DEFAULT_SUFFIX,
+                    help=f"Appended to both output stems, e.g. '_nn15_rs3'. Default "
+                         f"'{DEFAULT_SUFFIX}' matches the default report; pass BOTH when "
+                         f"summarising another seed. '' writes the legacy unsuffixed names.")
     ap.add_argument("--quiet", action="store_true",
                     help="Skip summary tables 1-6; write the CSVs and the section-7 counts "
                          "only. Use when looping over replicates.")

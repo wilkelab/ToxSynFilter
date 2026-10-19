@@ -23,7 +23,10 @@ from data_paths import EMBEDDINGS_PCA_UMAP  # noqa: E402
 # Pre-M-fix dir was embeddings_PCA_UMAP (kept for comparison; models/5class_run/).
 EMBEDDINGS_DIR = str(EMBEDDINGS_PCA_UMAP)
 SKIP_FILE      = "bindcraft_joint_embeddings.csv"
-OUTPUT_DIR     = "outputs/5class/outputs_natfilter_5class_mfix"
+# Repo-anchored, like MODELS_DIR below. It was a bare relative path, so the tables
+# landed wherever the script was launched from while the figures kept reading the
+# canonical copy -- a run could "succeed" and update nothing the panels see.
+OUTPUT_DIR     = str(_REPO / "ToxNatFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix")
 MODELS_DIR     = str(_REPO / "models/5class_run_mfix/")
 SEED           = 5112026
 N_PCA          = 20

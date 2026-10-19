@@ -127,9 +127,24 @@ def main():
     print(mat.to_string())
 
     if args.check:
-        shipped = np.array([[1322, 22, 0], [27, 4678, 905], [10, 2360, 7614]])
-        same = np.array_equal(mat.to_numpy(), shipped)
-        print(f"\nnattest vs shipped literal (meta arm): {'MATCH' if same else 'differs'}")
+        # Compare against the table actually shipped for THIS arm, not a literal.
+        # It was pinned to the retired meta-arm matrix
+        # [[1322,22,0],[27,4678,905],[10,2360,7614]], so under the canonical arm every
+        # cell differed and --check could never pass -- a check that always fails is
+        # one people learn to ignore.
+        sfx_c = ARM_SUFFIX[args.arm] + ("" if args.dest == "auto" else f"_dest{args.dest}")
+        ref = NATTEST_DIR / f"nattest_cm_counts{sfx_c}.csv"
+        if not ref.exists():
+            print(f"\nnattest --check: no shipped table at {ref}; nothing to compare")
+            return
+        shipped = (pd.read_csv(ref).pivot(index="actual", columns="predicted",
+                                          values="count")
+                   .reindex(index=TEST_ROWS, columns=PRED_ORDER))
+        same = np.array_equal(mat.to_numpy(), shipped.to_numpy())
+        print(f"\nnattest vs shipped {ref.name}: {'MATCH' if same else 'DIFFERS'}")
+        if not same:
+            print("rebuilt:\n" + mat.to_string())
+            print("shipped:\n" + shipped.to_string())
         return
 
     sfx = ARM_SUFFIX[args.arm] + ("" if args.dest == "auto" else f"_dest{args.dest}")
