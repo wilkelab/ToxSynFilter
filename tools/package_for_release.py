@@ -51,10 +51,16 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
         "ToxFilter_data/Naturalness_classification/embeddings/uniref50_sample_embeddings.csv")
     add(DATA_ROOT / "Property_analysis/raw/uniref50_sample.fasta",
         "ToxFilter_data/Property_analysis/raw/uniref50_sample.fasta")
+    # Both CAR-T arms. _mpnn (108 MiB) is stage 04/04b's input; _no_mpnn (34 MiB) is the
+    # control arm, read by tools/natfilter_rule_sensitivity.py and the only input to the two
+    # leah_no_mpnn supplementals -- it was missing while the mpnn arm shipped twice.
+    # 12k_mpnn_global_id_sequence_embeddings.csv was the second copy (182 MiB): same 9,156
+    # global_ids, but the always-prepend-M sequences the M-fix retired (rel L2 0.105 from
+    # _mpnn), and nothing in the repo produces or reads it. Dropped 2026-10-19.
     add(DATA_ROOT / "12k_esmc_embeddings_mpnn.csv",
         "ToxFilter_data/12k_esmc_embeddings_mpnn.csv")
-    add(DATA_ROOT / "12k_mpnn_global_id_sequence_embeddings.csv",
-        "ToxFilter_data/12k_mpnn_global_id_sequence_embeddings.csv")
+    add(DATA_ROOT / "12k_esmc_embeddings_no_mpnn.csv",
+        "ToxFilter_data/12k_esmc_embeddings_no_mpnn.csv")
 
     for s in SEEDS:
         for f in SPLIT_KEEP:
@@ -71,7 +77,7 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
         "bits_to_binders_data/12k_all_results.csv")
 
     # ---- rescue arm ---------------------------------------------------------
-    # Small (~23 MB) but it is the ONLY route into bindcraft_rescue_pipeline/: stages 00-02
+    # Small (~47 MiB) but it is the ONLY route into bindcraft_rescue_pipeline/: stages 00-02
     # read BindCraft design stats and the parent Accepted complexes, none of which are in
     # the repo. Without these, a recipient can run the training pipeline but not the rescue.
     # The parent PDBs are the two designs 02_select_parent_designs.py picks (T01A1279 /
@@ -91,6 +97,16 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
     # lives in the data tree, so without the cache the panel cannot be rebuilt at all.
     add(DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz",
         "rescue_inputs/T10_combined_final/umap_cache.npz")
+
+    # 09's inputs, at the subpaths data_paths.RESCUE_T10_PRED / RESCUE_NOFIX_META resolve to.
+    # These two carry the sequences and the per-seed stored calls (17 MiB together); their
+    # sibling 960-d embedding matrices (166 + 24 MiB) are deliberately NOT shipped -- their
+    # only use is one model pass, and 09 --export-slim bakes that pass into the ~2 MiB of
+    # tracked tables under ToxNatFilterPipeline/outputs/figure_tables/.
+    add(DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/doublefilter_predictions.csv",
+        "rescue_inputs/T10_combined_final/doublefilter_predictions.csv")
+    add(DATA_ROOT / "bindcraft_rescue_mfix_T100_nofix/mpnn_variants/mpnn_variants_metadata.csv",
+        "rescue_inputs/T100_nofix_mpnn_variants/mpnn_variants_metadata.csv")
 
     # ---- UMAP class files ---------------------------------------------------
     # embeddings_PCA_UMAP_mfix/ has four consumers: PlotEmbeddingsPCA_UMAP.py (Fig 4a),
