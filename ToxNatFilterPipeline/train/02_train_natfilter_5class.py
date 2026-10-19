@@ -25,14 +25,9 @@ SKIP_FILE      = "bindcraft_joint_embeddings.csv"
 # Repo-anchored, like MODELS_DIR below.
 OUTPUT_DIR     = str(_REPO / "ToxNatFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix")
 MODELS_DIR     = str(_REPO / "models/5class_run_mfix/")
-# Not one of the five canonical seeds (5132026-5132030), and deliberately left alone.
-# This script is never run by orchestrate_seed_sensitivity.py, so unlike 02_train_natfilter.py
-# -- where the orchestrator always passes --seed and the module default is inert -- this value
-# is what actually trained the shipped models/5class_run_mfix/ bundle and the collected
-# 5-class confusion matrix. It drives two_way_split(), the PCA, the balancing RandomState and
-# the SVC. Changing it would make the code claim a seed that did not produce those artifacts,
-# and re-running cannot restore agreement: this script does its own unseeded mmseqs
-# easy-cluster pass, which is why FIGURES.md records outputs/5class/ as not regenerable.
+# Not canonical (5132026-5132030) and deliberately so: this script is never orchestrated,
+# so this default is what trained the shipped models/5class_run_mfix/ bundle and its
+# confusion matrix. Re-running cannot restore agreement -- its mmseqs pass is unseeded.
 SEED           = 5112026
 N_PCA          = 20
 N_EMBED_DIMS   = 960

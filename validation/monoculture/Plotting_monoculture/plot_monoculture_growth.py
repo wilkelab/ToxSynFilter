@@ -3,10 +3,10 @@
 by NGS depletion class.
 
 Library only -- there is no CLI here. The callers are plot_monoculture_combined.py
-(Figure 1c), plot_monoculture_subset.py, plot_monoculture_three_datasets.py,
-RFD3/plot_monoculture_rfd3.py and Rescue/plot_monoculture_rescue.py; they parse
-their own arguments and pass the resulting namespace to the functions below.
-Inputs are tidy_monoculture_od.py / .R output. GFP and blanks get separate
+(Figure 1c), plot_monoculture_three_datasets.py, RFD3/plot_monoculture_rfd3.py and
+Rescue/plot_monoculture_rescue.py; they parse their own arguments and pass the
+resulting namespace to the functions below.
+Inputs are tidy_monoculture_od.py output. GFP and blanks get separate
 control colours; `args.value` selects raw or blank-corrected OD.
 """
 

@@ -50,6 +50,8 @@ def parse_args():
     p.add_argument("--device", default="cuda:1", help="cuda:N or cpu")
     p.add_argument("--prepend-m", default="never", choices=["auto", "always", "never"],
                    help="M-prepend policy (default never — see docstring rationale)")
+    p.add_argument("--force", action="store_true",
+                   help="Overwrite existing embedding CSVs in --out-dir")
     return p.parse_args()
 
 
@@ -58,6 +60,16 @@ def main():
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     combined = args.out_dir / COMBINED_NAME
+
+    # --out-dir defaults to DATA_ROOT, where these three CSVs are ~140 MiB of external
+    # input that data_paths hands to stages 04/04b. They are not in git, so an accidental
+    # rewrite is not recoverable -- require --force rather than clobbering silently.
+    existing = [p for p in (combined, args.out_dir / MPNN_NAME, args.out_dir / NO_MPNN_NAME)
+                if p.exists()]
+    if existing and not args.force:
+        raise SystemExit(
+            "refusing to overwrite existing embeddings (pass --force, or use --out-dir):\n  "
+            + "\n  ".join(str(p) for p in existing))
 
     # ── Step 1: embed all 12k via embed_sequences.py (carry mpnn_used through) ──
     cmd = [
