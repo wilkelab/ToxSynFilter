@@ -31,6 +31,12 @@ SEED="${PIPE}/outputs_model_training_0611/seed_5132030"
 UNTESTED="${PIPE}/outputs/untested"
 
 # 05b re-renders each untested arm from its stored predictions_per_seed.csv.
+JOINT="${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}/joint_untested_csvs_BC_BG_RF3"
+PRED5="python ${PIPE}/inference/05_predict_general_DF_inference_multiseed.py --nat-threshold 0"
+UNTESTED_ALL="${PRED5} --embeddings ${JOINT}/bindcraft_joint_embeddings.csv     --output-dir ${UNTESTED}_BindCraft \
+&& ${PRED5} --embeddings ${JOINT}/boltzgen_joint_embeddings.csv     --output-dir ${UNTESTED}_BoltzGen \
+&& ${PRED5} --embeddings ${JOINT}/rfdiffusion3_joint_embeddings.csv --output-dir ${UNTESTED}_RFdiffusion3"
+
 VENN="python ${PIPE}/inference/05b_venn_unanimous_per_seed.py"
 VENN_ALL="${VENN} --input-csv ${UNTESTED}_BindCraft/predictions_per_seed.csv --out-dir ${UNTESTED}_BindCraft \
 && ${VENN} --input-csv ${UNTESTED}_BoltzGen/predictions_per_seed.csv --out-dir ${UNTESTED}_BoltzGen \
@@ -52,6 +58,9 @@ TARGETS=(
 "suppscore|always|.|python figures/scripts/panel_untested_score_dist.py|untested_score_dist; reads the tracked figure_tables slim copies, no inference"
 "suppmono|always|${MONO}/RFD3|python plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv --outdir ../LEAH --stem leah_monoculture_to12h_purple --tmax 12 --only single --toxic-color '#650762' --safe-color '#92A3CD' --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'|leah_monoculture"
 "vennunan|always|.|${VENN_ALL}|05b unanimous CSVs + Venns from the stored predictions_per_seed.csv; feeds no collected panel"
+"rescueumap_each|always|${RESCUE}|python 07b_plot_temp_panels_umap_grouped.py --palette damped --parent each|rescue_umap_T01A1011 + rescue_umap_T01A1470; same cached umap_cache.npz and damped palette as 5b, one grid per parent"
+"rescuepanels|always|${RESCUE}|python 09_plot_rescue_temperature_panels.py --panel violin && python 09_plot_rescue_temperature_panels.py --panel aa_grouped|rescue_prob_shift_violin + rescue_aa_composition_grouped; renders stored counts, no inference"
+"shapbees|always|.|python PropertyAnalysis/09_shap_pc_property_analysis.py --from-slices && python PropertyAnalysis/09_shap_pc_property_analysis.py --from-slices --filters NAT --svm-decision-function|the two shipped beeswarms, rebuilt from the tracked seed-5132030 _shap_slices/*.npy. --from-slices skips KernelSHAP entirely, which is why this reproduces them and shap_full does NOT (KernelSHAP is unseeded)"
 "seedsens|always|.|python ${PIPE}/qc/aux_seed_sensitivity_report.py|"
 "curves01|always|.|python figures/scripts/replot_01_curves.py|re-render from the stored OOF_CV CSVs; never retrains"
 "natauroc|always|.|python figures/scripts/replot_natfilter_auroc.py|re-render from the stored AUROC CSV"
@@ -72,7 +81,7 @@ TARGETS=(
 "3b|slow|.|python ${PIPE}/train/01b_crosscheck_toxfilter.py|full inference over the external splits. aux_replot_pr_overlay_matched.py is cheaper but uses a DIFFERENT palette, so it is not the shipped panel"
 "suppke|slow|.|python ${PIPE}/inference/04_predict_leah.py|12k inference; the K+E panel plus the Leah PR/ROC supplementals. The no-MPNN arm is its own target"
 "suppnomp|slow|.|python ${PIPE}/inference/04_predict_leah.py --embeddings \${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}/12k_esmc_embeddings_no_mpnn.csv --output-dir ${SEED}/outputs_04_LEAH_no_mpnn|the no-MPNN control arm (n=2835, ~1 min). The output dir MUST contain no_mpnn — 04:417 reads it to place the ROC legend"
-"untested_full|slow|.|python ${PIPE}/inference/05_predict_general_DF_inference_multiseed.py && ${VENN_ALL}|5-seed inference over all three untested arms; quick-tier suppscore re-renders its panel without this"
+"untested_full|slow|.|${UNTESTED_ALL} && ${VENN_ALL}|5-seed inference over all three untested arms; quick-tier suppscore re-renders its panel without this. --embeddings/--output-dir are REQUIRED (05:79-80, validated :107-112), so the old no-argument form could never run. --nat-threshold 0 is explicit: the shipped tables are plain argmax (no nat_threshold key in their run_args.json, i.e. they predate the flag), and the relaxed default would write to untested_*_natrelaxed/, which neither VENN_ALL nor the pLL notebook reads. Moving this arm to the relaxed rule is an open decision, not a bug"
 "ablation|slow|.|python ${PIPE}/qc/aux_matched_hyperparam_comparison.py --seed 5132030 --splits-dir \${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}/splits_mfix0611_seed5132030 --output-dir ${SEED}/outputs_dataset_ablation_QC|the ONLY target that actually refits models; seed 5132030 only, repeat per seed for the full supplemental"
 "shap_full|slow|.|python PropertyAnalysis/09_shap_pc_property_analysis.py && python PropertyAnalysis/09_shap_pc_property_analysis.py --filters NAT --svm-decision-function|recomputes SHAP from scratch. KernelSHAP is unseeded, so this does NOT reproduce the shipped beeswarms -- --from-slices does. Second run writes NAT_dscore/"
 "umapsweep_full|slow|.|python ${PIPE}/naturalness_analysis/umap_neighbors_sweep.py --recompute|refits every UMAP in the sweep; fits are unseeded, so this MOVES the published coordinates"

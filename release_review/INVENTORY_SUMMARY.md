@@ -348,20 +348,26 @@ ranked by consequence. Full per-file detail is in the CSV's `verifier_notes` col
 5. ~~**The three unregistered threshold/premise scripts**~~ — **RESOLVED 2026-10-19: author
    confirmed OPTIONAL.** The threshold justification is carried by prose and tables, not by
    shipped code. (§2)
-6. **Four shipped rescue supplementals have no `FIGURES.md` row** and no render target
-   (`rescue_umap_T01A1011`, `rescue_umap_T01A1470`, `rescue_aa_composition_grouped`,
-   `rescue_prob_shift_violin`). Both producers are KEEP; the recipes are missing.
-7. **Two SHAP beeswarms are reproducible but unwired** — add an `always`-tier target running
-   `09_shap_pc_property_analysis.py --from-slices` twice; it needs no GPU and no KernelSHAP.
-8. **The monoculture tidy chain is undocumented.** `combine_trials.py` is in no target and no
-   doc, yet targets `1c`, `4c`, `sentinel`, `suppmono` and `monobytrial` all consume its
-   output. A clone has no documented path from plate reads to `*_od_tidy.csv`.
+6. ~~**Four shipped rescue supplementals have no `FIGURES.md` row**~~ — **RESOLVED
+   2026-10-19:** four rows added plus targets `rescueumap_each` and `rescuepanels`.
+7. ~~**Two SHAP beeswarms are reproducible but unwired**~~ — **RESOLVED 2026-10-19:**
+   `always`-tier target `shapbees` runs `--from-slices` twice; row added.
+8. ~~**The monoculture tidy chain is undocumented**~~ — **RESOLVED 2026-10-19:** new
+   "Monoculture tidy chain" section in `FIGURES.md` documents
+   `tidy_monoculture_od.py` (×3, not interchangeable) → `combine_trials.py` →
+   `monoculture_od_combined_tidy.csv`, and names the overwrite hazard.
 9. **Rescue parent mismatch** — automatic selection yields `T01A1279`/`T01A1470`; Figure 5
    uses `T01A1011`/`T01A1470`, and `T01A1011` is absent from the current unanimous-toxic
    input. Already known, still unrecorded in the public docs.
-10. **`05_predict_general_DF_inference_multiseed.py` cannot run as documented** —
-    `render_all_figures.sh:75` and `FIGURES.md:86` invoke it with no arguments, but
-    `--embeddings` and `--output-dir` have no defaults and `:107-112` errors out.
+10. **`05_predict_general_DF_inference_multiseed.py`** — the broken command is **FIXED
+    2026-10-19** (`untested_full` now runs three explicit arms and `FIGURES.md` records the
+    required flags). **A decision remains:** the shipped untested tables are plain argmax —
+    none of the three `run_args.json` has a `nat_threshold` key, so they predate the flag —
+    while the rest of the repo moved to relaxed. The target therefore passes
+    `--nat-threshold 0` to reproduce what is shipped. Moving this arm to the relaxed rule
+    would regenerate `untested_*`, the slim `figure_tables/` copies, the
+    `untested_score_dist` supplemental and the pLL notebook's cell-10 input. **Your call —
+    I did not change the rule.**
 11. **Unresolvable Fig 4b / 5c rebuild inputs** — `outputs_natfilter_rule_sensitivity/` and
     the six Tier-2 AF2 trees are gitignored and not in the bundle plan, so those two
     regeneration paths are broken for any recipient. `docs/VERIFY_BUNDLE.md:175` already

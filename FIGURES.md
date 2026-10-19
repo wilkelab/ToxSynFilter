@@ -83,11 +83,14 @@ outside this repo and have no producer.
 | Step-01 PR / AUROC curves | `figures/scripts/replot_01_curves.py` (re-render only) | root |
 | Dataset-ablation QC | `PIPE/qc/aux_matched_hyperparam_comparison.py --seed <S> --splits-dir <data-root>/splits_mfix0611_seed<S> --output-dir PIPE/outputs_model_training_0611/seed_<S>/outputs_dataset_ablation_QC` | root |
 | 5-seed test-set overlap Venn | `PIPE/inference/05c_venn_testset_overlap.py` | root |
-| Untested-design predictions (BC / BoltzGen / RFd3) | `PIPE/inference/05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` (Venns + unanimous CSVs; the three separate score-dist panels it used to emit were folded into the single `untested_score_dist` panel on 2026-10-15) | root |
+| Untested-design predictions (BC / BoltzGen / RFd3) | `PIPE/inference/05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` (Venns + unanimous CSVs; the three separate score-dist panels it used to emit were folded into the single `untested_score_dist` panel on 2026-10-15). **05 requires `--embeddings` and `--output-dir`** — once per arm, over `<data-root>/joint_untested_csvs_BC_BG_RF3/{bindcraft,boltzgen,rfdiffusion3}_joint_embeddings.csv` into `PIPE/outputs/untested_{BindCraft,BoltzGen,RFdiffusion3}`. Run `bash tools/render_all_figures.sh --run untested_full` rather than assembling it by hand. The shipped tables are **plain argmax** (their `run_args.json` has no `nat_threshold` key, i.e. they predate the flag), so the target passes `--nat-threshold 0`; the relaxed default would write `untested_*_natrelaxed/`, which neither 05b nor the pLL notebook reads | root |
 | `untested_score_dist` — mean BC score dist, all 3 untested sets | `figures/scripts/panel_untested_score_dist.py` | root |
 | 5-class NatFilter CM | `figures/scripts/render_confusion_matrices.py` → key `nat5` (re-render only) | root |
 | 3-class NatFilter on generated designs | `PIPE/inference/eval_natfilter_3class_on_generated.py` | `PIPE/` |
 | SHAP PC↔property analysis | `PropertyAnalysis/09_shap_pc_property_analysis.py` (NatFilter: `--filters NAT --svm-decision-function`); re-render `09c_regenerate_heatmaps.py` | root |
+| `shap_BC_beeswarm_top10_PCs` + `shap_NAT_beeswarm_top10_PCs` | `09_shap_pc_property_analysis.py --from-slices`, then again with `--from-slices --filters NAT --svm-decision-function`. Target `shapbees` (always tier). `--from-slices` reads the tracked `_shap_slices/shap_*.npy`, so it needs no GPU and no KernelSHAP — which is why it reproduces the shipped beeswarms and `shap_full` does **not** (KernelSHAP is unseeded) | root |
+| `rescue_umap_T01A1011` + `rescue_umap_T01A1470` — per-parent temp-grid UMAPs | `PIPE/bindcraft_rescue_pipeline/07b_plot_temp_panels_umap_grouped.py --palette damped --parent each`. Target `rescueumap_each`. Same cached `umap_cache.npz` and damped palette as 5b, one grid per parent instead of pooled | own |
+| `rescue_prob_shift_violin` + `rescue_aa_composition_grouped` | `PIPE/bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel violin`, then `--panel aa_grouped`. Target `rescuepanels`. Renders stored counts; no inference | own |
 | NatFilter BC-vs-meta ROC | `figures/scripts/replot_natfilter_auroc.py` (re-render only) | root |
 | UMAP neighbours sweep | `PIPE/naturalness_analysis/umap_neighbors_sweep.py` | any |
 | UMAP lookalikes | `umap_neighbors_sweep.py --report-only` → `summarize_overlap_report.py --report-csv ... --out-suffix _nn15_rs{S}` (per seed) → `analyze_lookalike_toxicity.py` | any |
@@ -107,6 +110,30 @@ outside this repo and have no producer.
 | Rescue monoculture by replicate | `MONO/Rescue/plot_monoculture_rescue.py` — same no-argument run as 5d | own |
 | Monoculture induction control, both arms | same `plot_monoculture_combined.py` run as 1c — no extra invocation | own |
 | K+E cross-paper comparison | `PropertyAnalysis/paper_comparison_summary_KE_ratios.ipynb` — notebook, run top to bottom; writes to a gitignored dir, so `--check` reports MISSING until run | any |
+
+## Monoculture tidy chain — the undocumented step under five targets
+
+Every monoculture target consumes a `*_od_tidy.csv` that no target produces. The chain,
+all with `cwd = MONO/` (or the plate subdirectory):
+
+1. **Per plate** — `tidy_monoculture_od.py` blank-corrects one plate export and writes
+   `monoculture_od<prefix>trial2_tidy.csv`. Three copies exist, one per plate family, and
+   they are **not** interchangeable: `MONO/tidy_monoculture_od.py` (metagenomic plate),
+   `MONO/RFD3/tidy_monoculture_od.py` (RFd3 / BC / BoltzGen / LEAH plates) and
+   `MONO/Rescue/tidy_monoculture_od.py` (rescue plate; this is the only one a target runs,
+   as part of `5d`).
+2. **Pool the two trials** — `combine_trials.py` reads `monoculture_od_tidy.csv` (trial 1)
+   and `monoculture_odtrial2_tidy.csv` (trial 2), drops the known-bad trial-1 samples listed
+   in its `EXCLUDE_PER_TRIAL`, adds `well_uid` / `replicate_uid`, and writes
+   **`monoculture_od_combined_tidy.csv`**. It applies no trial-offset correction, so form
+   ratios within a trial before pooling.
+3. `monoculture_od_combined_tidy.csv` is then the `--tidy` input to targets `1c`,
+   `sentinel` and the induction control; the per-plate tidy tables feed `4c`, `suppmono`
+   and `monobytrial`.
+
+`combine_trials.py` is in no target and was in no doc before 2026-10-19. Note the overwrite
+hazard: a bare `python tidy_monoculture_od.py` writes `monoculture_odtrial2_tidy.csv` into
+its own directory, which is the tracked table step 2 reads.
 
 ## ESM-C pLL run order
 
