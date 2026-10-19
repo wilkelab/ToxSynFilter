@@ -1,6 +1,6 @@
 Actual,Predicted_BindCraft,Predicted_Boltzgen,Predicted_RFDiffusion3,Predicted_Metagenomic,Predicted_UniRef50
-BindCraft,1242,62,43,16,0
-Boltzgen,39,690,69,5,13
-RFDiffusion3,19,35,405,4,0
-Metagenomic,36,24,26,4601,928
-UniRef50,10,17,18,2409,7543
+BindCraft,1222,67,56,11,0
+Boltzgen,32,698,46,5,1
+RFDiffusion3,14,37,398,2,0
+Metagenomic,32,28,24,4700,974
+UniRef50,14,21,23,2414,7544
