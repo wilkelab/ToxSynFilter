@@ -1,9 +1,10 @@
 """Train a three-class PCA/RBF-SVC NatFilter on balanced training splits.
 
-Classes are BindCraft, metagenomic, and UniRef. Evaluates Test_combined.csv with
-argmax and a ratio override: change BindCraft to metagenomic when
-P(meta)/(P(meta)+P(bc)) meets the threshold. Saves natfilter_pca<N_PCA>.pkl
-with PCA and classifier. --regenerate-canonical targets the canonical seed run.
+Classes are BindCraft, metagenomic, and UniRef. Evaluates Test_combined.csv two ways:
+the classifier's own prediction, and the relaxed naturalness override that promotes a
+BindCraft call to its more likely natural class when P(bindcraft) <= 1 - THRESHOLD.
+Saves natfilter_pca<N_PCA>.pkl with PCA and classifier. --regenerate-canonical targets
+the canonical seed run.
 """
 from pathlib import Path
 
@@ -20,17 +21,19 @@ from data_paths import CANONICAL_SPLITS                    # noqa: E402
 SPLITS_DIR       = str(CANONICAL_SPLITS)
 OUTPUT_DIR       = "outputs_replication/single_seed_replica/natfilter"
 OUTPUT_DIR_THRESH = "outputs_replication/single_seed_replica/natfilter_thresholded"
-# WRITE target for standalone runs. Deliberately NOT models/mfix0611/ — pointing it
-# there would let a standalone run overwrite the canonical bundles. The orchestrator
-# passes --models-dir explicitly. models/0513_run itself is archived; this recreates it.
+# The defaults below deliberately write to a "replication sink directory" so a stray run
+# cannot overwrite the canonical published bundles. The orchestrator passes --models-dir
+# explicitly.
 MODELS_DIR       = str(_REPO / "models/outputs_replication/single_seed_replica")
-SEED         = 5112026
+SEED         = 5132026
 N_PCA        = 20
 N_EMBED_DIMS = 960
 CACHE_MB     = 2000   # SVC kernel cache in MB; larger = fewer recomputations
-# Ratio threshold: classify as metagenomic when
-#   P(meta) / (P(meta) + P(bc)) >= THRESHOLD  AND argmax was bindcraft.
-# Only fires on the meta-vs-bc decision; uniref predictions are never overridden.
+# Relaxed naturalness override. A bindcraft call is promoted to natural when
+#   [P(meta) + P(uniref)] / [P(meta) + P(uniref) + P(bc)] >= THRESHOLD,
+# which, because each row sums to 1, is just P(bc) <= 1 - THRESHOLD. The promoted row takes
+# whichever of metagenomic / uniref is more probable. Monotone: it can only move bindcraft
+# to natural, never the reverse.
 THRESHOLD    = 0.2
 
 # Classes in order — index becomes the integer label
@@ -38,6 +41,7 @@ CLASSES        = ["bindcraft", "metagenomic", "uniref"]
 DISPLAY_LABELS = ["BindCraft Designed", "Metagenomically mined", "UniRef50"]
 META_IDX       = CLASSES.index("metagenomic")
 BC_IDX         = CLASSES.index("bindcraft")
+UNIREF_IDX     = CLASSES.index("uniref")
 # =======================================================
 
 import os
@@ -79,9 +83,9 @@ _parser.add_argument('--regenerate-canonical', action='store_true',
 _args, _ = _parser.parse_known_args()
 
 # ── --regenerate-canonical ────────────────────────────────────────────────────
-# See the note on MODELS_DIR above: the bare defaults deliberately write to
-# models/0513_run/ so a stray run cannot clobber the canonical bundles. This flag is the
-# documented way to reproduce them, and only replaces values left at the module default.
+# See the note on MODELS_DIR above: the bare defaults write to a replication sink so a
+# stray run cannot clobber the canonical bundles. This flag is the documented way to
+# reproduce them, and only replaces values left at the module default.
 if _args.regenerate_canonical:
     _seed_dir = "seed_5132030"
     _canon_out = _REPO / f"ToxNatFilterPipeline/outputs_model_training_0611/{_seed_dir}"
@@ -92,7 +96,7 @@ if _args.regenerate_canonical:
     if _args.output_dir == OUTPUT_DIR:
         _args.output_dir = str(_canon_out / "outputs_02_natfilter_OOF")
     if _args.output_dir_thresh == OUTPUT_DIR_THRESH:
-        _args.output_dir_thresh = str(_canon_out / "outputs_02_natfilter_thresh_unused")
+        _args.output_dir_thresh = str(_canon_out / "outputs_02_natfilter_threshnat")
     print("[--regenerate-canonical] seed=%s" % _args.seed)
     print("  models -> %s   (OVERWRITES the canonical bundle)" % _args.models_dir)
     print("  outputs-> %s" % _args.output_dir)
@@ -245,18 +249,22 @@ proba_test     = clf.predict_proba(X_pca_test)
 y_train_pred = clf.predict(X_pca_balanced)
 y_test_pred  = clf.predict(X_pca_test)
 
-def apply_ratio_threshold(proba: np.ndarray, base_pred: np.ndarray,
-                           threshold: float) -> np.ndarray:
-    """Option B ratio threshold: only overrides bindcraft→metagenomic.
-    Fires when argmax==bindcraft AND P(meta)/(P(meta)+P(bc)) >= threshold.
-    Uniref predictions are never touched.
+def apply_nat_ratio(proba: np.ndarray, base_pred: np.ndarray,
+                    threshold: float) -> np.ndarray:
+    """Promote a bindcraft call to its more likely natural class on a probability ratio.
+
+    Naturalness is metagenomic OR uniref, so the ratio is taken over both. base_pred must
+    come from the classifier's own predict() -- one-vs-one voting for a multiclass SVC --
+    which sklearn documents can disagree with proba.argmax(1).
     """
-    ratio = proba[:, META_IDX] / (proba[:, META_IDX] + proba[:, BC_IDX] + 1e-12)
-    return np.where((base_pred == BC_IDX) & (ratio >= threshold), META_IDX, base_pred)
+    natural = proba[:, META_IDX] + proba[:, UNIREF_IDX]
+    ratio = natural / (natural + proba[:, BC_IDX] + 1e-12)
+    target = np.where(proba[:, UNIREF_IDX] > proba[:, META_IDX], UNIREF_IDX, META_IDX)
+    return np.where((base_pred == BC_IDX) & (ratio >= threshold), target, base_pred)
 
 
-y_train_pred_thresh = apply_ratio_threshold(proba_balanced, y_train_pred, THRESHOLD)
-y_test_pred_thresh  = apply_ratio_threshold(proba_test,     y_test_pred,  THRESHOLD)
+y_train_pred_thresh = apply_nat_ratio(proba_balanced, y_train_pred, THRESHOLD)
+y_test_pred_thresh  = apply_nat_ratio(proba_test,     y_test_pred,  THRESHOLD)
 
 
 def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train, out_dir, tag):
@@ -346,9 +354,9 @@ evaluate_and_save(y_test, y_test_pred, y_train, y_train_pred,
                   OUTPUT_DIR, tag="standard argmax")
 
 # ── Thresholded evaluation ────────────────────────────────────────────────────
-n_overridden = ((y_test_pred == BC_IDX) & (y_test_pred_thresh == META_IDX)).sum()
-print(f"\nRatio threshold: P(meta)/(P(meta)+P(bc)) >= {THRESHOLD}, applied only when argmax=bindcraft")
-print(f"  Bindcraft→metagenomic overrides on test set: {n_overridden} / {len(y_test_pred)}")
+n_overridden = ((y_test_pred == BC_IDX) & (y_test_pred_thresh != BC_IDX)).sum()
+print(f"\nRelaxed naturalness: P(bc) <= {1 - THRESHOLD:g}, applied only to bindcraft calls")
+print(f"  Bindcraft→natural overrides on test set: {n_overridden} / {len(y_test_pred)}")
 evaluate_and_save(y_test, y_test_pred_thresh, y_train, y_train_pred_thresh,
                   OUTPUT_DIR_THRESH, tag=f"threshold={THRESHOLD}")
 

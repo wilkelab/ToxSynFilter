@@ -119,9 +119,7 @@ def load_oof_bundle(tag, path, meta_threshold=None):
 
     if tag == "META":
         # META is always MCC-optimal, never a precision target. The bundle's own
-        # meta_mcc_threshold is the same number the retired mcc_summary_meta.json
-        # carried (best_oof_threshold), verified identical across all 5 seeds, and
-        # it tracks whichever --meta-bundle is passed instead of a fixed seed's file.
+        # meta_mcc_threshold tracks whichever --meta-bundle is passed.
         target_p = None
         if meta_threshold is not None:
             threshold = float(meta_threshold)
@@ -395,10 +393,6 @@ def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
 
 
 # One width for the PR and ROC panels, matching figures/scripts/replot_01_curves.py.
-# The ROC needs 3.6 in because it carries per-model AUC annotations AND a titled legend,
-# which crowd each other at the repo's usual 2.56 in; the PR would fit at 2.56, but the two
-# are read as a pair and a narrower PR beside a wider ROC reads as a rendering mistake.
-# Point sizes are absolute, so identical FS text also looks larger in the narrower panel.
 CURVE_W_IN, CURVE_ASPECT = 3.6, 0.875
 
 
@@ -420,9 +414,7 @@ def _roc_legend_corner(output_dir):
 
 
 def plot_curves(curve_df, curve_type, output_dir):
-    # Same spec as the matched overlays in 01b and as
-    # replot_01_curves.py: theme_bw + paper_theme, no title, geom_line 1.1, dashed #CCCCCC
-    # baseline, xlim(0,1) with y free, legend inside, 600-dpi PNG at CURVE_W_IN.
+    # Same curve spec as 01b and replot_01_curves.py.
     if curve_type == "roc":
         x_col, y_col = "fpr", "tpr"
         fname = "roc_overlay_leah"

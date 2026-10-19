@@ -491,12 +491,12 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft", spw=1.0):
     """Stage-2: expanded grids for the top-2 families only.
 
     head_name controls two QC-driven constraints:
-      - bindcraft (~4.7k samples): cap RF n_estimators at 400, drop large MLP nets.
-      - metagenomic (~20k samples): allow up to 800 trees and larger MLP nets.
+      - bindcraft (~5.4k samples): cap RF n_estimators at 400, drop large MLP nets.
+      - metagenomic (~22.5k samples): allow up to 800 trees and larger MLP nets.
     """
-    # QC: BC has ~4.7k samples; diminishing returns ~n_samples/10 ≈ 470 trees
+    # QC: BC has ~5.4k samples; diminishing returns around n_samples/10
     rf_n_est   = [100, 200, 400] if head_name == "bindcraft" else [100, 200, 400, 800]
-    # QC: BC has ~940 samples per 5-fold; (256,128) / (128,64,32) risk overfitting
+    # QC: (256,128) / (128,64,32) risk overfitting on the bc head
     mlp_hidden = ([(64,), (128,), (256,), (64, 32), (128, 64)]
                   if head_name == "bindcraft"
                   else [(64,), (128,), (256,), (64, 32), (128, 64), (256, 128), (128, 64, 32)])
@@ -544,8 +544,6 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft", spw=1.0):
                     scale_pos_weight=spw,
                 )),
             ]),
-            # colsample_bytree dropped — PCA features are already decorrelated
-            # learning_rate 0.01 dropped — too slow to converge in Stage 2
             {"pca__n_components": PCA_COMPONENTS,
              "clf__n_estimators": rf_n_est,
              "clf__max_depth": [3, 5, 7],
@@ -556,7 +554,6 @@ def make_pipelines_refined(top_two_names, head_name="bindcraft", spw=1.0):
             make_pca_pipeline(
                 MLPClassifier(max_iter=500, random_state=SEED, early_stopping=False)
             ),
-            # large nets (256,128) and (128,64,32) dropped for bc head — QC: ~940 samples/fold
             {"pca__n_components": PCA_COMPONENTS,
              "clf__hidden_layer_sizes": mlp_hidden,
              "clf__alpha": [1e-5, 1e-4, 1e-3, 1e-2],
@@ -700,7 +697,7 @@ def save_cm_plot(cm, title, fname, cmap=TOX_CM_CMAP, norm="col"):
         + pln.theme_minimal()
         + cm_style("one_col")
     )
-    # Diagnostic CM: the long title needs the wider column.
+    # Diagnostic CM: wider column so the axis labels and legend fit.
     save_plotnine(p, str(fname).removesuffix(".png"),
                   width_in=5.0, aspect=0.70)
 
@@ -730,8 +727,8 @@ def train_head(head_name, splits_dir):
     print(f"  Train: {len(y_train):,}  ({n_non:,} nontoxic / {n_tox:,} toxic)  spw={spw:.2f}")
     print(f"  Test:  {len(y_test):,}  ({int((y_test==0).sum()):,} nontoxic / {int((y_test==1).sum()):,} toxic)")
 
-    # ── Stage 1: coarse grid across all 5 families ────────────────────────────
-    print(f"\n  === STAGE 1: coarse grid (all 5 families) ===")
+    # ── Stage 1: coarse grid across all families ──────────────────────────────
+    print(f"\n  === STAGE 1: coarse grid (5 families + Dummy floor) ===")
     pipelines_s1 = make_pipelines_coarse(spw=spw)
     best_models_s1, cv_df_s1, full_df_s1 = run_gridsearch(
         pipelines_s1, X_train, y_train, groups_train, f"{head_name}_stage1"
@@ -1031,7 +1028,7 @@ def train_head(head_name, splits_dir):
             "Test": "solid",
             "Random classifier": "dashed",
         })
-        + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
+        + pln.xlim(0, 1)
         # Place AUCs top-left and the legend bottom-right to avoid overlap.
         + pln.annotate("text", x=0.03, y=0.97, ha="left", va="top", size=FS["annot"],
                        label=f"OOF AUC = {auc_oof_f:.3f}")

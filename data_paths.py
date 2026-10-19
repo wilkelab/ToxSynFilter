@@ -34,15 +34,14 @@ CANONICAL_SPLITS = splits_dir()
 # Consolidated + ESMC-embedded table written by 00_consolidate_data.py.
 # BindCraft sequences translate ATG + reference DNA, matching the assay's unconditional
 # added start codon; a reference already starting ATG retains the resulting MM prefix.
-# Metagenomic sequences retain their native start. Do not substitute a pre-mfix table.
+# Metagenomic sequences retain their native start.
 DF_ORIGINAL = DATA_ROOT / "MMseqs2_output/df_original_mfix0603.csv"
 
-# The 'natural' class of the NatFilter: 50,000 UniRef50 sequences, ESMC-embedded.
+# The 'natural control' class of the NatFilter: 50,000 UniRef50 sequences, ESMC-embedded.
 UNIREF_EMBEDDINGS = DATA_ROOT / "Naturalness_classification/embeddings/uniref50_sample_embeddings.csv"
 
-# Leah / CAR-T cross-kingdom transfer set. Both files are written by
-# prepare_leah_embeddings.py. _mpnn is where ToxFilter transfers (AUROC 0.77);
-# _no_mpnn is the Fig 5 control arm, where it does not (AUROC 0.34, n=2835).
+# Leah / CAR-T cross-kingdom transfer set, both written by prepare_leah_embeddings.py.
+# _no_mpnn is the Fig 5 control arm.
 LEAH_MPNN_EMBEDDINGS     = DATA_ROOT / "12k_esmc_embeddings_mpnn.csv"
 LEAH_NO_MPNN_EMBEDDINGS  = DATA_ROOT / "12k_esmc_embeddings_no_mpnn.csv"
 LEAH_RESULTS             = BITS_TO_BINDERS_DATA / "12k_all_results.csv"
@@ -58,17 +57,14 @@ EXTERNAL_DATA = Path(os.environ.get(
     _EXTERNAL_DATA_SIBLING if _EXTERNAL_DATA_SIBLING.is_dir() else DATA_ROOT.parent))
 
 # ── Directories under DATA_ROOT that more than one script names ──────────────
-# Three of the six CSVs in EMBEDDINGS_PCA_UMAP are joint-embedding symlinks:
-# BindCraft, Boltzgen and RFDiffusion3. Delivery setup_links.sh creates them.
-# The regular CSVs contain GSAF BindCraft, GSAF metagenomic and UniRef inputs.
-# Consumers may skip the untested BindCraft joint file; missing links can omit
-# generated libraries from plots, so preserve or recreate these links when relocating.
+# Three of the six CSVs in EMBEDDINGS_PCA_UMAP are joint-embedding symlinks created by
+# setup_links.sh. A missing link silently omits generated libraries from plots, so
+# preserve or recreate them when relocating.
 EMBEDDINGS_PCA_UMAP = DATA_ROOT / "embeddings_PCA_UMAP_mfix"
 JOINT_UNTESTED      = DATA_ROOT / "joint_untested_csvs_BC_BG_RF3"
 
-# Layout selection: the bundle spelling wins when it is present on disk, otherwise the
-# lab path is used. The two layouts put these inputs at different relative subpaths, so
-# each name below carries both and resolves itself — no edit is needed to switch.
+# The bundle spelling wins when present on disk, otherwise the lab path. Each name
+# below carries both and resolves itself.
 def _bundle_or_lab(bundle_subpath: str, lab_path: Path | str) -> Path:
     """Return the bundle location if it exists, else the lab location."""
     bundle = EXTERNAL_DATA / bundle_subpath
@@ -76,10 +72,8 @@ def _bundle_or_lab(bundle_subpath: str, lab_path: Path | str) -> Path:
 
 
 # ── Lab-only source trees, used ONLY by tools/package_for_release.py ─────────
-# The packager stages inputs that live outside both the repo and DATA_ROOT. These are
-# the only such roots; each is env-overridable so the packager can be pointed at a
-# different machine's layout instead of carrying absolute paths in its body.
-# Nothing else in the repo reads them, and a release recipient never needs them.
+# Inputs that live outside both the repo and DATA_ROOT. Env-overridable, so the
+# packager carries no absolute paths. A release recipient never needs them.
 GSAF_ROOT = Path(os.environ.get(
     "TOXFILTER_GSAF_ROOT", "/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun"))
 
@@ -99,26 +93,22 @@ GSAF_REF_7K  = GSAF_REFS / "reference7kLib.fa"      # BindCraft 7k library
 GSAF_REF_30K = GSAF_REFS / "reference30kLib.fna"    # metagenomic 30k library
 
 # ── rescue_inputs/: shipped ENTRY POINTS of the rescue pipeline ──────────────
-# Stages 00/01/02 need the DARPA-RIDDL campaign tree, so their outputs are
-# shipped here instead and a reproducer enters at stage 03. Read-only inputs —
-# every rescue stage writes under RESCUE_OUT.
+# Stages 00/01/02 need the DARPA-RIDDL campaign tree, so their outputs ship here and a
+# reproducer enters at stage 03. Read-only: every rescue stage writes under RESCUE_OUT.
 RESCUE_INPUTS            = _bundle_or_lab("rescue_inputs",
                                           DATA_ROOT / "bindcraft_rescue_mfix")
 RESCUE_MEGA_METADATA     = RESCUE_INPUTS / "mega_metadata_final_design_stats.csv"
 RESCUE_DESIGN_INDEX      = RESCUE_INPUTS / "bindcraft_accepted_design_index.csv"
 RESCUE_PARENTS_CSV       = RESCUE_INPUTS / "selected_parent_designs.csv"
-# Mirror of the two Accepted complexes named by selected_parent_designs.csv,
-# whose accepted_pdb_path column holds unshipped absolute DARPA-RIDDL paths.
-# rescue_lib.resolve_parent_pdb() remaps onto this mirror; unused in the lab layout.
+# Mirror of the two Accepted complexes named by selected_parent_designs.csv, whose
+# accepted_pdb_path holds unshipped absolute paths. rescue_lib.resolve_parent_pdb() remaps.
 RESCUE_PARENT_STRUCTURES = RESCUE_INPUTS / "parent_structures"
 RESCUE_UMAP_CACHE        = _bundle_or_lab(
     "rescue_inputs/T10_combined_final/umap_cache.npz",
     DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz")
 
-# 09_plot_rescue_temperature_panels.py's violin + AA-composition panels. The two *_PRED /
-# *_META tables ship; the two *_EMB matrices do NOT -- they are 190 MiB of 960-d vectors whose
-# only use is one model pass, and 09 reads the tracked slim probability tables it writes with
-# --export-slim instead. These names exist so that pass still resolves under either layout.
+# 09_plot_rescue_temperature_panels.py's violin + AA panels. The *_PRED / *_META tables
+# ship; the *_EMB matrices do NOT -- 09 reads its --export-slim tables instead.
 RESCUE_T10_PRED          = _bundle_or_lab(
     "rescue_inputs/T10_combined_final/doublefilter_predictions.csv",
     DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/doublefilter_predictions.csv")
@@ -137,8 +127,7 @@ RESCUE_NOFIX_EMB         = _bundle_or_lab(
 RESCUE_OUT = DATA_ROOT / "bindcraft_rescue_mfix"
 
 # ── Write sink for standalone runs ───────────────────────────────────────────
-# DELIBERATELY NOT a canonical splits_mfix0611_seed<S>/ directory: a bare
-# `python 00_cluster_and_split.py` would overwrite the splits models/mfix0611/
+# A bare `python 00_cluster_and_split.py` would overwrite the splits models/mfix0611/
 # was trained on, and MMseqs2 runs unseeded so the overwrite is unrecoverable.
 # The orchestrator always passes --output-dir, so only bare runs land here.
 STANDALONE_SPLITS_SINK = DATA_ROOT / "splits_standalone_run"

@@ -119,3 +119,45 @@ corrected by its own blanks; there is deliberately no way to import another plat
 because the one plate that needed it (the trial-2 run, all of whose blanks were contaminated)
 is no longer in `PLATES`. *(Both facts are load-bearing for reading the data and are retained
 in the source.)*
+
+## The NatFilter trainer carried the retired metagenomic-only override
+
+`02_train_natfilter.py` built its second evaluation tree with
+`P(meta) / [P(meta) + P(bc)] >= 0.2` until **2026-10-19**, long after every downstream
+consumer moved to the canonical relaxed rule — naturalness is metagenomic ∪ uniref, so the
+ratio is taken over both and reduces to `P(bc) <= 0.80`. Its QC tables therefore described a
+rule the pipeline no longer runs, and it was the last metagenomic-only copy under `train/`.
+
+Measured before the switch, seed 5132030 on the 16,938-row `Test_combined`: 12 labels and
+**8** naturalness flags move, every one in the permissive direction and none lost, which is
+the monotonicity the rule claims. Four of the eight are BindCraft designs (22 → 26 of 1,344
+called natural). Nothing reads that tree, so no shipped artifact moved.
+
+The same run confirmed the trainer is **bit-reproducible**: retraining at a fixed seed on
+fixed splits reproduced the shipped bundle to 4.4e-13 max |Δproba| with zero prediction
+disagreements. Changing the *seed* is a different matter — it reselects the class downsample,
+and two seeds share only 24% (metagenomic) and 13% (uniref) of their kept training rows,
+because the minority bindcraft class forces those two down to 24% and 13.5% of their rows.
+
+Its output directory was `outputs_02_natfilter_thresh_unused`, renamed to
+`outputs_02_natfilter_threshnat` to match stage 03. The bundles still pickle a `threshold`
+key; shipped copies hold **0.15**, a snapshot of a module default that diverged from
+inference for 95 days. Nothing reads it to make a decision — all six `threshold_from_bundle`
+call sites are passed the BC toxicity bundle — so it survives only as provenance.
+
+## ToxFilter Stage-2 grid reductions
+
+The reasoning behind `01_train_toxfilter.py`'s per-head Stage-2 narrowing, removed from the
+source **2026-10-19**:
+
+- `colsample_bytree` is not swept because PCA features are already decorrelated.
+- `learning_rate` 0.01 was dropped as too slow to converge within Stage 2.
+- The two widest MLP nets, `(256,128)` and `(128,64,32)`, are offered to the metagenomic head
+  only; the bindcraft head has roughly a quarter of the data.
+
+The split sizes quoted in those comments had drifted. Measured across all five canonical
+seeds: `Train_bindcraft` 5,359–5,407 and `Train_metagenomic` 22,436–22,573, against the
+`~4.7k` and `~20k` claimed. A `~940 samples per 5-fold` figure was dropped rather than
+refreshed: it was the held-out fold size under the old total, not the ~4.3k rows an estimator
+actually fits on per fold, so it understated the training data roughly fourfold and the
+overfitting argument it supported rested on the wrong quantity.

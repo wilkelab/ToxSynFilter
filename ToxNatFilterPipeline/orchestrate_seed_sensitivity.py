@@ -1,8 +1,6 @@
 """Run splitting, model selection, training, and evaluation for each requested seed.
 
-Defaults to all five canonical seeds. Logs each subprocess and aborts on failure.
-Completed stages are skipped only when all declared output sentinels exist. That test is
-existence, never freshness: outputs from a run with different inputs or settings pass it.
+Defaults to all five canonical seeds. Complete run takes ~1.5 hours on 48 cores (2 GB cache per core). Use --dry-run to print
 --force rebuilds splits and clears affected model directories before training.
 
     python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dry-run
@@ -215,10 +213,9 @@ def run_seed(seed: int) -> None:
     bc_models   = models_dir / "AP-based_BC"
     meta_models = models_dir / "AP-based_META"
 
-    # Step 00 — sentinels are split CSVs, not 00's last write (cluster_sizes.csv).
-    # --input is passed EXPLICITLY (mfix-corrected df_original) so 00 can't fall back
-    # to its pre-mfix default. 00's own guards are the two cluster-leakage assertions
-    # (00_cluster_and_split.py:314, :319); it does NOT check the BC start-codon fix.
+    # Step 00 writes the train/test splits, so we look for those split CSVs to tell
+    # whether it already ran. It does assert that no sequence cluster is split across
+    # train and test, but nothing checks which input table it was handed.
     step_00_force_arg = ["--force"] if ARGS.force else []
     run("00_cluster_and_split", "data_prep/00_cluster_and_split.py",
         ["--seed", seed, "--input", DF_ORIGINAL, "--uniref", UNIREF_EMBEDDINGS,
@@ -290,8 +287,8 @@ def run_seed(seed: int) -> None:
         ])
 
     # Resolve actual produced model filenames (PCA winner varies per seed).
-    # META may be intentionally deferred (--skip-step 01_train_toxfilter_meta) and not yet
-    # trained; in that case leave its bundle/threshold unresolved instead of crashing in
+    # META training may be intentionally skipped (--skip-step 01_train_toxfilter_meta);
+    # in that case leave its bundle/threshold unresolved instead of crashing in
     # glob_one. Only 01b_crosscheck and 04_predict_leah consume META downstream.
     meta_glob = str(meta_models / "toxfilter_meta_pca*_oof.pkl")
     meta_deferred = "01_train_toxfilter_meta" in ARGS.skip_step and not glob.glob(meta_glob)
@@ -312,8 +309,8 @@ def run_seed(seed: int) -> None:
                      f"META-consuming step(s) not skipped: {sorted(unskipped_consumers)}. "
                      f"Add them to --skip-step.")
 
-    # Platt recalibration and META MCC scan are now baked into 01_train_toxfilter.py.
-    # BC and META bundles are used directly as the effective downstream bundles.
+    # Platt recalibration and the META MCC scan happen inside 01_train_toxfilter.py, so
+    # the BC and META bundles are the effective downstream bundles.
     bc_tox_pkl_effective   = bc_tox_pkl
     meta_tox_pkl_effective = meta_tox_pkl
 
@@ -328,7 +325,7 @@ def run_seed(seed: int) -> None:
         print(f"  [meta-threshold] {meta_threshold_effective:.6g}  (from bundle meta_mcc_threshold)",
               flush=True)
 
-    # Step 01b — crosscheck (uses effective bundles: Platt where available)
+    # Step 01b — crosscheck
     cc_out = out_root / "outputs_01b_crosscheck_toxfilters"
     run("01b_crosscheck", "train/01b_crosscheck_toxfilter.py",
         [
@@ -343,9 +340,9 @@ def run_seed(seed: int) -> None:
             cc_out / "bundle_summary.csv",  # 01b's last write
         ])
 
-    # Step 02 — NatFilter (standard mode only; thresh dir routed to per-seed sink)
+    # Step 02 — NatFilter (standard argmax mode only; thresh dir routed to per-seed sink)
     nat_out        = out_root / "outputs_02_natfilter_OOF"
-    nat_out_thresh = out_root / "outputs_02_natfilter_thresh_unused"
+    nat_out_thresh = out_root / "outputs_02_natfilter_threshnat"
     run("02_train_natfilter", "train/02_train_natfilter.py",
         [
             "--seed", seed,
@@ -359,12 +356,7 @@ def run_seed(seed: int) -> None:
             natfilter_pkl,
         ])
 
-    # Stage 03 writes argmax outputs before thresholded outputs.
-    # Figure consumers read outputs_03_threshnat_p75 (the canonical natural-arm tree).
-    # 03 renames the dir it is GIVEN: under the default --nat-arm natural it rewrites
-    # "outputs_03_thresh_" -> "outputs_03_threshnat_" (03_combined_inference.py:96-98),
-    # so the sentinel has to watch the renamed tree or the step always "fails".
-    # Keep sentinels in both trees so a partial run cannot be skipped as complete.
+    # Figure consumers read outputs_03_threshnat_p75, the correctly named thresholded outputs
     inf_out        = out_root / "outputs_03_DoubleFilter_inference_p75"
     inf_out_thresh = out_root / "outputs_03_thresh_p75"
     inf_out_thresh_eff = out_root / "outputs_03_threshnat_p75"
@@ -413,14 +405,13 @@ def run_seed(seed: int) -> None:
         ],
         log_dir / "04b_predict_leah_double_filter.log",
         sentinels=[
-            # 04b appends rescue_lib.nat_out_suffix() ("_natrelaxed") to --output-dir
-            # whenever --nat-threshold is nonzero, which it is by default
-            # (04b_predict_leah_double_filter.py:78-79). Glob so the sentinel tracks the
-            # dir 04b actually wrote, under either rule, rather than the name passed in.
+            # 04b appends rescue_lib.nat_out_suffix() ("_natrelaxed") whenever
+            # --nat-threshold is nonzero, which it is by default. Glob so the sentinel
+            # tracks the dir 04b actually wrote rather than the name passed in.
             Path(str(leah_df_out) + "*") / "bundle_summary.csv",  # 04b's last write
         ])
 
-    # bc-vs-meta AUROC is now baked into 02_train_natfilter.py — no separate step needed.
+    # bc-vs-meta AUROC is computed inside 02_train_natfilter.py; no separate step.
 
     banner(f"SEED {seed} COMPLETE — outputs in {out_root}")
 

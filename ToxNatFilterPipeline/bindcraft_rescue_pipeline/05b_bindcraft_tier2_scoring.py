@@ -417,8 +417,8 @@ def run_tier2_scoring(args):
         for safe_name in safe_names:
             if safe_name in cached and not args.recompute:
                 # reuse cached metrics, but (re)build the BindCraft head fields from metadata.
-                # NOTE: InterfaceResidues comes from PyRosetta scoring — old caches predate this
-                # patch and won't have it; run with --recompute to populate it.
+                # InterfaceResidues comes from PyRosetta scoring; a cache without it needs
+                # --recompute to populate.
                 crow = cached[safe_name]
                 c_seq_id, c_seq = _lookup_seq(safe_name, parent_dir)
                 if not crow.get("seq_id"):

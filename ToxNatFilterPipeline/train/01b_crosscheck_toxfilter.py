@@ -201,9 +201,6 @@ def make_cm_plot(cm, model_name):
     return (
         pln.ggplot(cm_df, pln.aes(x="predicted", y="actual", fill="percentage"))
         + pln.geom_tile(color="white", size=1.5)
-        # Cell text from the shared CM constants (FS-derived). geom_text `size` is 1:1
-        # with points in plotnine 0.15, so these are plain point values and the panel is
-        # authored at its final width -- no compensating theme() block needed.
         + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
         + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.15)
         + pln.scale_color_identity()
@@ -280,7 +277,7 @@ def plot_matched_model_overlay(curve_df, curve_type):
             + pln.geom_line(size=1.1)
             + pln.scale_color_manual(values=color_map, labels=_roc_labels)
             + pln.scale_linetype_manual(values=linetype_map, labels=_roc_labels)
-            + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
+            + pln.xlim(0, 1)
             + pln.labs(x=x_lab, y=y_lab, color="Toxicity Classifier Model",
                        linetype="Toxicity Classifier Model")
             + pln.theme_bw()

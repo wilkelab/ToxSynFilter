@@ -1,26 +1,10 @@
 #!/usr/bin/env python3
 """Project rescue variants into a shared UMAP with natural and designed backgrounds.
 
-Writes PNG panels colored by temperature and funnel stage, for all parents
-and for parents with Tier-2 passers. Caches coordinates for the temperature-panel
-scripts. CPU only; --subsample-bg limits background rows for previews.
-
-This is the producer of the combined `umap_cache.npz` that the temperature-panel
-script 07b reads for Figure 5b. Point --umap-cache at that
-file and pass the combined inputs from every rescue run:
-
-    python 07_plot_rescue_umap.py \
-      --rescue-embeddings <combined>/combined_embeddings.csv \
-      --doublefilter-csv <combined>/doublefilter_predictions.csv \
-      --af2-merged-csv   <combined>/rescue_final_design_stats.csv \
-      --tier2-csv        <combined>/tier2_interface_stats.csv \
-      --out-dir <combined> --umap-cache <combined>/umap_cache.npz \
-      --no-final-figure --point-edge 0.25
-
-An existing --umap-cache is loaded instead of refitting, so delete it to force a
-refit. The historical driver that assembled the combined inputs lives outside this
-repo and its saved interpreter path no longer exists; the invocation above is the
-part that matters. See FIGURES.md for Figure 5b.
+Writes PNG panels colored by temperature and funnel stage, for all parents and for
+parents with Tier-2 passers. Produces the combined umap_cache.npz that 07b reads for
+Figure 5b; an existing --umap-cache is loaded instead of refitting, so delete it to
+force one. CPU only. See this directory's README for the combined-run invocation.
 """
 
 import argparse
@@ -246,8 +230,6 @@ def main():
     from matplotlib.collections import PathCollection
     from matplotlib.legend_handler import HandlerPathCollection
 
-    # Build the same tab10 hex palette as PlotEmbeddingsPCA_UMAP.py:
-    # sort by friendly label alphabetically, assign tab10 in that order.
     bg_labels = sorted(set(bg_groups))
     tab10 = plt.cm.tab10.colors
     shared_colors = {
@@ -259,19 +241,18 @@ def main():
         for i, g in enumerate(bg_labels)
     }
 
-    # T=100.0 first => drawn first => sits UNDERNEATH the lower temps (incl. T=1.0);
-    # also ensures the T=100.0 rung appears in the legend/palette.
+    # T=100.0 first => drawn first => sits UNDERNEATH the lower temps.
     temp_order = ["T=100.0", "T=1.0", "T=0.7", "T=0.5", "T=0.3"]
     temp_cmap = matplotlib.colormaps["plasma_r"]
-    all_temp_groups = set(mgroups)  # full set so color assignment is stable across both figures
+    all_temp_groups = set(mgroups)
     present = [t for t in temp_order if t in all_temp_groups]
     present += sorted(g for g in all_temp_groups if g not in temp_order and g != "parent (control)")
 
     class _FixedHandler(HandlerPathCollection):
         def update_prop(self, legend_handle, orig_handle, legend):
             super().update_prop(legend_handle, orig_handle, legend)
-            legend_handle.set_sizes([64])  # uniform 8pt marker in legend
-            legend_handle.set_alpha(1.0)   # fully opaque in legend
+            legend_handle.set_sizes([64])
+            legend_handle.set_alpha(1.0)
 
     def render(m_emb_f, mgroups_f, mstages_f, mids_f, out_stem, subtitle):
         """Render both panels for a given (possibly filtered) set of MPNN variants."""
@@ -289,7 +270,7 @@ def main():
                 ax.scatter(bg_emb[mask, 0], bg_emb[mask, 1], s=3, alpha=0.15,
                            color=shared_colors[g], zorder=1, linewidths=0, **kw)
 
-        # LEFT: by temperature (present is drawn in order; T=100.0 first => bottom)
+        # LEFT: by temperature
         for j, g in enumerate(present):
             mask = mgroups_f == g
             frac = j / max(1, len(present) - 1)

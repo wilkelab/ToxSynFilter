@@ -279,6 +279,27 @@ using the selected environment's Python executable. Wrapping them in joblib or m
 | 08 | `08_export_rescue_candidates.py` | CPU |
 | 09 | `09_plot_rescue_temperature_panels.py` | CPU (Fig 5c) |
 
+### Stage 07: the combined-run invocation behind the Figure 5b cache
+
+`07_plot_rescue_umap.py` writes the `umap_cache.npz` that 07b reads. To rebuild it, point
+`--umap-cache` at that file and pass the combined inputs from every rescue run:
+
+```bash
+python 07_plot_rescue_umap.py \
+  --rescue-embeddings <combined>/combined_embeddings.csv \
+  --doublefilter-csv <combined>/doublefilter_predictions.csv \
+  --af2-merged-csv   <combined>/rescue_final_design_stats.csv \
+  --tier2-csv        <combined>/tier2_interface_stats.csv \
+  --out-dir <combined> --umap-cache <combined>/umap_cache.npz \
+  --no-final-figure --point-edge 0.25
+```
+
+An existing `--umap-cache` is loaded instead of refitting, so delete it to force a refit.
+**Provenance gap:** the driver that originally assembled the combined inputs
+(`combine_final_umap.sh`) lives outside this repo and its saved interpreter path no longer
+resolves, so the exact cache behind the published Figure 5b is not rebuildable from this
+repo alone. The invocation above is the reproducible part.
+
 `rescue_lib.py` holds shared helpers: PDB chain parsing and model-bundle loading.
 Embedding is no longer here — `esmc_embed` was removed 2026-08-18 and stage 04 now calls
 `data_prep/embed_sequences.py` through `data_prep/embed_runner.py` with
