@@ -20,14 +20,11 @@ from data_paths import DATA_ROOT, BITS_TO_BINDERS_DATA, SEEDS  # noqa: E402
 
 GSAF = Path("/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun")
 
-# Split files that are actually READ downstream. Verified against every .py/.R in the repo:
-# train.csv, test.csv and Test_uniref.csv are produced by 00_cluster_and_split.py:345-353
-# and never opened again, so they are omitted.
+# Split files that are read downstream.
 SPLIT_KEEP = [
     "Train_bindcraft.csv", "Train_metagenomic.csv", "Train_uniref.csv",
     "Test_bindcraft.csv", "Test_metagenomic.csv", "Test_combined.csv",
     "sentinel.csv",
-    # tiny, and they are the only record of how the homology split was drawn
     "cluster_assignments.csv", "cluster_sizes.csv", "sentinel_cluster_summary.csv",
 ]
 
@@ -51,12 +48,6 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
         "ToxFilter_data/Naturalness_classification/embeddings/uniref50_sample_embeddings.csv")
     add(DATA_ROOT / "Property_analysis/raw/uniref50_sample.fasta",
         "ToxFilter_data/Property_analysis/raw/uniref50_sample.fasta")
-    # Both CAR-T arms. _mpnn (108 MiB) is stage 04/04b's input; _no_mpnn (34 MiB) is the
-    # control arm, read by tools/natfilter_rule_sensitivity.py and the only input to the two
-    # leah_no_mpnn supplementals -- it was missing while the mpnn arm shipped twice.
-    # 12k_mpnn_global_id_sequence_embeddings.csv was the second copy (182 MiB): same 9,156
-    # global_ids, but the always-prepend-M sequences the M-fix retired (rel L2 0.105 from
-    # _mpnn), and nothing in the repo produces or reads it. Dropped 2026-10-19.
     add(DATA_ROOT / "12k_esmc_embeddings_mpnn.csv",
         "ToxFilter_data/12k_esmc_embeddings_mpnn.csv")
     add(DATA_ROOT / "12k_esmc_embeddings_no_mpnn.csv",
@@ -109,10 +100,7 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
         "rescue_inputs/T100_nofix_mpnn_variants/mpnn_variants_metadata.csv")
 
     # ---- UMAP class files ---------------------------------------------------
-    # embeddings_PCA_UMAP_mfix/ has four consumers: PlotEmbeddingsPCA_UMAP.py (Fig 4a),
-    # 07_plot_rescue_umap.py (Fig 5b), 02_train_natfilter_5class.py and
-    # umap_neighbors_sweep.py. Four of its six entries are symlinks to files already in the
-    # bundle, so only these two are new; setup_links.sh recreates the links on unpack.
+
     for f in ("GSAF_bindcraft.csv", "GSAF_metagenomic.csv"):
         add(DATA_ROOT / "embeddings_PCA_UMAP_mfix" / f,
             f"ToxFilter_data/embeddings_PCA_UMAP_mfix/{f}")
@@ -201,9 +189,6 @@ def main() -> int:
         if p.exists():
             shutil.copy2(p, stage / dst_doc)
 
-    # embeddings_PCA_UMAP_mfix/ needs four symlinks back into files the bundle already
-    # carries once. Writing them at unpack time keeps the archive from storing 1.1 GB of
-    # duplicate content, and keeps the directory looking exactly as the scripts expect.
     (stage / "setup_links.sh").write_text(
         "#!/usr/bin/env bash\n"
         "# Run once after unpacking, from the bundle root.\n"

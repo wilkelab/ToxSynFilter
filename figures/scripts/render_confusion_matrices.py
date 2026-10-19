@@ -12,8 +12,7 @@ CONFIG supplies palettes and fill ranges. See FIGURES.md for input provenance.
 # Render only the ones you're tuning (comment out the rest to go faster):
 RENDER = ["tox", "natgen", "nattest", "leah", "nat5"]
 
-# Palettes come from the repo-root colors.py so the pipeline CMs and these
-# manuscript panels stay in sync — change the ramp there, not here.
+# Palettes come from the repo-root colors.py so the pipeline CMs
 import sys as _sys                                                   # noqa: E402
 from pathlib import Path                                             # noqa: E402
 
@@ -28,8 +27,7 @@ _sys.path.insert(0, str(_REPO))
 from colors import TOX_CM_CMAP, NATURALNESS_CM_PALETTE               # noqa: E402
 
 # ---- tox : 2x2 ToxFilter (BC / Bindcraft) --------------------------------
-TOX_PALETTE     = TOX_CM_CMAP   # ColorBrewer BuPu (also colors leah, which = TOX_PALETTE)
-# alt cubehelix BuPu-approx: dict(start=0.8, rot=-0.45, gamma=1.05, hue=1.0, dark=0.15, light=0.98, reverse=False)
+TOX_PALETTE     = TOX_CM_CMAP
 TOX_FILL_LIMITS = (0, 100)      # ToxFilter CM is drawn on a fixed 0-100% scale
 
 # ---- natgen : 3x3 NatFilter on generated designs (Recall %) --------------
@@ -45,7 +43,7 @@ NAT5_PALETTE     = NATGEN_PALETTE
 NAT5_FILL_LIMITS = None
 
 # ---- leah : 2x2 ToxFilter (BC) on the Leah cross-kingdom host-burden set --
-LEAH_PALETTE     = TOX_PALETTE   # shares the ToxFilter palette (per request)
+LEAH_PALETTE     = TOX_PALETTE   # shares the ToxFilter palette
 LEAH_FILL_LIMITS = (0, 100)      # native Leah CM scale is fixed 0-100%
 # ======================================================================
 # =========================  END CONFIG  ==============================
@@ -157,13 +155,7 @@ def build_leah(spec, fill_limits):
     cmap = make_cmap(spec)
     # BC ToxFilter on the Leah cross-kingdom host-burden set, seed 5132030.
     # rows = actual [recovered, not recovered]; cols = predicted [nontoxic, toxic].
-    # Counts reconcile exactly to the displayed column-normalized % of predicted.
-    #
-    # Read from the tracked table rather than a literal. These counts were
-    # `np.array([[4020, 13], [4723, 205]])` until 2026-10-18 -- the same defect fixed
-    # for 3d on 2026-10-14, which left that panel unable to respond to a rule change.
-    # The table was already tracked for 4e, so this cost no new data; the derived
-    # matrix is identical to the retired literal (verified, 8,961 rows).
+
     labels = ["recovered", "not recovered"]
     d = pd.read_csv(LEAH_CSV)
     cm = pd.crosstab(d["label"], d["pred_tox_bcmodel"]).reindex(
@@ -242,9 +234,7 @@ def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
 
 
 # ---------------- nattest : NatFilter test-set CM (Precision %) ----------
-# Counts are READ, not literal. They were a hardcoded array until 2026-10-14, which made this
-# the one panel in the repo whose numbers could not respond to a rule change at all -- its
-# UniRef50 column stayed frozen under every threshold. Regenerate the table with:
+# Counts are READ, not literal. Regenerate the table with:
 #     python tools/natfilter_cm_tables.py --arm {none,meta,natural}
 # and point at a specific one with --nattest-csv. The filename records the rule, because
 # nothing inside the file does.
@@ -373,10 +363,9 @@ def main():
     if a.out_dir:
         RENDERS = a.out_dir
         RENDERS.mkdir(parents=True, exist_ok=True)
-    # Render each key independently. `tox` is first in RENDER, and until 2026-10-18 a
-    # missing TOX_CSV raised straight out of this loop and took 3d, 4b, 4d and nat5 with
-    # it -- four main panels lost to one absent file. Report and continue instead, and
-    # exit non-zero at the end so a broken input is never silently skipped.
+    # Render each key independently: a missing input is reported and skipped rather than
+    # taking the other panels down, and the exit code is non-zero at the end so a broken
+    # input is never silently ignored.
     failed = []
     for key in (a.keys or RENDER):
         builder, spec, limits = BUILDERS[key]

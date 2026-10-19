@@ -35,7 +35,7 @@ except ImportError:
     GENERATED = "#E69F00"
     NATURAL   = "#56B4E9"
 
-ANCHOR_P      = 0.75   # BC deployment operating point (75% precision)
+ANCHOR_P      = 0.75   # BC deployment operating point
 DEFAULT_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 SEED_PALETTE  = ["#E69F00", "#56B4E9", "#009E73", "#D55E00", "#CC79A7"]
 
@@ -61,10 +61,7 @@ def seed_file_map(seed):
             bc_sentinel_preds = bc_oof / f"Precision_{pct}pct/sentinel_predictions_bc.csv",
             bc_pr_curves      = bc_oof / "pr_curves_bc.csv",
             crosscheck        = base / "outputs_01b_crosscheck_toxfilters/performance_metrics.csv",
-            # Canonical tree. This read outputs_03_thresh_p75 -- the legacy
-            # metagenomic-only arm, which current runs no longer even write
-            # (03 renames the dir to outputs_03_threshnat_p75 when --nat-arm is
-            # natural, the default). The report was describing a retired rule.
+            # Canonical tree (03 --nat-arm natural, the default).
             inference_counts  = base / "outputs_03_threshnat_p75/summary_counts.csv",
             natfilter_auroc   = base / "outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.csv",
             leah_metrics      = base / "outputs_04_LEAH_mpnn/performance_metrics.csv",
@@ -89,7 +86,7 @@ def _matched_bool(series):
 def load_seed_row(seed, fm):
     row = {"seed": seed}
 
-    # BC Test AP / AUROC / precision / recall / MCC at 75% operating point
+    # BC Test metrics at the 75% operating point
     df = _read(fm["bc_metrics_pct"])
     if df is not None:
         t = df[df["split"].str.strip() == "Test"]
@@ -119,7 +116,6 @@ def load_seed_row(seed, fm):
             row["meta_xcheck_prec"]  = float(m.iloc[0]["precision"])
             row["meta_xcheck_rec"]   = float(m.iloc[0]["recall"])
             row["meta_xcheck_mcc"]   = float(m.iloc[0]["mcc"])
-            # Record which precision target was actually used for META threshold
             row["meta_threshold_target"] = float(m.iloc[0].get("threshold_precision_target", float("nan")))
 
     # NatFilter BC-vs-meta AUROC on Test
@@ -141,7 +137,7 @@ def load_seed_row(seed, fm):
             row["double_metagenomic"] = int(s["metagenomic"].iloc[0])
             row["double_uniref"]      = int(s["uniref"].iloc[0])
 
-    # BC model family winner + PCA components (hyperparameter stability across seeds)
+    # BC model family winner + PCA components
     matches = sorted(glob.glob(fm["bc_model_glob"]))
     if matches:
         m = re.search(r"pca(\d+)", Path(matches[0]).name)
@@ -182,7 +178,6 @@ def load_seed_row(seed, fm):
 
 # ── Aggregate table ───────────────────────────────────────────────────────────
 
-# Numeric metrics: (internal_col, publication_label)
 NUMERIC_METRICS = [
     ("bc_test_ap",                 "BC ToxFilter — Test Average Precision (P75 op. point)"),
     ("bc_test_auroc",              "BC ToxFilter — Test AUROC"),
@@ -204,13 +199,11 @@ NUMERIC_METRICS = [
     ("leah_bc_auroc",              "Independent Validation — BC ToxFilter AUROC"),
 ]
 
-# Categorical metrics reported as mode + fraction string
 CATEGORICAL_METRICS = [
     ("bc_model_family",  "BC ToxFilter — Winning Model Family"),
     ("meta_model_family","META ToxFilter — Winning Model Family"),
 ]
 
-# For backward compat with other parts of the script
 METRIC_COLS = [col for col, _ in NUMERIC_METRICS] + [col for col, _ in CATEGORICAL_METRICS]
 
 

@@ -1,8 +1,7 @@
 #!/usr/bin/env python
 """Copy manuscript panels into figures/main/ and figures/supplemental/.
 
-Resolves saved producer outputs using the mappings below. Externally drawn
-schematics are listed but skipped. --check reports missing or stale copies
+ --check reports missing or stale copies
 without writing. See FIGURES.md for producer commands and working directories.
 """
 from pathlib import Path
@@ -18,8 +17,8 @@ import shutil
 import sys
 
 PIPE = "ToxNatFilterPipeline"
-SEED = "outputs_model_training_0611/seed_5132030"
-RESCUE = f"{PIPE}/bindcraft_rescue_pipeline/outputs_rescue_figure"
+SEED = "outputs_model_training_0611/seed_5132030" #our representative seed for the main figures
+RESCUE = f"{PIPE}/bindcraft_rescue_pipeline/outputs_rescue_figure" #Resurfacing related path
 MONO = "validation/monoculture/Plotting_monoculture"
 
 # panel -> (destination stem, source path relative to the repo root, note)
@@ -59,8 +58,7 @@ PANELS = [
     ("4e", "fig4e_doublefilter_recovery",
      "figures/_renders/cart_doublefilter_recovery.png", ""),
     ("5a", None,                          EXTERNAL, "schematic - rescue workflow"),
-    # Producer: 07b_plot_temp_panels_umap_grouped.py --palette damped. Wrote beside
-    # RESCUE_UMAP_CACHE until 2026-10-19, i.e. into the read-only input bundle.
+    # Producer: 07b_plot_temp_panels_umap_grouped.py --palette damped.
     ("5b", "fig5b_rescue_umap_grouped",
      f"{RESCUE}/temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped.png", ""),
     ("5c", "fig5c_rescue_survival",       f"{RESCUE}/panel3_survival_bars.png", ""),
@@ -73,7 +71,6 @@ PANELS = [
 
 
 # Supplementals use descriptive names. Sources can be a path,
-# ("newest", glob) for timestamped runs, or ("all", glob) for panel groups.
 SUPP_SHAP  = "PropertyAnalysis/outputs_shap_pc_property_0611/seed_5132030"
 SUPP_SEED  = f"{PIPE}/{SEED}"
 SUPP_DESEQ = "R_scripts/Deseq2_pipeline/deseq2_results_GSAF"
@@ -88,10 +85,7 @@ SUPPLEMENTAL = [
     ("shap_NAT_beeswarm_top10_PCs",     f"{SUPP_SHAP}/NAT_dscore/shap_beeswarm_top10_PCs.png", ""),
     ("shap_NAT_pc_property_heatmap",    f"{SUPP_SHAP}/NAT_dscore/pc_property_heatmap_top10x10.png", ""),
 
-    # Part of main Figure 1a, kept as the render that went into the panel. Deliberately
-    # NOT checked: R_scripts/log2fold-toxic-nontoxic.R still reproduces its DATA, but
-    # ggplot2 4.x lays type out differently on a fixed ggsave canvas than the version that
-    # drew this, so a re-render moves the typography and would read as "stale" forever.
+
     # Exact reproduction is not required for this panel. EXTERNAL = collector skips it.
     ("fig1a_log2fold-toxic-nontoxic_BC_GSAF", EXTERNAL,
      "kept render, part of Fig 1a; data reproducible via R_scripts/log2fold-toxic-nontoxic.R, "
@@ -123,8 +117,7 @@ SUPPLEMENTAL = [
 
     # Step-01 curves, representative seed
     # Both ToxFilter heads. All four are re-rendered from the saved OOF CSVs by
-    # figures/scripts/replot_01_curves.py (no retraining) and share one 3.6 in width, so
-    # the PR and ROC of a head read as a pair rather than as two differently-scaled panels.
+    # figures/scripts/replot_01_curves.py (no retraining)
     ("toxfilter_BC_pr_curves",
      f"{SUPP_SEED}/outputs_01_AP_BC_Training_OOF/OOF_CV/pr_curves_bc.png", ""),
     ("toxfilter_BC_auroc_curves",
@@ -135,8 +128,7 @@ SUPPLEMENTAL = [
      f"{SUPP_SEED}/outputs_01_AP_META_Training_OOF/OOF_CV/auroc_curves_meta.png", ""),
 
     # NatFilter bindcraft-vs-metagenomic ROC, representative seed. Re-rendered from the
-    # saved CSV by figures/scripts/replot_natfilter_auroc.py -- no retraining. Single
-    # dark-blue curve (colors.NATFILTER_ROC); color does not encode a class contrast.
+    # saved CSV by figures/scripts/replot_natfilter_auroc.py -- no retraining.
     ("natfilter_bc_vs_meta_auroc",
      f"{SUPP_SEED}/outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.png", ""),
 
@@ -150,7 +142,7 @@ SUPPLEMENTAL = [
     ("ke_toxic_vs_nontoxic",
      f"{SUPP_SEED}/outputs_04_LEAH_mpnn/ke_predicted_toxic_vs_nontoxic_BC.png",
      "K+E content, predicted toxic vs nontoxic; Mann-Whitney over individual sequences"),
-    # LEAH plate, purple/blue TP-TN palette, truncated at 12 h. Reproduced from:
+    # To generate:
     #   RFD3/plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv
     #     --stem leah_monoculture_to12h_purple --tmax 12 --only single
     #     --toxic-color '#650762' --safe-color '#92A3CD'
@@ -162,25 +154,19 @@ SUPPLEMENTAL = [
     # Seed sensitivity + 5-class + overlap
     ("seed_sensitivity_pr_curves",
      f"{PIPE}/outputs_model_training_0611/seed_sensitivity_report/pr_curves_bc_seeds.png", ""),
-    # Reads the renderer's output, like the other four CMs (:50, :51, :55, :61). It
-    # pointed at the PNG inside the gitignored 5class tree until 2026-10-18, so this was
-    # the one CM a clone could never refresh even after its counts table was tracked.
+    # Reads the renderer's output, like the other four CMs (:50, :51, :55, :61).
     ("natfilter_5class_cm",
      "figures/_renders/cm_playground_nat5.png", ""),
     ("venn_testset_overlap_5seeds",
      f"{PIPE}/outputs/testset_overlap/venn_testset_overlap.png", ""),
 
     # Untested generated designs: all three libraries on one panel, split by unanimous
-    # 5-seed verdict. Producer figures/scripts/panel_untested_score_dist.py, which on
-    # 2026-10-15 replaced the three separate single-library densities 05b used to emit.
+    # 5-seed verdict. Producer figures/scripts/panel_untested_score_dist.py.
     ("untested_score_dist",
      "figures/_renders/untested_score_dist.png",
      "BindCraft + BoltzGen + RFdiffusion3 in one 3-panel figure"),
 
-    # UMAP QC. Both share colors.UMAP_DATASET_COLORS with Fig 4a, so a library is the
-    # same colour in the main panel and in these two.
-    # Only min_dist = 0.1 is collected -- 0.01 and 0.5 are computed and kept in
-    # outputs/neighbors_sweep/ as the sensitivity context, not shipped as supplementals.
+    #UMAP plots
     ("umap_neighbors_sweep_mindist0p1",
      f"{PIPE}/outputs/neighbors_sweep/umap_sweep_mindist0p1.png",
      "canonical condition; 0.01 / 0.5 stay in outputs/"),
@@ -190,8 +176,7 @@ SUPPLEMENTAL = [
     # IVTT
     ("ivtt_log2FC_by_ivtt",  f"{PIPE}/outputs/KACI_IVTT_vs_NGS/log2FC_by_ivtt.png", ""),
 
-    # Rescue. The per-parent UMAP grids come from 07b --parent each, same producer and
-    # viridis-damped palette as Fig 5b -- see the 5b comment for why damped.
+    # Resurfacing plotting
     ("rescue_umap_T01A1011",
      f"{RESCUE}/temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped_T01A1011.png",
      ""),
@@ -200,10 +185,7 @@ SUPPLEMENTAL = [
      ""),
     ("rescue_aa_composition_grouped", f"{RESCUE}/panel2b_aa_composition_grouped.png", ""),
     ("rescue_prob_shift_violin",      f"{RESCUE}/panel1_prob_shift_violin.png", ""),
-    # Monoculture wet-lab panels, by REPLICATE. Each plate's two series are replicates of
-    # one another; the main-figure versions pool or show one, these keep them in separate
-    # panels so replicate agreement is visible rather than folded into an error bar.
-    # All carry SD over wells WITHIN a replicate -- not between-replicate spread.
+    # Monoculture wet-lab panels
     ("monoculture_rfd3_by_replicate",
      f"{MONO}/RFD3/rfd3_monoculture_bytrial_both_errorbar.png", "RFD3 plate"),
     ("monoculture_bc_by_replicate",
@@ -219,7 +201,6 @@ SUPPLEMENTAL = [
     ("monoculture_rescue_moderate_by_replicate",
      f"{MONO}/Rescue/pooled/rescue_pooled_to12h_rescue_temperature_bytrial_T01A1470_errorbar.png",
      "rescue, T01A1470 family, both replicates"),
-    # The both-arm companion to Figure 1c retains the uninduced control.
     ("monoculture_induction_both_arms",
      f"{MONO}/results_trial2/trial2_toxicity3_both_errorbar.png",
      "3-class, uninduced | induced; the control arm for Fig 1c"),

@@ -1,21 +1,11 @@
 #!/usr/bin/env python3
-"""Render rescue temperature panels for parents T01A1011 and T01A1470.
+"""Render the rescue temperature panels for parents T01A1011 and T01A1470.
 
---panel violin plots five-seed toxicity and P(natural)=P(meta)+P(uniref); stored
-toxicity is diagnostic only. It reads the tracked tables in
-ToxNatFilterPipeline/outputs/figure_tables/ when they exist and otherwise recomputes
-from the unshipped 960-d embeddings with models/mfix0611 -- see --export-slim.
---panel aa shows amino-acid composition for selected temperatures.
---panel bars (Figure 5c) reads the tracked canonical funnel in
-ToxNatFilterPipeline/outputs/rescue_funnel/ (override with --funnels): unanimous
-double-filter survival followed by Tier-1 AF2 confidence. Bars show parent means +/- SD.
---with-tier2 adds a 4th bar for BindCraft's Tier-2 filters, labelled
-"Tox+Nat+AF2+Energetics" (see --help for what that gate actually covers).
-
-Writes panels and rescue_panel_stats.csv to outputs_rescue_figure/.
-Violin tests: Kruskal-Wallis and BH-adjusted Mann-Whitney versus T=0.3, with
-Cliff's delta. Bar tests: trend and Fisher tests on pooled counts, not parent means.
-Run from this directory; --panel all renders all panels.
+Panels: violin (five-seed toxicity and P(natural)), aa / aa_grouped (amino-acid
+composition), bars (Figure 5c, double-filter survival then Tier-1 AF2).
+Bars show parent means +/- SD; the bar tests run on pooled counts, not those means.
+Writes the panels and rescue_panel_stats.csv (all tests and p-values) to
+outputs_rescue_figure/. Run from this directory.
 """
 import argparse
 import sys
@@ -52,9 +42,7 @@ from data_paths import (DATA_ROOT, RESCUE_T10_PRED, RESCUE_T10_EMB,  # noqa: E40
                         RESCUE_NOFIX_META, RESCUE_NOFIX_EMB)
 
 DATA = DATA_ROOT
-# Slim tracked tables, written by --export-slim and preferred when present, so a clean clone
-# rebuilds panels 1/2 without the 190 MiB of 960-d embeddings and without a model pass. The
-# full tree is the fallback and the only way to regenerate them.
+# Small tracked tables; preferred over the full data tree when present (see --export-slim).
 FIG_TABLES = REPO_ROOT / "ToxNatFilterPipeline/outputs/figure_tables"
 SLIM_T10_META = FIG_TABLES / "rescue_T10_meta.csv.gz"
 SLIM_T10_PROBS = FIG_TABLES / "rescue_T10_probs.csv"
@@ -70,13 +58,9 @@ COMBINED_PRED = SLIM_T10_META if SLIM_T10_META.exists() else RESCUE_T10_PRED
 NOFIX_META = SLIM_NOFIX_META if SLIM_NOFIX_META.exists() else RESCUE_NOFIX_META
 COMBINED_EMB = RESCUE_T10_EMB
 NOFIX_EMB = RESCUE_NOFIX_EMB
-# Figure 5c input, TRACKED in the repo as of 2026-10-18 so the shipped panel is reproducible
-# from a clean clone. It used to default to the three ToxFilter_data summary_unan5 dirs
-# (bindcraft_rescue_mfix{_T01A1011,,_T10}/summary_unan5/funnel_per_temperature.csv), which are
-# dated 2026-08 and predate BOTH the 2026-09-03 naturalness fix and the 2026-10-15 canonical
-# switch -- running the documented command rebuilt a figure that matched nothing shipped.
-# Pass --funnels to render another rule; _base and _relaxed_meta sit alongside this file for
-# the three-way comparison.
+# Figure 5c input, tracked in the repo so the shipped panel is reproducible from a clean
+# clone. Pass --funnels to render another rule; _base and _relaxed_meta sit alongside this
+# file for the three-way comparison.
 FUNNELS = [REPO_ROOT / "ToxNatFilterPipeline/outputs/rescue_funnel/funnel_per_temperature_canonical.csv"]
 OUTDIR = HERE / "outputs_rescue_figure"
 STATS_CSV = OUTDIR / "rescue_panel_stats.csv"
@@ -93,19 +77,9 @@ BAR_ORDER = ["0.3", "0.5", "0.7", "1.0", "10", "100"]
 REF_TEMP = "0.3"  # reference rung for pairwise tests
 
 STAGES = ["ToxFilter", "Tox+Nat", "Tox+Nat+AF2"]
-# Optional 4th stage (--with-tier2): BindCraft's own Tier-2 filters, applied to the AF2 passers.
-# Near-black rather than a darker navy, because Tox+Nat+AF2 already owns #1F4E79. Off by default
-# so the shipped Fig 5c keeps rendering as three bars.
-#
-# "Energetics" is the headline, not the whole gate. Tier-1 already spent the AF2 *complex*
-# confidence filters (pLDDT/pTM/i_pTM/i_pAE), so what Tier-2 adds on top is 54 active filters from
-# default_filters.json: PyRosetta interface energetics (dG, Binder_Energy_Score), interface packing
-# (ShapeComplementarity, dSASA, InterfaceHbonds/UnsatHbonds/Residues), surface hydrophobicity, and
-# binder-alone refold agreement (Binder_pLDDT, Binder_RMSD, Hotspot_RMSD). Energetics is the
-# largest conceptual addition but the label does NOT mean "a dG cut" -- do not describe it that way
-# in the caption.
+# Optional 4th stage (--with-tier2): BindCraft's 54 Tier-2 filters from default_filters.json,
+# applied to the AF2 passers.
 TIER2_STAGE = "Tox+Nat+AF2+Energetics"
-# Tox+Nat fill is hardcoded to the original teal, not C.NATURAL (which is now green).
 STAGE_FILL = {"ToxFilter": "#B7C9DE", "Tox+Nat": "#00BFC4", "Tox+Nat+AF2": "#1F4E79",
               TIER2_STAGE: "#0D1B2A"}
 
@@ -114,10 +88,6 @@ STAGE_FILL = {"ToxFilter": "#B7C9DE", "Tox+Nat": "#00BFC4", "Tox+Nat+AF2": "#1F4
 AA_ORDER = list("AVLIMFWPGSTCYNQKRHDE")
 AA_SET = set(AA_ORDER)
 
-# AA-panel temperature colors = the EXACT plasma_full samples used in the UMAP
-# combined_final/temp_panels/umap_temp_panels_plasma_full.png (plt.get_cmap("plasma") at
-# linspace(0,1,7) over the 7 rungs 0.3/0.5/0.7/1.0/10/100fix/100nofix). AA panel uses
-# rungs 0 (0.3), 3 (1.0), 6 (100 no-fix).
 _PLASMA = plt.get_cmap("plasma")
 _PLASMA_XS = np.linspace(0, 1, 7)
 AA_TEMP_LABELS = {"0.3": "T = 0.3", "1.0": "T = 1.0", NOFIX_SENTINEL: "T = 100 (no fix)"}
@@ -171,9 +141,8 @@ def export_slim():
     """Write the four tracked tables the violin and AA panels read.
 
     Needs the full rescue tree. The metadata tables are plain column subsets; the two
-    probability tables are DERIVED -- one models/mfix0611 pass over the embeddings, the
-    same one build_prob_df() used to do on every render. Re-run after re-embedding or a
-    model change; nothing else can regenerate them.
+    probability tables are DERIVED by one models/mfix0611 pass over the embeddings.
+    Re-run after re-embedding or a model change; nothing else can regenerate them.
     """
     FIG_TABLES.mkdir(parents=True, exist_ok=True)
     for slim, src, cols in ((SLIM_T10_META, RESCUE_T10_PRED, T10_META_COLS),
@@ -337,8 +306,7 @@ def aa_long(seqs, temp_label):
 
 def aa_composition_summary():
     """Per-(temperature, AA) mean/SD of per-sequence fraction for the 3 AA-panel rungs
-    (0.3, 1.0, 100 no-fix), both parents pooled, controls & Cys dropped. Shared by the
-    faceted and grouped AA bar layouts. Returns (summ, n_per, temp_order)."""
+    (0.3, 1.0, 100 no-fix), both parents pooled, controls & Cys dropped. Returns (summ, n_per, temp_order)."""
     d = pd.read_csv(COMBINED_PRED, low_memory=False,
                     usecols=["sequence", "parent_identifier", "temperature", "is_control"])
     d = d[d["parent_identifier"].isin(PARENTS) & d["temperature"].astype(str).isin(["0.3", "1.0"])]
@@ -471,9 +439,7 @@ def plot_panel3(agg, with_tier2=False):
          + theme_bw() + paper_theme()
          # legend swatch matched to the drawn bar width (6.7 pt incl. outline at 4.05 in)
          + theme(legend_key_width=7.5, legend_key_height=7.5))
-    # Wider only for the 4-bar variant: "Tox+Nat+AF2+Energetics" is the longest label in the
-    # figure and the legend is drawn inside the saved width, so at 4.05 in it eats the panel.
-    # Separate stem so the shipped 3-bar PNG stands.
+
     stem, width = (("panel3_survival_bars_tier2", 5.2) if with_tier2
                    else ("panel3_survival_bars", 4.05))
     save_plotnine(p, OUTDIR / stem, width_in=width, aspect=2.475 / 4.05, bbox_inches="tight")
@@ -557,9 +523,8 @@ def main():
         STATS_CSV = OUTDIR / "rescue_panel_stats.csv"
     OUTDIR.mkdir(parents=True, exist_ok=True)
 
-    # Render each panel independently. Until 2026-10-19 a bare `--panel all` died on the
-    # violin's missing embeddings/slim tables and took the fully reproducible Fig 5c bars
-    # with it. Report and continue instead, and exit non-zero so nothing is silently lost.
+    # Render each panel independently: a missing input is reported and skipped rather than
+    # taking the other panels down, and the exit code is non-zero so nothing is silently lost.
     all_stats, failed = [], []
     for key, label, fn in (
             ("violin", "Panel 1: probability-shift violins (5-seed tox+nat probs)",

@@ -60,26 +60,19 @@ META_SPLIT_FILES = {
     "Train_metagenomic": SPLITS_DIR / "Train_metagenomic.csv",
 }
 
-# CLAUDE.md: 1 = toxic (depleted in M2), 0 = nontoxic
+# 1 = toxic (depleted in M2), 0 = nontoxic
 LABEL_NAMES = {0: "nontoxic", 1: "toxic"}
 
-# Author-selected display convention: both panels retain the same two labels/colors.
-# Only BC Natural-like and metagenomic Synthetic-like are affirmative lookalike sets.
-# The other bar in each panel is its labeled-library complement, as the caption explains.
+# Only BC Natural-like and metagenomic Synthetic-like are affirmative lookalike sets;
+# the other bar in each panel is its labeled-library complement.
 BC_PANEL, META_PANEL = "BindCraft designs", "Metagenomic-mined"
 NATURAL_LIKE, SYNTHETIC_LIKE = "Natural-like", "Synthetic-like"
 GROUP_ORDER = [NATURAL_LIKE, SYNTHETIC_LIKE]
 PANEL_ORDER = [BC_PANEL, META_PANEL]
 
-# Green/purple follow the shared display labels, including the complement bars;
-# they do not assert that every remainder member satisfies an opposite-neighbor cutoff.
 SPACE_OF = {NATURAL_LIKE: "natural", SYNTHETIC_LIKE: "synthetic"}
 
-# Vertical layout above each bar, in data units (% points). The significance bracket has to
-# clear the n-label *text*, not just its baseline -- at 8 pt on this panel geometry a line of
-# text is ~2.3 units tall, so BRACKET_GAP carries that plus the tick and a little padding.
-# Both offsets live here because the bracket height is computed from the label position; if
-# they drift apart the bracket lands on top of the labels.
+# Vertical offsets above each bar, in data units (% points).
 N_LABEL_OFFSET = 0.8
 BRACKET_GAP    = 4.6
 BRACKET_TICK   = 1.0
@@ -199,12 +192,8 @@ def build_stats(name, records, id_sets, pool_toxic, pool_n) -> list[dict]:
             [[rk, rn - rk], [pool_toxic - rk, (pool_n - rn) - (pool_toxic - rk)]])[1])
     n_sig = sum(pv < 0.05 for pv in seed_ps)
 
-    # NOT reported: a one-sample t of the replicate rates against the pool rate. It returns
-    # p ~ 1e-9, but the ten draws re-analyse ONE dataset -- same sequences, same labels -- so
-    # it is pseudoreplication: its p-value scales with how UNSTABLE UMAP is (a perfectly
-    # reproducible UMAP would give SD=0 and p=0), not with effect size. This file is cited as
-    # source data, so the number was removed rather than shipped with a caveat. Across-draw
-    # robustness belongs in fisher_seeds_significant below. Do not re-add it.
+    # NOT reported: a one-sample t of the replicate rates against the pool rate -- the ten
+    # draws re-analyse one dataset, so it is pseudoreplication. Do not re-add it.
     jac = mean_pairwise_jaccard(id_sets)
     return [
         {"pool": name, "test": "fisher_exact", "statistic": round(float(odds), 4),
@@ -212,8 +201,7 @@ def build_stats(name, records, id_sets, pool_toxic, pool_n) -> list[dict]:
          "note": f"canonical seed {CANONICAL_SEED}, {k}/{n} lookalike vs {rest_tox}/"
                  f"{rest_tox + rest_non} rest-of-pool; tests whether a lookalike sequence "
                  f"is less/more likely to be toxic. This is the claim-level test."},
-        # The figure shows the canonical draw, so state outright how many draws individually
-        # clear p<0.05. This is what the caption quotes for robustness.
+        # How many draws individually clear p<0.05; the caption quotes this for robustness.
         {"pool": name, "test": "fisher_seeds_significant", "statistic": n_sig,
          "p_value": float("nan"), "n": len(records),
          "note": f"{n_sig}/{len(records)} replicate draws individually reach Fisher p<0.05 "
@@ -257,8 +245,7 @@ def build_plot_frames(bc_records, meta_records, pools):
     are read off the canonical draw, so the panel is reproducible from one table.
     """
     bars = []
-    # Each lookalike set is compared with its labeled-library complement. The shared
-    # display label on that complement is intentional, with its meaning given in the caption.
+    # Each lookalike set is compared with its labeled-library complement.
     specs = [
         (BC_PANEL,   NATURAL_LIKE,   SYNTHETIC_LIKE, bc_records,   *pools["bc"]),
         (META_PANEL, SYNTHETIC_LIKE, NATURAL_LIKE,   meta_records, *pools["meta"]),
@@ -288,14 +275,8 @@ def sig_stars(p: float) -> str:
 
 
 def build_brackets(bar_df, fisher_p: dict):
-    """Pairwise-comparison brackets: one horizontal span + two downward ticks per panel.
-
-    Height is per-panel (each sits just above that panel's tallest n label) rather than
-    shared, so the metagenomic bracket does not float far above its much shorter bars.
-    """
-    # Numeric x on a discrete scale: the two categories sit at positions 1 and 2 in every
-    # panel, so the bracket spans 1->2 and its label sits at 1.5. Categoricals cannot express
-    # that midpoint, hence the numeric positions.
+    """Pairwise-comparison brackets: one horizontal span + two downward ticks per panel."""
+    # Numeric x so the bracket can span 1->2 with its label at the 1.5 midpoint.
     segs, labels = [], []
     for panel, sub in bar_df.groupby("pool", observed=True):
         if panel not in fisher_p:
@@ -317,8 +298,6 @@ def build_brackets(bar_df, fisher_p: dict):
 def plot_panels(bar_df, seg_df, lab_df, stem: Path):
     p = (
         ggplot(bar_df, aes("group", "pct"))
-        # Preserve the author-selected green/purple label mapping in both panels.
-        # Complement membership is defined by subtraction, as documented in the caption.
         + geom_col(aes(fill="space"), width=0.68, color="black", size=0.25,
                    show_legend=False)
         + scale_fill_manual(values={"natural": UMAP_GROUP_NATURAL,
@@ -326,19 +305,15 @@ def plot_panels(bar_df, seg_df, lab_df, stem: Path):
         + geom_errorbar(aes(ymin="ci_lo", ymax="ci_hi"), width=0.18, size=0.35)
         + geom_text(aes("group", f"ci_hi + {N_LABEL_OFFSET}", label="label"),
                     inherit_aes=False, size=FS["annot"], va="bottom")
-        # Pairwise comparison, lookalike vs the rest of its pool. Bracket + Fisher significance;
-        # 'ns' is drawn rather than left blank so the metagenomic null is stated outright
-        # instead of being inferred from an absent mark. Exact p is in the stats CSV.
+        # 'ns' is drawn rather than left blank so the metagenomic null is stated
+        # outright. Exact p is in the stats CSV.
         + geom_segment(aes(x="x", xend="xend", y="y", yend="yend"), data=seg_df,
                        inherit_aes=False, size=0.3, color="black")
         + geom_text(aes(x="x", y="y", label="star"), data=lab_df, inherit_aes=False,
                     size=FS["title"], va="bottom")
-        # expand = (mult_lower, add_lower, mult_upper, add_upper): bars flush on the axis,
-        # 5% headroom for the n labels (CLAUDE.md bar convention).
+        # expand = (mult_lower, add_lower, mult_upper, add_upper): bars flush, 5% headroom.
         + scale_y_continuous(limits=(0, 40), breaks=[0, 10, 20, 30, 40],
                              expand=(0, 0, 0.05, 0))
-        # Shared labels and scales preserve the selected layout and library-level contrast.
-        # The x title describes selection of lookalikes; the caption defines the remainders.
         + facet_wrap("~pool")
         + labs(x="Grouped by UMAP neighbors", y="% Toxic")
         + theme_bw() + paper_theme() + _no_minor_x()
@@ -393,7 +368,7 @@ def main() -> None:
     meta_records, meta_ids, meta_canon = summarise_replicates(
         "meta", meta_labels, "Synthetic-looking Metagenomic")
 
-    # Canonical-seed per-ID joins, as before.
+    # Canonical-seed per-ID joins.
     bc_canon.write_csv(OUT_DIR / "lookalike_toxicity_labels.csv")
     meta_canon.write_csv(OUT_DIR / "meta_lookalike_toxicity_labels.csv")
     print(f"\nWrote canonical (seed {CANONICAL_SEED}) per-ID joins to {OUT_DIR}")

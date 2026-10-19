@@ -23,9 +23,8 @@ from data_paths import RESCUE_UMAP_CACHE  # noqa: E402
 
 # ---- data locations (the combined cache 07 writes) --------------------------------------
 CACHE = RESCUE_UMAP_CACHE
-# Panels land beside the script, in the same gitignored dir 09 writes to. Until 2026-10-19
-# they went to CACHE.parent, which under a bundle layout is the read-only rescue_inputs/
-# tree -- so a recipient could not render Fig 5b at all.
+# Panels land beside the script, in the same gitignored dir 09 writes to -- NOT in
+# CACHE.parent, which under a bundle layout is the read-only rescue_inputs/ tree.
 OUT_ROOT = HERE / "outputs_rescue_figure" / "temp_panels_grouped"
 
 # ---- background regrouping: which datasets fall in each group (edit COLORS in CONFIG below) ----
@@ -64,8 +63,6 @@ CONFIG = {
     "parent":   "all",
 
     # --- BASE COLORS: edit these hex values right here; no need to touch colors.py ---
-    #   defaults come from colors.py (working-tree). Handy alternatives:
-    #     {"Designed": "#AD77C0", "Natural": "#349470"}  # current purple / teal
     "group_colors": {"Designed": "#DFBEED", "Natural": "#A0D6AD"},
 
     # --- temperature colormap (one color per bin, evenly sampled lo..hi) ---
@@ -102,8 +99,7 @@ CONFIG = {
     "panel_label_mode": "corner", # "corner" (in-panel, allows gap=0) | "title" (above) | "none"
     "panel_label_xy":   (0.045, 0.955),  # axes-fraction anchor for corner label
     "pad_frac":         0.04,  # data-range padding for the shared x/y limits
-    # Interior tick positions kept away from the flush seams so edge labels never collide.
-    # Set to None to let matplotlib choose (may re-introduce seam overlap when gap=0).
+
     "xticks":           [0, 5, 10],
     "yticks":           [-5, 0, 5, 10],
 
@@ -122,13 +118,7 @@ CONFIG = {
 
 
 # ---- named palettes (a --palette preset overrides the individual colour flags) -----------
-# "damped": Figure 5b. Viridis with the top two rungs darkened so T=10/T=100 keep contrast
-# against the pale backdrop, paler Designed/Natural fills than colors.py (1.40:1 and 1.29:1
-# against a white page; only 1.08:1 against each other -- they separate by hue, not
-# lightness, so check on the real output medium), edgeless temperature points, and outlined
-# group-legend chips. The chips need the edge because the fills are pale and sit on white;
-# the backdrop points themselves stay unoutlined (at 1.5 px and ~12k per group an outline
-# would fill the cloud solid). Was 07c_plot_temp_panels_viridis_variants.py until 2026-09-24.
+#Custom viridis color pallete for less color saturation for fig 5b
 PALETTES = {
     "damped": {
         "cmap": "viridis",
@@ -156,7 +146,6 @@ def load_cache():
     m_emb = z["m_emb"]
     mg = np.array([str(x) for x in z["mgroups"].tolist()])
     # rescue ids look like "T01A1011|temp=0.3|mpnn_sample=000001|source=....pdb"
-    # -> the first '|'-field is the parent binder this variant was diversified from.
     mpar = np.array([str(x).split("|")[0] for x in z["mids"].tolist()])
     print(f"Loaded cache: {len(bg_emb):,} bg pts, {len(m_emb):,} rescue pts")
     print(f"  parent binders in cache: {', '.join(sorted(set(mpar.tolist())))}")

@@ -1,17 +1,8 @@
 #!/usr/bin/env python
 """Write the NatFilter confusion-matrix input tables for Fig 3d (nattest) and Fig 4b (natgen).
 
-Both panels used to have a UniRef50 column frozen at its base-rule value under every
-threshold, for two different reasons that are both fixed here:
-
-  Fig 4b  the override labelled every admitted row METAGENOMIC regardless of which natural
-          class the model preferred. `rescue_lib.apply_nat_ratio` now routes the canonical
-          arm to argmax(metagenomic, uniref), so this table simply reflects that.
-  Fig 3d  its counts were a literal array in render_confusion_matrices.py, so they could not
-          respond to anything at all. This writes the table that replaces them.
-
-The rule is NOT reimplemented here -- it is imported from rescue_lib, which is the single
-source of truth. Three copies of it existed before 2026-10-14; do not add a fourth.
+The naturalness rule is NOT reimplemented here -- it is imported from rescue_lib, which is
+the single source of truth. Do not add another copy.
 
     python tools/natfilter_cm_tables.py --arm natural          # canonical, both tables
     python tools/natfilter_cm_tables.py --arm none --check     # verify vs shipped panels
@@ -35,13 +26,8 @@ from data_paths import splits_dir  # noqa: E402
 SENS = _REPO / "ToxNatFilterPipeline/outputs_natfilter_rule_sensitivity"
 NATGEN_DIR = _REPO / "ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated"
 NATTEST_DIR = _REPO / "ToxNatFilterPipeline/outputs/natfilter_test_cm"
-# No artifact records which rule produced it -- the columns are identical under all three --
-# so the filename is the only marker. Same reasoning as rescue_lib.nat_out_suffix. The
-# unsuffixed natgen name is the shipped base-rule table and is never written by this script.
 ARM_SUFFIX = {"none": "_base", "meta": "_meta", "natural": "_canonical"}
-# Resolved through data_paths so this works on a clone+bundle machine too; it was a
-# literal /stor/home/dhc837/... until 2026-10-18, which broke the 3d/4b regenerator
-# everywhere but this lab even when every input file was present.
+
 def _splits(seed):
     return splits_dir(seed) / "Test_combined.csv"
 NATTEST_SEED = 5132030           # Fig 3d is a single seed, not a 5-seed mean
@@ -128,10 +114,6 @@ def main():
 
     if args.check:
         # Compare against the table actually shipped for THIS arm, not a literal.
-        # It was pinned to the retired meta-arm matrix
-        # [[1322,22,0],[27,4678,905],[10,2360,7614]], so under the natural arm every
-        # cell differed and --check could never pass -- a check that always fails is
-        # one people learn to ignore.
         sfx_c = ARM_SUFFIX[args.arm] + ("" if args.dest == "auto" else f"_dest{args.dest}")
         ref = NATTEST_DIR / f"nattest_cm_counts{sfx_c}.csv"
         if not ref.exists():
