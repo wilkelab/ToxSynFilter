@@ -27,7 +27,8 @@ from data_paths import splits_dir  # noqa: E402
 # Reuse the shared bundle-loading and prediction helpers.
 sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
 from rescue_lib import (  # noqa: E402
-    ALL_SEEDS, SEED_DIRS, _glob_single, apply_nat_ratio, load_bundle, nat_out_suffix,
+    ALL_SEEDS, NAT_RATIO_DEFAULT, SEED_DIRS, _glob_single, apply_nat_ratio, load_bundle,
+    nat_out_suffix,
     predict_class, predict_proba_class, predict_scores, threshold_from_bundle,
 )
 
@@ -89,11 +90,14 @@ def parse_args():
     p.add_argument("--test-bindcraft", type=Path, default=TEST_BC_DEFAULT)
     p.add_argument("--deseq-csv", type=Path, default=DESEQ_DEFAULT)
     p.add_argument("--id-col", default="ID")
-    p.add_argument("--nat-threshold", type=float, default=0.0,
-                   help="Option-B ratio override for NatFilter. 0 (default) = plain per-seed "
-                        "rule, byte-identical to shipped runs. 0.2 = relaxed. NOTE: this is "
-                        "the repo's only EXCLUSION-polarity use of naturalness -- relaxing "
-                        "SHRINKS removed_unanimous_toxic.csv (6,697 -> 6,641 measured).")
+    p.add_argument("--nat-threshold", type=float, default=NAT_RATIO_DEFAULT,
+                   help="Option-B ratio override for NatFilter. 0.2 (default) = **relaxed**, the rule every shipped figure uses: a bindcraft call flips to natural when P(bindcraft) <= 0.8. Pass 0 for the plain per-seed argmax rule. Any value > 0 gives the output dir a `_natrelaxed` suffix so the two can never overwrite each other. "
+                        "NOTE: this is the repo's only EXCLUSION-polarity use of naturalness, "
+                        "so relaxing can only SHRINK removed_unanimous_toxic.csv. Measured "
+                        "2026-10-19 on the current inputs it changes nothing: 83 rows and "
+                        "6,668 remaining under both rules, both rescue parents retained. An "
+                        "earlier help string here claimed 6,697 -> 6,641; that does not "
+                        "reproduce and matched neither file.")
     return p.parse_args()
 
 
@@ -140,7 +144,11 @@ def load_bindcraft_inputs(train_csv, test_csv, feature_cols, id_col):
     return df, X
 
 
-def run_seeds(df, X, seeds, models_root, precision_target):
+def run_seeds(df, X, seeds, models_root, precision_target, nat_threshold):
+    # nat_threshold is a PARAMETER, not the module-level `args`. It referenced
+    # `args.nat_threshold` here from outside main()'s scope, so every call raised
+    # NameError -- the flag was added after the shipped output was produced and the
+    # script was never re-run, so nothing caught it.
     """Run BC ToxFilter + NatFilter per seed; attach per-seed prediction columns.
 
     Returns (df_meta, summary_rows). df_meta drops embedding columns and carries
@@ -178,9 +186,9 @@ def run_seeds(df, X, seeds, models_root, precision_target):
         pred_tox = (bc_scores >= bc_threshold).astype(int)
         # Base call from predict() (OvO voting), NOT proba.argmax -- see rescue_lib.apply_nat_ratio.
         pred_nat_idx = predict_class(nat_bundle, X)
-        if args.nat_threshold:
+        if nat_threshold:
             pred_nat_idx = apply_nat_ratio(predict_proba_class(nat_bundle, X), pred_nat_idx,
-                                           args.nat_threshold)
+                                           nat_threshold)
         nat_str_map = {i: c for i, c in enumerate(NAT_CLASSES)}
         pred_nat_str = np.array([nat_str_map.get(p, str(p)) for p in pred_nat_idx])
         nat_is_bindcraft = (pred_nat_idx == BC_IDX)
@@ -317,7 +325,7 @@ def main():
     df, X = load_bindcraft_inputs(args.train_bindcraft, args.test_bindcraft,
                                   feature_cols, args.id_col)
     df_meta, summary_rows = run_seeds(df, X, args.seeds, args.models_root,
-                                      args.bc_precision_target)
+                                      args.bc_precision_target, args.nat_threshold)
     df_meta = compute_conditions(df_meta, args.seeds)
     df_meta, n_matched = merge_deseq(df_meta, args.deseq_csv, args.id_col)
 
