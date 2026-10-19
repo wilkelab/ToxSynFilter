@@ -374,7 +374,7 @@ pred_tox_bc = (bc_tox_scores >= bc_threshold).astype(int)
 pred_nat = predict_class(nat, X_raw)
 proba_nat = predict_proba_multiclass(nat, X_raw)
 pred_nat_thresh = apply_ratio_threshold(proba_nat, pred_nat, NAT_THRESHOLD, NAT_ARM)
-# != BC_IDX, not == META_IDX: under the canonical arm an override may land on uniref.
+# != BC_IDX, not == META_IDX: under the natural arm an override may land on uniref.
 n_overridden = int(((pred_nat == BC_IDX) & (pred_nat_thresh != BC_IDX)).sum())
 print(f"  Ratio threshold {NAT_THRESHOLD} (arm={NAT_ARM}): {n_overridden} "
       f"bindcraft->natural overrides -> {OUTPUT_DIR_THRESH}")

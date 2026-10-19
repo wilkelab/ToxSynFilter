@@ -178,14 +178,14 @@ def predict_proba_class(bundle, X):
     raise TypeError("Unsupported bundle format for class probabilities")
 
 
-# ---- NatFilter decision rule: the Option-B ratio override -------------------------------
+# ---- NatFilter decision rule: the relaxed rule -------------------------------
 NAT_RATIO_DEFAULT = 0.2   # the operating point when the override is enabled
 
 
 def apply_nat_ratio(proba, base_pred, threshold, arm="natural", dest="auto"):
     """Override a bindcraft call toward natural on a probability ratio.
 
-    arm="natural" (CANONICAL, default)
+    arm="natural" (default)
         ratio = [P(meta) + P(uniref)] / [P(meta) + P(uniref) + P(bc)]
         Naturalness is metagenomic OR uniref everywhere else in this repo, so the override
         is taken over BOTH natural classes. Because predict_proba rows sum to 1, this ratio
@@ -221,7 +221,7 @@ def apply_nat_ratio(proba, base_pred, threshold, arm="natural", dest="auto"):
 
     Why "auto" splits by arm: the legacy meta arm exists only to reproduce the shipped
     `outputs_03_thresh_p75` tree byte-for-byte, so it must keep labelling every override
-    METAGENOMIC as it always did. The canonical arm admits rows on combined
+    METAGENOMIC as it always did. The natural arm admits rows on combined
     metagenomic+uniref evidence, so booking them all as metagenomic froze the UniRef50
     column of both confusion matrices at its base-rule value under every threshold --
     measured 2026-10-14: 41.5% of canonical overrides have P(uniref) > P(meta).

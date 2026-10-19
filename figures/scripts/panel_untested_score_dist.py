@@ -12,7 +12,7 @@ unanimous 5-seed verdict and plots their mean BC toxicity score:
   "Toxic"              -- intersection of per-seed `pred_tox == 1`
 
 Only the first group depends on the naturalness rule, so the Toxic curve is identical
-under every rule and is drawn once. The canonical rule can only move designs INTO the
+under every rule and is drawn once. The relaxed rule can only move designs INTO the
 natural class (it maps bindcraft -> metagenomic and never the reverse), so the green
 group can only grow.
 
@@ -74,7 +74,7 @@ def to_bool(s):
 
 
 def natural_flags(probs, threshold):
-    """Per-(id, seed) naturalness under the base and canonical rules."""
+    """Per-(id, seed) naturalness under the base and relaxed rules."""
     p = probs.copy()
     p["nat_base"] = p.pred_base != BC_IDX
     ratio = (p.p_meta + p.p_uniref) / (p.p_meta + p.p_uniref + p.p_bc + 1e-12)

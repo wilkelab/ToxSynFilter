@@ -14,7 +14,7 @@ source file and no panel uses it, so dropping it is most of the saving.
 
     python tools/export_figure_tables.py --panel all
 
-Re-run after a fresh inference pass under the canonical rule; the panels then render from
+Re-run after a fresh inference pass under the relaxed rule; the panels then render from
 the tracked copies with no flags.
 """
 import argparse
@@ -52,7 +52,7 @@ def export_3e(dest):
     for s in SEEDS:
         src = TRAIN / f"seed_{s}/{TREE}/test_combined_all_predictions.csv"
         if not src.exists():
-            raise SystemExit(f"missing {src}\nRun stage 03 under the canonical rule first.")
+            raise SystemExit(f"missing {src}\nRun stage 03 under the relaxed rule first.")
         have = pd.read_csv(src, nrows=0).columns
         use = [c for c in cols if c in have]
         if "natfilter_pass" not in use:
@@ -97,7 +97,7 @@ def export_4e(dest):
     """
     src = TRAIN / f"seed_5132030/{LEAH_DIR}/predictions.csv"
     if not src.exists():
-        raise SystemExit(f"missing {src}\nRun stage 04b under the canonical rule first.")
+        raise SystemExit(f"missing {src}\nRun stage 04b under the relaxed rule first.")
     d = pd.read_csv(src)
     d = d[[c for c in d.columns if c != "sequence"]]
     lr = Path(LEAH_RESULTS)

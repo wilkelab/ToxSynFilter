@@ -1,7 +1,7 @@
 """Compare CAR-T recovery between natural-like and BindCraft-like MPNN designs.
 
-Reads saved stage-04b predictions produced under the CANONICAL relaxed NatFilter rule
-(Option-B ratio override at 0.2, natural arm) -- not plain argmax; a bindcraft call is
+Reads saved stage-04b predictions produced under the relaxed NatFilter rule
+(threshold 0.2, natural arm) -- not plain argmax; a bindcraft call is
 promoted toward natural whenever P(bindcraft) <= 0.8. Natural combines metagenomic and
 UniRef.
 Plots sequence-weighted recovery with team-clustered bootstrap 95% CIs and the
@@ -32,7 +32,7 @@ from figures.cart_teams import resolve_teams  # noqa: E402
 from figures.figure_style import apply_style, FS, save_figure
 from data_paths import LEAH_RESULTS  # noqa: E402
 
-# Tracked slim copy (canonical rule, `team` folded in) so a clean clone can render this.
+# Tracked slim copy (relaxed rule, `team` folded in) so a clean clone can render this.
 # Regenerate with tools/export_figure_tables.py --panel 4e; pass --input-dir to use a
 # full stage-04b tree instead.
 _TRACKED_IN = _REPO / "ToxNatFilterPipeline/outputs/figure_tables/leah_canonical"

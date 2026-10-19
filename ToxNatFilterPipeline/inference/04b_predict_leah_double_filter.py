@@ -68,7 +68,7 @@ def parse_args():
     p.add_argument("--bc-precision-target", type=float, default=BC_PRECISION_TARGET)
     p.add_argument("--no-twist-filter", action="store_true")
     p.add_argument("--nat-threshold", type=float, default=NAT_RATIO_DEFAULT,
-                   help="Option-B ratio override for NatFilter. 0.2 (default) = **relaxed**, the rule every shipped figure uses: a bindcraft call flips to natural when P(bindcraft) <= 0.8. Pass 0 for the plain per-seed argmax rule. Any value > 0 gives the output dir a `_natrelaxed` suffix so the two can never overwrite each other.")
+                   help="Relaxed NatFilter ratio threshold. 0.2 (default): a bindcraft call becomes natural when P(bindcraft) <= 0.8. Pass 0 for plain per-seed argmax. Any value > 0 suffixes the output dir with `_natrelaxed`. ")
     return p.parse_args()
 
 
@@ -77,7 +77,7 @@ def main():
     # Nothing in the output records which rule produced it except the directory name.
     if args.nat_threshold:
         args.output_dir = str(args.output_dir).rstrip("/") + nat_out_suffix(args.nat_threshold)
-        print(f"NatFilter: Option-B ratio override ENABLED at {args.nat_threshold} "
+        print(f"NatFilter: relaxed at {args.nat_threshold} "
               f"-> {args.output_dir}")
     os.makedirs(args.output_dir, exist_ok=True)
     feature_cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]

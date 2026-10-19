@@ -1,7 +1,7 @@
 """Plot CAR-T recovery for model-positive, ToxFilter-only, and double-pass groups.
 
-Reads saved stage-04b MPNN predictions produced under the CANONICAL relaxed NatFilter
-rule (Option-B ratio override at 0.2, natural arm) -- not plain argmax. Natural means
+Reads saved stage-04b MPNN predictions produced under the relaxed NatFilter rule
+(threshold 0.2, natural arm) -- not plain argmax. Natural means
 metagenomic or UniRef, and because the override promotes a bindcraft call toward natural
 whenever P(bindcraft) <= 0.8, more rows are natural here than under argmax. The three
 groups partition the input. Rates are sequence-weighted.
@@ -36,7 +36,7 @@ from figures.figure_style import apply_style, FS, save_figure
 from figures.scripts.natfilter_alone_enrichment import team_clustered_ci  # noqa: E402
 from data_paths import LEAH_RESULTS  # noqa: E402
 
-# Tracked slim copy (canonical rule, `team` folded in) so a clean clone can render this.
+# Tracked slim copy (relaxed rule, `team` folded in) so a clean clone can render this.
 # Regenerate with tools/export_figure_tables.py --panel 4e; pass --input-dir to use a
 # full stage-04b tree instead.
 _TRACKED_IN = _REPO / "ToxNatFilterPipeline/outputs/figure_tables/leah_canonical"

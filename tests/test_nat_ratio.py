@@ -1,4 +1,4 @@
-"""Unit test: the NatFilter Option-B ratio override is monotone and default-off.
+"""Unit test: the NatFilter relaxed NatFilter is monotone and default-off.
 
 Run from the repo root:
 
@@ -54,7 +54,7 @@ class NatRatioOverrideTest(unittest.TestCase):
 
     def test_only_bindcraft_rows_move_and_only_to_a_natural_class(self):
         """Used to assert `== META_IDX`, which pinned the 2026-10-14 bug in place: the
-        canonical arm may now land an override on uniref. What must hold is that only
+        natural arm may now land an override on uniref. What must hold is that only
         bindcraft rows move, and only ever to a NATURAL class -- never the reverse, and
         never between the two natural classes. Per-arm labelling is asserted separately in
         test_legacy_meta_arm_still_labels_everything_metagenomic and

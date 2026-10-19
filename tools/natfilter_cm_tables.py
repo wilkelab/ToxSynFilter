@@ -129,7 +129,7 @@ def main():
     if args.check:
         # Compare against the table actually shipped for THIS arm, not a literal.
         # It was pinned to the retired meta-arm matrix
-        # [[1322,22,0],[27,4678,905],[10,2360,7614]], so under the canonical arm every
+        # [[1322,22,0],[27,4678,905],[10,2360,7614]], so under the natural arm every
         # cell differed and --check could never pass -- a check that always fails is
         # one people learn to ignore.
         sfx_c = ARM_SUFFIX[args.arm] + ("" if args.dest == "auto" else f"_dest{args.dest}")

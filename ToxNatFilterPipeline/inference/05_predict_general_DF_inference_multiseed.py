@@ -84,7 +84,7 @@ def parse_args():
                    help="Seeds to run (default: all). Options: " + " ".join(ALL_SEEDS))
     p.add_argument("--models-root", type=Path, default=MODELS_ROOT_DEFAULT)
     p.add_argument("--nat-threshold", type=float, default=NAT_RATIO_DEFAULT,
-                   help="Option-B ratio override for NatFilter. 0.2 (default) = **relaxed**, the rule every shipped figure uses: a bindcraft call flips to natural when P(bindcraft) <= 0.8. Pass 0 for the plain per-seed argmax rule. Any value > 0 gives the output dir a `_natrelaxed` suffix so the two can never overwrite each other.")
+                   help="Relaxed NatFilter ratio threshold. 0.2 (default): a bindcraft call becomes natural when P(bindcraft) <= 0.8. Pass 0 for plain per-seed argmax. Any value > 0 suffixes the output dir with `_natrelaxed`. ")
 
     args = p.parse_args()
 
@@ -128,7 +128,7 @@ def main():
     # rule produced an output except the directory name -- keep the two trees separate.
     if args.nat_threshold:
         args.output_dir = str(args.output_dir).rstrip("/") + nat_out_suffix(args.nat_threshold)
-        print(f"NatFilter: Option-B ratio override ENABLED at {args.nat_threshold} "
+        print(f"NatFilter: relaxed at {args.nat_threshold} "
               f"-> {args.output_dir}")
 
     os.makedirs(args.output_dir, exist_ok=True)

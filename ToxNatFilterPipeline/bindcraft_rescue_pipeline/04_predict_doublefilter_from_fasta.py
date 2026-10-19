@@ -46,7 +46,7 @@ def parse_args():
     p.add_argument("--min-natural-seeds", type=int, default=5, help="Seeds natural(meta|uniref) for naturalness_pass (unanimous 5/5).")
     p.add_argument("--min-double-seeds", type=int, default=5, help="Seeds passing BOTH for doublefilter_pass (unanimous 5/5).")
     p.add_argument("--nat-threshold", type=float, default=RL.NAT_RATIO_DEFAULT,
-                   help="Option-B ratio override for NatFilter, over BOTH natural classes "
+                   help="relaxed NatFilter for NatFilter, over BOTH natural classes "
                         "(canonical) -- equivalently P(bindcraft) <= 1 - t. 0.2 is the default "
                         "as of 2026-10-15; pass 0 for the plain per-seed rule that reproduces "
                         "the pre-canonical runs. A non-zero value gives --out-csv a "
@@ -94,7 +94,7 @@ def main():
     if args.nat_threshold:
         args.out_csv = args.out_csv.with_name(
             args.out_csv.stem + RL.nat_out_suffix(args.nat_threshold) + args.out_csv.suffix)
-        print(f"NatFilter: Option-B ratio override ENABLED at {args.nat_threshold} "
+        print(f"NatFilter: relaxed at {args.nat_threshold} "
               f"-> {args.out_csv}")
     if args.out_csv.exists() and not args.force:
         sys.exit(f"ERROR: {args.out_csv} exists. Use --force to overwrite.")

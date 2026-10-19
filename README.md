@@ -8,6 +8,21 @@ ToxSynFilter screens designed protein sequences with two classifiers:
 The double filter requires unanimous nontoxic and natural predictions across five seed
 models. Natural includes both metagenomic and UniRef classes.
 
+**NatFilter runs relaxed by default.** A sequence counts as natural when
+`P(bindcraft) <= 0.8`, i.e. the combined metagenomic + UniRef probability carries it, rather
+than requiring metagenomic or UniRef to win the plain three-way argmax. Every shipped figure
+and table uses this rule, and it is the default of every inference entry point.
+
+Pass `--nat-threshold 0` to any of them for plain per-seed argmax instead. The threshold is
+a ratio over both natural classes, so the rule is monotone: relaxing can only move a call
+from BindCraft-like to natural, never the reverse. Any run with a threshold above 0 writes
+to a directory suffixed `_natrelaxed`, so a relaxed run can never overwrite an argmax one.
+
+The one exception is `03_combined_inference.py`, which writes **both** trees on every run —
+`outputs_03_threshnat_p75/` (relaxed, what the figures use) and
+`outputs_03_DoubleFilter_inference_p75/` (argmax). That is deliberate; the argmax tree feeds
+no figure.
+
 Toxicity labels come from a pooled growth-depletion assay. A nontoxic prediction does
 not establish expression, solubility, folding, binding, or function.
 

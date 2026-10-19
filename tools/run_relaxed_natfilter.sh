@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate every naturalness-rule-sensitive figure under the relaxed Option-B rule (0.2).
+# Regenerate every naturalness-rule-sensitive figure under the relaxed rule (0.2).
 #
 # CPU ONLY. No GPU, no re-embedding, no AF2. Every AF2 / Tier-2 verdict the relaxed rule
 # needs already exists on disk (verified: 7,175 / 7,175 relaxed stage-2 variants carry an

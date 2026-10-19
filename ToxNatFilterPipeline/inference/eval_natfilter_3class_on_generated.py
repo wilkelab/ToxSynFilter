@@ -2,7 +2,7 @@
 
 Defaults to the plain per-seed rule across five seed models, with no ratio override --
 byte-identical to every previously shipped run. Pass --nat-threshold 0.2 to apply the
-Option-B ratio override instead; the output directory then gains a `_natrelaxed` suffix so
+the relaxed rule instead; the output directory then gains a `_natrelaxed` suffix so
 a relaxed run can never overwrite a base-rule one.
 
 Reads joint embeddings and writes per-seed confusion counts, a row-normalized
@@ -65,7 +65,7 @@ parser.add_argument("--natfilter-pkl",  default=NATFILTER_PKL)
 parser.add_argument("--embeddings-dir", default=EMBEDDINGS_DIR)
 parser.add_argument("--output-dir",     default=OUTPUT_DIR)
 parser.add_argument("--nat-threshold",  type=float, default=NAT_RATIO_DEFAULT,
-                    help="Option-B ratio override for NatFilter. 0.2 (default) = **relaxed**, the rule every shipped figure uses: a bindcraft call flips to natural when P(bindcraft) <= 0.8. Pass 0 for the plain per-seed argmax rule. Any value > 0 gives the output dir a `_natrelaxed` suffix so the two can never overwrite each other.")
+                    help="Relaxed NatFilter ratio threshold. 0.2 (default): a bindcraft call becomes natural when P(bindcraft) <= 0.8. Pass 0 for plain per-seed argmax. Any value > 0 suffixes the output dir with `_natrelaxed`. ")
 args = parser.parse_args()
 
 MODELS_ROOT    = args.models_root
@@ -76,7 +76,7 @@ NAT_THRESHOLD  = args.nat_threshold
 OUTPUT_DIR     = (args.output_dir + nat_out_suffix(NAT_THRESHOLD)
                   if args.output_dir == parser.get_default("output_dir") else args.output_dir)
 if NAT_THRESHOLD:
-    print(f"NatFilter: Option-B ratio override ENABLED at {NAT_THRESHOLD} -> {OUTPUT_DIR}")
+    print(f"NatFilter: relaxed at {NAT_THRESHOLD} -> {OUTPUT_DIR}")
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 feature_cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]

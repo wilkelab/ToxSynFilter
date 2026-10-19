@@ -159,7 +159,7 @@ python figures/scripts/render_confusion_matrices.py
 **Expect** `figures/_renders/cm_playground_natgen.png`, top row reading **2888 / 108 / 12** and
 **96.0% ± 0.2 / 3.6% ± 0.1 / 0.4% ± 0.1**.
 
-Those are the canonical relaxed-NatFilter numbers, in since 2026-10-15. This page used to
+Those are the relaxed-NatFilter numbers, in since 2026-10-15. This page used to
 expect 2954 / 48 / 6 — that is the plain-argmax rule, still on disk beside the canonical
 table as `confusion_matrix_summary.csv`, and no longer what the panel reads.
 

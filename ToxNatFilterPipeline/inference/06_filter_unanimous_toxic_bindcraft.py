@@ -91,7 +91,7 @@ def parse_args():
     p.add_argument("--deseq-csv", type=Path, default=DESEQ_DEFAULT)
     p.add_argument("--id-col", default="ID")
     p.add_argument("--nat-threshold", type=float, default=NAT_RATIO_DEFAULT,
-                   help="Option-B ratio override for NatFilter. 0.2 (default) = **relaxed**, the rule every shipped figure uses: a bindcraft call flips to natural when P(bindcraft) <= 0.8. Pass 0 for the plain per-seed argmax rule. Any value > 0 gives the output dir a `_natrelaxed` suffix so the two can never overwrite each other. "
+                   help="Relaxed NatFilter ratio threshold. 0.2 (default): a bindcraft call becomes natural when P(bindcraft) <= 0.8. Pass 0 for plain per-seed argmax. Any value > 0 suffixes the output dir with `_natrelaxed`. "
                         "NOTE: this is the repo's only EXCLUSION-polarity use of naturalness, "
                         "so relaxing can only SHRINK removed_unanimous_toxic.csv. Measured "
                         "2026-10-19 on the current inputs it changes nothing: 83 rows and "
@@ -262,7 +262,7 @@ def write_outputs(df_meta, summary_rows, n_matched, args):
     # Nothing in the output records which rule produced it except the directory name.
     if args.nat_threshold:
         args.output_dir = str(args.output_dir).rstrip("/") + nat_out_suffix(args.nat_threshold)
-        print(f"NatFilter: Option-B ratio override ENABLED at {args.nat_threshold} "
+        print(f"NatFilter: relaxed at {args.nat_threshold} "
               f"-> {args.output_dir}")
     os.makedirs(args.output_dir, exist_ok=True)
 
