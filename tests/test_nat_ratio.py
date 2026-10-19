@@ -9,9 +9,10 @@ Pure numpy -- no models, no data, no GPU, runs in milliseconds.
 The two properties below are what every "would relaxing the filter un-select my sequence?"
 argument rests on, so they are asserted rather than reasoned about:
 
-  1. DEFAULT-OFF. threshold of 0 / None returns base_pred untouched, so every caller that
-     does not pass --nat-threshold behaves byte-identically to the shipped runs.
-  2. MONOTONE. The override can only move bindcraft -> metagenomic, so "looks natural"
+  1. DISABLEABLE. threshold of 0 / None returns base_pred untouched, so --nat-threshold 0
+     recovers the plain per-seed argmax exactly. (Note: the relaxed rule is now the DEFAULT
+     of every caller, so omitting the flag gives the relaxed behaviour, not the base rule.)
+  2. MONOTONE. The override can only move bindcraft -> natural, so "looks natural"
      (pred != BC_IDX) can only flip False -> True. Nothing that passes naturalness under the
      plain rule can stop passing under the relaxed one.
 """

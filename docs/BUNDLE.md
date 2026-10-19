@@ -40,8 +40,12 @@ export BITS_TO_BINDERS_DATA=$PWD/bits_to_binders_data
 
 cd ../ToxicityFilter                    # your clone, whatever it is named
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt         # stage 00 also needs MMseqs2 on your PATH
+pip install -r requirements.txt         # MMseqs2 must also be on your PATH (see below)
 ```
+
+MMseqs2 is needed by `data_prep/00_cluster_and_split.py` (stage 00), and also by
+`train/02_train_natfilter_5class.py`, which runs its own `mmseqs easy-cluster` pass
+(`:172-183`, invoked at `:278`), and by `tools/cluster_downsample.sh`.
 
 The DESeq2 step and the other Rscript panels need `Rscript` and the packages in
 `requirements-R.txt`; nothing else in the pipeline does.

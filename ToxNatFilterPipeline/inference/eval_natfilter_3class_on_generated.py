@@ -1,9 +1,9 @@
 """Evaluate three-class NatFilter on BindCraft, RFdiffusion3, and BoltzGen designs.
 
-Defaults to the plain per-seed rule across five seed models, with no ratio override --
-byte-identical to every previously shipped run. Pass --nat-threshold 0.2 to apply the
-the relaxed rule instead; the output directory then gains a `_natrelaxed` suffix so
-a relaxed run can never overwrite a base-rule one.
+Defaults to the RELAXED rule (ratio 0.2, i.e. natural when P(bindcraft) <= 0.8) across five
+seed models, matching every shipped figure and table. The output directory then carries a
+`_natrelaxed` suffix so a relaxed run can never overwrite a base-rule one. Pass
+--nat-threshold 0 for the plain per-seed argmax, which writes to the unsuffixed directory.
 
 Reads joint embeddings and writes per-seed confusion counts, a row-normalized
 mean-recall matrix, and non-BindCraft prediction percentages to --output-dir.

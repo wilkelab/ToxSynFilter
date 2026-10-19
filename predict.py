@@ -8,6 +8,12 @@
 Uses the bundled models and ESMC embeddings with conditional start-Met prepending.
 Encoding defaults to CPU; --device cuda:N selects a GPU. Results are written to
 inference/output/predictions.csv, sorted by decreasing toxic-vote count.
+
+NatFilter runs relaxed by default, matching every shipped figure and table: a sequence
+counts as natural when P(bindcraft) <= 0.8. Pass --nat-threshold 0 for the plain
+three-way argmax instead. The override is monotone, so relaxing can only move a call
+from bindcraft-like to natural, never the reverse.
+
 See README.md for voting rules, output columns, and the host-fitness assay scope.
 """
 import argparse
@@ -47,6 +53,9 @@ def parse_args():
     p.add_argument("--seeds", nargs="+", default=TSF.ALL_SEEDS)
     p.add_argument("--bc-precision-target", type=float, default=TSF.BC_PRECISION_TARGET_DEFAULT,
                    help="Operating point of the toxicity head (default 0.75 = 75%% precision)")
+    p.add_argument("--nat-threshold", type=float, default=TSF.NAT_RATIO_DEFAULT,
+                   help="Relaxed-NatFilter ratio: natural when P(meta)+P(uniref) >= this "
+                        "(default %(default)s, i.e. P(bindcraft) <= 0.8). 0 = plain argmax.")
     p.add_argument("--force", action="store_true", help="Overwrite an existing --out")
     return p.parse_args()
 
@@ -78,13 +87,12 @@ def get_embeddings(args):
     return ids, X, (meta[seq_col].astype(str).tolist() if seq_col else None)
 
 
-def predict_natural_prob(nat_bundle, X):
-    """Return P(metagenomic) + P(uniref); callers validate the bundle class ordering."""
+def predict_nat_proba(nat_bundle, X):
+    """Return the 3-class probability matrix; callers validate the bundle class ordering."""
     clf = nat_bundle["clf"]
     pca = nat_bundle.get("pca")
     Xt = pca.transform(X) if pca is not None else X
-    proba = clf.predict_proba(Xt)
-    return proba[:, [TSF.META_IDX, TSF.UNIREF_IDX]].sum(axis=1)
+    return clf.predict_proba(Xt)
 
 
 def confidence_label(n_toxic, n_seeds):
@@ -107,8 +115,11 @@ def main():
 
     ids, X, seqs = get_embeddings(args)
     n, n_seeds = len(ids), len(args.seeds)
+    nat_rule = (f"relaxed @ ratio {args.nat_threshold:g}" if args.nat_threshold
+                else "plain argmax")
     print(f"\nScoring {n:,} sequences with {n_seeds} seed models "
           f"@ precision target {args.bc_precision_target:.0%} (CPU)")
+    print(f"NatFilter rule: {nat_rule}")
 
     out = pd.DataFrame({"seq_id": ids})
     if seqs is not None:
@@ -125,11 +136,15 @@ def main():
             sys.exit(f"ERROR: NatFilter seed {seed} classes_ != [0,1,2].")
         thr = TSF.threshold_from_bundle(bc_bundle, args.bc_precision_target)
         prob = TSF.predict_scores(bc_bundle, X)
+        # base_pred MUST come from the estimator's own predict() (OvO voting), not
+        # proba.argmax -- see rescue_lib.apply_nat_ratio's docstring.
         nat_idx = TSF.predict_class(nat_bundle, X)
-        nat_prob = predict_natural_prob(nat_bundle, X)
+        nat_proba = predict_nat_proba(nat_bundle, X)
+        nat_idx = TSF.apply_nat_ratio(nat_proba, nat_idx, args.nat_threshold)
+        nat_prob = nat_proba[:, [TSF.META_IDX, TSF.UNIREF_IDX]].sum(axis=1)
 
         is_toxic = prob >= thr
-        is_natural = (nat_idx == TSF.META_IDX) | (nat_idx == TSF.UNIREF_IDX)
+        is_natural = nat_idx != TSF.BC_IDX
         toxic_votes += is_toxic.astype(int)
         natural_votes += is_natural.astype(int)
 

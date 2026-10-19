@@ -1,4 +1,7 @@
-"""Apply the BC ToxFilter and argmax NatFilter to Leah 12k MPNN embeddings.
+"""Apply the BC ToxFilter and NatFilter to Leah 12k MPNN embeddings.
+
+NatFilter defaults to the RELAXED rule (ratio 0.2, natural when P(bindcraft) <= 0.8), so
+--output-dir gains a `_natrelaxed` suffix. Pass --nat-threshold 0 for plain argmax.
 
 Writes predictions.csv, bundle_summary.csv, and recovery counts when labels exist.
 figures/scripts/cart_doublefilter_recovery.py uses these predictions for Figure 4e.

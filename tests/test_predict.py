@@ -9,8 +9,9 @@ bundle -- only the classifiers in models/mfix0611/. Takes a few seconds.
 
 example_embeddings.csv is the 12 sequences of inference/input/example_seqs.fasta,
 embedded once and kept here so the encoder is not on the test path.
-expected_predictions.csv was produced by this command under scikit-learn 1.9.0;
-regenerate it deliberately (and say so in the commit) if the models are retrained:
+expected_predictions.csv was produced by this command under scikit-learn 1.9.0, with the
+relaxed NatFilter default (natural when P(bindcraft) <= 0.8); regenerate it deliberately
+(and say so in the commit) if the models are retrained or the decision rule changes:
 
     python predict.py --embeddings-csv tests/example_embeddings.csv \
         --out tests/expected_predictions.csv --force

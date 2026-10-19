@@ -23,7 +23,7 @@ variant is scored by all five, and the passes are counted. All three rules requi
 | Filter | Rule | Why this rule |
 |---|---|---|
 | **ToxFilter pass** | non-toxic in **all 5 seeds** | Toxicity is what we are trying to remove. |
-| **NatFilter pass** | "natural" in **all 5 seeds** | "Natural" = the 3-class model's **argmax** is `metagenomic` **or** `uniref` — i.e. *not* `bindcraft`. |
+| **NatFilter pass** | "natural" in **all 5 seeds** | "Natural" = the 3-class model calls `metagenomic` **or** `uniref` — i.e. *not* `bindcraft`. Stage 04 applies the relaxed ratio-0.2 rule by default; see "Per-seed calls" below. |
 | **Double-filter pass** | **all 5 seeds** where *that same seed* says **both** non-toxic **and** natural | Every seed individually agrees on both. |
 
 > **The double-filter is a per-seed conjunction, not `ToxFilter pass AND NatFilter pass`.** At
@@ -43,8 +43,12 @@ Per-seed calls, before the vote:
 - **toxic** if the BindCraft-head ToxFilter score ≥ that seed's threshold at a **precision target
   of 0.75**, read from the model bundle (the threshold differs per seed — it is not a fixed number;
   the five land between 0.687 and 0.832).
-- **natural** if the 3-class NatFilter argmax is `metagenomic` or `uniref`. Plain argmax — the
-  ratio-0.2 override used for Figure 3d/e is **not** applied here.
+- **natural** if the 3-class NatFilter call is `metagenomic` or `uniref`, i.e. not `bindcraft`.
+  Stage 04 applies the **relaxed ratio-0.2 override by default**
+  (`04_predict_doublefilter_from_fasta.py:48`, `RL.NAT_RATIO_DEFAULT`), the same rule as the
+  rest of the repo: natural when `P(bindcraft) <= 0.8`. The override is monotone, so it can
+  only move a call bindcraft → natural. Pass `--nat-threshold 0` for plain argmax; a relaxed
+  run suffixes its output `_natrelaxed` so it cannot overwrite a base-rule one.
 
 ### What an "AF2 passer" is — specifically
 
@@ -79,14 +83,16 @@ geometry terms that need a scored structure:
 | `Binder_RMSD` | ≤ 3.5 Å | | `Hotspot_RMSD` | ≤ 6 Å |
 | `Binder_pLDDT` | ≥ 0.80 | | `Binder_Loop%` | ≤ 90 |
 
-**The final rescue candidates are Tier 2** — `08_export_rescue_candidates.py` selects
-`pass_all_filters == True`. Tier-1 passers are an intermediate: in the historical
+**The final rescue candidates are Tier 2** — `08_export_rescue_candidates.py` requires
+`pass_all_filters` **and** `toxfilter_pass` **and** `naturalness_pass`
+(`08_export_rescue_candidates.py:74-77`), not `pass_all_filters` alone. Tier-1 passers are an
+intermediate: in the historical
 `bindcraft_rescue_mfix` run reconstructed at 5/5, 499 Tier-1 passers yielded 20 Tier-2 candidates.
 
 **Figure 5c uses unanimous 5/5 votes.** Run
 `python 09_plot_rescue_temperature_panels.py --panel bars` to render it from the tracked
 canonical funnel `ToxNatFilterPipeline/outputs/rescue_funnel/funnel_per_temperature_canonical.csv`
-— the script's `--funnels` default (`09_plot_rescue_temperature_panels.py:63`).
+— the script's `--funnels` default (`09_plot_rescue_temperature_panels.py:80`).
 `funnel_per_temperature_base.csv` and `_relaxed_meta.csv` sit alongside it for the three-way
 rule comparison and are selected with `--funnels`. The funnel requires all five ToxFilter
 seeds to call nontoxic and all five same-seed ToxFilter/NatFilter pairs to pass for

@@ -54,8 +54,8 @@ REQUIRED_MODULES = ["polars", "sklearn", "plotnine", "matplotlib_venn", "pandas"
 _parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 _parser.add_argument("--seeds", nargs="+", type=int, default=DEFAULT_SEEDS)
 _parser.add_argument("--n-jobs", type=int, default=N_JOBS_01,
-                     help="n_jobs passed to 01_train_toxfilter.py (default: 64). "
-                          "Each fit uses ~2 GB cache; 64 × 2 = 128 GB peak.")
+                     help="n_jobs passed to 01_train_toxfilter.py (default: %(default)s). "
+                          "Each fit uses ~2 GB cache, so peak RSS is roughly n_jobs × 2 GB.")
 _parser.add_argument("--dry-run", action="store_true",
                      help="Print commands without executing them.")
 _parser.add_argument("--force", action="store_true",
@@ -217,8 +217,8 @@ def run_seed(seed: int) -> None:
 
     # Step 00 — sentinels are split CSVs, not 00's last write (cluster_sizes.csv).
     # --input is passed EXPLICITLY (mfix-corrected df_original) so 00 can't fall back
-    # to its pre-mfix default. The built-in --min-bc-mm guard then aborts if the BC
-    # start-codon fix is somehow absent.
+    # to its pre-mfix default. 00's own guards are the two cluster-leakage assertions
+    # (00_cluster_and_split.py:314, :319); it does NOT check the BC start-codon fix.
     step_00_force_arg = ["--force"] if ARGS.force else []
     run("00_cluster_and_split", "data_prep/00_cluster_and_split.py",
         ["--seed", seed, "--input", DF_ORIGINAL, "--uniref", UNIREF_EMBEDDINGS,
@@ -360,10 +360,14 @@ def run_seed(seed: int) -> None:
         ])
 
     # Stage 03 writes argmax outputs before thresholded outputs.
-    # Figure consumers read outputs_03_thresh_p75. Keep sentinels in both trees
-    # so a partial run cannot be skipped as complete.
+    # Figure consumers read outputs_03_threshnat_p75 (the canonical natural-arm tree).
+    # 03 renames the dir it is GIVEN: under the default --nat-arm natural it rewrites
+    # "outputs_03_thresh_" -> "outputs_03_threshnat_" (03_combined_inference.py:96-98),
+    # so the sentinel has to watch the renamed tree or the step always "fails".
+    # Keep sentinels in both trees so a partial run cannot be skipped as complete.
     inf_out        = out_root / "outputs_03_DoubleFilter_inference_p75"
     inf_out_thresh = out_root / "outputs_03_thresh_p75"
+    inf_out_thresh_eff = out_root / "outputs_03_threshnat_p75"
     run("03_combined_inference", "inference/03_combined_inference.py",
         [
             "--splits-dir",        splits_dir,
@@ -371,12 +375,13 @@ def run_seed(seed: int) -> None:
             "--nat-model",         natfilter_pkl,
             "--output-dir",        inf_out,
             "--output-dir-thresh", inf_out_thresh,
+            "--nat-arm",           "natural",
         ],
         log_dir / "03_combined_inference.log",
         sentinels=[
             inf_out / "summary_counts.csv",
             inf_out / "toxfilter_performance.csv",
-            inf_out_thresh / "summary_counts.csv",
+            inf_out_thresh_eff / "summary_counts.csv",
         ])
 
     # Step 04 — Leah MPNN tox-comparison (uses effective bundles)
@@ -408,7 +413,11 @@ def run_seed(seed: int) -> None:
         ],
         log_dir / "04b_predict_leah_double_filter.log",
         sentinels=[
-            leah_df_out / "bundle_summary.csv",  # 04b's last write
+            # 04b appends rescue_lib.nat_out_suffix() ("_natrelaxed") to --output-dir
+            # whenever --nat-threshold is nonzero, which it is by default
+            # (04b_predict_leah_double_filter.py:78-79). Glob so the sentinel tracks the
+            # dir 04b actually wrote, under either rule, rather than the name passed in.
+            Path(str(leah_df_out) + "*") / "bundle_summary.csv",  # 04b's last write
         ])
 
     # bc-vs-meta AUROC is now baked into 02_train_natfilter.py — no separate step needed.

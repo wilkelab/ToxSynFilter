@@ -30,10 +30,11 @@ sys.path.insert(0, str(repo))
 import matplotlib.pyplot as plt  # noqa: E402
 from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
 from colors import GENERATED, NATURAL  # noqa: E402
+from data_paths import DATA_ROOT  # noqa: E402
 
 SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 BC = 0
-DATA = Path("/stor/home/dhc837/ToxFilter_data")
+DATA = DATA_ROOT   # honours $TOXFILTER_DATA_ROOT; was a hardcoded lab path
 SWEEP = repo / "ToxNatFilterPipeline/outputs_natfilter_rule_sensitivity"
 PRED = repo / ("ToxNatFilterPipeline/outputs_model_training_0611/seed_{s}"
                "/outputs_03_DoubleFilter_inference_p75/test_combined_all_predictions.csv")

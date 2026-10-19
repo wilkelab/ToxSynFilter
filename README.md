@@ -15,8 +15,10 @@ and table uses this rule, and it is the default of every inference entry point.
 
 Pass `--nat-threshold 0` to any of them for plain per-seed argmax instead. The threshold is
 a ratio over both natural classes, so the rule is monotone: relaxing can only move a call
-from BindCraft-like to natural, never the reverse. Any run with a threshold above 0 writes
-to a directory suffixed `_natrelaxed`, so a relaxed run can never overwrite an argmax one.
+from BindCraft-like to natural, never the reverse. Any pipeline stage run with a threshold
+above 0 writes to a directory suffixed `_natrelaxed`, so a relaxed run can never overwrite an
+argmax one. (`predict.py` writes a single `--out` file and takes no suffix; it prints the rule
+it used.)
 
 The one exception is `03_combined_inference.py`, which writes **both** trees on every run —
 `outputs_03_threshnat_p75/` (relaxed, what the figures use) and
@@ -175,8 +177,8 @@ for 27.8% of the BindCraft and 7.7% of the metagenomic libraries. Training seque
 MMseqs2 clusters every sequence at 30% identity and 80% coverage, and both the 80/20
 train/test split and the 5-fold cross-validation keep whole clusters together.
 `predict.py` runs the BindCraft head at a 75%-precision operating point read from each
-seed bundle, and calls a sequence natural when the NatFilter argmax is metagenomic or
-uniref.
+seed bundle, and calls a sequence natural when the NatFilter result is metagenomic or
+uniref under the relaxed rule described above (`--nat-threshold 0` for plain argmax).
 
 ## Repository layout
 

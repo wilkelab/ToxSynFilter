@@ -39,7 +39,13 @@ def _find_repo_root():
 
 
 _REPO = _find_repo_root()
-DATA = Path("/stor/home/dhc837/ToxFilter_data")
+sys.path.insert(0, str(_REPO))
+from data_paths import DATA_ROOT  # noqa: E402
+
+# Honour $TOXFILTER_DATA_ROOT via data_paths rather than hardcoding a lab path: this
+# script's output dir is a named bundle artifact (docs/VERIFY_BUNDLE.md:175), so it has
+# to run from a released bundle.
+DATA = DATA_ROOT
 SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 OUT = _REPO / "ToxNatFilterPipeline/outputs_natfilter_rule_sensitivity"
 
