@@ -24,7 +24,8 @@ import pandas as pd
 # Reuse the shared bundle-loading and prediction helpers.
 sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
 from rescue_lib import (  # noqa: E402
-    ALL_SEEDS, SEED_DIRS, _glob_single, apply_nat_ratio, load_bundle, nat_out_suffix,
+    ALL_SEEDS, NAT_RATIO_DEFAULT, SEED_DIRS, _glob_single, apply_nat_ratio, load_bundle,
+    nat_out_suffix,
     predict_class, predict_proba_class, predict_scores, threshold_from_bundle,
 )
 
@@ -82,10 +83,8 @@ def parse_args():
     p.add_argument("--seeds", nargs="+", default=ALL_SEEDS,
                    help="Seeds to run (default: all). Options: " + " ".join(ALL_SEEDS))
     p.add_argument("--models-root", type=Path, default=MODELS_ROOT_DEFAULT)
-    p.add_argument("--nat-threshold", type=float, default=0.0,
-                   help="Option-B ratio override for NatFilter. 0 (default) = plain per-seed "
-                        "rule, byte-identical to shipped runs. 0.2 = relaxed; the output dir "
-                        "then gains a `_natrelaxed` suffix so it cannot overwrite a base run.")
+    p.add_argument("--nat-threshold", type=float, default=NAT_RATIO_DEFAULT,
+                   help="Option-B ratio override for NatFilter. 0.2 (default) = **relaxed**, the rule every shipped figure uses: a bindcraft call flips to natural when P(bindcraft) <= 0.8. Pass 0 for the plain per-seed argmax rule. Any value > 0 gives the output dir a `_natrelaxed` suffix so the two can never overwrite each other.")
 
     args = p.parse_args()
 

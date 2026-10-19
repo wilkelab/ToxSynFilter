@@ -22,7 +22,7 @@ from data_paths import JOINT_UNTESTED  # noqa: E402
 
 # Single source of truth for the NatFilter ratio override (see rescue_lib.apply_nat_ratio).
 _sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
-from rescue_lib import apply_nat_ratio, nat_out_suffix  # noqa: E402
+from rescue_lib import NAT_RATIO_DEFAULT, apply_nat_ratio, nat_out_suffix  # noqa: E402
 
 # ==================== CONFIGURATION ====================
 MODELS_ROOT    = str(_REPO / "models/mfix0611")
@@ -64,9 +64,8 @@ parser.add_argument("--models-root",    default=MODELS_ROOT)
 parser.add_argument("--natfilter-pkl",  default=NATFILTER_PKL)
 parser.add_argument("--embeddings-dir", default=EMBEDDINGS_DIR)
 parser.add_argument("--output-dir",     default=OUTPUT_DIR)
-parser.add_argument("--nat-threshold",  type=float, default=0.0,
-                    help="Option-B ratio override for NatFilter. 0 (default) = plain "
-                         "per-seed rule, byte-identical to shipped runs. 0.2 = relaxed.")
+parser.add_argument("--nat-threshold",  type=float, default=NAT_RATIO_DEFAULT,
+                    help="Option-B ratio override for NatFilter. 0.2 (default) = **relaxed**, the rule every shipped figure uses: a bindcraft call flips to natural when P(bindcraft) <= 0.8. Pass 0 for the plain per-seed argmax rule. Any value > 0 gives the output dir a `_natrelaxed` suffix so the two can never overwrite each other.")
 args = parser.parse_args()
 
 MODELS_ROOT    = args.models_root
