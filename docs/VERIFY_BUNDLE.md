@@ -146,7 +146,7 @@ If the counts differ, your splits or models aren't the ones this project shipped
 
 ## 6 · A figure rebuilds *(optional)*
 
-Figure 4c is the cheapest one. Its input lives in the repo, so it needs no downloaded data.
+Figure 4b is the cheapest one. Its input lives in the repo, so it needs no downloaded data.
 
 ```bash
 cd ..           # repo root

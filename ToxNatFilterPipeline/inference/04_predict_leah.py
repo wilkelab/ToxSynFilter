@@ -388,7 +388,7 @@ def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
         + pln.theme_bw()
         + paper_theme()
     )
-    # Preserve Figure 5c physical dimensions by saving without tight cropping.
+    # Preserve the supplemental K+E panel's physical dimensions: no tight cropping.
     save_plotnine(p, os.path.join(output_dir, "ke_predicted_toxic_vs_nontoxic_BC"),
                   width_class="one_col", aspect=1.0)
     print("  Saved: ke_predicted_toxic_vs_nontoxic_BC.png")

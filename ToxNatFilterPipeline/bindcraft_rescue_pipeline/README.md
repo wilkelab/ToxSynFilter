@@ -83,7 +83,7 @@ geometry terms that need a scored structure:
 `pass_all_filters == True`. Tier-1 passers are an intermediate: in the historical
 `bindcraft_rescue_mfix` run reconstructed at 5/5, 499 Tier-1 passers yielded 20 Tier-2 candidates.
 
-**Figure 6c uses unanimous 5/5 votes.** Run
+**Figure 5c uses unanimous 5/5 votes.** Run
 `python 09_plot_rescue_temperature_panels.py --panel bars` to render it from the stored
 `summary_unan5/funnel_per_temperature.csv` tables in `bindcraft_rescue_mfix_T01A1011`,
 `bindcraft_rescue_mfix`, and `bindcraft_rescue_mfix_T10`. These tables require all five
@@ -92,7 +92,7 @@ for double-filter survival. The plot selects parents `T01A1011` and `T01A1470`; 
 are mean percent generated ± SD over the two parents. The ordinary `summary/` tables
 retain historical vote settings and are not the plotting defaults.
 
-> **Read the axis before comparing numbers.** The survival figure (Fig 6c,
+> **Read the axis before comparing numbers.** The survival figure (Fig 5c,
 > `09_plot_rescue_temperature_panels.py`, `build_funnel`) plots `n_af2_pass / n_generated` — its
 > `Tox+Nat+AF2` bar is **Tier 1 only**, the AF2 confidence gate. The exported candidate list is
 > Tier 2. Their relationship depends on the parent and run; the bar height is not the
@@ -239,11 +239,11 @@ using the selected environment's Python executable. Wrapping them in joblib or m
 - **`_bindcraft_af2_driver.py` mirrors BindCraft's validation path but was written against one
   revision of it.** Confirm the `mk_afdesign_model` / `predict_binder_complex` signatures and the
   AF2 weights directory against your BindCraft checkout before trusting a large run.
-- **Figure 6b can be redrawn from the existing combined cache** with
+- **Figure 5b can be redrawn from the existing combined cache** with
   `python 07b_plot_temp_panels_umap_grouped.py --palette damped --parent all`. This
   does not fit UMAP. Rebuilding the combined cache has additional provenance
   requirements: the historical `combine_final_umap.sh` lives outside this repo and its saved
-  command is stale. See `FIGURES.md`; the funnel table and Figure 6c do not use that cache.
+  command is stale. See `FIGURES.md`; the funnel table and Figure 5c do not use that cache.
 - Non-toxic here means "no detected induction-dependent fitness defect in the pooled assay". It
   says nothing about expression, folding *in vivo*, solubility or binding. See the assay semantics
   in the repo root `CLAUDE.md`.
@@ -260,9 +260,9 @@ using the selected environment's Python executable. Wrapping them in joblib or m
 | 05 | `05_run_bindcraft_af2_validation.py` + `_bindcraft_af2_driver.py` | **GPU** (BindCraft) |
 | 05b | `05b_bindcraft_tier2_scoring.py` | **GPU** + PyRosetta |
 | 06 | `06_summarize_rescue_funnel.py` | CPU |
-| 07 | `07_plot_rescue_umap.py` (fits the UMAP and writes the combined cache); `07b_plot_temp_panels_umap_grouped.py` (cached panels; `--palette damped` is Fig 6b) | CPU |
+| 07 | `07_plot_rescue_umap.py` (fits the UMAP and writes the combined cache); `07b_plot_temp_panels_umap_grouped.py` (cached panels; `--palette damped` is Fig 5b) | CPU |
 | 08 | `08_export_rescue_candidates.py` | CPU |
-| 09 | `09_plot_rescue_temperature_panels.py` | CPU (Fig 6c) |
+| 09 | `09_plot_rescue_temperature_panels.py` | CPU (Fig 5c) |
 
 `rescue_lib.py` holds shared helpers: PDB chain parsing and model-bundle loading.
 Embedding is no longer here — `esmc_embed` was removed 2026-08-18 and stage 04 now calls

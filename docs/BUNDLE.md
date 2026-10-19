@@ -34,7 +34,7 @@ and `colors.py`. Use your own name in the commands below if it differs.
 
 ```bash
 cd external_data
-./setup_links.sh                        # makes 4 shortcuts; Figures 4b and 6a need them
+./setup_links.sh                        # makes 4 shortcuts; Figures 4a and 5b need them
 export TOXFILTER_DATA_ROOT=$PWD/ToxFilter_data
 export BITS_TO_BINDERS_DATA=$PWD/bits_to_binders_data
 
@@ -99,7 +99,7 @@ python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dr
 
 | | |
 |---|---|
-| **Identical** | Labels from the read counts, predictions from the shipped models, and Figure 4c. |
+| **Identical** | Labels from the read counts, predictions from the shipped models, and Figure 4b. |
 | **Different by design** | The clustering step has no fixed random seed, so rerunning it splits the data differently. About 4.6% of sequences land in a different cluster, and models retrained on that split come out slightly different. Use the bundled splits to match the paper. |
 | **Different** | The rescue pipeline samples sequences at random, and the SHAP analysis has no fixed seed. Top results are stable, the tails reorder. |
 

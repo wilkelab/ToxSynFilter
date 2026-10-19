@@ -34,7 +34,7 @@ from figures.scripts.natfilter_alone_enrichment import team_clustered_ci  # noqa
 from data_paths import LEAH_RESULTS  # noqa: E402
 
 # Tracked slim copy (canonical rule, `team` folded in) so a clean clone can render this.
-# Regenerate with tools/export_figure_tables.py --panel 5e; pass --input-dir to use a
+# Regenerate with tools/export_figure_tables.py --panel 4e; pass --input-dir to use a
 # full stage-04b tree instead.
 _TRACKED_IN = _REPO / "ToxNatFilterPipeline/outputs/figure_tables/leah_canonical"
 _FULL_IN = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_canonical_natrelaxed"
@@ -179,7 +179,7 @@ def main():
     size = save_figure(fig, str(out), target_w_in=NARROW_W_IN)
     plt.close(fig)
 
-    print(f"[fig5e] input={ind.name}  errorbar={args.errorbar}  "
+    print(f"[fig4e] input={ind.name}  errorbar={args.errorbar}  "
           f"teams={'joined' if teams_ok else 'MISSING'}")
     for g in GROUP_ORDER:
         n, n_rec, n_nr = counts[g]

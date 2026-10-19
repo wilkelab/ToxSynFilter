@@ -267,7 +267,7 @@ figures/_renders_*/
 #
 # Everything upstream of them lives OUTSIDE the repo (the joint embeddings and the
 # GSAF splits are in ToxFilter_data), so without these small tables a fresh clone
-# cannot build Figure 4c or Figure 6 AT ALL — not even by re-running the code.
+# cannot build Figure 4b or Figure 5 AT ALL — not even by re-running the code.
 # The bulky per-sequence dumps and the rendered panels stay ignored: those ARE
 # regenerable from the files below using code in this repo.
 #
@@ -288,7 +288,7 @@ figures/_renders_*/
 !ToxNatFilterPipeline/outputs/
 ToxNatFilterPipeline/outputs/*
 
-# Figure 4c — NatFilter 3-class CM on generated designs
+# Figure 4b — NatFilter 3-class CM on generated designs
 #   producer: from ToxNatFilterPipeline, python inference/eval_natfilter_3class_on_generated.py
 #   consumer: figures/render_confusion_matrices.py:80  (key `natgen`)
 !ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated/
@@ -424,16 +424,16 @@ PropertyAnalysis/outputs_esmc_pll/*
 !PropertyAnalysis/outputs_esmc_pll/pll_shuffle_control.csv
 !PropertyAnalysis/outputs_esmc_pll/_natural_manifest.csv
 
-# Figure 6c INPUT. The canonical funnel lived only in ToxFilter_data/ (outside the repo), and
+# Figure 5c INPUT. The canonical funnel lived only in ToxFilter_data/ (outside the repo), and
 # 09's --funnels default pointed at the Aug-2026 summary_unan5 dirs, which predate both the
 # 2026-09-03 naturalness fix and the 2026-10-15 canonical switch -- so the documented command
-# regenerated a figure that matched nothing shipped. Tracked here like the 3d/4c tables.
+# regenerated a figure that matched nothing shipped. Tracked here like the 3d/4b tables.
 #   producer: tools/rescue_tier2_counts.py (branch) / the stage 04->06 funnel build
 !ToxNatFilterPipeline/outputs/rescue_funnel/
 
-# Fig 3e / 4d / 5e INPUTS. Those panels read stage 03/04b/05 outputs, which `**/outputs_*/`
+# Fig 3e / supp untested_score_dist / 4e INPUTS. Those panels read stage 03/04b/05 outputs, which `**/outputs_*/`
 # excludes, so a clean clone could not reproduce them even though the figures were correct.
 # These are the SLIM copies -- only the columns each panel reads, `sequence` dropped, 5.1 MB
-# instead of ~25 MB. Same pattern as the 3d/4c/6c tables above.
+# instead of ~25 MB. Same pattern as the 3d/4b/5c tables above.
 #   producer: python tools/export_figure_tables.py --panel all
 !ToxNatFilterPipeline/outputs/figure_tables/

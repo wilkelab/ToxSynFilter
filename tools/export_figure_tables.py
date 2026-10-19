@@ -1,11 +1,12 @@
 #!/usr/bin/env python
-"""Export the slim, tracked tables that Fig 3e, 4d and 5e render from.
+"""Export the slim, tracked tables that Fig 3e, Fig 4e and the supplemental
+untested_score_dist panel render from.
 
 Why. Those three panels read inference outputs under `outputs_*/`, which `.gitignore`
 excludes, so a fresh clone could not reproduce them -- the figure was correct but
-unverifiable without `TOXFILTER_DATA_ROOT` and a re-run of stages 03/04b/05. Fig 3d, 4c and
-6c were already fixed by tracking the one small table each reads; this does the same for the
-remaining three.
+unverifiable without `TOXFILTER_DATA_ROOT` and a re-run of stages 03/04b/05. Fig 3d, Fig 4b
+and Fig 5c were already fixed by tracking the one small table each reads; this does the same
+for the remaining three.
 
 What it does NOT do: re-run inference or re-score anything. It copies the columns the panel
 scripts actually read out of the existing canonical outputs. `sequence` is the bulk of every
@@ -62,8 +63,9 @@ def export_3e(dest):
         _say(p, src.stat().st_size)
 
 
-def export_4d(dest):
-    """Fig 4d needs per-seed naturalness probabilities plus tox scores/calls."""
+def export_untested(dest):
+    """Supplemental untested_score_dist needs per-seed naturalness probabilities
+    plus tox scores/calls."""
     src = SENS / "joint_untested_per_seed.csv.gz"
     if not src.exists():
         raise SystemExit(f"missing {src}\nRun tools/natfilter_rule_sensitivity.py first.")
@@ -86,8 +88,8 @@ def export_4d(dest):
         _say(p2, s2.stat().st_size)
 
 
-def export_5e(dest):
-    """Fig 5e needs 4 columns plus the CAR-T `team` label its cluster bootstrap resamples on.
+def export_4e(dest):
+    """Fig 4e needs 4 columns plus the CAR-T `team` label its cluster bootstrap resamples on.
 
     `team` lives in LEAH_RESULTS, a 5.4 MB third-party table outside the repo. Only the
     id -> team key is folded in here, so the tracked file is self-contained; without it the
@@ -113,11 +115,11 @@ def export_5e(dest):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--panel", choices=["3e", "4d", "5e", "all"], default="all")
+    ap.add_argument("--panel", choices=["3e", "untested", "4e", "all"], default="all")
     ap.add_argument("--out-dir", type=Path, default=OUT)
     a = ap.parse_args()
     a.out_dir.mkdir(parents=True, exist_ok=True)
-    for key, fn in (("3e", export_3e), ("4d", export_4d), ("5e", export_5e)):
+    for key, fn in (("3e", export_3e), ("untested", export_untested), ("4e", export_4e)):
         if a.panel in (key, "all"):
             print(f"[{key}]")
             fn(a.out_dir)

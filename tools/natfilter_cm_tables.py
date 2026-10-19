@@ -1,10 +1,10 @@
 #!/usr/bin/env python
-"""Write the NatFilter confusion-matrix input tables for Fig 3d (nattest) and Fig 4c (natgen).
+"""Write the NatFilter confusion-matrix input tables for Fig 3d (nattest) and Fig 4b (natgen).
 
 Both panels used to have a UniRef50 column frozen at its base-rule value under every
 threshold, for two different reasons that are both fixed here:
 
-  Fig 4c  the override labelled every admitted row METAGENOMIC regardless of which natural
+  Fig 4b  the override labelled every admitted row METAGENOMIC regardless of which natural
           class the model preferred. `rescue_lib.apply_nat_ratio` now routes the canonical
           arm to argmax(metagenomic, uniref), so this table simply reflects that.
   Fig 3d  its counts were a literal array in render_confusion_matrices.py, so they could not
@@ -114,7 +114,7 @@ def main():
                      values="count").reindex(index=TEST_ROWS, columns=PRED_ORDER)
 
     print(f"arm={args.arm} dest={args.dest} threshold={args.threshold}")
-    print(f"\nFig 4c (natgen, mean per seed over 5 seeds):")
+    print(f"\nFig 4b (natgen, mean per seed over 5 seeds):")
     print(gen.pivot(index="actual", columns="predicted", values="mean_count")
           .reindex(index=GEN_ROWS, columns=PRED_ORDER).to_string())
     print(f"\nFig 3d (nattest, seed {NATTEST_SEED}, n={n}):")

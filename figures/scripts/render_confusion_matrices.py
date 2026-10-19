@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Render five manuscript confusion matrices from saved counts and summaries.
 
-Panels: tox (3c), natgen (4c), nattest (3d), leah (5b), and nat5 (supplemental).
+Panels: tox (3c), natgen (4b), nattest (3d), leah (4d), and nat5 (supplemental).
 natgen uses row-normalized recall; nattest and nat5 use precision normalization.
 CONFIG supplies palettes and fill ranges. See FIGURES.md for input provenance.
 """
@@ -338,7 +338,7 @@ def main():
     ap.add_argument("--keys", nargs="+", default=None,
                     help="Which matrices to render (default: the module's RENDER list).")
     ap.add_argument("--natgen-csv", type=Path, default=None,
-                    help="Override the Fig 4c source table, e.g. the _canonical dir written "
+                    help="Override the Fig 4b source table, e.g. the _canonical dir written "
                          "by eval_natfilter_3class_on_generated.py --nat-threshold 0.2.")
     ap.add_argument("--nattest-csv", type=Path, default=None,
                     help="Override the Fig 3d source table, written by "

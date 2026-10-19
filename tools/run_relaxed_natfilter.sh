@@ -35,16 +35,16 @@ echo "  repo: $REPO"
 echo "  data: $DATA"
 [[ $RUN -eq 0 ]] && echo "  (dry run -- pass --run to execute)"
 
-# ---------------------------------------------------------------- Fig 4c
-say "Fig 4c -- NatFilter CM on generated designs"
+# ---------------------------------------------------------------- Fig 4b
+say "Fig 4b -- NatFilter CM on generated designs"
 ( cd "$REPO/ToxNatFilterPipeline" && \
   run "$PY" inference/eval_natfilter_3class_on_generated.py --nat-threshold "$THRESH" )
 echo "  -> ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated_natrelaxed/"
 echo "  NOTE: figures/scripts/render_confusion_matrices.py reads the BASE table by path;"
 echo "        point its NATGEN_CSV at the _natrelaxed dir to render the relaxed panel."
 
-# ---------------------------------------------------------------- Fig 4d + untested panels + order list
-say "Fig 4d / untested-design panels / order list -- 05 per design set"
+# ---------------------------------------------------------------- untested panels + order list
+say "Supp untested_score_dist / untested-design panels / order list -- 05 per design set"
 for SET in BindCraft BoltzGen RFdiffusion3; do
   CFG="$REPO/ToxNatFilterPipeline/outputs/untested_${SET}/run_args.json"
   if [[ -f "$CFG" ]]; then
@@ -55,18 +55,18 @@ for SET in BindCraft BoltzGen RFdiffusion3; do
   fi
 done
 
-# ---------------------------------------------------------------- Fig 5e
-say "Fig 5e -- CAR-T double-filter recovery"
+# ---------------------------------------------------------------- Fig 4e
+say "Fig 4e -- CAR-T double-filter recovery"
 ( cd "$REPO" && run "$PY" ToxNatFilterPipeline/inference/04b_predict_leah_double_filter.py \
     --nat-threshold "$THRESH" )
 
-# ---------------------------------------------------------------- Fig 6 parents
-say "Fig 6 rescue parents -- unanimous-toxic BindCraft (EXCLUSION polarity: pool SHRINKS)"
+# ---------------------------------------------------------------- Fig 5 parents
+say "Fig 5 rescue parents -- unanimous-toxic BindCraft (EXCLUSION polarity: pool SHRINKS)"
 ( cd "$REPO" && run "$PY" ToxNatFilterPipeline/inference/06_filter_unanimous_toxic_bindcraft.py \
     --output-dir ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF --nat-threshold "$THRESH" )
 
-# ---------------------------------------------------------------- Fig 6c
-say "Fig 6c -- rescue survival bars"
+# ---------------------------------------------------------------- Fig 5c
+say "Fig 5c -- rescue survival bars"
 COLLECT="$DATA/bindcraft_rescue_relaxed_af2/af2_all_trees"
 echo "  06 globs '*/final_design_stats.csv' ONE level under --af2-dir, but the verdicts are"
 echo "  spread over four trees, so collect them as symlinks first:"
@@ -90,7 +90,7 @@ echo "    06_summarize_rescue_funnel.py --af2-dir $COLLECT \\"
 echo "        --pred-csv <relaxed doublefilter_predictions_natrelaxed.csv> --out-dir <...>"
 echo "    09_plot_rescue_temperature_panels.py --panel bars --funnels <funnel csv> --out-dir <...>"
 echo
-echo "  A ready-made relaxed Fig 6c already exists from the 2026-10-13 run:"
+echo "  A ready-made relaxed Fig 5c already exists from the 2026-10-13 run:"
 echo "    $DATA/bindcraft_rescue_relaxed_af2/figure_relaxed/panel3_survival_bars.png"
 echo "    (base-rule control alongside it in figure_base/ reproduces the shipped panel exactly)"
 
@@ -98,7 +98,7 @@ echo "    (base-rule control alongside it in figure_base/ reproduces the shipped
 say "NOT affected -- do not regenerate"
 cat <<'EOT'
   Fig 3d, 3e        already on the ratio-0.2 rule (3d's CM literals ARE the 0.2 matrix)
-  Fig 6b (07b)      UMAP coloured by temperature group; makes no naturalness call
+  Fig 5b (07b)      UMAP coloured by temperature group; makes no naturalness call
   09 violin / aa    continuous P(natural) and composition; rule-independent
   natfilter AUROC   ROC is threshold-independent
   5-class CM        a different model entirely

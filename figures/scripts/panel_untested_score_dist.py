@@ -1,8 +1,9 @@
 #!/usr/bin/env python
-"""Fig 4d: mean predicted toxicity by unanimous 5-seed verdict, all three untested design sets.
+"""Supplemental untested_score_dist: mean predicted toxicity by unanimous 5-seed
+verdict, all three untested design sets.
 
 Replaces the three separate single-dataset densities that 05b_venn_unanimous_per_seed.py used
-to emit (fig4d BoltzGen + supplemental BindCraft/RFdiffusion3), retired 2026-10-15.
+to emit (one single-library panel per run), retired 2026-10-15.
 
 The shipped panel (05b_venn_unanimous_per_seed.py) splits designs into two groups by
 unanimous 5-seed verdict and plots their mean BC toxicity score:
@@ -42,7 +43,7 @@ from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
 SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 # Tracked slim copies first, so a clean clone can render this without the gitignored
-# inference trees. Regenerate with tools/export_figure_tables.py --panel 4d.
+# inference trees. Regenerate with tools/export_figure_tables.py --panel untested.
 _TRACKED = _REPO / "ToxNatFilterPipeline/outputs/figure_tables"
 _FULL_PROBS = _REPO / ("ToxNatFilterPipeline/outputs_natfilter_rule_sensitivity"
                        "/joint_untested_per_seed.csv.gz")
@@ -53,7 +54,7 @@ PRED = (str(_TRACKED / "untested_preds_{name}.csv")
         if (_TRACKED / "untested_preds_BoltzGen.csv").exists()
         else str(_REPO / "ToxNatFilterPipeline/outputs/untested_{name}/predictions_per_seed.csv"))
 OUT_DIR = _REPO / "figures/_renders"
-STEM = "fig4d_untested_score_dist"
+STEM = "untested_score_dist"
 SETS = {"BindCraft": "bindcraft", "BoltzGen": "boltzgen", "RFdiffusion3": "rfdiffusion3"}
 BC_IDX, NAT_T = 0, 0.2
 

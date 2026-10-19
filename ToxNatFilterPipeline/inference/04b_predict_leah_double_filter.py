@@ -1,7 +1,7 @@
 """Apply the BC ToxFilter and argmax NatFilter to Leah 12k MPNN embeddings.
 
 Writes predictions.csv, bundle_summary.csv, and recovery counts when labels exist.
-figures/scripts/cart_doublefilter_recovery.py uses these predictions for Figure 5e.
+figures/scripts/cart_doublefilter_recovery.py uses these predictions for Figure 4e.
 """
 from pathlib import Path
 
@@ -41,7 +41,7 @@ BC_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter
 
 NAT_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/natfilter_pca20.pkl")
 
-# Figure 5e renderers consume this output directory.
+# Figure 4e renderers consume this output directory.
 OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter")
 ID_COL = "global_id"
 LABEL_COL = "leah_12k_detected"

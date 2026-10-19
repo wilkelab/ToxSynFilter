@@ -6,7 +6,7 @@ and for parents with Tier-2 passers. Caches coordinates for the temperature-pane
 scripts. CPU only; --subsample-bg limits background rows for previews.
 
 This is the producer of the combined `umap_cache.npz` that the temperature-panel
-script 07b reads for Figure 6b. Point --umap-cache at that
+script 07b reads for Figure 5b. Point --umap-cache at that
 file and pass the combined inputs from every rescue run:
 
     python 07_plot_rescue_umap.py \
@@ -20,7 +20,7 @@ file and pass the combined inputs from every rescue run:
 An existing --umap-cache is loaded instead of refitting, so delete it to force a
 refit. The historical driver that assembled the combined inputs lives outside this
 repo and its saved interpreter path no longer exists; the invocation above is the
-part that matters. See FIGURES.md for Figure 6b.
+part that matters. See FIGURES.md for Figure 5b.
 """
 
 import argparse

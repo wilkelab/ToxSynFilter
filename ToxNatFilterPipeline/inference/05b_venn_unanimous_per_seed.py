@@ -118,7 +118,7 @@ def main():
     print("Saved: venn_unanimous_toxic.png")
 
     # The per-dataset mean-BC-score density was retired 2026-10-15. It emitted one single-
-    # dataset panel per run (fig4d BoltzGen + supplemental BindCraft/RFdiffusion3), and its
+    # dataset panel per run, one per library, and its
     # groups came from the stored base-rule `double_pass__<seed>` columns, so it could not
     # follow a naturalness-rule change without re-running stage 05. The replacement is
     # figures/scripts/panel_untested_score_dist.py: one three-panel figure that recomputes

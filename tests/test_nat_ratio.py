@@ -119,7 +119,7 @@ class NatRatioOverrideTest(unittest.TestCase):
 
     def test_canonical_arm_can_label_uniref(self):
         """The bug this guards: booking every canonical override as metagenomic froze the
-        UniRef50 column of Fig 3d and Fig 4c at its base-rule value under every threshold."""
+        UniRef50 column of Fig 3d and Fig 4b at its base-rule value under every threshold."""
         out = apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT, arm="natural")
         self.assertGreater((out == UNIREF_IDX).sum(), 0)
         moved = out != self.base

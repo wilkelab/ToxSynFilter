@@ -51,41 +51,27 @@ PANELS = [
     ("3d", "fig3d_natfilter_cm",          "figures/_renders/cm_playground_nattest.png", ""),
     ("3e", "fig3e_toxicity_funnel",
      "figures/_renders/panel_toxicity_funnel_5seed.png", ""),
-    ("4a", None,                          EXTERNAL, "schematic - generated-design eval"),
-    ("4b", "fig4b_umap_all5",             f"{PIPE}/outputs/PCA_UMAP/umap_all.png", ""),
-    ("4c", "fig4c_natfilter_generated",   "figures/_renders/cm_playground_natgen.png", ""),
-    ("4d", "fig4d_boltzgen_score_dist",
-     f"{PIPE}/outputs/untested_BoltzGen/mean_bc_score_distribution.png", ""),
-    # 4e: three design methods on one growth panel, TRIAL 1 ONLY (--growth-trial, default 1),
+    ("4a", "fig4a_umap_all5",             f"{PIPE}/outputs/PCA_UMAP/umap_all.png", ""),
+    ("4b", "fig4b_natfilter_generated",   "figures/_renders/cm_playground_natgen.png", ""),
+    # 4c: three design methods on one growth panel, TRIAL 1 ONLY (--growth-trial, default 1),
     #   producer: plot_monoculture_three_datasets.py
-    ("4e", "fig4e_three_datasets_growth",
+    ("4c", "fig4c_three_datasets_growth",
      f"{MONO}/combined/three_datasets_growth_trial1.png",
      "SD over 2 wells (replicate 1 only)"),
-    ("5a", None,                          EXTERNAL, "schematic - CAR-T transfer"),
-    ("5b", "fig5b_leah_cm",               "figures/_renders/cm_playground_leah.png", ""),
-    ("5c", "fig5c_ke_toxic_vs_nontoxic",
-     f"{PIPE}/{SEED}/outputs_04_LEAH_mpnn/ke_predicted_toxic_vs_nontoxic_BC.png", ""),
-    # 5d: LEAH plate, purple/blue TP-TN palette, truncated at 12 h. Reproduced from:
-    #   RFD3/plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv
-    #     --stem leah_monoculture_to12h_purple --tmax 12 --only single
-    #     --toxic-color '#650762' --safe-color '#92A3CD'
-    #     --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'
-    ("5d", "fig5d_leah_monoculture",
-     f"{MONO}/LEAH/leah_monoculture_to12h_purple_class_errorbar.png",
-     "SD over 4 wells pooled across both replicates"),
-    ("5e", "fig5e_doublefilter_recovery",
+    ("4d", "fig4d_leah_cm",               "figures/_renders/cm_playground_leah.png", ""),
+    ("4e", "fig4e_doublefilter_recovery",
      "figures/_renders/cart_doublefilter_recovery.png", ""),
-    ("6a", None,                          EXTERNAL, "schematic - rescue workflow"),
-    # Figure 6b is written beside RESCUE_UMAP_CACHE, outside the repo.
+    ("5a", None,                          EXTERNAL, "schematic - rescue workflow"),
+    # Figure 5b is written beside RESCUE_UMAP_CACHE, outside the repo.
     # Producer: 07b_plot_temp_panels_umap_grouped.py --palette damped.
-    ("6b", "fig6b_rescue_umap_grouped",
+    ("5b", "fig5b_rescue_umap_grouped",
      str(RESCUE_UMAP_CACHE.parent
          / "temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped.png"),
      "produced under TOXFILTER_DATA_ROOT, not in the repo"),
-    ("6c", "fig6c_rescue_survival",       f"{RESCUE}/panel3_survival_bars.png", ""),
-    # Figure 6d: both retained rescue runs. In Plotting_monoculture/Rescue,
+    ("5c", "fig5c_rescue_survival",       f"{RESCUE}/panel3_survival_bars.png", ""),
+    # Figure 5d: both retained rescue runs. In Plotting_monoculture/Rescue,
     # run tidy_monoculture_od.py, then plot_monoculture_rescue.py (no arguments).
-    ("6d", "fig6d_rescue_monoculture",
+    ("5d", "fig5d_rescue_monoculture",
      f"{MONO}/Rescue/pooled/rescue_pooled_to12h_big_rescue_temperature_trialunit_sem_errorbar.png",
      "mean of 2 per-replicate means; SEM ACROSS replicates (n=2, 1 d.f.)"),
 ]
@@ -160,6 +146,17 @@ SUPPLEMENTAL = [
     ("leah_mpnn_roc",        f"{SUPP_SEED}/outputs_04_LEAH_mpnn/roc_overlay_leah.png", ""),
     ("natfilter_alone_enrichment",
      "figures/_renders/natfilter_alone_enrichment.png", ""),
+    ("ke_toxic_vs_nontoxic",
+     f"{SUPP_SEED}/outputs_04_LEAH_mpnn/ke_predicted_toxic_vs_nontoxic_BC.png",
+     "K+E content, predicted toxic vs nontoxic; Mann-Whitney over individual sequences"),
+    # LEAH plate, purple/blue TP-TN palette, truncated at 12 h. Reproduced from:
+    #   RFD3/plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv
+    #     --stem leah_monoculture_to12h_purple --tmax 12 --only single
+    #     --toxic-color '#650762' --safe-color '#92A3CD'
+    #     --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'
+    ("leah_monoculture",
+     f"{MONO}/LEAH/leah_monoculture_to12h_purple_class_errorbar.png",
+     "SD over 4 wells pooled across both replicates"),
 
     # Seed sensitivity + 5-class + overlap
     ("seed_sensitivity_pr_curves",
@@ -169,17 +166,14 @@ SUPPLEMENTAL = [
     ("venn_testset_overlap_5seeds",
      f"{PIPE}/outputs/testset_overlap/venn_testset_overlap.png", ""),
 
-    # Untested generated designs -- the BindCraft and RFdiffusion3 companions to main
-    # panel 4d, which shows the BoltzGen library. Same producer for all three, one
-    # --out-dir per library, so the three are directly comparable.
-    ("score_dist_bindcraft",
-     f"{PIPE}/outputs/untested_BindCraft/mean_bc_score_distribution.png",
-     "BindCraft companion to Fig 4d"),
-    ("score_dist_rfdiffusion3",
-     f"{PIPE}/outputs/untested_RFdiffusion3/mean_bc_score_distribution.png",
-     "RFdiffusion3 companion to Fig 4d"),
+    # Untested generated designs: all three libraries on one panel, split by unanimous
+    # 5-seed verdict. Producer figures/scripts/panel_untested_score_dist.py, which on
+    # 2026-10-15 replaced the three separate single-library densities 05b used to emit.
+    ("untested_score_dist",
+     "figures/_renders/untested_score_dist.png",
+     "BindCraft + BoltzGen + RFdiffusion3 in one 3-panel figure"),
 
-    # UMAP QC. Both share colors.UMAP_DATASET_COLORS with Fig 4b, so a library is the
+    # UMAP QC. Both share colors.UMAP_DATASET_COLORS with Fig 4a, so a library is the
     # same colour in the main panel and in these two.
     # Only min_dist = 0.1 is collected -- 0.01 and 0.5 are computed and kept in
     # outputs/neighbors_sweep/ as the sensitivity context, not shipped as supplementals.
@@ -192,8 +186,8 @@ SUPPLEMENTAL = [
     # IVTT
     ("ivtt_log2FC_by_ivtt",  f"{PIPE}/outputs/KACI_IVTT_vs_NGS/log2FC_by_ivtt.png", ""),
 
-    # Rescue. The per-parent UMAP grids live under TOXFILTER_DATA_ROOT, same as Fig 6b,
-    # and share its viridis-damped palette -- see the 6b comment for why damped.
+    # Rescue. The per-parent UMAP grids live under TOXFILTER_DATA_ROOT, same as Fig 5b,
+    # and share its viridis-damped palette -- see the 5b comment for why damped.
     ("rescue_umap_T01A1011",
      str(RESCUE_UMAP_CACHE.parent
          / "temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped_T01A1011.png"),

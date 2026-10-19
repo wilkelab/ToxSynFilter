@@ -102,18 +102,18 @@ DATASETS = [
                 ("test", DATA / "splits_mfix0611_seed5132026/Test_bindcraft.csv")],
          keep=["ID", "sequence", "label"]),
 
-    dict(key="joint_untested", id_col="design_id", feeds="Fig 4c CM, Fig 4d, order list + untested panels (05)",
+    dict(key="joint_untested", id_col="design_id", feeds="Fig 4b CM, supp untested_score_dist, order list + untested panels (05)",
          paths=[("bindcraft", DATA / "joint_untested_csvs_BC_BG_RF3/bindcraft_joint_embeddings.csv"),
                 ("boltzgen", DATA / "joint_untested_csvs_BC_BG_RF3/boltzgen_joint_embeddings.csv"),
                 ("rfdiffusion3", DATA / "joint_untested_csvs_BC_BG_RF3/rfdiffusion3_joint_embeddings.csv")],
          keep=["design_id", "sequence"]),
 
-    dict(key="leah_cart", id_col="global_id", feeds="Fig 5e recovery, supp NatFilter-alone CAR-T enrichment",
+    dict(key="leah_cart", id_col="global_id", feeds="Fig 4e recovery, supp NatFilter-alone CAR-T enrichment",
          paths=[("mpnn", DATA / "12k_esmc_embeddings_mpnn.csv"),
                 ("no_mpnn", DATA / "12k_esmc_embeddings_no_mpnn.csv")],
          keep=["global_id", "sequence", "leah_12k_detected", "mpnn_used"]),
 
-    dict(key="rescue", id_col="seq_id", feeds="Fig 6b UMAP, Fig 6c stage-04 gate (AF2 stage NOT recomputable)",
+    dict(key="rescue", id_col="seq_id", feeds="Fig 5b UMAP, Fig 5c stage-04 gate (AF2 stage NOT recomputable)",
          paths=[("T10_combined", DATA / "bindcraft_rescue_mfix_T10/combined_final/combined_embeddings.csv"),
                 ("T100_nofix", DATA / "bindcraft_rescue_mfix_T100_nofix/mpnn_variants/mpnn_variants_embeddings.csv"),
                 ("T01A1011", DATA / "bindcraft_rescue_mfix_T01A1011/combined_summary/combined_embeddings.csv"),

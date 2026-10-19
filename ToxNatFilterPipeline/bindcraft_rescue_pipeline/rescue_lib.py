@@ -213,7 +213,7 @@ def apply_nat_ratio(proba, base_pred, threshold, arm="natural", dest="auto"):
     `dest` picks WHICH natural class an overridden row is then labelled. It never changes
     WHICH rows are overridden, so `pred != BC_IDX` -- the only thing any gate consumes -- is
     identical under every setting. It matters solely where the 3-class label is displayed
-    rather than collapsed, i.e. Fig 3d and Fig 4c.
+    rather than collapsed, i.e. Fig 3d and Fig 4b.
 
         "auto" (default)  "meta" for arm="meta", "argmax" for arm="natural"
         "argmax"          whichever of META_IDX / UNIREF_IDX has the higher probability

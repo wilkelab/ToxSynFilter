@@ -11,7 +11,7 @@ REPO  <- normalizePath(file.path(.here, "..", ".."))
 # repo-anchored ToxNatFilterPipeline/outputs/neighbors_sweep/ directory.
 LOOKALIKES_DIR <- file.path(REPO, "ToxNatFilterPipeline", "outputs", "neighbors_sweep")
 # Canonical lookalike sets. The report UMAP moved from n_neighbors=10 to 15 on 2026-08-16 so
-# it matches every other manuscript UMAP (Fig 4b, the rescue panels, before/after-clustering);
+# it matches every other manuscript UMAP (Fig 4a, the rescue panels, before/after-clustering);
 # these are the seed-0 sets from that run. The old unsuffixed nn=10 CSVs are still on disk.
 LOOKALIKE_SUFFIX <- "_nn15_rs0"
 

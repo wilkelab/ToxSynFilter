@@ -4,7 +4,7 @@
 Groups backgrounds as Designed and Natural and overlays parent stars.
 --parent each renders separate parents with shared background and axis limits;
 the default pools parents. CONFIG and CLI options control styling.
-Figure 6b is `--palette damped --parent all` (see PALETTES below).
+Figure 5b is `--palette damped --parent all` (see PALETTES below).
 """
 import sys, argparse
 from pathlib import Path
@@ -117,7 +117,7 @@ CONFIG = {
 
 
 # ---- named palettes (a --palette preset overrides the individual colour flags) -----------
-# "damped": Figure 6b. Viridis with the top two rungs darkened so T=10/T=100 keep contrast
+# "damped": Figure 5b. Viridis with the top two rungs darkened so T=10/T=100 keep contrast
 # against the pale backdrop, paler Designed/Natural fills than colors.py (1.40:1 and 1.29:1
 # against a white page; only 1.08:1 against each other -- they separate by hue, not
 # lightness, so check on the real output medium), edgeless temperature points, and outlined
@@ -314,7 +314,7 @@ def parse_args(cfg):
     p.add_argument("--out-stem", default=cfg["out_stem"])
     p.add_argument("--palette", choices=sorted(PALETTES), default=None,
                    help="named colour preset; overrides the individual colour flags. "
-                        "'damped' is Figure 6b.")
+                        "'damped' is Figure 5b.")
     return p.parse_args()
 
 

@@ -4,7 +4,7 @@
 --panel violin recomputes five-seed toxicity and P(natural)=P(meta)+P(uniref)
 from cached embeddings using models/mfix0611; stored toxicity is diagnostic only.
 --panel aa shows amino-acid composition for selected temperatures.
---panel bars (Figure 6c) uses summary_unan5 counts: unanimous double-filter
+--panel bars (Figure 5c) uses summary_unan5 counts: unanimous double-filter
 survival followed by Tier-1 AF2 confidence. Bars show parent means +/- SD.
 --with-tier2 adds a 4th bar for BindCraft's Tier-2 filters, labelled
 "Tox+Nat+AF2+Energetics" (see --help for what that gate actually covers).
@@ -52,7 +52,7 @@ COMBINED_PRED = DATA / "bindcraft_rescue_mfix_T10" / "combined_final" / "doublef
 COMBINED_EMB = DATA / "bindcraft_rescue_mfix_T10" / "combined_final" / "combined_embeddings.csv"
 NOFIX_EMB = DATA / "bindcraft_rescue_mfix_T100_nofix" / "mpnn_variants" / "mpnn_variants_embeddings.csv"
 NOFIX_META = DATA / "bindcraft_rescue_mfix_T100_nofix" / "mpnn_variants" / "mpnn_variants_metadata.csv"
-# Figure 6c input, TRACKED in the repo as of 2026-10-18 so the shipped panel is reproducible
+# Figure 5c input, TRACKED in the repo as of 2026-10-18 so the shipped panel is reproducible
 # from a clean clone. It used to default to the three summary_unan5 dirs under ToxFilter_data
 # (listed below), which are dated 2026-08 and predate BOTH the 2026-09-03 naturalness fix and
 # the 2026-10-15 canonical switch -- running the documented command rebuilt a figure that
@@ -81,7 +81,7 @@ REF_TEMP = "0.3"  # reference rung for pairwise tests
 STAGES = ["ToxFilter", "Tox+Nat", "Tox+Nat+AF2"]
 # Optional 4th stage (--with-tier2): BindCraft's own Tier-2 filters, applied to the AF2 passers.
 # Near-black rather than a darker navy, because Tox+Nat+AF2 already owns #1F4E79. Off by default
-# so the shipped Fig 6c keeps rendering as three bars.
+# so the shipped Fig 5c keeps rendering as three bars.
 #
 # "Energetics" is the headline, not the whole gate. Tier-1 already spent the AF2 *complex*
 # confidence filters (pLDDT/pTM/i_pTM/i_pAE), so what Tier-2 adds on top is 54 active filters from

@@ -27,13 +27,13 @@ What the slow steps cost, and what stands in for them on a quick run:
 |---|---|---|
 | `shap_full` | recomputes SHAP over the SVM | `shap` → `09c_regenerate_heatmaps.py`, heatmaps from the stored `pc_property_correlations.csv`. **Beeswarms cannot be rebuilt** — no SHAP values are stored |
 | `umapsweep_full` | refits every UMAP; unseeded, so it moves published coordinates | `umapsweep` → `--replot`, draws from `umap_sweep_cache` and fits nothing |
-| `untested_full` | 5-seed inference over three design sets | `4d` → `05b` per arm, from the stored `predictions_per_seed.csv` |
+| `untested_full` | 5-seed inference over three design sets | `suppscore` → `panel_untested_score_dist.py`, from the tracked `figure_tables/` slim copies |
 | `ablation` | the only target that genuinely refits models (`pipe.fit`) | none |
 | `3b` | full inference over the external splits | none that is the shipped panel — `aux_replot_pr_overlay_matched.py` uses a different palette |
-| `5c` | 12k CAR-T inference | none |
+| `suppke` | 12k CAR-T inference | none |
 | `1b`, `deseq30k` | DESeq2 (~1 min each) — but `1b` rewrites the toxicity-label directory | none |
 
-`4b`, `6b`, `6c`, `curves01`, `natauroc` and `umapclust` are already cache- or
+`4a`, `5b`, `5c`, `curves01`, `natauroc` and `umapclust` are already cache- or
 stored-table-backed, so they sit in the quick set and never refit anything.
 
 Collecting on its own (the collector copies, it does not render):
@@ -47,7 +47,7 @@ python figures/scripts/collect_figures.py --check   # staleness only
 `own` = the script's own directory, `any` = repo-anchored, cwd-independent.
 
 Path shorthand: `PIPE/` = `ToxNatFilterPipeline/`, `MONO/` = `validation/monoculture/Plotting_monoculture/`.
-Representative seed for single-seed panels: **5132030**. The five `*a` schematics are drawn
+Representative seed for single-seed panels: **5132030**. The three `*a` schematics are drawn
 outside this repo and have no producer.
 
 ## Main
@@ -64,20 +64,15 @@ outside this repo and have no producer.
 | 3c | ToxFilter CM, BC head | `figures/scripts/render_confusion_matrices.py` → key `tox` | root |
 | 3d | NatFilter CM, held-out test | `figures/scripts/render_confusion_matrices.py` → key `nattest`; counts come from `PIPE/outputs/natfilter_test_cm/` (regenerate with `tools/natfilter_cm_tables.py`) | root |
 | 3e | % toxic funnel, 5 seeds | `figures/scripts/panel_toxicity_funnel_5seed.py` (canonical `outputs_03_threshnat_p75` tree; `--tree` selects another) | root |
-| 4a | Generated-design evaluation | — schematic, external | — |
-| 4b | UMAP, all 5 datasets | `PIPE/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py` | any |
-| 4c | NatFilter CM on generated | `figures/scripts/render_confusion_matrices.py` → key `natgen`; source table from `tools/natfilter_cm_tables.py` | root |
-| 4d | Mean BC score dist, all 3 untested sets | `figures/scripts/panel_untested_score_dist.py` | root |
-| 4e | Growth, BC / RFd3 / BoltzGen | `MONO/plot_monoculture_three_datasets.py --only growth` | own |
-| 5a | CAR-T transfer | — schematic, external | — |
-| 5b | ToxFilter CM, Leah CAR-T | `figures/scripts/render_confusion_matrices.py` → key `leah` | root |
-| 5c | K+E, predicted toxic vs not | `PIPE/inference/04_predict_leah.py` | root |
-| 5d | Leah monoculture, 0–12 h | `MONO/RFD3/plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv --outdir ../LEAH --stem leah_monoculture_to12h_purple --tmax 12 --only single --toxic-color '#650762' --safe-color '#92A3CD' --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'` | `MONO/RFD3/` |
-| 5e | Double-filter recovery, CAR-T | `figures/scripts/cart_doublefilter_recovery.py` | root |
-| 6a | Rescue workflow | — schematic, external | — |
-| 6b | Rescue temp-panel UMAP | `PIPE/bindcraft_rescue_pipeline/07b_plot_temp_panels_umap_grouped.py --palette damped --parent all` | own |
-| 6c | Rescue survival bars, 5/5 | `PIPE/bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel bars`; reads the tracked canonical funnel in `PIPE/outputs/rescue_funnel/` (`--funnels` selects `_base` / `_relaxed_meta`) | own |
-| 6d | Rescue monoculture | `MONO/Rescue/tidy_monoculture_od.py` then `MONO/Rescue/plot_monoculture_rescue.py` (no arguments) | own |
+| 4a | UMAP, all 5 datasets | `PIPE/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py` | any |
+| 4b | NatFilter CM on generated | `figures/scripts/render_confusion_matrices.py` → key `natgen`; source table from `tools/natfilter_cm_tables.py` | root |
+| 4c | Growth, BC / RFd3 / BoltzGen | `MONO/plot_monoculture_three_datasets.py --only growth` | own |
+| 4d | ToxFilter CM, Leah CAR-T | `figures/scripts/render_confusion_matrices.py` → key `leah` | root |
+| 4e | Double-filter recovery, CAR-T | `figures/scripts/cart_doublefilter_recovery.py` | root |
+| 5a | Rescue workflow | — schematic, external | — |
+| 5b | Rescue temp-panel UMAP | `PIPE/bindcraft_rescue_pipeline/07b_plot_temp_panels_umap_grouped.py --palette damped --parent all` | own |
+| 5c | Rescue survival bars, 5/5 | `PIPE/bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel bars`; reads the tracked canonical funnel in `PIPE/outputs/rescue_funnel/` (`--funnels` selects `_base` / `_relaxed_meta`) | own |
+| 5d | Rescue monoculture | `MONO/Rescue/tidy_monoculture_od.py` then `MONO/Rescue/plot_monoculture_rescue.py` (no arguments) | own |
 
 ## Supplemental
 
@@ -87,7 +82,8 @@ outside this repo and have no producer.
 | Step-01 PR / AUROC curves | `figures/scripts/replot_01_curves.py` (re-render only) | root |
 | Dataset-ablation QC | `PIPE/qc/aux_matched_hyperparam_comparison.py --seed <S> --splits-dir <data-root>/splits_mfix0611_seed<S> --output-dir PIPE/outputs_model_training_0611/seed_<S>/outputs_dataset_ablation_QC` | root |
 | 5-seed test-set overlap Venn | `PIPE/inference/05c_venn_testset_overlap.py` | root |
-| Untested-design predictions (BC / BoltzGen / RFd3) | `PIPE/inference/05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` (Venns + unanimous CSVs; the three separate score-dist panels it used to emit were folded into main 4d on 2026-10-15) | root |
+| Untested-design predictions (BC / BoltzGen / RFd3) | `PIPE/inference/05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` (Venns + unanimous CSVs; the three separate score-dist panels it used to emit were folded into the single `untested_score_dist` panel on 2026-10-15) | root |
+| `untested_score_dist` — mean BC score dist, all 3 untested sets | `figures/scripts/panel_untested_score_dist.py` | root |
 | 5-class NatFilter CM | `figures/scripts/render_confusion_matrices.py` → key `nat5` (re-render only) | root |
 | 3-class NatFilter on generated designs | `PIPE/inference/eval_natfilter_3class_on_generated.py` | `PIPE/` |
 | SHAP PC↔property analysis | `PropertyAnalysis/09_shap_pc_property_analysis.py` (NatFilter: `--filters NAT --svm-decision-function`); re-render `09c_regenerate_heatmaps.py` | root |
@@ -101,10 +97,12 @@ outside this repo and have no producer.
 | Replicate scatter + 3-panel volcano, both libs | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426.R {7k,30k}` | `R_scripts/Deseq2_pipeline/` |
 | IVTT toxicity vs NGS log2FC | `validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py` (no model, no prediction) | root |
 | Leah PR/ROC and no-MPNN controls | `PIPE/inference/04_predict_leah.py` | root |
+| `ke_toxic_vs_nontoxic` — K+E, predicted toxic vs not | `PIPE/inference/04_predict_leah.py` (same run as the row above) | root |
+| `leah_monoculture` — Leah monoculture, 0–12 h | `MONO/RFD3/plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv --outdir ../LEAH --stem leah_monoculture_to12h_purple --tmax 12 --only single --toxic-color '#650762' --safe-color '#92A3CD' --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'` | `MONO/RFD3/` |
 | NatFilter-alone CAR-T enrichment | `figures/scripts/natfilter_alone_enrichment.py` | root |
-| RFd3 / BC / BoltzGen / Leah monoculture by replicate | `MONO/RFD3/plot_monoculture_rfd3.py --only bytrial_both` — once with `--outdir .`, then `--tidy ../BC/bc_monoculture_od_tidy.csv --stem bc_monoculture --outdir ../BC`, then the BoltzGen and LEAH equivalents (LEAH keeps 5d's colour/label flags) | `MONO/RFD3/` |
+| RFd3 / BC / BoltzGen / Leah monoculture by replicate | `MONO/RFD3/plot_monoculture_rfd3.py --only bytrial_both` — once with `--outdir .`, then `--tidy ../BC/bc_monoculture_od_tidy.csv --stem bc_monoculture --outdir ../BC`, then the BoltzGen and LEAH equivalents (LEAH keeps `leah_monoculture`'s colour/label flags) | `MONO/RFD3/` |
 | Sentinel monoculture, both arms | `MONO/plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --stem sentinel --outdir sentinel_panel --exclude T02A0195 T02A1985 T04A0949 T04A0962 T06A0377 T06A1103 T08A0122` | `MONO/` |
-| Rescue monoculture by replicate | `MONO/Rescue/plot_monoculture_rescue.py` — same no-argument run as 6d | own |
+| Rescue monoculture by replicate | `MONO/Rescue/plot_monoculture_rescue.py` — same no-argument run as 5d | own |
 | Monoculture induction control, both arms | same `plot_monoculture_combined.py` run as 1c — no extra invocation | own |
 | K+E cross-paper comparison | `PropertyAnalysis/paper_comparison_summary_KE_ratios.ipynb` — notebook, run top to bottom; writes to a gitignored dir, so `--check` reports MISSING until run | any |
 
@@ -154,6 +152,6 @@ one commit (`4dad81c`) and are deliberately left ignored rather than tracked.
 
 ## Two `outputs/` dirs are figure INPUTS — do not clear them, unless planning to re-run
 
-`PIPE/outputs/eval_natfilter_3class_on_generated/` (Fig 4c) and
-`PIPE/outputs/unanimous_tox_BC_GSAF/` (Fig 6 rescue parents). Note `outputs/<name>/`, not
+`PIPE/outputs/eval_natfilter_3class_on_generated/` (Fig 4b) and
+`PIPE/outputs/unanimous_tox_BC_GSAF/` (Fig 5 rescue parents). Note `outputs/<name>/`, not
 `outputs_<name>/`; `.gitignore` re-includes them deliberately.

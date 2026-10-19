@@ -1,4 +1,4 @@
-"""Resolve the CAR-T `team` label that the Fig 5e panels cluster their bootstrap on.
+"""Resolve the CAR-T `team` label that the Fig 4e panels cluster their bootstrap on.
 
 Shared by `cart_doublefilter_recovery.py` and `natfilter_alone_enrichment.py`. It lives here
 rather than being copied into both because getting it wrong is silent: the recovery rate is
@@ -22,7 +22,7 @@ def resolve_teams(df, results_csv, id_col):
 
     Merging when the column is already present collides into `team_x`/`team_y`, leaving no
     plain `team`; every sequence then falls back to its own singleton cluster and the
-    bootstrap CI shrinks roughly 13x (measured: +/-0.180 -> +/-0.014 on Fig 5e) while the
+    bootstrap CI shrinks roughly 13x (measured: +/-0.180 -> +/-0.014 on Fig 4e) while the
     plotted recovery rate stays identical. Check before merging.
 
     `clustered` is False only when no team information could be obtained at all, in which

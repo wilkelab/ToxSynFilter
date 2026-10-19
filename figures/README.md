@@ -14,7 +14,7 @@ The collector copies outputs; it does not run producers. A clone includes render
 galleries, but regeneration can require the [external data bundle](../docs/BUNDLE.md).
 Schematics drawn outside the repository are listed separately in the panel map.
 
-See [CAR-T panel notes](scripts/README_fig5_cart.md) for group and error-bar definitions.
+See [CAR-T panel notes](scripts/README_cart_panels.md) for group and error-bar definitions.
 
 ## Shared styles
 

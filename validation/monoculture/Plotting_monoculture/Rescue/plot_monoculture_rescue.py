@@ -3,7 +3,7 @@
 
 Uses the fixed settings below; takes no arguments. Writes two supplemental
 family panels (replicate x induction, within-replicate SD, three wells) and
-Figure 6d (induced, means across two runs, SEM of run means).
+Figure 5d (induced, means across two runs, SEM of run means).
 At n=2, SEM is half the difference between run means. Panel types use separate
 y limits and error terms. Variants use viridis temperatures; parents and
 controls have separate colors.
@@ -38,7 +38,7 @@ CLASS_RESCUED = "Rescued variant"
 CLASS_ORDER = [CLASS_PARENT, CLASS_RESCUED]
 
 # Sample six fixed viridis slots so colors are stable across tested subsets.
-# Figure 6b darkens the top two slots; this growth plot uses unmodified viridis.
+# Figure 5b darkens the top two slots; this growth plot uses unmodified viridis.
 TEMP_BINS = [0.3, 0.5, 0.7, 1.0, 10.0, 100.0]
 TEMP_LABELS = ["T=0.3", "T=0.5", "T=0.7", "T=1.0", "T=10", "T=100"]
 TEMP_CMAP = "viridis"
@@ -57,7 +57,7 @@ FAMILY_STRIP = "{family} family"
 # see the note on TRIAL_STRIP in ../RFD3/plot_monoculture_rfd3.py.
 TRIAL_STRIP = "Replicate {trial}"
 
-# Fixed settings for the two supplemental family panels and main Figure 6d.
+# Fixed settings for the two supplemental family panels and main Figure 5d.
 TIDY = HERE / "pooled" / "rescue_pooled_tidy.csv"
 OUTDIR = HERE / "pooled"
 TMAX_H = 12.0
@@ -91,7 +91,7 @@ FIGURES = (
     dict(kind="bytrial", stem="rescue_pooled_to12h",
          over=dict(error="sd", xbreaks=[0, 3, 6, 9, 12],
                    font_scale=1.0, aspect=0.75)),
-    # Figure 6d: thicker parent/variant curves; controls and error bars use line_size.
+    # Figure 5d: thicker parent/variant curves; controls and error bars use line_size.
     dict(kind="trialunit", stem="rescue_pooled_to12h_big",
          over=dict(error="sem", data_line_size=1.5, xbreaks=[0, 4, 8, 12],
                    font_scale=1.5, aspect=0.675)),

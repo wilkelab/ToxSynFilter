@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild the Fig 6c rescue funnel WITH a real Tier-2 column, under a chosen naturalness arm.
+"""Rebuild the Fig 5c rescue funnel WITH a real Tier-2 column, under a chosen naturalness arm.
 
 Why this exists. `06_summarize_rescue_funnel.py` already computes `n_tier2_allfilters_pass`,
 but only when it is handed `--tier2-csv`. The ad-hoc rule-comparison funnels in
