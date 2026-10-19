@@ -436,6 +436,10 @@ PropertyAnalysis/outputs_esmc_pll/*
 # These are the SLIM copies -- only the columns each panel reads, `sequence` dropped, 5.1 MB
 # instead of ~25 MB. Same pattern as the 3d/4b/5c tables above.
 #   producer: python tools/export_figure_tables.py --panel all
+# The four rescue_* tables here feed the rescue violin and AA-composition supplementals and
+# have a different producer: 09_plot_rescue_temperature_panels.py --export-slim. Their source
+# 960-d embedding matrices (190 MiB) are not in the bundle, so the probability tables are the
+# ONLY off-machine route to those two panels.
 !ToxNatFilterPipeline/outputs/figure_tables/
 
 # ============================================================================

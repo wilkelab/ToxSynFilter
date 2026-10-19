@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Render rescue temperature panels for parents T01A1011 and T01A1470.
 
---panel violin recomputes five-seed toxicity and P(natural)=P(meta)+P(uniref)
-from cached embeddings using models/mfix0611; stored toxicity is diagnostic only.
+--panel violin plots five-seed toxicity and P(natural)=P(meta)+P(uniref); stored
+toxicity is diagnostic only. It reads the tracked tables in
+ToxNatFilterPipeline/outputs/figure_tables/ when they exist and otherwise recomputes
+from the unshipped 960-d embeddings with models/mfix0611 -- see --export-slim.
 --panel aa shows amino-acid composition for selected temperatures.
 --panel bars (Figure 5c) reads the tracked canonical funnel in
 ToxNatFilterPipeline/outputs/rescue_funnel/ (override with --funnels): unanimous
@@ -46,13 +48,28 @@ from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
 # ----------------------------------------------------------------------------- paths
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from data_paths import DATA_ROOT  # noqa: E402
+from data_paths import (DATA_ROOT, RESCUE_T10_PRED, RESCUE_T10_EMB,  # noqa: E402
+                        RESCUE_NOFIX_META, RESCUE_NOFIX_EMB)
 
 DATA = DATA_ROOT
-COMBINED_PRED = DATA / "bindcraft_rescue_mfix_T10" / "combined_final" / "doublefilter_predictions.csv"
-COMBINED_EMB = DATA / "bindcraft_rescue_mfix_T10" / "combined_final" / "combined_embeddings.csv"
-NOFIX_EMB = DATA / "bindcraft_rescue_mfix_T100_nofix" / "mpnn_variants" / "mpnn_variants_embeddings.csv"
-NOFIX_META = DATA / "bindcraft_rescue_mfix_T100_nofix" / "mpnn_variants" / "mpnn_variants_metadata.csv"
+# Slim tracked tables, written by --export-slim and preferred when present, so a clean clone
+# rebuilds panels 1/2 without the 190 MiB of 960-d embeddings and without a model pass. The
+# full tree is the fallback and the only way to regenerate them.
+FIG_TABLES = REPO_ROOT / "ToxNatFilterPipeline/outputs/figure_tables"
+SLIM_T10_META = FIG_TABLES / "rescue_T10_meta.csv.gz"
+SLIM_T10_PROBS = FIG_TABLES / "rescue_T10_probs.csv"
+SLIM_NOFIX_META = FIG_TABLES / "rescue_nofix_meta.csv.gz"
+SLIM_NOFIX_PROBS = FIG_TABLES / "rescue_nofix_probs.csv"
+# Columns the panels read: the violin needs seq_id/bc_tox_prob_mean, the AA panels need
+# `sequence`; both filter to PARENTS. Everything else in the source tables is unused.
+T10_META_COLS = ["seq_id", "parent_identifier", "temperature", "is_control",
+                 "bc_tox_prob_mean", "sequence"]
+NOFIX_META_COLS = ["seq_id", "parent_identifier", "temperature", "is_control", "sequence"]
+
+COMBINED_PRED = SLIM_T10_META if SLIM_T10_META.exists() else RESCUE_T10_PRED
+NOFIX_META = SLIM_NOFIX_META if SLIM_NOFIX_META.exists() else RESCUE_NOFIX_META
+COMBINED_EMB = RESCUE_T10_EMB
+NOFIX_EMB = RESCUE_NOFIX_EMB
 # Figure 5c input, TRACKED in the repo as of 2026-10-18 so the shipped panel is reproducible
 # from a clean clone. It used to default to the three ToxFilter_data summary_unan5 dirs
 # (bindcraft_rescue_mfix{_T01A1011,,_T10}/summary_unan5/funnel_per_temperature.csv), which are
@@ -143,6 +160,39 @@ def recompute_probs(emb_csv, id_col="seq_id"):
     return pd.DataFrame({id_col: ids, "tox_prob_mean": tox.mean(1), "nat_prob_mean": nat.mean(1)})
 
 
+def load_probs(slim, emb_csv, id_col="seq_id"):
+    """Slim tracked table if present, else recompute from the full 960-d embeddings."""
+    if slim.exists():
+        return pd.read_csv(slim)
+    return recompute_probs(emb_csv, id_col)
+
+
+def export_slim():
+    """Write the four tracked tables the violin and AA panels read.
+
+    Needs the full rescue tree. The metadata tables are plain column subsets; the two
+    probability tables are DERIVED -- one models/mfix0611 pass over the embeddings, the
+    same one build_prob_df() used to do on every render. Re-run after re-embedding or a
+    model change; nothing else can regenerate them.
+    """
+    FIG_TABLES.mkdir(parents=True, exist_ok=True)
+    for slim, src, cols in ((SLIM_T10_META, RESCUE_T10_PRED, T10_META_COLS),
+                            (SLIM_NOFIX_META, RESCUE_NOFIX_META, NOFIX_META_COLS)):
+        d = pd.read_csv(src, low_memory=False, usecols=cols)
+        d = d[d["parent_identifier"].isin(PARENTS)]
+        d[cols].to_csv(slim, index=False)
+        print(f"  wrote {slim.name}  {slim.stat().st_size/1048576:.1f} MB  "
+              f"({len(d):,} rows, from {src.stat().st_size/1048576:.0f} MB)")
+    for slim, emb, meta in ((SLIM_T10_PROBS, RESCUE_T10_EMB, SLIM_T10_META),
+                            (SLIM_NOFIX_PROBS, RESCUE_NOFIX_EMB, SLIM_NOFIX_META)):
+        keep = set(pd.read_csv(meta, usecols=["seq_id"])["seq_id"].astype(str))
+        p = recompute_probs(emb)
+        p = p[p["seq_id"].isin(keep)]            # the rest are dropped by the PARENTS filter
+        p.to_csv(slim, index=False)
+        print(f"  wrote {slim.name}  {slim.stat().st_size/1024:.0f} KB  ({len(p):,} rows, "
+              f"from {emb.stat().st_size/1048576:.0f} MB)")
+
+
 # --------------------------------------------------------------------------- stat helpers
 def cliffs_delta(x, y):
     """Cliff's delta via the Mann-Whitney U1: 2*U1/(n1*n2) - 1, in [-1, 1]."""
@@ -180,14 +230,16 @@ def _darken(hex_color, factor=0.6):
 
 # ------------------------------------------------------------------ panel 1 data + plot
 def build_prob_df():
-    comb = recompute_probs(COMBINED_EMB)
+    comb = load_probs(SLIM_T10_PROBS, COMBINED_EMB)
+    comb["seq_id"] = comb["seq_id"].astype(str)
     meta = pd.read_csv(COMBINED_PRED, low_memory=False,
                        usecols=["seq_id", "parent_identifier", "temperature", "is_control",
                                 "bc_tox_prob_mean"])
     meta["seq_id"] = meta["seq_id"].astype(str)
     comb = comb.merge(meta, on="seq_id", how="left")
 
-    nofix = recompute_probs(NOFIX_EMB)
+    nofix = load_probs(SLIM_NOFIX_PROBS, NOFIX_EMB)
+    nofix["seq_id"] = nofix["seq_id"].astype(str)
     nmeta = pd.read_csv(NOFIX_META, low_memory=False,
                         usecols=["seq_id", "parent_identifier", "temperature", "is_control"])
     nmeta["seq_id"] = nmeta["seq_id"].astype(str)
@@ -483,7 +535,16 @@ def main():
                          "06 only writes when given --tier2-csv; tools/rescue_tier2_counts.py "
                          "builds one. Writes panel3_survival_bars_tier2.png, leaving the shipped "
                          "3-bar panel alone.")
+    ap.add_argument("--export-slim", action="store_true",
+                    help="Write the four tracked tables panels 1 and 2 read into "
+                         "ToxNatFilterPipeline/outputs/figure_tables/, then exit. Needs the full "
+                         "rescue tree; the two 960-d embedding matrices are not shipped.")
     args = ap.parse_args()
+
+    if args.export_slim:
+        print(f"Exporting slim rescue figure tables -> {FIG_TABLES}")
+        export_slim()
+        return
 
     # Rebind the module-level path constants so the panel functions pick up the overrides.
     global FUNNELS, COMBINED_PRED, OUTDIR, STATS_CSV
@@ -496,26 +557,41 @@ def main():
         STATS_CSV = OUTDIR / "rescue_panel_stats.csv"
     OUTDIR.mkdir(parents=True, exist_ok=True)
 
-    all_stats = []
-    if args.panel in ("violin", "all"):
-        print("Panel 1: probability-shift violins (recomputing 5-seed tox+nat probs)...")
-        variants, _ = build_prob_df()
-        all_stats += plot_panel1(variants)
-    if args.panel in ("aa", "all"):
-        print("Panel 2: amino-acid composition, faceted bars (3 rungs)...")
-        plot_panel2()
-    if args.panel in ("aa_grouped", "all"):
-        print("Panel 2b: amino-acid composition, grouped bars (plasma palette)...")
-        plot_panel2_grouped()
-    if args.panel in ("bars", "all"):
-        print("Panel 3: filter-survival bars...")
-        all_stats += plot_panel3(build_funnel(args.with_tier2), args.with_tier2)
+    # Render each panel independently. Until 2026-10-19 a bare `--panel all` died on the
+    # violin's missing embeddings/slim tables and took the fully reproducible Fig 5c bars
+    # with it. Report and continue instead, and exit non-zero so nothing is silently lost.
+    all_stats, failed = [], []
+    for key, label, fn in (
+            ("violin", "Panel 1: probability-shift violins (5-seed tox+nat probs)",
+             lambda: plot_panel1(build_prob_df()[0])),
+            ("aa", "Panel 2: amino-acid composition, faceted bars (3 rungs)", plot_panel2),
+            ("aa_grouped", "Panel 2b: amino-acid composition, grouped bars (plasma palette)",
+             plot_panel2_grouped),
+            ("bars", "Panel 3: filter-survival bars",
+             lambda: plot_panel3(build_funnel(args.with_tier2), args.with_tier2))):
+        if args.panel not in (key, "all"):
+            continue
+        print(f"{label}...")
+        try:
+            all_stats += fn() or []
+        except FileNotFoundError as e:
+            failed.append((key, e.filename or str(e)))
+            print(f"  SKIPPED -- missing input: {e.filename or e}")
 
     if all_stats:
         cols = ["panel", "metric_or_stage", "test", "comparison", "statistic",
                 "p_raw", "p_bh", "effect_size", "n1", "n2"]
         pd.DataFrame(all_stats)[cols].to_csv(STATS_CSV, index=False)
         print(f"  wrote {STATS_CSV}  ({len(all_stats)} rows)")
+
+    if failed:
+        print(f"\n{len(failed)} panel(s) skipped:")
+        for key, src in failed:
+            print(f"  {key:11s} needs {src}")
+        print("Panels 1 and 2 read the tracked tables in "
+              "ToxNatFilterPipeline/outputs/figure_tables/; regenerate them with "
+              "--export-slim on a machine that has the full rescue tree.")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

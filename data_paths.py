@@ -51,7 +51,7 @@ LEAH_RESULTS             = BITS_TO_BINDERS_DATA / "12k_all_results.csv"
 # Optional: contains BaseSpace/ (NGS refs), rescue_inputs/, and supplemental/.
 # Default: sibling of this checkout, or parent of TOXFILTER_DATA_ROOT.
 # Override: export TOXFILTER_EXTERNAL_DATA=/path/to/external_data
-# READ-ONLY, except 07b's CONFIG["out_dir"], which resolves beside RESCUE_UMAP_CACHE.
+# READ-ONLY: scripts write under RESCUE_OUT or beside themselves in the repo, never here.
 _EXTERNAL_DATA_SIBLING = Path(__file__).resolve().parents[1] / "external_data"
 EXTERNAL_DATA = Path(os.environ.get(
     "TOXFILTER_EXTERNAL_DATA",
@@ -97,6 +97,23 @@ RESCUE_PARENT_STRUCTURES = RESCUE_INPUTS / "parent_structures"
 RESCUE_UMAP_CACHE        = _bundle_or_lab(
     "rescue_inputs/T10_combined_final/umap_cache.npz",
     DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz")
+
+# 09_plot_rescue_temperature_panels.py's violin + AA-composition panels. The two *_PRED /
+# *_META tables ship; the two *_EMB matrices do NOT -- they are 190 MiB of 960-d vectors whose
+# only use is one model pass, and 09 reads the tracked slim probability tables it writes with
+# --export-slim instead. These names exist so that pass still resolves under either layout.
+RESCUE_T10_PRED          = _bundle_or_lab(
+    "rescue_inputs/T10_combined_final/doublefilter_predictions.csv",
+    DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/doublefilter_predictions.csv")
+RESCUE_T10_EMB           = _bundle_or_lab(
+    "rescue_inputs/T10_combined_final/combined_embeddings.csv",
+    DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/combined_embeddings.csv")
+RESCUE_NOFIX_META        = _bundle_or_lab(
+    "rescue_inputs/T100_nofix_mpnn_variants/mpnn_variants_metadata.csv",
+    DATA_ROOT / "bindcraft_rescue_mfix_T100_nofix/mpnn_variants/mpnn_variants_metadata.csv")
+RESCUE_NOFIX_EMB         = _bundle_or_lab(
+    "rescue_inputs/T100_nofix_mpnn_variants/mpnn_variants_embeddings.csv",
+    DATA_ROOT / "bindcraft_rescue_mfix_T100_nofix/mpnn_variants/mpnn_variants_embeddings.csv")
 
 # ── Write sink for the rescue pipeline ───────────────────────────────────────
 # EXTERNAL_DATA is read-only, so every rescue stage default writes here instead.
