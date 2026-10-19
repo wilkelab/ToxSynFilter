@@ -22,8 +22,8 @@ import numpy as np
 import pandas as pd
 
 # Reuse the shared bundle-loading and prediction helpers.
-sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
-from rescue_lib import (  # noqa: E402
+sys.path.insert(0, str(_REPO))
+from toxsynfilter import (  # noqa: E402
     ALL_SEEDS, NAT_RATIO_DEFAULT, SEED_DIRS, _glob_single, apply_nat_ratio, load_bundle,
     nat_out_suffix,
     predict_class, predict_proba_class, predict_scores, threshold_from_bundle,
@@ -39,7 +39,7 @@ NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]
 META_IDX = 1
 UNIREF_IDX = 2
 BC_PRECISION_TARGET_DEFAULT = 0.75
-# SEED_DIRS / ALL_SEEDS come from rescue_lib: seed label -> (bc_dir_rel, nat_dir_rel),
+# SEED_DIRS / ALL_SEEDS come from toxsynfilter: seed label -> (bc_dir_rel, nat_dir_rel),
 # relative to --models-root.
 # =======================================================
 
@@ -180,7 +180,7 @@ def main():
 
         bc_scores = predict_scores(bc_bundle, X)
         pred_tox = (bc_scores >= bc_threshold).astype(int)
-        # Base call from predict() (OvO voting), NOT proba.argmax -- see rescue_lib.apply_nat_ratio.
+        # Base call from predict() (OvO voting), NOT proba.argmax -- see toxsynfilter.apply_nat_ratio.
         pred_nat_idx = predict_class(nat_bundle, X)
         nat_proba = predict_proba_class(nat_bundle, X)
         pred_nat_idx = apply_nat_ratio(nat_proba, pred_nat_idx, args.nat_threshold)

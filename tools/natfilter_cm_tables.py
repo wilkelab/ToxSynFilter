@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Write the NatFilter confusion-matrix input tables for Fig 3d (nattest) and Fig 4b (natgen).
 
-The naturalness rule is NOT reimplemented here -- it is imported from rescue_lib, which is
+The naturalness rule is NOT reimplemented here -- it is imported from toxsynfilter, which is
 the single source of truth. Do not add another copy.
 
     python tools/natfilter_cm_tables.py --arm natural          # canonical, both tables
@@ -19,8 +19,7 @@ _REPO = next((_p for _p in Path(__file__).resolve().parents
 if _REPO is None:
     raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 sys.path.insert(0, str(_REPO))
-sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
-import rescue_lib as RL  # noqa: E402
+import toxsynfilter as RL  # noqa: E402
 from data_paths import splits_dir  # noqa: E402
 
 SENS = _REPO / "ToxNatFilterPipeline/outputs_natfilter_rule_sensitivity"
@@ -40,7 +39,7 @@ TEST_ROWS = ["bindcraft", "metagenomic", "uniref"]
 
 
 def predict(d, arm, dest, threshold):
-    """Apply the rule via rescue_lib. `proba` column order must match the class indices."""
+    """Apply the rule via toxsynfilter. `proba` column order must match the class indices."""
     proba = np.column_stack([d.p_bc.to_numpy(), d.p_meta.to_numpy(), d.p_uniref.to_numpy()])
     base = d.pred_base.to_numpy()
     if arm == "none":

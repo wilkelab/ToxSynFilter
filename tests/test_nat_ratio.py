@@ -23,8 +23,8 @@ from pathlib import Path
 import numpy as np
 
 REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
-from rescue_lib import (  # noqa: E402
+sys.path.insert(0, str(REPO))
+from toxsynfilter import (  # noqa: E402
     BC_IDX, META_IDX, NAT_RATIO_DEFAULT, UNIREF_IDX, apply_nat_ratio, nat_out_suffix,
 )
 

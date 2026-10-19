@@ -25,11 +25,9 @@ import pandas as pd
 
 _REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "data_prep"))
-
-# Reuse the shared bundle-loading and prediction helpers.
-sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
+sys.path.insert(0, str(_REPO))
 import embed_runner as ER          # noqa: E402
-import rescue_lib as TSF           # noqa: E402
+import toxsynfilter as TSF         # noqa: E402
 
 DEFAULT_OUT = _REPO / "inference" / "output" / "predictions.csv"
 INFERENCE_PREPEND_M = "m_conditional"
@@ -137,7 +135,7 @@ def main():
         thr = TSF.threshold_from_bundle(bc_bundle, args.bc_precision_target)
         prob = TSF.predict_scores(bc_bundle, X)
         # base_pred MUST come from the estimator's own predict() (OvO voting), not
-        # proba.argmax -- see rescue_lib.apply_nat_ratio's docstring.
+        # proba.argmax -- see toxsynfilter.apply_nat_ratio's docstring.
         nat_idx = TSF.predict_class(nat_bundle, X)
         nat_proba = predict_nat_proba(nat_bundle, X)
         nat_idx = TSF.apply_nat_ratio(nat_proba, nat_idx, args.nat_threshold)

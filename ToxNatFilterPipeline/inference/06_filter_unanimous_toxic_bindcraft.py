@@ -25,8 +25,7 @@ sys.path.insert(0, str(_REPO))
 from data_paths import splits_dir  # noqa: E402
 
 # Reuse the shared bundle-loading and prediction helpers.
-sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
-from rescue_lib import (  # noqa: E402
+from toxsynfilter import (  # noqa: E402
     ALL_SEEDS, NAT_RATIO_DEFAULT, SEED_DIRS, _glob_single, apply_nat_ratio, load_bundle,
     nat_out_suffix,
     predict_class, predict_proba_class, predict_scores, threshold_from_bundle,
@@ -47,7 +46,7 @@ TRAIN_BC_DEFAULT = SPLITS_DIR_DEFAULT / "Train_bindcraft.csv"
 TEST_BC_DEFAULT = SPLITS_DIR_DEFAULT / "Test_bindcraft.csv"
 DESEQ_DEFAULT = REPO_ROOT / "data" / "T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
 DESEQ_COLS = ["ID", "baseMean", "log2FoldChange", "lfcSE", "pvalue", "padj"]
-# SEED_DIRS / ALL_SEEDS come from rescue_lib: seed label -> (bc_dir_rel, nat_dir_rel),
+# SEED_DIRS / ALL_SEEDS come from toxsynfilter: seed label -> (bc_dir_rel, nat_dir_rel),
 # relative to --models-root.
 # =======================================================
 
@@ -184,7 +183,7 @@ def run_seeds(df, X, seeds, models_root, precision_target, nat_threshold):
 
         bc_scores = predict_scores(bc_bundle, X)
         pred_tox = (bc_scores >= bc_threshold).astype(int)
-        # Base call from predict() (OvO voting), NOT proba.argmax -- see rescue_lib.apply_nat_ratio.
+        # Base call from predict() (OvO voting), NOT proba.argmax -- see toxsynfilter.apply_nat_ratio.
         pred_nat_idx = predict_class(nat_bundle, X)
         if nat_threshold:
             pred_nat_idx = apply_nat_ratio(predict_proba_class(nat_bundle, X), pred_nat_idx,

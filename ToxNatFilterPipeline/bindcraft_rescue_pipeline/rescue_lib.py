@@ -1,34 +1,42 @@
-"""Shared PDB parsing, parent-structure resolution, and CPU model-bundle helpers.
+"""Rescue-pipeline PDB parsing, parent-structure resolution, and provenance id handling.
+
+Model-bundle helpers and the NatFilter decision rule live in the repo-root `toxsynfilter`
+module, because stages upstream of this pipeline (training, inference, figures, tools) need
+them too. They are re-exported below so existing `rescue_lib.*` callers keep working.
 
 Embedding runs separately through data_prep/embed_runner.py and embed_sequences.py.
 """
 
-import pickle
 import re
 import sys
 from pathlib import Path
 
-import numpy as np
-
-# ---- model locations / constants (mirror 05) ----
 REPO_ROOT = Path(__file__).resolve().parents[2]          # the ToxSynFilter repo root
 sys.path.insert(0, str(REPO_ROOT))
 from data_paths import RESCUE_PARENT_STRUCTURES  # noqa: E402
-
-MODELS_ROOT_DEFAULT = REPO_ROOT / "models" / "mfix0611"
-N_EMBED_DIMS = 960
-NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]
-BC_IDX, META_IDX, UNIREF_IDX = 0, 1, 2
-BC_PRECISION_TARGET_DEFAULT = 0.75
-
-SEED_DIRS = {
-    "5132026":  ("seed_5132026/AP-based_BC", "seed_5132026"),
-    "5132027":  ("seed_5132027/AP-based_BC", "seed_5132027"),
-    "5132028":  ("seed_5132028/AP-based_BC", "seed_5132028"),
-    "5132029":  ("seed_5132029/AP-based_BC", "seed_5132029"),
-    "5132030":  ("seed_5132030/AP-based_BC", "seed_5132030"),
-}
-ALL_SEEDS = list(SEED_DIRS.keys())
+from toxsynfilter import (  # noqa: E402,F401  re-exported for rescue-internal callers
+    ALL_SEEDS,
+    BC_IDX,
+    BC_PRECISION_TARGET_DEFAULT,
+    META_IDX,
+    MODELS_ROOT_DEFAULT,
+    N_EMBED_DIMS,
+    NAT_CLASSES,
+    NAT_RATIO_DEFAULT,
+    SEED_DIRS,
+    UNIREF_IDX,
+    _glob_single,
+    _legacy_estimator,
+    _positive_scores,
+    apply_nat_ratio,
+    load_bundle,
+    nat_out_suffix,
+    predict_class,
+    predict_proba_class,
+    predict_scores,
+    resolve_seed_paths,
+    threshold_from_bundle,
+)
 
 AA3TO1 = {
     "ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C", "GLN": "Q",
@@ -108,188 +116,3 @@ def parse_pdb_chains(pdb_path):
                 seqs.setdefault(chain, []).append(AA3TO1.get(line[17:20].strip(), "X"))
                 resnums.setdefault(chain, []).append(resnum)
     return {c: ("".join(seqs[c]), resnums[c]) for c in seqs}
-
-
-# ==================== double-filter bundle helpers (verbatim from 05) ====================
-
-def load_bundle(path):
-    with open(path, "rb") as f:
-        return pickle.load(f)
-
-
-def _positive_scores(raw_scores):
-    raw_scores = np.asarray(raw_scores)
-    if raw_scores.ndim == 2:
-        return raw_scores[:, 1]
-    return raw_scores
-
-
-def _legacy_estimator(bundle):
-    clf = bundle["clf"]
-    pca = bundle.get("pca")
-
-    def transform(X):
-        return pca.transform(X) if pca is not None else X
-
-    return clf, transform
-
-
-def predict_class(bundle, X):
-    if "pipeline" in bundle:
-        return bundle["pipeline"].predict(X)
-    if "clf" in bundle:
-        clf, transform = _legacy_estimator(bundle)
-        return clf.predict(transform(X))
-    if hasattr(bundle, "predict"):
-        return bundle.predict(X)
-    raise TypeError("Unsupported bundle format")
-
-
-def predict_scores(bundle, X):
-    if "pipeline" in bundle:
-        est = bundle["pipeline"]
-        if hasattr(est, "predict_proba"):
-            return est.predict_proba(X)[:, 1]
-        if hasattr(est, "decision_function"):
-            return _positive_scores(est.decision_function(X))
-    elif "clf" in bundle:
-        clf, transform = _legacy_estimator(bundle)
-        Xt = transform(X)
-        if hasattr(clf, "predict_proba"):
-            return clf.predict_proba(Xt)[:, 1]
-        if hasattr(clf, "decision_function"):
-            return _positive_scores(clf.decision_function(Xt))
-    raise TypeError("Unsupported bundle format for scoring")
-
-
-def predict_proba_class(bundle, X):
-    """Return the full per-class probability matrix (n_samples, n_classes).
-
-    Used for the NatFilter to read off P(bindcraft) = column for class 0.
-    """
-    if "pipeline" in bundle:
-        est = bundle["pipeline"]
-        if hasattr(est, "predict_proba"):
-            return est.predict_proba(X)
-    elif "clf" in bundle:
-        clf, transform = _legacy_estimator(bundle)
-        if hasattr(clf, "predict_proba"):
-            return clf.predict_proba(transform(X))
-    raise TypeError("Unsupported bundle format for class probabilities")
-
-
-# ---- NatFilter decision rule: the relaxed rule -------------------------------
-NAT_RATIO_DEFAULT = 0.2   # the operating point when the override is enabled
-
-
-def apply_nat_ratio(proba, base_pred, threshold, arm="natural", dest="auto"):
-    """Override a bindcraft call toward natural on a probability ratio.
-
-    arm="natural" (default)
-        ratio = [P(meta) + P(uniref)] / [P(meta) + P(uniref) + P(bc)]
-        Naturalness is metagenomic OR uniref everywhere else in this repo, so the override
-        is taken over BOTH natural classes. Because predict_proba rows sum to 1, this ratio
-        is just 1 - P(bindcraft), i.e. the rule reduces to "natural if P(bc) <= 1 - threshold".
-
-    arm="meta" (LEGACY -- reproduces the shipped outputs_03_thresh_p75 tree)
-        ratio = P(meta) / [P(meta) + P(bc)]
-        Promotes toward metagenomic only. This is the same metagenomic-only asymmetry that
-        was removed from the pass/fail rule on 2026-09-03 as a conceptual error (uniref is a
-        natural class); it survived one layer down in the override until it was broadened.
-        Kept solely so the published meta-only figures remain reproducible.
-
-    The override is MONOTONE under either arm: it can only move bindcraft -> natural, so
-    "looks natural" (pred != BC_IDX) can only flip False -> True. Nothing that passes the
-    naturalness filter under the plain rule can stop passing under this one.
-
-    `threshold` of 0 / None disables it and returns `base_pred` untouched, so every caller
-    defaults to byte-identical behaviour versus the plain per-seed rule.
-
-    `base_pred` MUST come from the estimator's own `predict()` -- one-vs-one decision-function
-    voting for a multiclass SVC -- and NOT from `proba.argmax(1)`. sklearn documents that the
-    two can disagree; measured here they differ on ~1% of rows, and every shipped output tree
-    was produced with `predict()`. Passing argmax reproduces neither tree.
-
-    `dest` picks WHICH natural class an overridden row is then labelled. It never changes
-    WHICH rows are overridden, so `pred != BC_IDX` -- the only thing any gate consumes -- is
-    identical under every setting. It matters solely where the 3-class label is displayed
-    rather than collapsed, i.e. Fig 3d and Fig 4b.
-
-        "auto" (default)  "meta" for arm="meta", "argmax" for arm="natural"
-        "argmax"          whichever of META_IDX / UNIREF_IDX has the higher probability
-        "meta"            always META_IDX
-
-    Why "auto" splits by arm: the legacy meta arm exists only to reproduce the shipped
-    `outputs_03_thresh_p75` tree byte-for-byte, so it must keep labelling every override
-    METAGENOMIC as it always did. The natural arm admits rows on combined
-    metagenomic+uniref evidence, so booking them all as metagenomic froze the UniRef50
-    column of both confusion matrices at its base-rule value under every threshold --
-    measured 2026-10-14: 41.5% of canonical overrides have P(uniref) > P(meta).
-    """
-    if not threshold or threshold <= 0:
-        return base_pred
-    if arm == "natural":
-        num = proba[:, META_IDX] + proba[:, UNIREF_IDX]
-    elif arm == "meta":
-        num = proba[:, META_IDX]
-    else:
-        raise ValueError(f"arm must be 'natural' or 'meta', got {arm!r}")
-    ratio = num / (num + proba[:, BC_IDX] + 1e-12)
-
-    if dest == "auto":
-        dest = "meta" if arm == "meta" else "argmax"
-    if dest == "argmax":
-        target = np.where(proba[:, UNIREF_IDX] > proba[:, META_IDX], UNIREF_IDX, META_IDX)
-    elif dest == "meta":
-        target = META_IDX
-    else:
-        raise ValueError(f"dest must be 'auto', 'argmax' or 'meta', got {dest!r}")
-    return np.where((base_pred == BC_IDX) & (ratio >= threshold), target, base_pred)
-
-
-def nat_out_suffix(threshold):
-    """Suffix marking a relaxed-rule output dir, so it can never overwrite a base-rule one.
-
-    No artifact records which rule produced it -- column names are identical under both -- so
-    the directory name is the only marker. Keep it.
-    """
-    return "_natrelaxed" if threshold and threshold > 0 else ""
-
-
-def threshold_from_bundle(bundle, precision_target):
-    thresholds = bundle.get("thresholds", {})
-    for key in [precision_target, round(precision_target, 2), str(precision_target),
-                f"{precision_target:.1f}", f"{precision_target:.2f}"]:
-        if key in thresholds and thresholds[key] is not None and np.isfinite(thresholds[key]):
-            return float(thresholds[key])
-    if "threshold" in bundle and bundle["threshold"] is not None and np.isfinite(bundle["threshold"]):
-        return float(bundle["threshold"])
-    raise KeyError(f"No valid threshold for precision target {precision_target}")
-
-
-def _glob_single(directory, pattern, seed):
-    matches = list(Path(directory).glob(pattern))
-    if len(matches) == 0:
-        sys.exit(f"ERROR: No file matching '{pattern}' found in {directory} (seed={seed})")
-    if len(matches) > 1:
-        sys.exit(f"ERROR: Multiple files matching '{pattern}' in {directory} (seed={seed}): "
-                 + ", ".join(str(m) for m in matches))
-    return matches[0]
-
-
-def resolve_seed_paths(seed, models_root):
-    """Return (bc_path, nat_path) for a seed; prefers Platt-recalibrated BC bundle."""
-    bc_dir_rel, nat_dir_rel = SEED_DIRS[seed]
-    bc_dir_orig = models_root / bc_dir_rel
-    bc_dir_platt = models_root / bc_dir_rel.replace("AP-based_BC", "AP-based_BC_platt")
-    nat_dir = models_root / nat_dir_rel
-
-    platt_matches = list(bc_dir_platt.glob("toxfilter_bc_pca*_oof.pkl"))
-    if len(platt_matches) == 1:
-        bc_path = platt_matches[0]
-    elif len(platt_matches) > 1:
-        sys.exit(f"ERROR: Multiple Platt bundles in {bc_dir_platt} (seed={seed})")
-    else:
-        bc_path = _glob_single(bc_dir_orig, "toxfilter_bc_pca*_oof.pkl", seed)
-    nat_path = _glob_single(nat_dir, "natfilter_pca*.pkl", seed)
-    return bc_path, nat_path

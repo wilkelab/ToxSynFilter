@@ -28,12 +28,12 @@ Fixed **2026-10-14** in `tools/natfilter_cm_tables.py`:
 
 - **Fig 4b** — the naturalness override labelled every admitted row `METAGENOMIC`
   regardless of which natural class the model actually preferred.
-  `rescue_lib.apply_nat_ratio` now routes the canonical arm to
+  `apply_nat_ratio` now routes the canonical arm to
   `argmax(metagenomic, uniref)`.
 - **Fig 3d** — see above; its counts were a literal in the renderer.
 
-**Three copies of the naturalness rule existed before 2026-10-14.** It is now imported from
-`rescue_lib`, which is the single source of truth. Do not add another copy.
+**Three copies of the naturalness rule existed before 2026-10-14.** It now lives in
+`toxsynfilter.py` — see "The shared layer left the rescue pipeline" below. Do not add another.
 
 `tools/natfilter_cm_tables.py` also resolved its input through a literal
 `/stor/home/dhc837/...` path until **2026-10-18**, which broke the 3d/4b regenerator on
@@ -144,6 +144,50 @@ Its output directory was `outputs_02_natfilter_thresh_unused`, renamed to
 key; shipped copies hold **0.15**, a snapshot of a module default that diverged from
 inference for 95 days. Nothing reads it to make a decision — all six `threshold_from_bundle`
 call sites are passed the BC toxicity bundle — so it survives only as provenance.
+
+## The shared layer left the rescue pipeline
+
+Until **2026-10-19** the NatFilter decision rule and the CPU model-bundle helpers lived in
+`ToxNatFilterPipeline/bindcraft_rescue_pipeline/rescue_lib.py`, and nine things upstream of
+that pipeline imported them from there: `predict.py` (the public entry point), stages 03, 05,
+06, 04b and `eval_natfilter_3class_on_generated`, `tools/natfilter_cm_tables.py`, the
+NatFilter trainer, and `tests/test_nat_ratio.py`. Each did it by inserting the rescue
+directory onto `sys.path`.
+
+They now import `toxsynfilter.py` at the repo root, which depends on nothing else in the repo
+(pickle, pathlib, numpy) so any stage can take it. `rescue_lib` re-exports every moved name,
+so the six rescue-internal scripts were not touched — including `_bindcraft_af2_driver.py`,
+which runs in the separate BindCraft conda env and still needs nothing beyond numpy.
+
+What moved: `MODELS_ROOT_DEFAULT`, `N_EMBED_DIMS`, `NAT_CLASSES`, `BC_IDX`/`META_IDX`/
+`UNIREF_IDX`, `BC_PRECISION_TARGET_DEFAULT`, `SEED_DIRS`, `ALL_SEEDS`, `NAT_RATIO_DEFAULT`,
+`load_bundle`, `predict_class`, `predict_scores`, `predict_proba_class`,
+`threshold_from_bundle`, `resolve_seed_paths`, `_glob_single`, `apply_nat_ratio`,
+`nat_out_suffix`. What stayed: `AA3TO1`, `parse_seq_id`, `safe_design_name`,
+`resolve_parent_pdb`, `parse_pdb_chains`. Verified behaviour-identical — all 18 tests pass and
+`predict.py` reproduces `tests/expected_predictions.csv` byte for byte.
+
+One semantic change came with it. The NatFilter trainer's own copy of the rule had **no
+zero-guard**, so `--threshold 0` made `ratio >= 0` trivially true and promoted *every*
+bindcraft call to natural. The shared function starts with `if not threshold or threshold
+<= 0: return base_pred`, so `--threshold 0` now disables the override, which is what 0 means
+everywhere else in the repo. At the 0.2 default and any positive value the two are
+bit-identical, and the orchestrator passes no `--threshold`, so no shipped artifact moved.
+
+**The single-source claim is not fully true yet.** `tools/natfilter_rule_sensitivity.py`
+still carries its own hardcoded copy — the legacy metagenomic-only arm with
+`dest="meta"` — and its docstring claims it mirrors stage 03, which stopped being true when
+03 moved to the canonical natural arm. It is not wrong where it is consumed:
+`natfilter_cm_tables.py` reads only its rule-free `pred_base` column plus the three class
+probabilities and re-derives the rule through the shared function, so Fig 3d and Fig 4b are
+unaffected. Its own `pred_relaxed` / `ratio_meta_vs_bc` columns answer the retired question.
+
+Two further pieces of the layering are half-done: stages 05 and 06 import `SEED_DIRS` and
+`_glob_single` but still define `resolve_seed_paths` locally, and stage 03 keeps its own
+`load_bundle` / `predict_class` / `predict_scores` / `threshold_from_bundle`. Do not
+mechanically swap 03 onto the shared `threshold_from_bundle`: 03's local version takes a third
+`explicit_threshold` argument and returns a `(threshold, source)` tuple, so it honours
+`--bc-tox-threshold`, while the shared one takes two arguments and returns a bare float.
 
 ## ToxFilter Stage-2 grid reductions
 

@@ -26,8 +26,7 @@ import polars as pl
 sys.path.insert(0, str(_REPO))
 
 # Reuse the shared bundle-loading and prediction helpers.
-sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
-from rescue_lib import (  # noqa: E402
+from toxsynfilter import (  # noqa: E402
     NAT_RATIO_DEFAULT, apply_nat_ratio, load_bundle, nat_out_suffix, predict_class,
     predict_proba_class,
     predict_scores, threshold_from_bundle,
@@ -133,7 +132,7 @@ def main():
     print("\nRunning predictions ...")
     bc_scores = predict_scores(bc_bundle, X)
     pred_tox_bc = (bc_scores >= bc_threshold).astype(int)
-    # Base call from predict() (OvO voting), NOT proba.argmax -- see rescue_lib.apply_nat_ratio.
+    # Base call from predict() (OvO voting), NOT proba.argmax -- see toxsynfilter.apply_nat_ratio.
     pred_nat = predict_class(nat_bundle, X)
     if args.nat_threshold:
         pred_nat = apply_nat_ratio(predict_proba_class(nat_bundle, X), pred_nat,

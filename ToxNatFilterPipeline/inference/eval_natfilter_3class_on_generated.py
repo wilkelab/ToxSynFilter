@@ -20,9 +20,8 @@ import sys as _sys
 _sys.path.insert(0, str(_REPO))
 from data_paths import JOINT_UNTESTED  # noqa: E402
 
-# Single source of truth for the NatFilter ratio override (see rescue_lib.apply_nat_ratio).
-_sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "bindcraft_rescue_pipeline"))
-from rescue_lib import NAT_RATIO_DEFAULT, apply_nat_ratio, nat_out_suffix  # noqa: E402
+# Single source of truth for the NatFilter ratio override (see toxsynfilter.apply_nat_ratio).
+from toxsynfilter import NAT_RATIO_DEFAULT, apply_nat_ratio, nat_out_suffix  # noqa: E402
 
 # ==================== CONFIGURATION ====================
 MODELS_ROOT    = str(_REPO / "models/mfix0611")
@@ -130,7 +129,7 @@ for seed, pkl_path in zip(seeds, seed_paths):
     for ai, actual in enumerate(ACTUAL_ORDER):
         X = X_by_actual[actual]
         Xt = pca.transform(X)
-        # Base call from predict() (OvO voting), NOT proba.argmax -- see rescue_lib.apply_nat_ratio.
+        # Base call from predict() (OvO voting), NOT proba.argmax -- see toxsynfilter.apply_nat_ratio.
         y_pred = clf.predict(Xt)                        # CPU-only sklearn predict
         if NAT_THRESHOLD:
             y_pred = apply_nat_ratio(clf.predict_proba(Xt), y_pred, NAT_THRESHOLD)

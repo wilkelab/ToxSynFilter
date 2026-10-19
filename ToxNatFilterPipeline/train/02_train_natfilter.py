@@ -18,6 +18,9 @@ if _REPO is None:
 import sys as _sys                                        # noqa: E402
 _sys.path.insert(0, str(_REPO))
 from data_paths import CANONICAL_SPLITS                    # noqa: E402
+from toxsynfilter import (  # noqa: E402
+    BC_IDX, META_IDX, NAT_CLASSES, NAT_RATIO_DEFAULT, apply_nat_ratio,
+)
 SPLITS_DIR       = str(CANONICAL_SPLITS)
 OUTPUT_DIR       = "outputs_replication/single_seed_replica/natfilter"
 OUTPUT_DIR_THRESH = "outputs_replication/single_seed_replica/natfilter_thresholded"
@@ -34,14 +37,12 @@ CACHE_MB     = 2000   # SVC kernel cache in MB; larger = fewer recomputations
 # which, because each row sums to 1, is just P(bc) <= 1 - THRESHOLD. The promoted row takes
 # whichever of metagenomic / uniref is more probable. Monotone: it can only move bindcraft
 # to natural, never the reverse.
-THRESHOLD    = 0.2
+THRESHOLD    = NAT_RATIO_DEFAULT
 
-# Classes in order — index becomes the integer label
-CLASSES        = ["bindcraft", "metagenomic", "uniref"]
+# Class order and the column indices come from the shared module, so the override and this
+# file's own label handling cannot disagree about which probability column is which.
+CLASSES        = list(NAT_CLASSES)
 DISPLAY_LABELS = ["BindCraft Designed", "Metagenomically mined", "UniRef50"]
-META_IDX       = CLASSES.index("metagenomic")
-BC_IDX         = CLASSES.index("bindcraft")
-UNIREF_IDX     = CLASSES.index("uniref")
 # =======================================================
 
 import os
@@ -248,20 +249,6 @@ proba_test     = clf.predict_proba(X_pca_test)
 
 y_train_pred = clf.predict(X_pca_balanced)
 y_test_pred  = clf.predict(X_pca_test)
-
-def apply_nat_ratio(proba: np.ndarray, base_pred: np.ndarray,
-                    threshold: float) -> np.ndarray:
-    """Promote a bindcraft call to its more likely natural class on a probability ratio.
-
-    Naturalness is metagenomic OR uniref, so the ratio is taken over both. base_pred must
-    come from the classifier's own predict() -- one-vs-one voting for a multiclass SVC --
-    which sklearn documents can disagree with proba.argmax(1).
-    """
-    natural = proba[:, META_IDX] + proba[:, UNIREF_IDX]
-    ratio = natural / (natural + proba[:, BC_IDX] + 1e-12)
-    target = np.where(proba[:, UNIREF_IDX] > proba[:, META_IDX], UNIREF_IDX, META_IDX)
-    return np.where((base_pred == BC_IDX) & (ratio >= threshold), target, base_pred)
-
 
 y_train_pred_thresh = apply_nat_ratio(proba_balanced, y_train_pred, THRESHOLD)
 y_test_pred_thresh  = apply_nat_ratio(proba_test,     y_test_pred,  THRESHOLD)
