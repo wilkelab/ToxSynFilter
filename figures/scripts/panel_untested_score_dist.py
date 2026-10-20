@@ -13,8 +13,8 @@ unanimous 5-seed verdict and plots their mean BC toxicity score:
 
 Only the first group depends on the naturalness rule, so the Toxic curve is identical
 under every rule and is drawn once. The relaxed rule can only move designs INTO the
-natural class (it maps bindcraft -> metagenomic and never the reverse), so the green
-group can only grow.
+natural class (it promotes bindcraft toward metagenomic or uniref and never the reverse),
+so the green group can only grow.
 
 Naturalness is recomputed from the stored per-seed probabilities rather than re-running
 inference; the base rule is reproduced from the same table and asserted against the
@@ -34,12 +34,14 @@ import argparse  # noqa: E402
 import sys  # noqa: E402
 
 sys.path.insert(0, str(_REPO))
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from scipy.stats import ks_2samp  # noqa: E402
 import plotnine as pln  # noqa: E402
 
 from colors import TOXIC, NATURAL, GENERATED  # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
+from toxsynfilter import BC_IDX, NAT_RATIO_DEFAULT, apply_nat_ratio  # noqa: E402
 
 SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 # Tracked slim copies first, so a clean clone can render this without the gitignored
@@ -56,7 +58,7 @@ PRED = (str(_TRACKED / "untested_preds_{name}.csv")
 OUT_DIR = _REPO / "figures/_renders"
 STEM = "untested_score_dist"
 SETS = {"BindCraft": "bindcraft", "BoltzGen": "boltzgen", "RFdiffusion3": "rfdiffusion3"}
-BC_IDX, NAT_T = 0, 0.2
+NAT_T = NAT_RATIO_DEFAULT
 
 G_TOX = "Toxic"
 G_BASE = "Nontoxic + Natural (base)"
@@ -74,11 +76,16 @@ def to_bool(s):
 
 
 def natural_flags(probs, threshold):
-    """Per-(id, seed) naturalness under the base and relaxed rules."""
+    """Per-(id, seed) naturalness under the base rule and the relaxed override.
+
+    The override comes from toxsynfilter rather than being reimplemented here; the stored
+    columns supply the probability matrix in the class order the shared rule expects.
+    """
     p = probs.copy()
     p["nat_base"] = p.pred_base != BC_IDX
-    ratio = (p.p_meta + p.p_uniref) / (p.p_meta + p.p_uniref + p.p_bc + 1e-12)
-    p["nat_canon"] = p.nat_base | (ratio >= threshold)
+    proba = np.column_stack([p.p_bc.to_numpy(), p.p_meta.to_numpy(), p.p_uniref.to_numpy()])
+    relaxed = apply_nat_ratio(proba, p.pred_base.to_numpy(), threshold)
+    p["nat_canon"] = relaxed != BC_IDX
     return p
 
 

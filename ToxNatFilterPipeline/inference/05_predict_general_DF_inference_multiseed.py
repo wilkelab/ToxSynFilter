@@ -24,49 +24,16 @@ import pandas as pd
 # Reuse the shared bundle-loading and prediction helpers.
 sys.path.insert(0, str(_REPO))
 from toxsynfilter import (  # noqa: E402
-    ALL_SEEDS, NAT_RATIO_DEFAULT, SEED_DIRS, _glob_single, apply_nat_ratio, load_bundle,
-    nat_out_suffix,
-    predict_class, predict_proba_class, predict_scores, threshold_from_bundle,
+    ALL_SEEDS, BC_PRECISION_TARGET_DEFAULT, META_IDX, MODELS_ROOT_DEFAULT, NAT_CLASSES,
+    NAT_RATIO_DEFAULT, N_EMBED_DIMS, SEED_DIRS, UNIREF_IDX, apply_nat_ratio, load_bundle,
+    nat_out_suffix, predict_class, predict_proba_class, predict_scores, resolve_seed_paths,
+    threshold_from_bundle,
 )
 
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = _REPO
-MODELS_ROOT_DEFAULT = Path(str(_REPO / "models/mfix0611"))
-
-N_EMBED_DIMS = 960
-NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]
-META_IDX = 1
-UNIREF_IDX = 2
-BC_PRECISION_TARGET_DEFAULT = 0.75
-# SEED_DIRS / ALL_SEEDS come from toxsynfilter: seed label -> (bc_dir_rel, nat_dir_rel),
-# relative to --models-root.
 # =======================================================
-
-
-def resolve_seed_paths(seed, models_root):
-    """Return (bc_path, nat_path) for a seed, discovering filenames by glob.
-
-    BC bundle: prefers the Platt-recalibrated bundle in AP-based_BC_platt/
-    when one exists, falls back to the original AP-based_BC/ bundle.
-    """
-    bc_dir_rel, nat_dir_rel = SEED_DIRS[seed]
-    bc_dir_orig = models_root / bc_dir_rel
-    bc_dir_platt = models_root / bc_dir_rel.replace("AP-based_BC", "AP-based_BC_platt")
-    nat_dir = models_root / nat_dir_rel
-
-    platt_matches = list(bc_dir_platt.glob("toxfilter_bc_pca*_oof.pkl"))
-    if len(platt_matches) == 1:
-        bc_path = platt_matches[0]
-        print(f"  [Platt] using calibrated BC bundle: {bc_path.name}")
-    elif len(platt_matches) > 1:
-        sys.exit(f"ERROR: Multiple Platt bundles in {bc_dir_platt} (seed={seed}): "
-                 + ", ".join(str(m) for m in platt_matches))
-    else:
-        bc_path = _glob_single(bc_dir_orig, "toxfilter_bc_pca*_oof.pkl", seed)
-
-    nat_path = _glob_single(nat_dir, "natfilter_pca*.pkl", seed)
-    return bc_path, nat_path
 
 
 def parse_args():

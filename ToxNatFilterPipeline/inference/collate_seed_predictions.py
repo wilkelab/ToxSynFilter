@@ -19,8 +19,8 @@ import polars as pl
 
 SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
 # outputs_03_threshnat_p75 is the canonical natural-arm tree a default 03 run writes.
-# outputs_03_thresh_p75 is the RETIRED metagenomic-only tree (rescue_lib.py:194-199); any
-# collated/ table produced before 2026-10-19 came from it, under the legacy rule.
+# outputs_03_thresh_p75 is the RETIRED metagenomic-only tree; any collated/ table produced
+# before 2026-10-19 came from it, under a rule the code no longer implements.
 BASE = (str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_{seed}/outputs_03_threshnat_p75/test_combined_all_predictions.csv"))
 OUT_DIR = (str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/collated"))
 

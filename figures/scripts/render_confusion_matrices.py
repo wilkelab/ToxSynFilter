@@ -235,7 +235,7 @@ def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
 
 # ---------------- nattest : NatFilter test-set CM (Precision %) ----------
 # Counts are READ, not literal. Regenerate the table with:
-#     python tools/natfilter_cm_tables.py --arm {none,meta,natural}
+#     python tools/natfilter_cm_tables.py --arm {none,natural}
 # and point at a specific one with --nattest-csv. The filename records the rule, because
 # nothing inside the file does.
 def build_nattest(spec, fill_limits):
@@ -343,7 +343,7 @@ def main():
                          "by eval_natfilter_3class_on_generated.py --nat-threshold 0.2.")
     ap.add_argument("--nattest-csv", type=Path, default=None,
                     help="Override the Fig 3d source table, written by "
-                         "tools/natfilter_cm_tables.py --arm {none,meta,natural}.")
+                         "tools/natfilter_cm_tables.py --arm {none,natural}.")
     ap.add_argument("--leah-csv", type=Path, default=None,
                     help="Override the Fig 4d source table (slim 04b predictions, written "
                          "by tools/export_figure_tables.py --panel 4e).")

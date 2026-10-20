@@ -10,8 +10,8 @@ they are just spread over six run trees. This pools them.
 What it does NOT re-score:
   * Naturalness is read from `outputs_natfilter_rule_sensitivity/rescue_per_seed.csv.gz` --
     the same scored matrix NATFILTER_RELAXED_SENSITIVITY.md was written from. The canonical
-    arm is derived there rather than re-run, because `apply_nat_ratio(arm="natural")` reduces
-    to P(bindcraft) <= 1 - t (see rescue_lib.py), which the stored `p_bc` already gives.
+    arm is derived there rather than re-run, because `apply_nat_ratio()` reduces
+    to P(bindcraft) <= 1 - t (see toxsynfilter.py), which the stored `p_bc` already gives.
   * Toxicity comes from the STORED per-seed counts. Run-1's embedding cache does not reproduce
     its stored predictions, so re-scoring the tox head here would silently move the baseline.
 
@@ -112,11 +112,11 @@ def build():
                      usecols=["seed", "id", "natpass_base", "natpass_relaxed", "p_bc"])
     ps["id"] = ps["id"].astype(str)
     ps = ps.drop_duplicates(["id", "seed"], keep="first")
-    # arm="natural": override fires on [P(meta)+P(uniref)] vs P(bc), i.e. P(bc) <= 1 - t.
+    # The canonical override fires on [P(meta)+P(uniref)] vs P(bc), i.e. P(bc) <= 1 - t.
     ps["natpass_canonical"] = ps.natpass_base | (ps.p_bc <= 1 - RATIO)
-    # The override is monotone under every arm and the canonical numerator contains the meta one.
+    # Monotone, and the canonical numerator contains the retired metagenomic-only one.
     assert (ps.natpass_canonical | ~ps.natpass_base).all(), "canonical must contain base"
-    assert (ps.natpass_canonical | ~ps.natpass_relaxed).all(), "canonical must contain meta arm"
+    assert (ps.natpass_canonical | ~ps.natpass_relaxed).all(), "canonical must contain meta-only"
 
     cols = [f"natpass_{a}" for a in ARMS]
     nat = ps.groupby("id")[cols].sum()
@@ -196,7 +196,7 @@ def main():
     ap.add_argument("--arm", choices=ARMS, default="canonical",
                     help="Naturalness rule. base = plain argmax; relaxed = legacy meta-only "
                          "ratio override; canonical = override over metagenomic OR uniref "
-                         "(default, matches rescue_lib.apply_nat_ratio arm='natural').")
+                         "(default, matches toxsynfilter.apply_nat_ratio).")
     ap.add_argument("--out", type=Path, required=True, help="Destination funnel CSV.")
     args = ap.parse_args()
 

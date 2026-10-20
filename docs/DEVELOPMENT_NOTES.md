@@ -103,7 +103,8 @@ separate single-library densities that stage 05b used to emit.
 ## Retired naturalness arm
 
 `outputs_03_thresh_p75/` is the retired metagenomic-only tree. A default stage-03 run writes
-`outputs_03_threshnat_p75/` instead (`--nat-arm natural`, the default).
+`outputs_03_threshnat_p75/` instead; the rename is unconditional, and the `--nat-arm` flag
+that used to select it was removed with the meta arm.
 
 - `aux_seed_sensitivity_report.py` read the retired tree, so the seed-sensitivity report was
   describing a rule current runs no longer even write.
@@ -174,20 +175,49 @@ bindcraft call to natural. The shared function starts with `if not threshold or 
 everywhere else in the repo. At the 0.2 default and any positive value the two are
 bit-identical, and the orchestrator passes no `--threshold`, so no shipped artifact moved.
 
-**The single-source claim is not fully true yet.** `tools/natfilter_rule_sensitivity.py`
-still carries its own hardcoded copy — the legacy metagenomic-only arm with
-`dest="meta"` — and its docstring claims it mirrors stage 03, which stopped being true when
-03 moved to the canonical natural arm. It is not wrong where it is consumed:
-`natfilter_cm_tables.py` reads only its rule-free `pred_base` column plus the three class
-probabilities and re-derives the rule through the shared function, so Fig 3d and Fig 4b are
-unaffected. Its own `pred_relaxed` / `ratio_meta_vs_bc` columns answer the retired question.
+## The metagenomic-only arm was removed from the shared rule
 
-Two further pieces of the layering are half-done: stages 05 and 06 import `SEED_DIRS` and
-`_glob_single` but still define `resolve_seed_paths` locally, and stage 03 keeps its own
-`load_bundle` / `predict_class` / `predict_scores` / `threshold_from_bundle`. Do not
-mechanically swap 03 onto the shared `threshold_from_bundle`: 03's local version takes a third
-`explicit_threshold` argument and returns a `(threshold, source)` tuple, so it honours
-`--bc-tox-threshold`, while the shared one takes two arguments and returns a bare float.
+`apply_nat_ratio` carried an `arm` parameter until **2026-10-19**: `"natural"` (metagenomic ∪
+uniref) and `"meta"`, the metagenomic-only numerator retained to reproduce
+`outputs_03_thresh_p75`. The meta arm was the same conceptual error that was removed from the
+pass/fail rule on 2026-09-03 — uniref is a natural class — surviving one layer down in the
+override. It is gone, along with the `arm` parameter itself; `dest` remains, with `"auto"`
+now simply meaning `"argmax"`.
+
+What that cost: `outputs_03_thresh_p75` can no longer be regenerated from the shared rule,
+and the test that existed to pin it byte-for-byte went with it. Defensible because the
+relaxed rule has been the shipped default since 2026-10-15 with every panel republished,
+`collate_seed_predictions` reads the relaxed tree, and `tools/natfilter_rule_sensitivity.py`
+still implements the old numerator itself in order to verify the already-shipped tree.
+
+Knock-ons, all behaviour-preserving: stage 03 lost its one-choice `--nat-arm` flag and the
+always-true branch behind it, the orchestrator stopped passing it, and the three places that
+printed `arm=` were reworded. `tools/natfilter_cm_tables.py` lost its `--arm meta` choice.
+`tests/test_nat_ratio.py` went from 12 cases to 10: the two that only compared arms were
+deleted and the legacy-labelling case was repurposed to cover `dest="meta"`.
+
+**The single-source claim now holds for the decision rule**, with one deliberate exception.
+`tools/natfilter_rule_sensitivity.py` keeps a hardcoded metagenomic-only copy, labelled as
+such. It is not wrong where it is consumed: every downstream reader re-derives the canonical
+rule from the stored `p_bc` / `p_meta` / `p_uniref` columns, `tools/export_figure_tables.py`
+drops the rule-derived columns from the tracked slim tables entirely, and
+`tools/rescue_tier2_counts.py` uses the legacy column only as a monotonicity assertion. No
+figure number depends on it.
+
+Stage 03 still keeps its own `load_bundle` / `predict_class` / `predict_scores` /
+`threshold_from_bundle`. Do not mechanically swap it onto the shared `threshold_from_bundle`:
+03's local version takes a third `explicit_threshold` argument and returns a
+`(threshold, source)` tuple, so it honours `--bc-tox-threshold`, while the shared one takes
+two arguments and returns a bare float.
+
+Stages 05 and 06 each carried a private `resolve_seed_paths` that shadowed the shared one and
+differed from it by two things: a `[Platt] using calibrated BC bundle: <name>` stdout line and
+a multi-match `sys.exit` that listed the conflicting paths. The local copies were deleted
+**without** porting either improvement into the shared function, so both were lost: no script
+now records which BC bundle a run loaded, and the shared function silently prefers an
+`AP-based_BC_platt/` bundle over `AP-based_BC/`. Dormant in the current tree — no
+`AP-based_BC_platt` directory exists — but `--models-root` is user-settable on both stages,
+so a run against a Platt-bearing tree substitutes a recalibrated model with no record of it.
 
 ## ToxFilter Stage-2 grid reductions
 

@@ -61,7 +61,7 @@ def seed_file_map(seed):
             bc_sentinel_preds = bc_oof / f"Precision_{pct}pct/sentinel_predictions_bc.csv",
             bc_pr_curves      = bc_oof / "pr_curves_bc.csv",
             crosscheck        = base / "outputs_01b_crosscheck_toxfilters/performance_metrics.csv",
-            # Canonical tree (03 --nat-arm natural, the default).
+            # The relaxed tree, which is the only one 03 now writes alongside argmax.
             inference_counts  = base / "outputs_03_threshnat_p75/summary_counts.csv",
             natfilter_auroc   = base / "outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.csv",
             leah_metrics      = base / "outputs_04_LEAH_mpnn/performance_metrics.csv",

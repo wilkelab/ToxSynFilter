@@ -102,63 +102,25 @@ def predict_proba_class(bundle, X):
 NAT_RATIO_DEFAULT = 0.2   # the operating point when the override is enabled
 
 
-def apply_nat_ratio(proba, base_pred, threshold, arm="natural", dest="auto"):
-    """Override a bindcraft call toward natural on a probability ratio.
+def apply_nat_ratio(proba, base_pred, threshold, dest="auto"):
+    """Promote a synthetic-like (BindCraft-like) sequence to natural-like when the combined natural probability clears the
+    threshold. This allows more sequences to pass the naturalness filter. Naturalness is metagenomic OR uniref, so the ratio
+    [P(meta) + P(uniref)] / [P(meta) + P(uniref) + P(bc)], so "natural if P(bc) <= 1 - threshold".
 
-    arm="natural" (default)
-        ratio = [P(meta) + P(uniref)] / [P(meta) + P(uniref) + P(bc)]
-        Naturalness is metagenomic OR uniref everywhere else in this repo, so the override
-        is taken over BOTH natural classes. Because predict_proba rows sum to 1, this ratio
-        is just 1 - P(bindcraft), i.e. the rule reduces to "natural if P(bc) <= 1 - threshold".
-
-    arm="meta" (LEGACY -- reproduces the shipped outputs_03_thresh_p75 tree)
-        ratio = P(meta) / [P(meta) + P(bc)]
-        Promotes toward metagenomic only. This is the same metagenomic-only asymmetry that
-        was removed from the pass/fail rule on 2026-09-03 as a conceptual error (uniref is a
-        natural class); it survived one layer down in the override until it was broadened.
-        Kept solely so the published meta-only figures remain reproducible.
-
-    The override is MONOTONE under either arm: it can only move bindcraft -> natural, so
-    "looks natural" (pred != BC_IDX) can only flip False -> True. Nothing that passes the
-    naturalness filter under the plain rule can stop passing under this one.
-
-    `threshold` of 0 / None disables it and returns `base_pred` untouched, so every caller
-    defaults to byte-identical behaviour versus the plain per-seed rule.
-
-    `base_pred` MUST come from the estimator's own `predict()` -- one-vs-one decision-function
-    voting for a multiclass SVC -- and NOT from `proba.argmax(1)`. sklearn documents that the
-    two can disagree; measured here they differ on ~1% of rows, and every shipped output tree
-    was produced with `predict()`. Passing argmax reproduces neither tree.
-
-    `dest` picks WHICH natural class an overridden row is then labelled. It never changes
-    WHICH rows are overridden, so `pred != BC_IDX` -- the only thing any gate consumes -- is
-    identical under every setting. It matters solely where the 3-class label is displayed
-    rather than collapsed, i.e. Fig 3d and Fig 4b.
-
-        "auto" (default)  "meta" for arm="meta", "argmax" for arm="natural"
-        "argmax"          whichever of META_IDX / UNIREF_IDX has the higher probability
-        "meta"            always META_IDX
-
-    Why "auto" splits by arm: the legacy meta arm exists only to reproduce the shipped
-    `outputs_03_thresh_p75` tree byte-for-byte, so it must keep labelling every override
-    METAGENOMIC as it always did. The natural arm admits rows on combined
-    metagenomic+uniref evidence, so booking them all as metagenomic froze the UniRef50
-    column of both confusion matrices at its base-rule value under every threshold --
-    measured 2026-10-14: 41.5% of canonical overrides have P(uniref) > P(meta).
+    proba      (n, 3) predict_proba matrix, columns ordered [bindcraft, metagenomic, uniref].
+    base_pred  (n,) class indices from the estimator's own predict().
+    threshold  Ratio cutoff. 0 or None disables the override and returns base_pred untouched.
+    dest       Which natural class an overridden row is labelled. Never changes WHICH rows
+               are overridden, so `pred != BC_IDX` is identical under either setting; it
+               matters only where the 3-class label is shown rather than collapsed, i.e.
+               Fig 3d and Fig 4b. "auto"/"argmax" take whichever of metagenomic/uniref is
+               more probable; "meta" always labels metagenomic.
     """
     if not threshold or threshold <= 0:
         return base_pred
-    if arm == "natural":
-        num = proba[:, META_IDX] + proba[:, UNIREF_IDX]
-    elif arm == "meta":
-        num = proba[:, META_IDX]
-    else:
-        raise ValueError(f"arm must be 'natural' or 'meta', got {arm!r}")
-    ratio = num / (num + proba[:, BC_IDX] + 1e-12)
-
-    if dest == "auto":
-        dest = "meta" if arm == "meta" else "argmax"
-    if dest == "argmax":
+    natural = proba[:, META_IDX] + proba[:, UNIREF_IDX]
+    ratio = natural / (natural + proba[:, BC_IDX] + 1e-12)
+    if dest in ("auto", "argmax"):
         target = np.where(proba[:, UNIREF_IDX] > proba[:, META_IDX], UNIREF_IDX, META_IDX)
     elif dest == "meta":
         target = META_IDX
@@ -198,7 +160,11 @@ def _glob_single(directory, pattern, seed):
 
 
 def resolve_seed_paths(seed, models_root):
-    """Return (bc_path, nat_path) for a seed; prefers Platt-recalibrated BC bundle."""
+    """Return (bc_path, nat_path) for a seed, discovering filenames by glob.
+
+    Prefers a Platt-recalibrated bundle in AP-based_BC_platt/ when one exists, falling back
+    to AP-based_BC/. Which one was taken is printed, because nothing in the output records it.
+    """
     bc_dir_rel, nat_dir_rel = SEED_DIRS[seed]
     bc_dir_orig = models_root / bc_dir_rel
     bc_dir_platt = models_root / bc_dir_rel.replace("AP-based_BC", "AP-based_BC_platt")
@@ -207,9 +173,12 @@ def resolve_seed_paths(seed, models_root):
     platt_matches = list(bc_dir_platt.glob("toxfilter_bc_pca*_oof.pkl"))
     if len(platt_matches) == 1:
         bc_path = platt_matches[0]
+        print(f"  [Platt] using calibrated BC bundle: {bc_path.name}")
     elif len(platt_matches) > 1:
-        sys.exit(f"ERROR: Multiple Platt bundles in {bc_dir_platt} (seed={seed})")
+        sys.exit(f"ERROR: Multiple Platt bundles in {bc_dir_platt} (seed={seed}): "
+                 + ", ".join(str(m) for m in platt_matches))
     else:
         bc_path = _glob_single(bc_dir_orig, "toxfilter_bc_pca*_oof.pkl", seed)
+
     nat_path = _glob_single(nat_dir, "natfilter_pca*.pkl", seed)
     return bc_path, nat_path

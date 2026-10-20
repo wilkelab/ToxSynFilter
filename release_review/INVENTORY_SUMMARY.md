@@ -9,15 +9,15 @@ working tree (uncommitted). Everything else still stands.
 
 > ### ✅ Fixed on 2026-10-19 (16 files, +105/−47, uncommitted)
 >
-> - **§1.1 orchestrator stage-03/04b sentinels.** Stage 03 now receives an explicit
->   `--nat-arm natural` and its sentinel watches `outputs_03_threshnat_p75`; 04b's sentinel
+> - **§1.1 orchestrator stage-03/04b sentinels.** Stage 03's sentinel watches
+>   `outputs_03_threshnat_p75`, the tree it unconditionally writes; 04b's sentinel
 >   is a glob so it tracks the `_natrelaxed` dir under either rule. Verified: all nine stages
 >   now appear in `--dry-run --force`.
 >   *Correction to §1.1 as written:* on **this** machine the defect was masked — leftover
 >   pre-migration `outputs_03_thresh_p75/` and `outputs_04b_..._DoubleFilter/` dirs satisfied
 >   the stale sentinel, so the steps were silently **skipped** rather than failing. On a fresh
 >   clone there is nothing to mask it and it is fatal. Works-on-my-machine, both ways.
-> - **§1.2 predict.py naturalness rule.** Now routes through `rescue_lib.apply_nat_ratio`
+> - **§1.2 predict.py naturalness rule.** Now routes through `toxsynfilter.apply_nat_ratio`
 >   with `--nat-threshold` (default 0.2) and reports the rule it used. Toxicity output is
 >   bit-identical; 8 of 60 per-seed naturalness calls flip BC→natural (monotone, never the
 >   reverse), moving 1 of 12 sequences to `passes_double_filter=YES`.
@@ -68,9 +68,9 @@ These were found by the audit and then re-verified by hand. They are not style i
 [orchestrate_seed_sensitivity.py:366,379](../ToxNatFilterPipeline/orchestrate_seed_sensitivity.py#L366)
 passes `--output-dir-thresh .../outputs_03_thresh_p75` and then requires
 `outputs_03_thresh_p75/summary_counts.csv` as a post-run sentinel. But
-[03_combined_inference.py:96-98](../ToxNatFilterPipeline/inference/03_combined_inference.py#L96-L98)
-rewrites that directory to `outputs_03_threshnat_p75` whenever `--nat-arm` is `natural` —
-which is the default at `:78`, and the orchestrator passes no `--nat-arm`.
+[03_combined_inference.py](../ToxNatFilterPipeline/inference/03_combined_inference.py)
+rewrites that directory to `outputs_03_threshnat_p75` unconditionally. The `--nat-arm` flag
+that used to gate this was removed along with the metagenomic-only arm.
 
 Stage 03 therefore exits 0 having written the *right* outputs to the *other* directory, and
 `run()` at [:200-204](../ToxNatFilterPipeline/orchestrate_seed_sensitivity.py#L200-L204)
@@ -82,7 +82,7 @@ The same mismatch affects the 04b sentinel (`outputs_04b_LEAH_mpnn_DoubleFilter`
 ### 1.2 The public tool and the paper disagree on the naturalness rule
 [predict.py:132](../predict.py#L132) applies **plain argmax**:
 `is_natural = (nat_idx == META_IDX) | (nat_idx == UNIREF_IDX)`. It never calls
-`rescue_lib.apply_nat_ratio` and exposes no `--nat-threshold`.
+`toxsynfilter.apply_nat_ratio` and exposes no `--nat-threshold`.
 `README.md:11-19` says the relaxed rule (natural when `P(bindcraft) <= 0.8`) "is the default
 of every inference entry point" and "Pass `--nat-threshold 0` to any of them" — neither is
 true of `predict.py`. `README.md:177-179` then describes it correctly, so the README
@@ -101,7 +101,7 @@ trains on.
 
 ### 1.4 Two scripts cannot run outside this machine, and one is a bundle artifact
 [panel_nat_threshold_sweep.py:36](../figures/scripts/panel_nat_threshold_sweep.py#L36) and
-[tools/natfilter_rule_sensitivity.py:42](../tools/natfilter_rule_sensitivity.py#L42) both
+[tools/natfilter_rule_sensitivity.py](../tools/natfilter_rule_sensitivity.py#L42) both
 hardcode `Path('/stor/home/dhc837/ToxFilter_data')` instead of importing
 `data_paths.DATA_ROOT`, so they ignore `$TOXFILTER_DATA_ROOT`. The identical literal was
 deliberately removed from `tools/natfilter_cm_tables.py` on 2026-10-18 for exactly this
@@ -156,7 +156,7 @@ This retires the concern that prompted the provisional upgrade.
 ### W1 — Public inference · the only workflow a clone runs with no external data
 `predict.py` → `data_prep/embed_runner.py` → subprocess `data_prep/embed_sequences.py`
 (ESM-C, 960-d mean pool, `prepend_m="m_conditional"`) → per-seed bundles from
-`models/mfix0611/` loaded through `rescue_lib.resolve_seed_paths` → 5-seed unanimity vote →
+`models/mfix0611/` loaded through `toxsynfilter.resolve_seed_paths` → 5-seed unanimity vote →
 `inference/output/predictions.csv`.
 Verified by `python -m unittest discover tests` — scores 12 stored embeddings against a
 committed table, no ESM-C weights needed. All 16 model bundles are tracked (81 MB).
@@ -254,10 +254,10 @@ seed, so the OOF precision printed beside each target is optimistically biased r
 the held-out test column. The held-out numbers are the honest ones.
 
 **Thresholds.** BC head = 75%-precision point resolved per seed from the bundle
-(`rescue_lib.threshold_from_bundle:259-267`, which raises rather than silently defaulting —
+(`toxsynfilter.threshold_from_bundle`, which raises rather than silently defaulting —
 good). META head = MCC-optimal, no precision fallback. NatFilter = relaxed ratio, natural
-when `P(bindcraft) <= 0.8` (`rescue_lib.apply_nat_ratio:185-247`). Note
-`rescue_lib.resolve_seed_paths:287-290` silently **prefers** an `AP-based_BC_platt` bundle
+when `P(bindcraft) <= 0.8` (`toxsynfilter.apply_nat_ratio`). Note
+`toxsynfilter.resolve_seed_paths` silently **prefers** an `AP-based_BC_platt` bundle
 when exactly one exists — no Platt directory exists in the shipped tree, so public users get
 `AP-based_BC`, but the preference is implicit and worth a comment.
 

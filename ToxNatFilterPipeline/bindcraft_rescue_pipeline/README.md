@@ -300,7 +300,8 @@ An existing `--umap-cache` is loaded instead of refitting, so delete it to force
 resolves, so the exact cache behind the published Figure 5b is not rebuildable from this
 repo alone. The invocation above is the reproducible part.
 
-`rescue_lib.py` holds shared helpers: PDB chain parsing and model-bundle loading.
+`rescue_lib.py` holds PDB chain parsing and provenance-id handling. Model-bundle loading and
+the NatFilter decision rule live in the repo-root `toxsynfilter.py` and are re-exported here.
 Embedding is no longer here — `esmc_embed` was removed 2026-08-18 and stage 04 now calls
 `data_prep/embed_sequences.py` through `data_prep/embed_runner.py` with
 `--prepend-m m_conditional`, which reproduces the old `ensure_leading_met` behaviour

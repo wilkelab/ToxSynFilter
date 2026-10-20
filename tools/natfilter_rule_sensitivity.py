@@ -59,16 +59,20 @@ RATIO = 0.2          # the operating point; the 0.15 pickled in the bundles is a
 
 
 def both_rules(proba, base_pred):
-    """Return (base_pred, relaxed_pred, meta_vs_bc_ratio).
+    """Return (base_pred, relaxed_pred, meta_vs_bc_ratio) under the RETIRED meta-only rule.
 
-    Mirrors ToxNatFilterPipeline/inference/03_combined_inference.py:353-354 exactly.
+    This is deliberately NOT the canonical rule. ``toxsynfilter.apply_nat_ratio`` takes the
+    ratio over metagenomic OR uniref and no longer offers a metagenomic-only arm; the
+    numerator below is metagenomic alone, which is what produced the shipped
+    ``outputs_03_thresh_p75`` tree. It is kept here so ``verify_against_shipped`` can still
+    check that tree, and because the consumers of this script's tables re-derive the
+    canonical rule themselves from the stored ``p_bc``/``p_meta``/``p_uniref`` columns.
 
     IMPORTANT -- the pipeline uses a MIXED BASIS and we must reproduce it: the base class
-    comes from ``predict_class`` -> ``clf.predict`` (03:128-131), which for a multiclass SVC
-    is one-vs-one decision-function voting, while the ratio comes from ``predict_proba``
-    (Platt-scaled). sklearn documents that these two can disagree, so using
-    ``proba.argmax(1)`` as the base does NOT reproduce the shipped trees (measured: ~1.2% of
-    rows differ). Always pass ``clf.predict(...)`` as ``base_pred``.
+    comes from ``clf.predict``, which for a multiclass SVC is one-vs-one decision-function
+    voting, while the ratio comes from ``predict_proba`` (Platt-scaled). sklearn documents
+    that these two can disagree, so using ``proba.argmax(1)`` as the base does NOT reproduce
+    the shipped trees (measured: ~1.2% of rows differ). Always pass ``clf.predict(...)``.
     """
     ratio = proba[:, META] / (proba[:, META] + proba[:, BC] + 1e-12)
     relaxed = np.where((base_pred == BC) & (ratio >= RATIO), META, base_pred)
@@ -103,7 +107,7 @@ DATASETS = [
          per_seed=str(DATA / "splits_mfix0611_seed{seed}/Test_combined.csv"),
          keep=["ID", "sequence", "label", "source_class"]),
 
-    dict(key="gsaf_bindcraft", id_col="ID", feeds="Fig 6 rescue parents (06_filter unanimous_nat_bindcraft) -- DECIDES T01A1470",
+    dict(key="gsaf_bindcraft", id_col="ID", feeds="Fig 5 rescue parents (06_filter unanimous_nat_bindcraft) -- DECIDES T01A1470",
          paths=[("train", DATA / "splits_mfix0611_seed5132026/Train_bindcraft.csv"),
                 ("test", DATA / "splits_mfix0611_seed5132026/Test_bindcraft.csv")],
          keep=["ID", "sequence", "label"]),
@@ -172,8 +176,8 @@ def score(ds, limit=None):
             b = load_bundle(seed)
             t1 = time.time()
             Z = b["pca"].transform(X)
-            base = b["clf"].predict(Z)              # 03:353 -- OvO voting, NOT proba.argmax
-            proba = b["clf"].predict_proba(Z)       # 03:353 -- Platt, ratio source only
+            base = b["clf"].predict(Z)              # OvO voting, NOT proba.argmax
+            proba = b["clf"].predict_proba(Z)       # Platt-scaled, ratio source only
             a, r, ratio = both_rules(proba, base)
             # the pipeline's own mixed-basis disagreement rate, reported as a diagnostic
             n_disagree = int((proba.argmax(1) != base).sum())

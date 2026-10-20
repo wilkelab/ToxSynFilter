@@ -25,7 +25,7 @@ from data_paths import splits_dir  # noqa: E402
 SENS = _REPO / "ToxNatFilterPipeline/outputs_natfilter_rule_sensitivity"
 NATGEN_DIR = _REPO / "ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated"
 NATTEST_DIR = _REPO / "ToxNatFilterPipeline/outputs/natfilter_test_cm"
-ARM_SUFFIX = {"none": "_base", "meta": "_meta", "natural": "_canonical"}
+ARM_SUFFIX = {"none": "_base", "natural": "_canonical"}
 
 def _splits(seed):
     return splits_dir(seed) / "Test_combined.csv"
@@ -44,7 +44,7 @@ def predict(d, arm, dest, threshold):
     base = d.pred_base.to_numpy()
     if arm == "none":
         return base
-    return RL.apply_nat_ratio(proba, base, threshold, arm=arm, dest=dest)
+    return RL.apply_nat_ratio(proba, base, threshold, dest=dest)
 
 
 def natgen_table(arm, dest, threshold):
@@ -90,7 +90,7 @@ def nattest_table(arm, dest, threshold):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--arm", choices=["none", "meta", "natural"], default="natural")
+    ap.add_argument("--arm", choices=["none", "natural"], default="natural")
     ap.add_argument("--dest", choices=["auto", "meta", "argmax"], default="auto")
     ap.add_argument("--threshold", type=float, default=RL.NAT_RATIO_DEFAULT)
     ap.add_argument("--natgen-out", type=Path, default=None)

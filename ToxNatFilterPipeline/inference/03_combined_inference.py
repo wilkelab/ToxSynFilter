@@ -74,10 +74,6 @@ parser.add_argument("--nat-model", default=NAT_MODEL)
 parser.add_argument("--output-dir", default=OUTPUT_DIR)
 parser.add_argument("--output-dir-thresh", default=OUTPUT_DIR_THRESH)
 parser.add_argument("--nat-threshold", type=float, default=NAT_THRESHOLD)
-parser.add_argument("--nat-arm", choices=["natural", "meta"], default="natural",
-                    help="Which classes the ratio override promotes toward. 'natural' "
-                         "(default, canonical) = metagenomic OR uniref. 'meta' = the legacy "
-                         "metagenomic-only numerator that produced outputs_03_thresh_p75.")
 parser.add_argument("--tox-precision-target", type=float, default=TOX_PRECISION_TARGET,
                     help="Precision target key used to pull threshold from the BC tox bundle.")
 parser.add_argument("--bc-tox-threshold", type=float, default=None,
@@ -90,11 +86,9 @@ NAT_MODEL = args.nat_model
 OUTPUT_DIR = args.output_dir
 OUTPUT_DIR_THRESH = args.output_dir_thresh
 NAT_THRESHOLD = args.nat_threshold
-NAT_ARM = args.nat_arm
-# The legacy meta-only tree keeps its shipped name; the canonical natural-arm tree gets its
-# own, so a canonical run can never overwrite the published meta-only figures' inputs.
-if NAT_ARM == "natural":
-    OUTPUT_DIR_THRESH = OUTPUT_DIR_THRESH.replace("outputs_03_thresh_", "outputs_03_threshnat_")
+# The relaxed tree gets its own name, so a run can never overwrite the published meta-only
+# figures' inputs in outputs_03_thresh_p75 -- a tree this code no longer produces.
+OUTPUT_DIR_THRESH = OUTPUT_DIR_THRESH.replace("outputs_03_thresh_", "outputs_03_threshnat_")
 TOX_PRECISION_TARGET = args.tox_precision_target
 
 for d in [OUTPUT_DIR, OUTPUT_DIR_THRESH]:
@@ -357,10 +351,10 @@ bc_tox_scores = predict_scores(tox_bc, X_raw)
 pred_tox_bc = (bc_tox_scores >= bc_threshold).astype(int)
 pred_nat = predict_class(nat, X_raw)
 proba_nat = predict_proba_multiclass(nat, X_raw)
-pred_nat_thresh = apply_nat_ratio(proba_nat, pred_nat, NAT_THRESHOLD, arm=NAT_ARM)
+pred_nat_thresh = apply_nat_ratio(proba_nat, pred_nat, NAT_THRESHOLD)
 # != BC_IDX, not == META_IDX: under the natural arm an override may land on uniref.
 n_overridden = int(((pred_nat == BC_IDX) & (pred_nat_thresh != BC_IDX)).sum())
-print(f"  Ratio threshold {NAT_THRESHOLD} (arm={NAT_ARM}): {n_overridden} "
+print(f"  Relaxed naturalness at ratio {NAT_THRESHOLD}: {n_overridden} "
       f"bindcraft->natural overrides -> {OUTPUT_DIR_THRESH}")
 
 y_nat_true_all = test_df["source_class"].map_elements(
@@ -396,10 +390,10 @@ run_analysis(
     y_nat_true_all, OUTPUT_DIR, tag="standard",
 )
 
-print(f"\n{'=' * 60}\nTHRESHOLDED NATFILTER (ratio={NAT_THRESHOLD}, arm={NAT_ARM})\n{'=' * 60}")
+print(f"\n{'=' * 60}\nRELAXED NATFILTER (ratio={NAT_THRESHOLD})\n{'=' * 60}")
 run_analysis(
     test_df, pred_nat_thresh, pred_tox_bc, bc_tox_scores,
-    y_nat_true_all, OUTPUT_DIR_THRESH, tag=f"thresh={NAT_THRESHOLD},arm={NAT_ARM}",
+    y_nat_true_all, OUTPUT_DIR_THRESH, tag=f"thresh={NAT_THRESHOLD}",
 )
 
 print("\nAll outputs saved.")

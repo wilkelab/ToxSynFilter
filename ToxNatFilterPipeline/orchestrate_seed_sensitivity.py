@@ -1,6 +1,7 @@
 """Run splitting, model selection, training, and evaluation for each requested seed.
 
 Defaults to all five canonical seeds. Complete run takes ~1.5 hours on 48 cores (2 GB cache per core). Use --dry-run to print
+
 --force rebuilds splits and clears affected model directories before training.
 
     python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dry-run
@@ -367,7 +368,6 @@ def run_seed(seed: int) -> None:
             "--nat-model",         natfilter_pkl,
             "--output-dir",        inf_out,
             "--output-dir-thresh", inf_out_thresh,
-            "--nat-arm",           "natural",
         ],
         log_dir / "03_combined_inference.log",
         sentinels=[
@@ -405,7 +405,7 @@ def run_seed(seed: int) -> None:
         ],
         log_dir / "04b_predict_leah_double_filter.log",
         sentinels=[
-            # 04b appends rescue_lib.nat_out_suffix() ("_natrelaxed") whenever
+            # 04b appends toxsynfilter.nat_out_suffix() ("_natrelaxed") whenever
             # --nat-threshold is nonzero, which it is by default. Glob so the sentinel
             # tracks the dir 04b actually wrote rather than the name passed in.
             Path(str(leah_df_out) + "*") / "bundle_summary.csv",  # 04b's last write
