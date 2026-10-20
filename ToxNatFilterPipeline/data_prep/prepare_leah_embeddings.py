@@ -61,9 +61,9 @@ def main():
 
     combined = args.out_dir / COMBINED_NAME
 
-    # --out-dir defaults to DATA_ROOT, where these three CSVs are ~140 MiB of external
-    # input that data_paths hands to stages 04/04b. They are not in git, so an accidental
-    # rewrite is not recoverable -- require --force rather than clobbering silently.
+    # --out-dir defaults to DATA_ROOT, where these three CSVs (~140 MiB) are the
+    # external input stages 04/04b read. They are not in git, so an overwrite cannot be
+    # undone: require --force rather than clobbering them silently.
     existing = [p for p in (combined, args.out_dir / MPNN_NAME, args.out_dir / NO_MPNN_NAME)
                 if p.exists()]
     if existing and not args.force:

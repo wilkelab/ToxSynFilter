@@ -56,9 +56,9 @@ HIT_SIZE  = 8
 
 EMBED_COLS = [f"column_{i}" for i in range(960)]
 
-# The three source_class values below are this script's internal codes; the display
-# labels are what the reader sees. This is legend order only -- it does NOT set the draw
-# order, which scatter_panel takes largest-group-first so small groups stay visible.
+# SOURCE_ORDER holds the internal class codes; SOURCE_LABELS holds what the reader
+# sees. This sets legend order only -- scatter_panel draws the largest group first so
+# the small ones stay visible.
 SOURCE_ORDER  = ["bindcraft", "metagenomic", "uniref"]
 SOURCE_LABELS = {
     "bindcraft":   "BindCraft",

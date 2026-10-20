@@ -71,7 +71,8 @@ NGS_COLS = {
 }
 CANONICAL_LIB = "7k"  # if an ID appears in both tables, the 7k stats win
 
-# Per-well metrics carry these straight through from the well's first row.
+# These columns are the same for every timepoint of a well, so the per-well summary
+# takes them from its first row.
 SUMMARY_META_COLS = [
     "source_file", "well", "row_letter", "col_num", "block", "construct_id",
     "sample_type", "treatment", "replicate", "NGS_source", "NGS_lfc", "NGS_lfcSE",
@@ -121,7 +122,7 @@ def load_ngs(deseq_csvs: list[Path]) -> pd.DataFrame:
     if dups:
         print(f"  NOTE: {len(dups)} ID(s) present in >1 DESeq2 table; keeping the "
               f"'{CANONICAL_LIB}' row: {dups[:10]}", file=sys.stderr)
-        # stable sort floats the canonical library to the top, so keep='first' wins
+        # Sort canonical-library rows first, then keep one row per ID.
         ngs = ngs.sort_values(
             "NGS_source", key=lambda s: s != CANONICAL_LIB, kind="stable"
         ).drop_duplicates("construct_id", keep="first")

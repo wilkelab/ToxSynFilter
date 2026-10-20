@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
 """Combine two blank-corrected monoculture tidy tables on a shared time grid.
-
-Drops incorrect trial-1 samples specified in EXCLUDE_PER_TRIAL; these constructs
-retain three wells from trial 2, while others have six. Adds well_uid and
-replicate_uid because well names repeat across trials. Preserves each plate's
-blank correction and applies no trial-offset correction; ratios should be
-formed within trials before pooling. Writes monoculture_od_combined_tidy.csv.
 """
 
 from __future__ import annotations
@@ -132,7 +126,8 @@ def main() -> None:
     validate(frames)
     align_timegrid(frames, args.max_drift)
 
-    # per-trial exclusions, applied before the concat so they cannot leak
+    # Drop each trial's excluded constructs from its own frame before concatenating, so
+    # a construct dropped from one trial keeps its rows from the other.
     for trial, ids in EXCLUDE_PER_TRIAL.items():
         if trial not in frames:
             continue
@@ -149,7 +144,7 @@ def main() -> None:
 
     combined = pd.concat(frames.values(), ignore_index=True)
 
-    # well IDs repeat across trials, so make the cross-trial identity explicit
+    # The same well name appears in every trial, so build IDs unique across them.
     combined["well_uid"] = ("t" + combined["trial"].astype(str) + "_"
                             + combined["well"].astype(str))
     combined["replicate_uid"] = ("t" + combined["trial"].astype(str) + "r"

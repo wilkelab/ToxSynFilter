@@ -103,9 +103,8 @@ def main() -> None:
 
     tidy = pd.read_csv(args.tidy)
 
-    # A raw per-trial tidy table (straight from tidy_monoculture_od.py) has no `trial`
-    # column. Synthesise one so the same code path works and report_depth has something
-    # to count.
+    # A tidy table straight from tidy_monoculture_od.py has no `trial` column. Add one
+    # so the same code path works and report_depth has something to count.
     if "trial" not in tidy.columns:
         tidy["trial"] = 1
         print(f"note: {args.tidy.name} has no `trial` column -- treating it as a single "
@@ -136,9 +135,8 @@ def main() -> None:
 
     report_depth(tidy)
 
-    # build_means groups by construct x condition x time only, so every well in the frame
-    # is pooled regardless of which trial it came from -- which is exactly the 6-replicate
-    # average wanted here.
+    # build_means groups by construct, condition and time only, so wells from both
+    # trials pool together. That is the 6-replicate average this figure wants.
     g = G.build_means(tidy, args.value, args.error)
     n_con = g.query("sample_type == 'construct'")["construct_id"].nunique()
     n_ctl = g.query("sample_type != 'construct'")["construct_id"].nunique()
@@ -148,9 +146,9 @@ def main() -> None:
 
     p_tox3, p_tox3_both = G.make_plots(g, args)
 
-    # By-trial pair. Built from their own means frame (within-trial error bars) and their
-    # own y limits, so they are comparable with each other but NOT with the pooled pair
-    # above -- the error bars are a different quantity.
+    # The by-trial pair gets its own means frame, so its error bars show spread WITHIN
+    # a trial and its y limits are its own. Compare these two panels with each other,
+    # never with the pooled pair above -- the error bars measure different things.
     bytrial = []
     if args.by_trial:
         n_trials = tidy["trial"].nunique()
