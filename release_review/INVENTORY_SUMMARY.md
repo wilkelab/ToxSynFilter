@@ -101,12 +101,15 @@ trains on.
 
 ### 1.4 Two scripts cannot run outside this machine, and one is a bundle artifact
 [panel_nat_threshold_sweep.py:36](../figures/scripts/panel_nat_threshold_sweep.py#L36) and
-[tools/natfilter_rule_sensitivity.py](../tools/natfilter_rule_sensitivity.py#L42) both
+`tools/natfilter_rule_sensitivity.py` both
 hardcode `Path('/stor/home/dhc837/ToxFilter_data')` instead of importing
 `data_paths.DATA_ROOT`, so they ignore `$TOXFILTER_DATA_ROOT`. The identical literal was
 deliberately removed from `tools/natfilter_cm_tables.py` on 2026-10-18 for exactly this
-reason. This matters more than usual for `natfilter_rule_sensitivity.py` because its output
-directory is named as a shipped artifact at `docs/VERIFY_BUNDLE.md:175`.
+reason. **RESOLVED 2026-10-20:** `natfilter_rule_sensitivity.py` and `natfilter_cm_tables.py`
+were both deleted when Fig 3d / 4b / untested_score_dist moved onto their native producers,
+so only `panel_nat_threshold_sweep.py` remains. The claim that the output directory was a
+shipped artifact at `docs/VERIFY_BUNDLE.md:175` was wrong when written — that line said the
+directory is gitignored and NOT in the bundle.
 
 ### 1.5 Vendored third-party code with a licence gap
 [tools/codon_optimization/CodonOptimize.py](../tools/codon_optimization/CodonOptimize.py)
@@ -379,9 +382,9 @@ ranked by consequence. Full per-file detail is in the CSV's `verifier_notes` col
 12. **`validation/.../tidy_monoculture_od.R`** — a 265-line R file beside the 221-line root
     `.py` with the same name and interface. Is the `.R` the superseded predecessor? If so it
     is the one genuine OBSOLETE candidate I did not classify (it is not Python).
-13. **`tools/run_relaxed_natfilter.sh`** — its premise ("relaxed is a non-default side
-    experiment") was inverted by `9a3cb01`. Retarget at `--nat-threshold 0` to regenerate the
-    now-non-default base-rule control, or retire it? It also encodes the only written recipe
+13. **`tools/run_relaxed_natfilter.sh`** — **RETIRED in `4b5cb6f` (2026-10-19).** Its premise
+    ("relaxed is a non-default side experiment") was inverted by `9a3cb01`. It also encoded
+    the only written recipe
     for the Fig 5c AF2 symlink collection.
 14. **`natfilter_pca20.pkl` pickles `threshold=0.15`** while the trainer default is now 0.2.
     Should the released trainer reproduce the shipped bundle byte-for-byte, or ship the
