@@ -51,10 +51,9 @@ SEED_DEFAULT  = 5132026
 N_EMBED_DIMS  = 960
 
 from data_paths import CANONICAL_SPLITS  # noqa: E402
-SPLITS_DIR_DEFAULT = CANONICAL_SPLITS   # was holdoutDoubleFilter_splits_revamped_OOF_0513 (did not exist)
-# was outputs_0513/outputs_matched_hyperparam_pca20 (that tree no longer exists, the same
-# reason SPLITS_DIR_DEFAULT above was repointed). Matches the path FIGURES.md documents and
-# the one the orchestrator passes, so a bare run now lands where the supplemental is read from.
+SPLITS_DIR_DEFAULT = CANONICAL_SPLITS
+# Matches the path FIGURES.md documents and the one the orchestrator passes, so a bare
+# run lands where the supplemental is read from.
 OUT_DIR_DEFAULT    = (_REPO / "ToxNatFilterPipeline" / "outputs_model_training_0611"
                       / f"seed_{SEED_DEFAULT}" / "outputs_dataset_ablation_QC")
 
@@ -132,8 +131,7 @@ def pr_df(y: np.ndarray, s: np.ndarray, model_name: str) -> pd.DataFrame:
     return pd.DataFrame({"precision": prec, "recall": rec, "model": model_name})
 
 
-# Color-coded metric annotations serve as the legend. Place them in the
-# upper-right for PR and below the diagonal for ROC to avoid covering curves.
+# The metric annotations serve as the legend, so they are placed clear of the curves.
 ANNOT_STEP = 0.085      # vertical gap between the two model lines, panel-relative
 PR_ANNOT   = dict(x=0.97, ha="right", y0=0.97)    # upper-right
 ROC_ANNOT  = dict(x=0.97, ha="right", y0=0.195)   # lower-right, just above the x axis

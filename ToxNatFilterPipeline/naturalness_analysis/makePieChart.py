@@ -30,19 +30,9 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 _COLS = ['ID', 'sequence', 'label', 'source_class']
 
-# Load train + test for each library, PLUS the withheld sentinels.
-#
-# Why sentinels are included here: this panel describes what the LIBRARIES contain, not
-# what the models were fit on. The sentinels (4 functional_nontoxic_enzyme_inhibitory
-# constructs and their 4 same-cluster mates, 6 nontoxic / 2 toxic) are real library
-# members held out of train/test to keep their cluster intact -- see
-# <splits>/sentinel.csv and sentinel_cluster_summary.csv. Dropping them understated
-# BindCraft at 6,751; with them it is 6,759 and the toxic count is 2,032, which matches
-# the DESeq2 label table (BUNDLE.md: "7,330 rows with 2,032 toxic"). Added 2026-10-18.
-# Class proportions are unchanged (30.1% / 69.9% either way) -- only the n labels move.
-#
-# Do NOT copy this to a modelling script: sentinels stay withheld everywhere that fits
-# or evaluates a model. The split CSVs exclude them by construction.
+# Load entire dataset for BindCraft and Metagenomic libraries.
+
+# Sentinels are added in to the pie chart, but not used in the model training or evaluation.
 df = pl.concat([
     pl.read_csv(f"{SPLITS_DIR}/Train_bindcraft.csv").select(_COLS),
     pl.read_csv(f"{SPLITS_DIR}/Test_bindcraft.csv").select(_COLS),
@@ -56,17 +46,10 @@ groups = {
     'Metagenomic': df.filter(pl.col('source_class') == 'metagenomic'),
 }
 
-# Author at the FINAL width so save_figure's rescale is 1x. It was figsize=(10, 5)
-# saved at two_col (7.008 in) -- a 0.701x shrink. matplotlib point sizes are absolute,
-# so every FS value survived the shrink and rendered ~43% larger relative to the pies
-# than intended (8 pt reading like 11.4 pt). Same defect as the SHAP heatmap.
+# Author at the FINAL width so save_figure's rescale is 1x.
 _W = WIDTHS["two_col"]
 fig, axes = plt.subplots(1, 2, figsize=(_W, _W * 0.5))
 
-# Fig 2a deliberately runs larger than the 8/9 pt body standard. Two pies on a two_col
-# canvas leave a lot of white space, and at FS the slice labels get lost against them.
-# These are the single knob -- set PIE_FS = FS to put the panel back on the shared band.
-# Kept at or below FONT_MAX (12) so the figure still sits inside the 6-12 pt range.
 PIE_FS = {"tick": 11, "annot": 11, "subtitle": 12}
 
 for ax, (origin, subset) in zip(axes, groups.items()):

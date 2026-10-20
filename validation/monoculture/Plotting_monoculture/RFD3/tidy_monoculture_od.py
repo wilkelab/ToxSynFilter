@@ -49,9 +49,8 @@ N_REPLICATE_WELLS = 2  # technical wells per (trial, treatment, construct); 4 wh
 
 # --- predicted-group split -------------------------------------------------
 # Read off the plate label, which records the double-filter call. These are MODEL
-# PREDICTIONS, not measurements: the Safe group is named "Nontoxic and natural" (what
-# the filters predicted) and figures title the legend "Predicted groups" for the same
-# reason. Growth is the measured outcome; the group is the prediction being tested.
+# PREDICTIONS, not measurements: growth is the measured outcome, the group is the
+# prediction being tested.
 TOXIC_PREFIX = "TOX_"
 SAFE_PREFIX = "SAFE_"
 CLASS_TOXIC = "Toxic"
@@ -208,8 +207,8 @@ def main() -> None:
     df = blank_correct(df, keys=BLANK_KEYS)
 
     # Identify a well within this dataset by trial + well. The identifier repeats across
-    # timepoints and can collide across datasets; combined analyses must also key on dataset.
-    # plot_monoculture_three_datasets.py includes dataset in its per-well AUC grouping.
+    # timepoints and can collide across datasets, so combined analyses must also key on
+    # dataset.
     df["well_uid"] = "t" + df["trial"].astype(str) + "_" + df["well"]
 
     col_order = [

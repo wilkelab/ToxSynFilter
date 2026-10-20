@@ -113,10 +113,9 @@ def main():
             df_new = pd.concat([pd.read_csv(csv_path), df_new], ignore_index=True)
         df_new.to_csv(csv_path, index=False)
 
-    # Build set of already-completed design names for resume-after-interrupt.
-    # Primary source: safe_name column in af2_design_index.csv (written incrementally,
-    # covers both passing and failing sequences). Fallback: relaxed PDBs (only passing
-    # sequences get a PDB, so this alone misses the majority that fail early).
+    # Already-completed design names, for resume-after-interrupt. Primary source is the
+    # safe_name column of af2_design_index.csv, which covers passing AND failing
+    # sequences; the relaxed-PDB fallback misses the majority that fail early.
     import re
     done_names = set()
     if os.path.exists(idx_csv) and os.path.getsize(idx_csv) > 0:
