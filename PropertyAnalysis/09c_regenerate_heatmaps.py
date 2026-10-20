@@ -29,8 +29,7 @@ DEFAULT_SEED = 5132030
 DEFAULT_FILTERS = ["BC", "META", "NAT_dscore"]
 DEFAULT_ROOT = Path(__file__).resolve().parent / "outputs_shap_pc_property_0611"
 
-# Width class for the shipped panel. See the note in regenerate() -- one_col is too
-# narrow for a 10-column grid carrying in-cell values at the axis-label size.
+# Width class for the shipped panel: one_col is too narrow for a 10-column grid.
 WIDTH_CLASS = "intermediate"
 
 
@@ -88,7 +87,6 @@ def regenerate(
     )
 
     # Lay out at the final width: point-sized text does not shrink with the canvas.
-    # The intermediate width fits ten columns of annotations without overlap.
     fig, ax = plt.subplots(
         figsize=(WIDTHS[WIDTH_CLASS], max(3.0, n_rows * 0.30 + 1.5))
     )
@@ -104,8 +102,6 @@ def regenerate(
         yticklabels=True,
         annot=annot_labels,
         fmt="",
-        # In-cell rho values at the axis-label size, matching the tick labels around the
-        # panel (FS["axis"] and FS["tick"] are both 8 pt).
         annot_kws={"fontsize": FS["axis"]},
         cbar_kws={
             "label": "Spearman ρ",
@@ -115,8 +111,7 @@ def regenerate(
         linewidths=0,
     )
 
-    # Diagonal, matching 09_shap_pc_property_analysis.py. Vertical labels forced a
-    # tall dead band under the panel and still clipped the long metric names.
+    # Diagonal, matching 09_shap_pc_property_analysis.py.
     ax.set_xticklabels(
         ax.get_xticklabels(),
         rotation=45,
@@ -136,16 +131,14 @@ def regenerate(
 
     format_colorbar(ax.collections[0].colorbar)  # label and ticks use the shared 8 pt roles
 
-    # One black box around the heatmap itself. seaborn hides all four spines; re-enable
-    # them so the grid reads as a single bounded panel. The colorbar is a separate axes
-    # and is deliberately left unboxed.
+    # seaborn hides all four spines; re-enable them to box the heatmap. The colorbar
+    # is a separate axes and is deliberately left unboxed.
     for spine in ax.spines.values():
         spine.set_visible(True)
         spine.set_color("black")
         spine.set_linewidth(1.2)
 
-    # No title: the filter and the top-N are stated in the caption and in the filename
-    # (pc_property_heatmap_top10x10.png), so the title only cost panel height.
+    # No title: the filter and the top-N are stated in the caption and the filename.
 
     plt.tight_layout()
 

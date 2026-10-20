@@ -138,8 +138,8 @@ def main():
         pred_nat = apply_nat_ratio(predict_proba_class(nat_bundle, X), pred_nat,
                                    args.nat_threshold)
     # metagenomic OR uniref -- both are natural sources, so naturalness is "not
-    # BindCraft" rather than "metagenomic". On this CAR-T set 2,692 sequences are
-    # uniref-called, so the distinction moves the panel.
+    # BindCraft" rather than "metagenomic". Many CAR-T rows are uniref-called, so the
+    # distinction moves the panel.
     natfilter_pass = pred_nat != BC_IDX
 
     n_nontox = int((pred_tox_bc == 0).sum())

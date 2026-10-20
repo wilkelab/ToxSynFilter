@@ -147,7 +147,7 @@ def main():
 
         bc_scores = predict_scores(bc_bundle, X)
         pred_tox = (bc_scores >= bc_threshold).astype(int)
-        # Base call from predict() (OvO voting), NOT proba.argmax -- see toxsynfilter.apply_nat_ratio.
+        # DEFAULT is relaxed NatFilter ratio threshold!!
         pred_nat_idx = predict_class(nat_bundle, X)
         nat_proba = predict_proba_class(nat_bundle, X)
         pred_nat_idx = apply_nat_ratio(nat_proba, pred_nat_idx, args.nat_threshold)

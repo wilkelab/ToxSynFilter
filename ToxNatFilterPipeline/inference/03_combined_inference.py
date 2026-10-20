@@ -19,7 +19,7 @@ import sys as _sys                                        # noqa: E402
 _sys.path.insert(0, str(_REPO))
 from data_paths import CANONICAL_SPLITS                    # noqa: E402
 from toxsynfilter import NAT_RATIO_DEFAULT, apply_nat_ratio  # noqa: E402  single source of truth for the nat override
-SPLITS_DIR = str(CANONICAL_SPLITS)   # was holdoutDoubleFilter_splits_revamped_OOF_0513 (did not exist)
+SPLITS_DIR = str(CANONICAL_SPLITS)
 
 
 def _no_embed(df):
@@ -243,8 +243,6 @@ def nat_cm_plot(y_true, y_pred, out_dir):
             legend_text=pln.element_text(size=11),
         )
     )
-    # Class names are the long NAT_DISPLAY_LABELS, so this 3x3 needs the wider column
-    # -- same reason natgen and 02's CM do.
     save_plotnine(p, os.path.join(out_dir, "confusion_matrix_natfilter"),
                   width_in=5.625, aspect=0.95)
     print("  Saved: confusion_matrix_natfilter.png")

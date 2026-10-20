@@ -27,11 +27,8 @@ METAGENOMIC_DESEQ_CSV = "../data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv"   # fill i
 BINDCRAFT_REF_FASTA   = str(GSAF_REF_7K)   # fill in or pass via --bindcraft-fasta
 METAGENOMIC_REF_FASTA = str(GSAF_REF_30K)   # fill in or pass via --metagenomic-fasta (can be same as above)
 
-# Output paths — datestamped by default so each run lives alongside the old files.
-# When you're satisfied with the results, rename to the canonical names:
-#   combined_labeled.csv  →  the labeled pre-embedding table, written before ESMC runs
-#   df_original_mfix0603.csv → canonical input to 00_cluster_and_split.py
-# The _YYYYMMDD suffix is filled in at runtime (see main()).
+# Datestamped by default so a run cannot overwrite the old files; rename to
+# combined_labeled.csv / df_original_mfix0603.csv once the results are accepted.
 DATA_DIR   = str(DATA_ROOT / "MMseqs2_output")
 
 BASECOUNT_MIN  = 5      # drop rows with baseMean < this

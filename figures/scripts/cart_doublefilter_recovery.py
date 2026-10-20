@@ -46,9 +46,7 @@ DEF_RESULTS = str(LEAH_RESULTS)
 DEF_OUT = _REPO / "figures/_renders"
 
 GROUP_ORDER = ["model_positive", "tox_pass_nat_fail", "double_pass"]
-# uniref + metagenomic are both natural sources, so both count as natural. See the
-# docstring for why the metagenomic-only alternative was removed rather than kept.
-# Matches natfilter_alone_enrichment.py.
+# uniref + metagenomic are both natural sources, so both count as natural.
 NAT_NATURAL = {"metagenomic", "uniref"}
 GROUP_LABEL = {
     "model_positive": "Toxic",
@@ -56,7 +54,6 @@ GROUP_LABEL = {
     "double_pass": "Non-toxic /\nNatural",
 }
 X_AXIS_TITLE = "Predicted group"
-# All three bars use a single neutral gray fill with a darker gray edge.
 GROUP_FILL = {
     "model_positive": "#9E9E9E",
     "tox_pass_nat_fail": "#9E9E9E",
@@ -146,7 +143,6 @@ def main():
     base_rate = float((df["label"] == 0).mean())
 
     apply_style()
-    # Narrow width, tall aspect (see NARROW_W_IN / NARROW_H_IN).
     fig, ax = plt.subplots(figsize=(NARROW_W_IN, NARROW_H_IN), layout="constrained")
     x = np.arange(len(GROUP_ORDER))
     yvals = [rates[g] for g in GROUP_ORDER]

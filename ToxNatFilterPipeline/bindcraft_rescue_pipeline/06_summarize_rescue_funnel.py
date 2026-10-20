@@ -54,7 +54,6 @@ def build_merged(af2_dir, pred_csv, tier2_csv, id_col, merged_out=None):
     """Merge per-parent Tier-1 stats + upstream predictions + Tier-2 interface stats.
 
     Returns the merged DataFrame (written to af2_dir/rescue_final_design_stats.csv).
-    Mirrors what `05 --collate` used to do, now forward-only in stage 6.
     """
     # 1. gather per-parent Tier-1 final_design_stats.csv
     frames = []
@@ -68,10 +67,10 @@ def build_merged(af2_dir, pred_csv, tier2_csv, id_col, merged_out=None):
     af2 = pd.concat(frames, ignore_index=True)
     print(f"  [merge] Tier-1: {len(af2):,} rows from {len(frames)} parent(s)")
 
-    # A run dir accumulates extra subdirs over time (`*_refold`, `*_rest`, resumed parts), and
-    # the same seq_id can appear in more than one. Concatenating them unfiltered double-counts
-    # those designs and inflates every downstream count -- the Tier-2 join fans out one row per
-    # copy. Collapse to one row per seq_id, preferring a row that carries a Tier-1 pass verdict.
+    # The same seq_id can appear in more than one subdir of a run dir. Concatenating them
+    # unfiltered double-counts those designs and inflates every downstream count, because the
+    # Tier-2 join fans out one row per copy. Collapse to one row per seq_id, preferring one
+    # that carries a Tier-1 pass verdict.
     if id_col in af2.columns and af2[id_col].duplicated().any():
         n_before = len(af2)
         order = af2.get("pass_af2_filters")

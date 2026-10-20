@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare or run Tier-1 AF2 validation of double-filter survivors.
+"""Prepare or run Tier-1 AF2 validation of ToxSynFilter (labeled double-filter) survivors.
 
 Deduplicates and ranks survivors by toxicity/naturalness, then samples across
 temperatures within each parent's budget. Writes manifests and driver commands;
@@ -27,8 +27,6 @@ HERE = Path(__file__).resolve().parent
 DEFAULT_PRED = RESCUE_OUT / "doublefilter_predictions.csv"
 DEFAULT_OUT = RESCUE_OUT / "af2_validation"
 DEFAULT_DRIVER = HERE / "_bindcraft_af2_driver.py"
-# `conda run -n BindCraft` mis-resolves to the repo .venv when it's active, so invoke the
-# env python by absolute path with LD_LIBRARY_PATH set (as DougC/BindCraft/bindcraft.slurm does).
 CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"  # site-specific: replace with your own conda prefix (needs a BindCraft env)
 DEFAULT_BC_PYTHON = f"{CONDA_BASE}/envs/BindCraft/bin/python"
 # Default to parent-template rescoring (predict_initial_guess=True).
@@ -75,7 +73,6 @@ def downselect(pred, args):
     if args.only_parents:
         surv = surv[surv[args.parent_col].isin(args.only_parents)]
 
-    # parse per-parent budget overrides: "T01A0936:1048,T01A1011:315"
     per_parent_budget = {}
     if args.per_parent_budget:
         for part in args.per_parent_budget.split(","):
