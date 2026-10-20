@@ -16,9 +16,10 @@ under every rule and is drawn once. The relaxed rule can only move designs INTO 
 natural class (it promotes bindcraft toward metagenomic or uniref and never the reverse),
 so the green group can only grow.
 
-Naturalness is recomputed from the stored per-seed probabilities rather than re-running
-inference; the base rule is reproduced from the same table and asserted against the
-shipped `double_pass__<seed>` columns before anything is plotted.
+Both groups come straight off stage 05's per-seed table: the base group is its
+`double_pass__<seed>` columns, and the relaxed group adds the designs whose stored
+`bc_nat_prob__<seed>` clears the override. Nothing is re-scored here and no probability
+matrix is read.
 
 Run from the repo root:
     python figures/scripts/panel_untested_score_dist.py
@@ -41,23 +42,18 @@ import plotnine as pln  # noqa: E402
 
 from colors import TOXIC, NATURAL, GENERATED  # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
-from toxsynfilter import BC_IDX, NAT_RATIO_DEFAULT, apply_nat_ratio  # noqa: E402
+from toxsynfilter import NAT_RATIO_DEFAULT  # noqa: E402
 
 SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 # Tracked slim copies first, so a clean clone can render this without the gitignored
 # inference trees. Regenerate with tools/export_figure_tables.py --panel untested.
 _TRACKED = _REPO / "ToxNatFilterPipeline/outputs/figure_tables"
-_FULL_PROBS = _REPO / ("ToxNatFilterPipeline/outputs_natfilter_rule_sensitivity"
-                       "/joint_untested_per_seed.csv.gz")
-PROBS = _TRACKED / "untested_probs.csv.gz"
-if not PROBS.exists():
-    PROBS = _FULL_PROBS
 PRED = (str(_TRACKED / "untested_preds_{name}.csv")
         if (_TRACKED / "untested_preds_BoltzGen.csv").exists()
         else str(_REPO / "ToxNatFilterPipeline/outputs/untested_{name}/predictions_per_seed.csv"))
 OUT_DIR = _REPO / "figures/_renders"
 STEM = "untested_score_dist"
-SETS = {"BindCraft": "bindcraft", "BoltzGen": "boltzgen", "RFdiffusion3": "rfdiffusion3"}
+SETS = ["BindCraft", "BoltzGen", "RFdiffusion3"]
 NAT_T = NAT_RATIO_DEFAULT
 
 G_TOX = "Toxic"
@@ -75,28 +71,29 @@ def to_bool(s):
     return s.astype(str).str.strip().str.lower().isin(["true", "1", "1.0"])
 
 
-def natural_flags(probs, threshold):
-    """Per-(id, seed) naturalness under the base rule and the relaxed override.
+def unanimous_base(df):
+    """design_ids whose base double filter passes in all five seeds.
 
-    The override comes from toxsynfilter rather than being reimplemented here; the stored
-    columns supply the probability matrix in the class order the shared rule expects.
+    `double_pass__<s>` is nontoxic AND natural within that seed, written by stage 05 under
+    --nat-threshold 0, so it is read straight off the table with no rule applied here.
     """
-    p = probs.copy()
-    p["nat_base"] = p.pred_base != BC_IDX
-    proba = np.column_stack([p.p_bc.to_numpy(), p.p_meta.to_numpy(), p.p_uniref.to_numpy()])
-    relaxed = apply_nat_ratio(proba, p.pred_base.to_numpy(), threshold)
-    p["nat_canon"] = relaxed != BC_IDX
-    return p
+    return set.intersection(*[
+        set(df.loc[to_bool(df[f"double_pass__{s}"]), "design_id"]) for s in SEEDS])
 
 
-def unanimous(df, probs, natcol):
-    """design_ids nontoxic in all 5 seeds AND natural in all 5 seeds under `natcol`."""
-    nat = probs.pivot_table(index="id", columns="seed", values=natcol, aggfunc="first")
-    nat = nat.reindex(columns=SEEDS)
-    all_nat = set(nat.index[nat.fillna(False).all(axis=1)].astype(str))
-    nontox = set.intersection(*[
-        set(df.loc[df[f"pred_tox__{s}"] == 0, "design_id"].astype(str)) for s in SEEDS])
-    return all_nat & nontox
+def unanimous_canonical(df, threshold):
+    """Same, with the relaxed naturalness override applied per seed.
+
+    The three NatFilter class probabilities sum to 1, so the override reduces exactly to
+    P(bindcraft) <= 1 - threshold (see toxsynfilter.apply_nat_ratio), and stage 05 already
+    stores that probability per seed -- no probability matrix is needed.
+    """
+    per_seed = []
+    for s in SEEDS:
+        natural = ((df[f"pred_nat__{s}"] != "bindcraft")
+                   | (df[f"bc_nat_prob__{s}"] <= 1 - threshold))
+        per_seed.append(set(df.loc[natural & (df[f"pred_tox__{s}"] == 0), "design_id"]))
+    return set.intersection(*per_seed)
 
 
 def main():
@@ -107,31 +104,19 @@ def main():
     args = ap.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
-    allp = natural_flags(pd.read_csv(PROBS), args.nat_threshold)
-    allp["id"] = allp.id.astype(str)
-
     frames, counts = [], []
-    for nice, tag in SETS.items():
+    for nice in SETS:
         df = pd.read_csv(str(PRED).format(name=nice))
         df["design_id"] = df.design_id.astype(str)
         df["mean_bc_score"] = df[[f"bc_score__{s}" for s in SEEDS]].mean(axis=1)
-        probs = allp[allp.tag == tag]
 
-        # Self-check: the base rule must reproduce the shipped double_pass columns.
-        shipped = set.intersection(*[
-            set(df.loc[to_bool(df[f"double_pass__{s}"]), "design_id"]) for s in SEEDS])
-        rebuilt = unanimous(df, probs, "nat_base")
-        if shipped != rebuilt:
-            raise SystemExit(f"{nice}: base rule does not reproduce the shipped panel "
-                             f"({len(shipped)} shipped vs {len(rebuilt)} rebuilt, "
-                             f"{len(shipped ^ rebuilt)} differing ids)")
-
-        canon = unanimous(df, probs, "nat_canon")
+        base = unanimous_base(df)
+        canon = unanimous_canonical(df, args.nat_threshold)
         toxic = set.intersection(*[
             set(df.loc[df[f"pred_tox__{s}"] == 1, "design_id"]) for s in SEEDS])
-        assert shipped <= canon, f"{nice}: canonical lost a base passer (not monotone)"
+        assert base <= canon, f"{nice}: canonical lost a base passer (not monotone)"
 
-        added = canon - shipped
+        added = canon - base
         for grp, ids in [(G_TOX, toxic), (G_CANON, canon)]:
             sub = df[df.design_id.isin(ids)]
             if len(sub) < 10:
@@ -140,12 +125,12 @@ def main():
                 print(f"  [small n] {nice} / {grp}: n={len(sub)} -- KDE is indicative only")
             frames.append(sub[["mean_bc_score"]].assign(group=grp, dataset=nice))
         # Are the newly admitted designs more toxic than the ones base already kept?
-        s_base = df.loc[df.design_id.isin(shipped), "mean_bc_score"]
+        s_base = df.loc[df.design_id.isin(base), "mean_bc_score"]
         s_add = df.loc[df.design_id.isin(added), "mean_bc_score"]
         ks_p = ks_2samp(s_base, s_add).pvalue if min(len(s_base), len(s_add)) > 2 else float("nan")
         counts.append({"dataset": nice, "n_designs": len(df), "toxic": len(toxic),
-                       "base": len(shipped), "canonical": len(canon), "added": len(added),
-                       "pct_of_set_base": round(100 * len(shipped) / len(df), 2),
+                       "base": len(base), "canonical": len(canon), "added": len(added),
+                       "pct_of_set_base": round(100 * len(base) / len(df), 2),
                        "pct_of_set_canon": round(100 * len(canon) / len(df), 2),
                        "median_tox_base": round(s_base.median(), 4),
                        "median_tox_added": round(s_add.median(), 4),

@@ -394,15 +394,16 @@ def build_funnel(with_tier2=False):
     d = d[d["temperature"] != "control"]
     keep = ["n_generated", "n_toxfilter_pass", "n_doublefilter_pass", "n_af2_pass"]
     if with_tier2:
-        # 06 writes this empty when it is handed no --tier2-csv, which draws a flat zero bar
-        # rather than failing. tools/rescue_tier2_counts.py produces a funnel that fills it.
+        # 06 writes this empty when handed no --tier2-csv; re-run it with --tier2-csv to fill it.
         if "n_tier2_allfilters_pass" not in d.columns:
             sys.exit("ERROR: --with-tier2 needs an 'n_tier2_allfilters_pass' column in the "
-                     "funnel CSV; regenerate it with tools/rescue_tier2_counts.py")
+                     "funnel CSV; regenerate it by re-running 06_summarize_rescue_funnel.py "
+                     "with --tier2-csv")
         d["n_tier2_allfilters_pass"] = d["n_tier2_allfilters_pass"].fillna(0)
         if d["n_tier2_allfilters_pass"].sum() == 0:
             sys.exit("ERROR: 'n_tier2_allfilters_pass' is zero in every row -- this funnel was "
-                     "built without --tier2-csv. Rebuild it with tools/rescue_tier2_counts.py")
+                     "built without --tier2-csv. Regenerate it by re-running "
+                     "06_summarize_rescue_funnel.py with --tier2-csv")
         keep.append("n_tier2_allfilters_pass")
     agg = d.groupby(["parent_identifier", "temperature"], as_index=False)[keep].max()
     agg["ToxFilter"] = agg["n_toxfilter_pass"] / agg["n_generated"]
@@ -498,8 +499,8 @@ def main():
                          "filters applied to the AF2 passers -- PyRosetta interface energetics and "
                          "packing plus binder-alone refold agreement, not a dG cut alone. "
                          "Needs a populated 'n_tier2_allfilters_pass' column, which "
-                         "06 only writes when given --tier2-csv; tools/rescue_tier2_counts.py "
-                         "builds one. Writes panel3_survival_bars_tier2.png, leaving the shipped "
+                         "06 only writes when given --tier2-csv. Writes "
+                         "panel3_survival_bars_tier2.png, leaving the shipped "
                          "3-bar panel alone.")
     ap.add_argument("--export-slim", action="store_true",
                     help="Write the four tracked tables panels 1 and 2 read into "

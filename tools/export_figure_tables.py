@@ -18,6 +18,8 @@ Re-run after a fresh inference pass under the relaxed rule; the panels then rend
 the tracked copies with no flags.
 """
 import argparse
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -29,21 +31,58 @@ if _REPO is None:
     raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
 sys.path.insert(0, str(_REPO))
 from data_paths import LEAH_RESULTS  # noqa: E402
+from toxsynfilter import NAT_RATIO_DEFAULT  # noqa: E402
 
 OUT = _REPO / "ToxNatFilterPipeline/outputs/figure_tables"
-TRAIN = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611"
-SENS = _REPO / "ToxNatFilterPipeline/outputs_natfilter_rule_sensitivity"
-UNTESTED = _REPO / "ToxNatFilterPipeline/outputs/untested_{name}/predictions_per_seed.csv"
+PIPE = _REPO / "ToxNatFilterPipeline"
+TRAIN = PIPE / "outputs_model_training_0611"
+UNTESTED = PIPE / "outputs/untested_{name}/predictions_per_seed.csv"
 SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 SETS = ["BindCraft", "BoltzGen", "RFdiffusion3"]
 TREE = "outputs_03_threshnat_p75"          # canonical
 LEAH_DIR = "outputs_04b_LEAH_canonical_natrelaxed"
+
+# Fig 3d and Fig 4b render from a tracked table each. Both are published here from the
+# pipeline stage that already computed them, so the renderer never derives a decision rule.
+NATTEST_OUT = PIPE / "outputs/natfilter_test_cm/nattest_cm_counts_canonical.csv"
+NATGEN_SRC = PIPE / "outputs/eval_natfilter_3class_on_generated_natrelaxed/confusion_matrix_summary.csv"
+NATGEN_OUT = PIPE / "outputs/eval_natfilter_3class_on_generated/confusion_matrix_summary_canonical.csv"
+NAT_CLASS_NAMES = {0: "BindCraft", 1: "Metagenomic", 2: "UniRef50"}
+NATTEST_ROWS = ["bindcraft", "metagenomic", "uniref"]
+NATTEST_SEED = 5132030     # Fig 3d is one seed: the per-seed test splits are near-disjoint
 
 
 def _say(p, before=None):
     kb = p.stat().st_size / 1024
     extra = f"  (from {before/1024:,.0f} KB)" if before else ""
     print(f"  wrote {p.relative_to(_REPO)}  {kb:,.0f} KB{extra}")
+
+
+def _provenance(out_path, producer, source, **extra):
+    """Write a sibling provenance.json recording which rule produced a table.
+
+    Nothing inside these CSVs records the naturalness rule, and the two stage-03 trees differ
+    by four characters, so "which rule is this number on?" has repeatedly cost real time. No
+    timestamp: the record stays deterministic, so re-publishing an unchanged table leaves the
+    working tree clean.
+    """
+    try:
+        commit = subprocess.run(["git", "-C", str(_REPO), "rev-parse", "--short", "HEAD"],
+                                capture_output=True, text=True, check=True).stdout.strip()
+    except Exception:
+        commit = "unknown"
+    rec = {
+        "table": out_path.name,
+        "producer": producer,
+        "source": str(Path(source).relative_to(_REPO)) if Path(source).is_absolute() else str(source),
+        "nat_rule": "relaxed: natural = metagenomic OR uniref",
+        "nat_threshold": NAT_RATIO_DEFAULT,
+        "repo_commit": commit,
+        **extra,
+    }
+    p = out_path.parent / "provenance.json"
+    p.write_text(json.dumps(rec, indent=2, sort_keys=True) + "\n")
+    print(f"    + {p.relative_to(_REPO)}")
 
 
 def export_3e(dest):
@@ -61,31 +100,74 @@ def export_3e(dest):
         p = dest / f"funnel_seed_{s}.csv"
         d.to_csv(p, index=False)
         _say(p, src.stat().st_size)
+    _provenance(dest / f"untested_preds_{SETS[0]}.csv",
+                "ToxNatFilterPipeline/inference/05_predict_general_DF_inference_multiseed.py",
+                Path(str(UNTESTED).format(name=SETS[0])),
+                derivation="double_pass__ is base rule (--nat-threshold 0); "
+                           "relaxed group derived by the panel from bc_nat_prob__")
+
+
+def export_3d(dest):
+    """Fig 3d: crosstab stage 03's own canonical predictions for one seed.
+
+    Stage 03 already applied the naturalness rule when it wrote `pred_nat`, so this is a
+    pivot and nothing else. Reading the argmax tree instead would give a different matrix.
+    """
+    src = TRAIN / f"seed_{NATTEST_SEED}/{TREE}/test_combined_all_predictions.csv"
+    if not src.exists():
+        raise SystemExit(f"missing {src}\nRun stage 03 for seed {NATTEST_SEED} first.")
+    d = pd.read_csv(src, usecols=["source_class", "pred_nat"])
+    ct = (pd.crosstab(d.source_class, d.pred_nat)
+          .reindex(index=NATTEST_ROWS, columns=list(NAT_CLASS_NAMES)).fillna(0).astype(int))
+    rows = [{"actual": a, "predicted": NAT_CLASS_NAMES[j], "count": int(ct.loc[a, j])}
+            for a in NATTEST_ROWS for j in NAT_CLASS_NAMES]
+    NATTEST_OUT.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows).to_csv(NATTEST_OUT, index=False)
+    _say(NATTEST_OUT, src.stat().st_size)
+    _provenance(NATTEST_OUT, "tools/export_figure_tables.py --panel 3d", src,
+                seed=NATTEST_SEED, derivation="crosstab(source_class, pred_nat)")
+
+
+def export_4b(dest):
+    """Fig 4b: publish eval_natfilter_3class_on_generated's own summary under the tracked name.
+
+    That stage scores the three generated sets through all five bundles and writes this table
+    itself; the `_natrelaxed` suffix on its directory marks that the override was applied.
+    """
+    if not NATGEN_SRC.exists():
+        raise SystemExit(
+            f"missing {NATGEN_SRC}\nRun, from ToxNatFilterPipeline/, "
+            "python inference/eval_natfilter_3class_on_generated.py")
+    NATGEN_OUT.parent.mkdir(parents=True, exist_ok=True)
+    NATGEN_OUT.write_bytes(NATGEN_SRC.read_bytes())
+    _say(NATGEN_OUT, NATGEN_SRC.stat().st_size)
+    _provenance(NATGEN_OUT, "inference/eval_natfilter_3class_on_generated.py", NATGEN_SRC,
+                derivation="verbatim copy under the tracked name")
 
 
 def export_untested(dest):
-    """Supplemental untested_score_dist needs per-seed naturalness probabilities
-    plus tox scores/calls."""
-    src = SENS / "joint_untested_per_seed.csv.gz"
-    if not src.exists():
-        raise SystemExit(f"missing {src}\nRun tools/natfilter_rule_sensitivity.py first.")
-    keep = ["dataset", "tag", "seed", "id", "pred_base", "p_bc", "p_meta", "p_uniref"]
-    d = pd.read_csv(src)
-    p = dest / "untested_probs.csv.gz"
-    d[[c for c in keep if c in d.columns]].to_csv(p, index=False, compression="gzip")
-    _say(p, src.stat().st_size)
+    """Supplemental untested_score_dist: one slim table per design set.
 
+    `bc_nat_prob__` is P(bindcraft) per seed, which is all the relaxed override needs, so the
+    panel reads only these tables -- no probability matrix and no re-scoring. Stage 05 must
+    have been run with --nat-threshold 0 so `double_pass__` is the base-rule group.
+    """
+    cols = ("bc_score__", "pred_tox__", "pred_nat__", "bc_nat_prob__", "double_pass__")
     for name in SETS:
-        s2 = Path(str(UNTESTED).format(name=name))
-        if not s2.exists():
-            raise SystemExit(f"missing {s2}\nRun stage 05 for the untested sets first.")
-        have = pd.read_csv(s2, nrows=0).columns
-        use = ["design_id"] + [c for c in have
-                               if c.startswith(("bc_score__", "pred_tox__", "double_pass__"))]
-        d2 = pd.read_csv(s2, usecols=use)
-        p2 = dest / f"untested_preds_{name}.csv"
-        d2.to_csv(p2, index=False)
-        _say(p2, s2.stat().st_size)
+        src = Path(str(UNTESTED).format(name=name))
+        if not src.exists():
+            raise SystemExit(f"missing {src}\nRun stage 05 for the untested sets first.")
+        have = pd.read_csv(src, nrows=0).columns
+        use = ["design_id"] + [c for c in have if c.startswith(cols)]
+        d = pd.read_csv(src, usecols=use)
+        p = dest / f"untested_preds_{name}.csv"
+        d.to_csv(p, index=False)
+        _say(p, src.stat().st_size)
+    _provenance(dest / f"untested_preds_{SETS[0]}.csv",
+                "ToxNatFilterPipeline/inference/05_predict_general_DF_inference_multiseed.py",
+                Path(str(UNTESTED).format(name=SETS[0])),
+                derivation="double_pass__ is base rule (--nat-threshold 0); "
+                           "relaxed group derived by the panel from bc_nat_prob__")
 
 
 def export_4e(dest):
@@ -115,11 +197,12 @@ def export_4e(dest):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--panel", choices=["3e", "untested", "4e", "all"], default="all")
+    ap.add_argument("--panel", choices=["3d", "3e", "4b", "untested", "4e", "all"], default="all")
     ap.add_argument("--out-dir", type=Path, default=OUT)
     a = ap.parse_args()
     a.out_dir.mkdir(parents=True, exist_ok=True)
-    for key, fn in (("3e", export_3e), ("untested", export_untested), ("4e", export_4e)):
+    for key, fn in (("3d", export_3d), ("3e", export_3e), ("4b", export_4b),
+                    ("untested", export_untested), ("4e", export_4e)):
         if a.panel in (key, "all"):
             print(f"[{key}]")
             fn(a.out_dir)

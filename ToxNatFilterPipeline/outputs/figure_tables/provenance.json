@@ -1,0 +1,9 @@
+{
+  "derivation": "double_pass__ is base rule (--nat-threshold 0); relaxed group derived by the panel from bc_nat_prob__",
+  "nat_rule": "relaxed: natural = metagenomic OR uniref",
+  "nat_threshold": 0.2,
+  "producer": "ToxNatFilterPipeline/inference/05_predict_general_DF_inference_multiseed.py",
+  "repo_commit": "41d2906",
+  "source": "ToxNatFilterPipeline/outputs/untested_BindCraft/predictions_per_seed.csv",
+  "table": "untested_preds_BindCraft.csv"
+}

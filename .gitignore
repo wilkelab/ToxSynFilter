@@ -311,7 +311,7 @@ ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/remaining_bindcraft.csv
 #   respond to a rule change; its UniRef50 column was frozen under every threshold. Now a
 #   table, so it is a figure INPUT like the two above and must stay tracked.
 #   The suffix records the rule -- nothing inside the file does.
-#   producer: python tools/natfilter_cm_tables.py --arm {none,meta,natural}
+#   producer: python tools/export_figure_tables.py --panel 3d
 !ToxNatFilterPipeline/outputs/natfilter_test_cm/
 
 
@@ -431,7 +431,7 @@ PropertyAnalysis/outputs_esmc_pll/*
 # 09's --funnels default pointed at the Aug-2026 summary_unan5 dirs, which predate both the
 # 2026-09-03 naturalness fix and the 2026-10-15 canonical switch -- so the documented command
 # regenerated a figure that matched nothing shipped. Tracked here like the 3d/4b tables.
-#   producer: tools/rescue_tier2_counts.py (branch) / the stage 04->06 funnel build
+#   producer: the stage 04 -> 06 funnel build (06 --tier2-csv fills the Tier-2 column)
 !ToxNatFilterPipeline/outputs/rescue_funnel/
 
 # Fig 3e / supp untested_score_dist / 4e INPUTS. Those panels read stage 03/04b/05 outputs, which `**/outputs_*/`

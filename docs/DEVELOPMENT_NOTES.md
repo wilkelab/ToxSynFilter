@@ -175,6 +175,53 @@ bindcraft call to natural. The shared function starts with `if not threshold or 
 everywhere else in the repo. At the 0.2 default and any positive value the two are
 bit-identical, and the orchestrator passes no `--threshold`, so no shipped artifact moved.
 
+## Three panels stopped coming from a retired experiment's dump
+
+Until **2026-10-20**, Fig 3d, Fig 4b and the supplemental `untested_score_dist` rendered from
+gzipped intermediate tables written by `tools/natfilter_rule_sensitivity.py` — a one-off
+2026-10-13 analysis (`240992f`) whose own deliverable,
+`docs/NATFILTER_RELAXED_SENSITIVITY.md`, was untracked two days later in `1980011` and is
+recoverable only with `git show 240992f:docs/NATFILTER_RELAXED_SENSITIVITY.md`. The script
+outlived its report and four consumers latched onto its output.
+
+Every one of those tables already had a native producer:
+
+- **Fig 3d** is a `crosstab(source_class, pred_nat)` of stage 03's own
+  `outputs_03_threshnat_p75/test_combined_all_predictions.csv`. Single seed (5132030) by
+  design — the per-seed test splits are near-disjoint, pairwise Jaccard 0.108–0.117, so a
+  five-seed mean would average over different evaluation sets.
+- **Fig 4b** is written by `inference/eval_natfilter_3class_on_generated.py` itself. Its
+  output was already byte-identical to the derived table; the derived copy was a four-day
+  stopgap from 2026-10-15, when that stage still had no relaxed rule.
+- **`untested_score_dist`** needs no probability matrix at all. The three class probabilities
+  sum to 1, so the override reduces exactly to `P(bindcraft) <= 1 - threshold`, and stage 05
+  already stores that per seed as `bc_nat_prob__<seed>`.
+
+`tools/export_figure_tables.py` now publishes all three tracked tables from those producers,
+verified byte-identical, and the panel became a pure plotter — its base-rule self-check went
+with the dump, since there is no longer a second derivation to check against. Deleted:
+`natfilter_rule_sensitivity.py`, `natfilter_cm_tables.py`, `rescue_tier2_counts.py` and the
+orphaned `figure_tables/untested_probs.csv.gz`.
+
+Nothing in the dump was irreplaceable: re-scoring any stable embedding CSV through the shipped
+bundles reproduces it with **0 prediction disagreements over 269,088 row-seeds**, max |Δproba|
+3.9e-13. The much-repeated "rescue embeddings don't reproduce their stored predictions" caveat
+is about the **ToxFilter** head in the run-1 tree, not NatFilter — all 10,002 run-1 rows ×
+5 seeds re-score exactly. Do not re-score Fig 5c's toxicity half, though: 13 of 12,000
+variants move the 5/5 gate, and the AF2 / Tier-2 verdicts are unrecomputable.
+
+`rescue_tier2_counts.py` never fed Fig 5c. The panel reads the tracked
+`outputs/rescue_funnel/funnel_per_temperature_canonical.csv`, whose Tier-2 column is populated
+(161 passes over 7 of 12 rows) because `06_summarize_rescue_funnel.py` was re-run with
+`--tier2-csv`. Stage 09's two `sys.exit` guards now name that re-run rather than the retired
+pooling workaround.
+
+**Each published table now carries a `provenance.json`** naming the producer, the source file,
+the naturalness rule and threshold, and the repo commit. It has no timestamp, so re-publishing
+an unchanged table leaves the working tree clean. This exists because nothing inside these
+CSVs records which rule produced them and the two stage-03 trees differ by four characters —
+a question that had cost repeated archaeology.
+
 ## The metagenomic-only arm was removed from the shared rule
 
 `apply_nat_ratio` carried an `arm` parameter until **2026-10-19**: `"natural"` (metagenomic ∪

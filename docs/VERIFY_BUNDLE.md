@@ -173,15 +173,16 @@ table as `confusion_matrix_summary.csv`, and no longer what the panel reads.
 To rebuild its input instead of trusting the copy in the repo:
 
 ```bash
-python tools/natfilter_cm_tables.py --arm natural
+cd ToxNatFilterPipeline && python inference/eval_natfilter_3class_on_generated.py && cd ..
+python tools/export_figure_tables.py --panel 4b
 ```
 
-Seconds, from the repo root. This is the producer of the `_canonical` tables the panel
-reads — note that `inference/eval_natfilter_3class_on_generated.py` writes the unsuffixed
-`confusion_matrix_summary.csv`, which the panel does not read. It needs
-`ToxNatFilterPipeline/outputs_natfilter_rule_sensitivity/joint_untested_per_seed.csv.gz`,
-which is gitignored and not in the bundle, so on a fresh clone the stored
-`_canonical` table is the only copy and this step has to be skipped.
+The first command is the producer — it scores the three generated sets through all five
+NatFilter bundles and writes `confusion_matrix_summary.csv` into its own `_natrelaxed`
+directory. The second publishes that file under the tracked `_canonical` name the panel
+reads; the two are byte-identical. It needs the joint-untested embedding CSVs under
+`$TOXFILTER_DATA_ROOT`, so on a fresh clone without the data root the stored `_canonical`
+table is the only copy and both steps have to be skipped.
 
 ---
 

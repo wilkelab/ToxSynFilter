@@ -234,10 +234,10 @@ def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
 
 
 # ---------------- nattest : NatFilter test-set CM (Precision %) ----------
-# Counts are READ, not literal. Regenerate the table with:
-#     python tools/natfilter_cm_tables.py --arm {none,natural}
-# and point at a specific one with --nattest-csv. The filename records the rule, because
-# nothing inside the file does.
+# Counts are READ, not literal. The table is a crosstab of stage 03's own canonical
+# predictions, published by:
+#     python tools/export_figure_tables.py --panel 3d
+# Point at a different one with --nattest-csv.
 def build_nattest(spec, fill_limits):
     labels = ["BindCraft", "Metagenomic", "Uniref50"]
     pred_order = ["BindCraft", "Metagenomic", "UniRef50"]
@@ -246,8 +246,8 @@ def build_nattest(spec, fill_limits):
         # FileNotFoundError, not SystemExit: main() isolates per key on that type, so a
         # missing 3d table must not take the other four matrices down with it.
         raise FileNotFoundError(
-            2, "missing -- generate with: python tools/natfilter_cm_tables.py "
-               "--arm natural", str(NATTEST_CSV))
+            2, "missing -- generate with: python tools/export_figure_tables.py "
+               "--panel 3d", str(NATTEST_CSV))
     t = pd.read_csv(NATTEST_CSV)
     counts = (t.pivot(index="actual", columns="predicted", values="count")
               .reindex(index=test_rows, columns=pred_order).to_numpy().astype(int))
@@ -343,7 +343,7 @@ def main():
                          "by eval_natfilter_3class_on_generated.py --nat-threshold 0.2.")
     ap.add_argument("--nattest-csv", type=Path, default=None,
                     help="Override the Fig 3d source table, written by "
-                         "tools/natfilter_cm_tables.py --arm {none,natural}.")
+                         "tools/export_figure_tables.py --panel 3d.")
     ap.add_argument("--leah-csv", type=Path, default=None,
                     help="Override the Fig 4d source table (slim 04b predictions, written "
                          "by tools/export_figure_tables.py --panel 4e).")
