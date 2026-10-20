@@ -12,11 +12,18 @@ cd external_data
 ./setup_links.sh
 export TOXFILTER_DATA_ROOT=$PWD/ToxFilter_data
 export BITS_TO_BINDERS_DATA=$PWD/bits_to_binders_data
+export TOXFILTER_STRICT_BUNDLE=1        # recommended; see below
 
 cd ../ToxicityFilter                    # your clone, whatever it is named
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
+
+`TOXFILTER_STRICT_BUNDLE=1` makes a handful of names resolve to the bundle only. Without
+it they fall back to the absolute lab paths they were authored against, which on your
+machine do not exist — so you get a missing-file error naming a stranger's home directory
+instead of naming the bundle entry that is actually missing. Setting it costs nothing and
+makes any gap point at your own copy. Test 1 does not need it, or any of the exports.
 
 Tests 1–6 are Python. Test 7 and the DESeq2 section below need `Rscript` plus the packages
 listed in `requirements-R.txt`.

@@ -65,10 +65,24 @@ JOINT_UNTESTED      = DATA_ROOT / "joint_untested_csvs_BC_BG_RF3"
 
 # The bundle spelling wins when present on disk, otherwise the lab path. Each name
 # below carries both and resolves itself.
+#
+# export TOXFILTER_STRICT_BUNDLE=1 to rehearse a release: the lab fallback is then
+# disabled, so a name whose bundle copy is missing keeps the bundle spelling and fails
+# at the point of use instead of silently resolving to a local tree a recipient has no
+# access to. Without it, a rehearsal run on the authoring machine passes on the strength
+# of the lab filesystem and proves nothing about the bundle.
+#
+# It does NOT police TOXFILTER_DATA_ROOT or BITS_TO_BINDERS_DATA, whose defaults are
+# plain lab paths — export those per README.md before rehearsing.
+STRICT_BUNDLE = os.environ.get("TOXFILTER_STRICT_BUNDLE", "") not in ("", "0")
+
+
 def _bundle_or_lab(bundle_subpath: str, lab_path: Path | str) -> Path:
     """Return the bundle location if it exists, else the lab location."""
     bundle = EXTERNAL_DATA / bundle_subpath
-    return bundle if bundle.exists() else Path(lab_path)
+    if bundle.exists() or STRICT_BUNDLE:
+        return bundle
+    return Path(lab_path)
 
 
 # ── Lab-only source trees, used ONLY by tools/package_for_release.py ─────────
