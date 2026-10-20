@@ -12,6 +12,8 @@ from Bio.SeqUtils.ProtParam import ProteinAnalysis
 # ---------------------------------------------------------------------------
 
 _STANDARD_AA = set("ACDEFGHIKLMNPQRSTVWY")
+# Eisenberg consensus hydrophobicity scale (unnormalized).
+# Eisenberg et al., J. Mol. Biol. 179:125–142 (1984), Table 1.
 _EISENBERG = {
     "A":  0.25, "R": -1.76, "N": -0.64, "D": -0.72, "C":  0.04,
     "Q": -0.69, "E": -0.62, "G":  0.16, "H": -0.40, "I":  0.73,
@@ -51,16 +53,30 @@ METRIC_COLS = [
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _clean(seq):
-    return "".join(aa for aa in str(seq).upper() if aa in _STANDARD_AA)
+def _standardized(seqs, seq_col):
+    """One uppercase, standard-residue-only string per row, shared by every metric.
 
-def _pa(seq):
-    return ProteinAnalysis(_clean(seq))
+    Missing and empty sequences raise: `.astype(str)` renders NaN as "nan", which
+    uppercases into the scorable tripeptide NAN. Non-standard residues are dropped
+    rather than rejected, because UniRef entries carry X (0.3% of rows) and ProtParam's
+    gravy and instability_index have no parameter for it. The drop is reported, not
+    silent, and costs two things: seq_length counts standard residues only, and
+    neighbours in the cleaned string need not be neighbours in the source (KXK -> KK).
+    """
+    if seqs.isna().any():
+        raise ValueError(f"{seq_col}: {int(seqs.isna().sum())} missing sequences")
+    upper = seqs.astype(str).str.upper()
+    clean = upper.map(lambda s: "".join(aa for aa in s if aa in _STANDARD_AA))
+    empty = clean.index[clean.str.len() == 0]
+    if len(empty):
+        raise ValueError(f"{seq_col}: {len(empty)} sequences hold no standard residues "
+                         f"(first at index {empty[0]})")
+    stripped = int((clean.str.len() != upper.str.len()).sum())
+    if stripped:
+        print(f"  {stripped} sequences had non-standard residues dropped")
+    return clean
 
 def _window(seq, fn, w, agg=max):
-    seq = _clean(seq)
-    if not seq:
-        return 0.0
     if len(seq) <= w:
         return fn(seq)
     return agg(fn(seq[i:i+w]) for i in range(len(seq) - w + 1))
@@ -69,40 +85,61 @@ def _longest_stretch(seq, char):
     return max((len(m) for m in re.findall(f"{re.escape(char)}+", seq)), default=0)
 
 def _longest_dup(seq):
-    n = len(seq)
-    suffixes = sorted((seq[i:], i) for i in range(n))
-    max_len, best_sub = 0, ""
-    for i in range(1, n):
-        s1, idx1 = suffixes[i-1]; s2, idx2 = suffixes[i]
-        j, lim = 0, min(len(s1), len(s2))
-        while j < lim and s1[j] == s2[j]: j += 1
-        lcp = min(j, abs(idx1 - idx2))
-        if lcp > max_len:
-            max_len = lcp
-            best_sub = seq[min(idx1, idx2):min(idx1, idx2) + max_len]
-    occ = 0
-    if max_len:
-        idx = 0
-        while True:
-            idx = seq.find(best_sub, idx)
-            if idx == -1: break
-            occ += 1; idx += 1
-    return max_len, occ
+    """Longest substring occurring at least twice without overlap, and how often.
+
+    Binary search on length: two length-L occurrences at least L apart imply two
+    length-(L-1) occurrences at least L-1 apart, so the predicate is monotone.
+    Comparing adjacent sorted suffixes cannot answer this -- in "AAAA" the pair that
+    realizes the answer ("AA" at 0 and 2) is two apart in suffix order, never adjacent.
+    Occurrences are counted non-overlapping to match the length; ties between equally
+    long motifs go to the leftmost first occurrence.
+    """
+    def first_repeat(length):
+        """The qualifying substring of this length whose first occurrence is leftmost."""
+        seen, best, best_start = {}, None, None
+        for i in range(len(seq) - length + 1):
+            sub = seq[i:i+length]
+            if sub not in seen:
+                seen[sub] = i          # earliest start, which maximizes the gap
+            elif i - seen[sub] >= length and (best_start is None or seen[sub] < best_start):
+                best, best_start = sub, seen[sub]
+        return best
+
+    lo, hi, best = 1, len(seq) // 2, ""
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        hit = first_repeat(mid)
+        if hit is None:
+            hi = mid - 1
+        else:
+            best, lo = hit, mid + 1
+    if not best:
+        return 0, 0
+    occ, idx = 0, 0
+    while (idx := seq.find(best, idx)) != -1:
+        occ += 1
+        idx += len(best)
+    return len(best), occ
 
 def _num_e_repeats(seq):
     return sum(len(m) - 1 for m in re.findall("E+", seq))
 
 def _aa_ratios_dict(seq):
     """All 20 standard AA ratios as 0-1 fractions via Biopython amino_acids_percent."""
-    cleaned = _clean(seq)
-    if not cleaned:
-        return {f"ratio_{aa}": 0.0 for aa in "ACDEFGHIKLMNPQRSTVWY"}
-    aa_pct = ProteinAnalysis(cleaned).amino_acids_percent
+    aa_pct = ProteinAnalysis(seq).amino_acids_percent
     return {f"ratio_{aa}": aa_pct.get(aa, 0.0) / 100.0 for aa in "ACDEFGHIKLMNPQRSTVWY"}
 
+def _aliphatic_index(seq):
+    n = Counter(seq)
+    return (n["A"] + 2.9 * n["V"] + 3.9 * (n["I"] + n["L"])) / len(seq) * 100
+
 def _hydrophobic_moment(seq, window=11, angle_deg=100.0):
-    seq = _clean(seq); n = len(seq)
-    if n == 0: return 0.0
+    """Max mean Eisenberg hydrophobic moment over `window`-residue ideal-helix windows.
+
+    Measures potential helical amphipathicity; it does not establish that the sequence
+    forms a helix. Eisenberg scale here, Kyte-Doolittle for the GRAVY columns.
+    """
+    n = len(seq)
     w = min(window, n); delta = math.radians(angle_deg); max_hm = 0.0
     for s in range(n - w + 1):
         win = seq[s:s+w]
@@ -117,25 +154,30 @@ def _hydrophobic_moment(seq, window=11, angle_deg=100.0):
 # ---------------------------------------------------------------------------
 
 def compute_metrics(df: pd.DataFrame, seq_col="sequence") -> pd.DataFrame:
-    seqs = df[seq_col].astype(str)
     df = df.copy()
+    seqs = _standardized(df[seq_col], seq_col)
     print("  Lengths and BioPython metrics ...")
-    df["seq_length"]          = seqs.apply(len)
-    df["gravy_score"]         = seqs.apply(lambda s: _pa(s).gravy() if _clean(s) else 0.0)
+    df["seq_length"]          = seqs.str.len()
+    df["gravy_score"]         = seqs.apply(lambda s: ProteinAnalysis(s).gravy())
     df["aa_sequence_entropy"] = seqs.apply(lambda s: sum(
-        -(p/100)*math.log2(p/100) for p in _pa(s).amino_acids_percent.values() if p > 0)
-        if _clean(s) else 0.0)
-    df["seq_charge"]          = seqs.apply(lambda s: _pa(s).charge_at_pH(7.0) if _clean(s) else 0.0)
-    df["aromaticity"]         = seqs.apply(lambda s: _pa(s).aromaticity() if _clean(s) else 0.0)
-    df["instability_index"]   = seqs.apply(lambda s: _pa(s).instability_index() if _clean(s) else 0.0)
+        -(p/100)*math.log2(p/100)
+        for p in ProteinAnalysis(s).amino_acids_percent.values() if p > 0))
+    df["seq_charge"]          = seqs.apply(lambda s: ProteinAnalysis(s).charge_at_pH(7.0))
+    df["aromaticity"]         = seqs.apply(lambda s: ProteinAnalysis(s).aromaticity())
+    df["instability_index"]   = seqs.apply(lambda s: ProteinAnalysis(s).instability_index())
     print("  Secondary structure ...")
-    ss = seqs.apply(lambda s: _pa(s).secondary_structure_fraction() if _clean(s) else (0.0, 0.0, 0.0))
+    # Fraction of residues in ProtParam's helix/turn/sheet preference sets, not predicted
+    # structure. The sets overlap, so these three need not sum to 1.
+    ss = seqs.apply(lambda s: ProteinAnalysis(s).secondary_structure_fraction())
     df["helix_fraction"] = ss.apply(lambda x: x[0])
     df["turn_fraction"]  = ss.apply(lambda x: x[1])
     df["sheet_fraction"] = ss.apply(lambda x: x[2])
     print("  Windows and hydrophobic moment ...")
-    _gravy_fn  = lambda s: ProteinAnalysis(s).gravy() if s else 0.
-    _charge_fn = lambda s: ProteinAnalysis(s).charge_at_pH(7.0) if s else 0.
+    # Charge windows hold the window's total charge scored as an isolated peptide
+    # (ProtParam adds termini to each); GRAVY windows hold a mean. A sequence shorter
+    # than the window scores its full length.
+    _gravy_fn  = lambda s: ProteinAnalysis(s).gravy()
+    _charge_fn = lambda s: ProteinAnalysis(s).charge_at_pH(7.0)
     df["max_charge_len_20"]  = seqs.apply(lambda s: _window(s, _charge_fn, 20, max))
     df["min_charge_len_20"]  = seqs.apply(lambda s: _window(s, _charge_fn, 20, min))
     df["max_gravy_len_20"]   = seqs.apply(lambda s: _window(s, _gravy_fn,  20, max))
@@ -143,10 +185,8 @@ def compute_metrics(df: pd.DataFrame, seq_col="sequence") -> pd.DataFrame:
     df["max_gravy_window_9"] = seqs.apply(lambda s: _window(s, _gravy_fn,  9,  max))
     df["hydrophobic_moment"] = seqs.apply(_hydrophobic_moment)
     print("  Composition ratios ...")
-    def _r(s, letters): s=s.upper(); return sum(s.count(l) for l in letters)/len(s) if s else 0.
-    c = _clean
-    df["aliphatic_index"]   = seqs.apply(lambda s: (Counter(c(s))["A"] + 2.9*Counter(c(s))["V"] +
-                                                     3.9*(Counter(c(s))["I"]+Counter(c(s))["L"])) / max(len(c(s)),1) * 100)
+    def _r(s, letters): return sum(s.count(l) for l in letters) / len(s)
+    df["aliphatic_index"]    = seqs.apply(_aliphatic_index)
     df["net_charge_per_res"] = df["seq_charge"] / df["seq_length"]
 
     aa_ratios = pd.DataFrame(seqs.apply(_aa_ratios_dict).tolist(), index=df.index)
@@ -165,3 +205,28 @@ def compute_metrics(df: pd.DataFrame, seq_col="sequence") -> pd.DataFrame:
     df = pd.concat([df, dup], axis=1)
     print("  Done.")
     return df
+
+
+if __name__ == "__main__":
+    # Non-overlapping repeats. The adjacent-suffix version returned length 1 for every
+    # homopolymer, because adjacent suffixes of A^n always start one residue apart.
+    assert _longest_dup("AAAA") == (2, 2), _longest_dup("AAAA")
+    assert _longest_dup("AAAAAAAA") == (4, 2), _longest_dup("AAAAAAAA")
+    assert _longest_dup("ABAB") == (2, 2), _longest_dup("ABAB")
+    assert _longest_dup("ABCABC") == (3, 2), _longest_dup("ABCABC")
+    assert _longest_dup("ABCDE") == (0, 0), _longest_dup("ABCDE")
+    assert _longest_dup("A") == (0, 0), _longest_dup("A")
+    # One basis for every column: KXK scores as KK on the Biopython and the count paths
+    # alike. Before, seq_length was 3, ratio_K 1.0 and ratio_positive 0.667.
+    row = compute_metrics(pd.DataFrame({"sequence": ["KXK"]})).iloc[0]
+    assert row["seq_length"] == 2, row["seq_length"]
+    assert row["ratio_K"] == 1.0 and row["ratio_positive"] == 1.0, row[["ratio_K", "ratio_positive"]]
+    assert row["net_charge_per_res"] == row["seq_charge"] / 2
+    assert row["longest_stretch_of_K"] == 2, row["longest_stretch_of_K"]
+    for bad in (None, float("nan"), "", "XXX"):
+        try:
+            compute_metrics(pd.DataFrame({"sequence": [bad]}))
+        except ValueError:
+            continue
+        raise AssertionError(f"{bad!r} was accepted")
+    print("ok")
