@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Export Tier-2 pass_all_filters candidates as ranked FASTA and CSV files.
+"""Export the rescue variants that survived every filter as a ranked FASTA and CSV.
 
-Reads rescue_final_design_stats.csv from stage 06 and ranks by Average_i_pTM.
+Reads rescue_final_design_stats.csv from stage 06, keeps rows that pass the Tier-2
+structural filters plus ToxFilter and NatFilter, then ranks them by Average_i_pTM.
 --copy-to-accepted also copies each candidate's best-model relaxed PDB to Accepted/.
 """
 
@@ -32,7 +33,10 @@ def parse_args():
 
 
 def best_model_num(row):
-    """Return 1 or 2 based on which model has higher i_pTM (BindCraft convention)."""
+    """Pick the AF2 model (1 or 2) with the higher i_pTM for this design.
+
+    If only one model has an i_pTM, that model wins; ties and missing values give model 1.
+    """
     v1 = row.get("1_i_pTM", float("nan"))
     v2 = row.get("2_i_pTM", float("nan"))
     try:
@@ -67,14 +71,21 @@ def main():
             "Then re-run 06_summarize_rescue_funnel.py."
         )
 
-    # select rows that passed ALL three gates:
-    #   1. pass_all_filters  — Tier-2 BindCraft structural filters (dG, SC, Binder_RMSD, etc.)
-    #   2. toxfilter_pass    — ESMC-based ToxFilter (stage 04 default: 5/5 unanimous)
-    #   3. naturalness_pass  — ESMC-based NatFilter (stage 04 default: 5/5 unanimous)
-    # All three are read as booleans, so whatever vote rule stage 04 applied gates here.
+    missing_gates = [c for c in ("toxfilter_pass", "naturalness_pass") if c not in df.columns]
+    if missing_gates:
+        sys.exit(
+            f"ERROR: {', '.join(missing_gates)} column(s) missing.\n"
+            "Re-run 04_predict_doublefilter_from_fasta.py, then 06_summarize_rescue_funnel.py.\n"
+            "Refusing to export: an absent gate would let unfiltered designs through."
+        )
+
+    # Keep only rows that clear all three gates:
+    #   1. pass_all_filters  — Tier-2 BindCraft structural filters (dG, shape complementarity, RMSD)
+    #   2. toxfilter_pass    — predicted nontoxic by all 5 ToxFilter seeds (stage 04 default)
+    #   3. naturalness_pass  — predicted metagenomic or uniref by all 5 NatFilter seeds (stage 04 default)
     tier2_scored = df["pass_all_filters"].notna()
-    tox_ok  = df["toxfilter_pass"]    == True if "toxfilter_pass"    in df.columns else True  # noqa: E712
-    nat_ok  = df["naturalness_pass"]  == True if "naturalness_pass"  in df.columns else True  # noqa: E712
+    tox_ok  = df["toxfilter_pass"]   == True  # noqa: E712
+    nat_ok  = df["naturalness_pass"] == True  # noqa: E712
     passers = df[tier2_scored & (df["pass_all_filters"] == True) & tox_ok & nat_ok].copy()  # noqa: E712
     print(f"Tier-2 scored: {tier2_scored.sum()} | pass_all_filters: {(df['pass_all_filters']==True).sum()} "  # noqa: E712
           f"| also tox+nat pass: {len(passers)}")
@@ -82,7 +93,7 @@ def main():
     if len(passers) == 0:
         sys.exit("ERROR: no rows passed filters — re-run 05b --recompute then 06.")
 
-    # rename safe_name → Design if not already done by the merge
+    # Stage 06 normally supplies BindCraft's Design column; rename safe_name only if it did not.
     if "safe_name" in passers.columns and "Design" not in passers.columns:
         passers = passers.rename(columns={"safe_name": "Design"})
 
@@ -112,7 +123,7 @@ def main():
     passers.to_csv(csv_path, index=False)
     print(f"Saved CSV:   {csv_path}")
 
-    # report tox/nat summary for the passers
+    # Print-only summary of the toxicity and naturalness columns for the surviving rows.
     for col in ("bc_tox_prob_mean", "naturalness_pass", "doublefilter_pass", "n_nontoxic_seeds", "n_natural_seeds"):
         if col in passers.columns:
             val = passers[col]

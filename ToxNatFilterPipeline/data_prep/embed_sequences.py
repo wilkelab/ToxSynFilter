@@ -178,9 +178,14 @@ def embed_sequences(id_seq_pairs, model_name, device, cache=None):
 
 EMB_COLS = [f"column_{i}" for i in range(960)]
 
-def load_cache_dir(cache_dir, want_ids):
-    """Pull pre-existing embeddings from a directory of CSVs."""
+def load_cache_dir(cache_dir, want_ids, want_seqs=None):
+    """Pull pre-existing embeddings from a directory of CSVs.
+
+    With want_seqs ({id: sequence}), a hit is reused only when its cached sequence matches the
+    one about to be embedded, so an edited sequence under a reused ID does not keep the old vector.
+    """
     cached = {}
+    n_stale = 0
     cache_files = sorted(glob.glob(os.path.join(cache_dir, "*.csv")))
     print(f"Scanning {len(cache_files)} cache file(s) in {cache_dir} ...")
     for cpath in cache_files:
@@ -202,12 +207,28 @@ def load_cache_dir(cache_dir, want_ids):
                 break
         if id_col_cache is None or not all(c in cdf.columns for c in EMB_COLS):
             continue
+        seq_col_cache = next((c for c in cdf.columns if c.lower() == "sequence"), None)
+        if want_seqs and seq_col_cache is None:
+            print(f"  [skip] {Path(cpath).name}: no sequence column, cannot verify hits")
+            continue
         cdf = cdf.with_columns(pl.col(id_col_cache).cast(pl.Utf8).alias("__id"))
         hits = cdf.filter(pl.col("__id").is_in(set(want_ids) - cached.keys()))
+        n_dup = hits.height - hits.get_column("__id").n_unique()
+        if n_dup:
+            print(f"  WARNING: {Path(cpath).name}: {n_dup} duplicate id(s), first row wins")
         for row in hits.iter_rows(named=True):
-            cached[row["__id"]] = [row[c] for c in EMB_COLS]
+            sid = row["__id"]
+            if sid in cached:
+                continue
+            if want_seqs and str(row[seq_col_cache]) != want_seqs.get(sid):
+                n_stale += 1
+                continue
+            cached[sid] = [row[c] for c in EMB_COLS]
         if hits.height:
             print(f"  {Path(cpath).name}: {hits.height} hits")
+    if n_stale:
+        print(f"  WARNING: ignored {n_stale} cache hit(s) whose stored sequence differs "
+              "from the input; those IDs will be re-embedded")
     print(f"  Cache supplied {len(cached)}/{len(want_ids)} embeddings")
     return cached
 
@@ -278,8 +299,7 @@ def run_table(args, device, input_type):
     df = df.with_columns(pl.Series(args.seq_col, seqs))
     cache = {}
     if args.cache_dir:
-        cache = load_cache_dir(args.cache_dir, all_ids)
-        # replace seqs for already-cached ids so we don't re-embed them
+        cache = load_cache_dir(args.cache_dir, all_ids, dict(zip(all_ids, seqs)))
     id_seq_pairs = [(sid, seq) for sid, seq in zip(all_ids, seqs) if sid not in cache]
 
     cache = embed_sequences(id_seq_pairs, args.model, device, cache)
