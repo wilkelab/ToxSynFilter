@@ -17,11 +17,10 @@ if _REPO is None:
 
 import polars as pl
 
-# Default to the CANONICAL seed-0 nn15 report. It used to default to the unsuffixed
-# umap_overlap_report.csv -- the nn=10 run retired 2026-08-16 -- which is still on disk
-# and still looks valid, so a bare run silently summarised the wrong sweep AND
-# overwrote the unsuffixed lookalike CSVs. Change REPORT_CSV and DEFAULT_SUFFIX
-# together; they name the same run.
+# Default to the CANONICAL seed-0 nn15 report. The retired unsuffixed
+# umap_overlap_report.csv is still on disk and still looks valid, so pointing this at it
+# silently summarises the wrong sweep and overwrites the unsuffixed lookalike CSVs.
+# Change REPORT_CSV and DEFAULT_SUFFIX together; they name the same run.
 DEFAULT_SUFFIX = "_nn15_rs0"
 REPORT_CSV = (_REPO / "ToxNatFilterPipeline" / "outputs" / "neighbors_sweep"
               / f"umap_overlap_report{DEFAULT_SUFFIX}.csv")

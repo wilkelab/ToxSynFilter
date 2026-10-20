@@ -51,17 +51,14 @@ MMSEQS_THREADS   = os.cpu_count()
 
 # Functional hits — confirmed nontoxic, inhibitory activity
 HIT_IDS   = {"T08A0445", "T08A0263", "T08A0152", "T03A0593"}
-HIT_COLOR = "#FFD700"   # gold
+HIT_COLOR = "#FFD700"
 HIT_SIZE  = 8
 
 EMBED_COLS = [f"column_{i}" for i in range(960)]
 
-# Legend text is the key into the shared palette, so this panel names and colours each
-# library exactly as Fig 4a and the n_neighbors sweep do. The three source_class values
-# below are this script's internal codes; the display labels are what the reader sees.
-# Legend order, matching umap_neighbors_sweep.py: synthetic first, then the two natural
-# sets. It does NOT set the draw order -- scatter_panel draws largest group first so the
-# small ones stay visible.
+# The three source_class values below are this script's internal codes; the display
+# labels are what the reader sees. This is legend order only -- it does NOT set the draw
+# order, which scatter_panel takes largest-group-first so small groups stay visible.
 SOURCE_ORDER  = ["bindcraft", "metagenomic", "uniref"]
 SOURCE_LABELS = {
     "bindcraft":   "BindCraft",

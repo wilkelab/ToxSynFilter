@@ -71,7 +71,7 @@ def main():
     #   1. pass_all_filters  — Tier-2 BindCraft structural filters (dG, SC, Binder_RMSD, etc.)
     #   2. toxfilter_pass    — ESMC-based ToxFilter (stage 04 default: 5/5 unanimous)
     #   3. naturalness_pass  — ESMC-based NatFilter (stage 04 default: 5/5 unanimous)
-    # Both are read as booleans, so whatever vote rule stage 04 applied is what gates here.
+    # All three are read as booleans, so whatever vote rule stage 04 applied gates here.
     tier2_scored = df["pass_all_filters"].notna()
     tox_ok  = df["toxfilter_pass"]    == True if "toxfilter_pass"    in df.columns else True  # noqa: E712
     nat_ok  = df["naturalness_pass"]  == True if "naturalness_pass"  in df.columns else True  # noqa: E712
