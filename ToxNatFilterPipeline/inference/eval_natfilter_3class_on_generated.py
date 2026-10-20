@@ -109,7 +109,7 @@ seeds = [p.parent.name.replace("seed_", "") for p in seed_paths]
 print(f"\nFound {len(seed_paths)} seed models: {', '.join(seeds)}")
 
 
-# ── Predict (plain argmax) with each seed ─────────────────────────────────────
+# ── Predict with each seed (relaxed override unless --nat-threshold 0) ────────
 # counts[seed][actual_idx, pred_idx] ; non_bc_pct[seed][actual] = % predicted != bindcraft
 per_seed_counts = {}      # seed -> 3x3 int array (rows=ACTUAL_ORDER, cols=PRED_ORDER)
 per_seed_nonbc  = {}      # seed -> {actual: pct}
@@ -211,7 +211,7 @@ nonbc_rows.append(all_row)
 pd.DataFrame(nonbc_rows).to_csv(os.path.join(OUTPUT_DIR, "nonbindcraft_pct_by_class.csv"), index=False)
 
 
-# ── Confusion-matrix figure (reference 02_train_natfilter_5class.py style) ────
+# ── Confusion-matrix figure ───────────────────────────────────────────────────
 cm_rows = []
 for ai, actual in enumerate(ACTUAL_ORDER):
     for pj, pred in enumerate(PRED_ORDER):

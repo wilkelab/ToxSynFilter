@@ -46,12 +46,10 @@ def main():
 
     fig, ax = plt.subplots(figsize=(8, 7.6))
     venn(sets, ax=ax, cmap="plasma")
-    # the venn library hardcodes its subset-count labels + legend at 13 pt (ignores
-    # rcParams); resize both to the shared sizes for consistency.
+    # the venn library sets its own text sizes and ignores rcParams, so restyle after drawing.
     for t in ax.texts:
         t.set_fontsize(FS["annot"])
-    # the library puts the legend at loc="upper right" *inside* the axes, where it covers
-    # the petal counts; move it below the diagram (3 per row) instead.
+    # the library draws its legend inside the axes; rebuild it underneath the diagram.
     _leg = ax.get_legend()
     if _leg is not None:
         handles = _leg.legend_handles

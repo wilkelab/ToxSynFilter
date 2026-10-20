@@ -8,8 +8,8 @@ conditional start-Met prepending to match the NatFilter sequence convention.
     python PropertyAnalysis/compute_esmc_pll.py --input seqs.csv --id-col ID \
         --seq-col sequence --output pll.csv --device cpu
 """
-# CUDA_VISIBLE_DEVICES must be set before torch is imported (same pattern as
-# embed_sequences.py:35-45), otherwise --device cuda:1 still initialises cuda:0.
+# CUDA_VISIBLE_DEVICES must be set before torch is imported, as embed_sequences.py also
+# does, otherwise --device cuda:1 still initialises cuda:0.
 import argparse as _ap
 import os
 _pp = _ap.ArgumentParser(add_help=False)

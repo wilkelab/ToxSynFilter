@@ -1,9 +1,8 @@
 """Compare CAR-T recovery between natural-like and BindCraft-like MPNN designs.
 
-Reads saved stage-04b predictions produced under the relaxed NatFilter rule
-(threshold 0.2, natural arm) -- not plain argmax; a bindcraft call is
-promoted toward natural whenever P(bindcraft) <= 0.8. Natural combines metagenomic and
-UniRef.
+Reads saved stage-04b predictions made under the relaxed NatFilter rule, not plain
+argmax: a bindcraft call becomes natural whenever P(bindcraft) <= 0.8, and natural
+means metagenomic or UniRef.
 Plots sequence-weighted recovery with team-clustered bootstrap 95% CIs and the
 overall recovery rate. No ToxFilter column is read and no double-filter
 comparison is computed.
@@ -100,7 +99,6 @@ def main():
     # team join for clustered CI
     df, teamcol, clustered = resolve_teams(df, args.results_csv, args.id_col)
 
-    # merge uniref + metagenomic into a single "natural" group
     df["pred_nat_group"] = df["pred_nat_str"].map(NAT_GROUP).fillna(df["pred_nat_str"])
 
     base_rate = float((df["label"] == 0).mean())
@@ -143,7 +141,6 @@ def main():
     ax.spines["right"].set_visible(False)
 
     out = Path(args.output_dir) / args.stem
-    # narrower than the one_col standard (deliberate: panel sits in a narrow slot)
     size = save_figure(fig, str(out), target_w_in=2.5)
     plt.close(fig)
 

@@ -1,5 +1,7 @@
 #!/usr/bin/env python
-"""Rebuild the ESM-C pLL input CSVs from the splits. Run only if you want to recompute the pLL scores from scratch.
+"""Rebuild the input CSVs for ESM-C pseudo-log-likelihood (pLL) scoring, from the splits.
+
+Only needed if you want to recompute the pLL scores from scratch.
 
     python PropertyAnalysis/build_pll_inputs.py
 """
@@ -21,11 +23,12 @@ sd = dp.splits_dir(SEED)
 OUT.mkdir(parents=True, exist_ok=True)
 read = lambda n: pd.read_csv(sd / n, usecols=COLS)   # noqa: E731
 
-# Labelled BindCraft: train then test, the order the scores were first computed in.
+# Labelled BindCraft = the train split followed by the test split.
 bc = pd.concat([read("Train_bindcraft.csv"), read("Test_bindcraft.csv")], ignore_index=True)
 bc.to_csv(OUT / "_input_bindcraft_labelled.csv", index=False)
 
-# Natural = every uniref + every metagenomic sequence in the split.
+# Natural = all uniref + all metagenomic rows. UniRef has no test file, so
+# Train_uniref.csv is the whole of it.
 nat = pd.concat([read("Train_uniref.csv").assign(source="uniref"),
                  read("Train_metagenomic.csv").assign(source="metagenomic"),
                  read("Test_metagenomic.csv").assign(source="metagenomic")], ignore_index=True)

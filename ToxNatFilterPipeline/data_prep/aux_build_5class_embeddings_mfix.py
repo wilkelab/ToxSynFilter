@@ -3,8 +3,8 @@
 
 Builds BindCraft from the train/test splits and links the other class inputs.
 Requires the archived OLD_EMBED sources; check the paths below before running.
-Existing destination files are replaced. This historical recipe performs no
-re-embedding; see PROVENANCE.md for the input lineage.
+Existing destination files are replaced. Nothing is re-embedded here; see
+PROVENANCE.md for the input lineage.
 """
 import sys
 from pathlib import Path
@@ -26,7 +26,7 @@ SEED        = 5132026  # any mfix0611 seed: Train+Test union is the same BindCra
 SPLITS      = DATA / f"splits_mfix0611_seed{SEED}"
 # Archived natural-class inputs; update this path for the local archive location.
 OLD_EMBED   = Path("/stor/work/Ellington/DougC/ToxicityFilter_archive/ToxFilter_data_archive/embeddings_PCA_UMAP_pre_mfix")
-JOINT_MFIX  = DATA / "joint_untested_csvs_BC_BG_RF3"       # m_conditional generated-design re-embeds
+JOINT_MFIX  = DATA / "joint_untested_csvs_BC_BG_RF3"       # generated designs, embedded under the m_conditional start-Met policy
 OUT         = DATA / "embeddings_PCA_UMAP_mfix"
 # =======================================================
 
@@ -36,12 +36,8 @@ def build_bindcraft():
 
     The 8 sentinels (4 functional_nontoxic_enzyme_inhibitory constructs and their 4
     same-cluster mates) are withheld from the TOXICITY splits only, so their cluster is
-    never split across train/test. They are ordinary library members for every consumer
-    of this directory, all of which ask about source/naturalness rather than toxicity:
-    the 5-class NatFilter, Fig 4a's UMAP and the neighbours sweep. Leaving them out is
-    what silently cut this file from 6,759 to 6,751 on 2026-08-08, which in turn put the
-    shipped Fig 4a (rendered the day before, from a 6,759 cache) out of step with its own
-    input. Expected output: 6,759 rows.
+    never split across train/test. Nothing that reads this directory asks about toxicity,
+    so here the sentinels are ordinary library members and must be included.
 
     Do NOT instead drop sentinel.csv into OUT as its own file -- every consumer globs
     this directory, so it would be picked up as a sixth dataset.

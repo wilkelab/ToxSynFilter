@@ -95,7 +95,8 @@ out = pd.DataFrame({
 coords_path = os.path.join(OUTPUT_DIR, "pca_coords.csv")
 out.to_csv(coords_path, index=False)
 
-# The axis labels carry the variance explained, so R must not have to recompute it.
+# pca_meta.csv carries the variance explained, so plot_Fig2_PCA.R can label the axes
+# without refitting the PCA.
 meta_path = os.path.join(OUTPUT_DIR, "pca_meta.csv")
 pd.DataFrame([{"pc1_var_pct": round(float(var_exp[0]), 1),
                "pc2_var_pct": round(float(var_exp[1]), 1),

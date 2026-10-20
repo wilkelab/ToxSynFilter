@@ -1,6 +1,6 @@
 """Select diverse designs for testing from unanimous pass and toxic prediction sets.
 
-Clusters BindCraft, BoltzGen and RFD3 separately at 30% identity with MMseqs2 and keeps
+Clusters BindCraft, BoltzGen and RFdiffusion3 separately at 30% identity with MMseqs2, keeping
 the 20 most extreme mean_bc_score cluster representatives per source. Writes
 top20_per_method_pass.csv and top20_per_method_toxic.csv under
 ToxNatFilterPipeline/outputs_select_for_testing/, ranked by lowest and highest score.
@@ -118,11 +118,9 @@ def select_top_for_type(df: pd.DataFrame, highest: bool, design_type: str) -> pd
     return top
 
 
-# Derived from the directory names above, NOT written out by hand. The "RFD3" key here
-# never matched its "untested_RFdiffusion3" directory, so this script looked for
-# unanimous_pass_RFD3.csv, found nothing, and skipped RFdiffusion3 with only a warning
-# (load_one below returns None on a missing file). Deriving both from one source is what
-# stops the key and the filename drifting apart again.
+# Derive the filename from each DESIGN_TYPES directory, never by hand: a DESIGN_TYPES key
+# that does not match its directory name would just make load_one() warn and skip that
+# whole design type instead of failing.
 def _stem(design_type: str) -> str:
     return DESIGN_TYPES[design_type].name.removeprefix("untested_")
 

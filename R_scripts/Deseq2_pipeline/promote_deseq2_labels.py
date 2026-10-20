@@ -39,8 +39,8 @@ def md5(path: Path) -> str:
 def summarise(path: Path, want_ids: bool = False) -> dict:
     """Row count, toxic-call count, and optionally the set of toxic IDs.
 
-    Streamed rather than loaded — the 30k table is 2.4 MB but this keeps the script
-    dependency-free (no pandas), so it runs in any env that can run the DESeq2 pipeline.
+    Streamed row by row rather than loaded, which keeps the script dependency-free (no
+    pandas) so it runs in any environment that can run the DESeq2 pipeline.
     """
     import csv
     n = n_tox = 0
