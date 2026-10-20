@@ -92,10 +92,9 @@ REPORT_N_NEIGHBORS_UMAP = 15
 REPORT_MIN_DIST_UMAP    = 0.1
 REPORT_RANDOM_STATE     = 0    # seeded so the CSV is reproducible
 REPORT_KNN_K            = 10   # nearest neighbors in 2-D to inspect per sequence
-# Replicate seeds. rs=0 is canonical; 1-9 measure how much the UMAP draw moves the lookalike
-# sets. They are replicates of the *analysis*, not of the experiment -- every one re-measures
-# the same sequences with the same labels. See analyze_lookalike_toxicity.py before using
-# their spread as an error bar.
+# Replicate seeds. rs=0 is canonical; 1-9 measure how much the UMAP draw moves the
+# lookalike sets. They are replicates of the ANALYSIS, not of the experiment -- each
+# re-measures the same sequences with the same labels, so their spread is not an error bar.
 REPORT_SEEDS            = list(range(10))
 
 NATURAL_DATASETS   = {"Metagenomically mined", "Uniref50 (control)"}
@@ -199,8 +198,7 @@ def plot_sweep(min_dist, n_neighbors_list, all_labels):
                 rasterized=True,
             )
         ax.set_title(f"n = {n_nbrs}", fontsize=FS["subtitle"], pad=3)
-        # Axis titles only on the outer edge: eight copies of "UMAP 1"/"UMAP 2" at 8 pt
-        # is more text than data on panels this size.
+        # Axis titles only on the outer edge.
         if i % ncol == 0:
             ax.set_ylabel("UMAP 2", fontsize=FS["axis"])
         if i // ncol == nrow - 1:

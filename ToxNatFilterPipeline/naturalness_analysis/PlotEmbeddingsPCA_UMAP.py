@@ -50,6 +50,7 @@ skip_prefixes = ()
 umap_raw = []
 umap_ids = []
 
+#read almost every csv in embed_dir and keep only rows that have feature columns not null, then store the features and the label name in umap_raw
 for fname in sorted(os.listdir(embed_dir)):
     if not fname.endswith('.csv') or fname in skip_files or fname.startswith(skip_prefixes):
         continue
@@ -80,9 +81,8 @@ for fname in sorted(os.listdir(embed_dir)):
 # ==================== UMAP ====================
 #%%
 if umap_raw:
-    # UMAP coordinate cache (mirrors 07_plot_rescue_umap.py): fit once, then reuse the
-    # saved coordinates so re-runs are reproducible and styling tweaks are instant.
-    # Delete UMAP_COORDS_CACHE to force a refit (e.g. if the input datasets change).
+    # UMAP coordinate cache: fit once, then reuse the saved coordinates so re-runs are
+    # reproducible. Delete UMAP_COORDS_CACHE to force a refit.
     os.makedirs(OUT_DIR, exist_ok=True)
     if os.path.exists(UMAP_COORDS_CACHE):
         print(f"\nLoading cached UMAP coordinates: {UMAP_COORDS_CACHE}")
@@ -124,14 +124,12 @@ if umap_raw:
     )
 
 
-    # Colors live in colors.UMAP_DATASET_COLORS so the n_neighbors sweep and the
-    # before/after-clustering panel draw the same library in the same colour as this
-    # panel. Editing them here no longer works -- edit colors.py.
+    # Colors come from colors.UMAP_DATASET_COLORS -- edit there, not here.
     shared_colors = dict(UMAP_DATASET_COLORS)
 
 
-    # Legend order (decoupled from the color assignment above so reordering the legend
-    # does not change any dataset's color): BindCraft, Boltzgen, RFDiffusion3, meta, uniref.
+    # Legend order, decoupled from the color assignment so reordering one cannot
+    # change the other.
     legend_order = [lbl for lbl in ["BindCraft", "Boltzgen", "RFDiffusion3",
                                     "Metagenomically mined", "Uniref50 (control)"]
                     if lbl in shared_colors]

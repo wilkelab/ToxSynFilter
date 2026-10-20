@@ -41,12 +41,10 @@ PLATES = (
 OUTDIR = HERE / "pooled"
 PREFIX = "rescue_pooled"
 
-# Decimal places `time_h` is snapped to before the plates are concatenated. The two
-# exports timestamp the same nominal 15-min read a few ms apart (900.009 s vs 900.014 s),
-# which is enough to make them DISTINCT x values: anything that subsamples timepoints --
-# the figures' error-bar thinning -- then lands on values belonging to one plate only, and
-# the pooled means alternate between n=6 and n=3. Snapping merges them. time_s keeps the
-# exact reading; the largest shift this applies is 0.62 s on a 15-minute interval.
+# `time_h` is snapped to this many decimals before the plates are concatenated: the two
+# exports timestamp the same nominal read a few ms apart, which would otherwise make them
+# DISTINCT x values and alternate the pooled n. time_s keeps the exact reading, and the
+# largest shift this applies is 0.62 s on a 15-minute interval.
 TIME_ROUND = 3
 
 # --- plate map -------------------------------------------------------------
@@ -229,9 +227,8 @@ def report_blank_quality(df: pd.DataFrame) -> None:
     print(f"  blank wells kept: {len(final)}, median final OD = {med:.4f}")
 
     # Two independent checks. The relative one catches a single dirty well among clean
-    # ones; it goes BLIND when every blank is contaminated, because the median moves with
-    # them (trial 2: median 0.66, so nothing is 3x it). The growth check does not care
-    # what the other blanks did -- media alone cannot gain OD over its own t0.
+    # ones, but goes BLIND when every blank is contaminated because the median moves with
+    # them. The growth check does not: media alone cannot gain OD over its own t0.
     grew = (final - first)
     bad = sorted(set(final[final > BLANK_OUTLIER_FACTOR * med].index)
                  | set(grew[grew > BLANK_GROWTH_TOL].index))
@@ -308,9 +305,8 @@ def main() -> None:
         df = drop_rows(df, plate["drop_rows"], plate["drop_wells"])
         coverage_report(df, plate["drop_rows"])
         report_blank_quality(df)
-        # Every plate is corrected by ITS OWN blanks. There is deliberately no way to
-        # import another plate's baseline: the one plate that needed that (the retired
-        # trial-2 run, all of whose blanks were contaminated) is no longer in PLATES.
+        # Every plate is corrected by ITS OWN blanks; there is deliberately no way to
+        # import another plate's baseline.
         df = blank_correct(df)
         # trial + well identifies each well across these two rescue plates, with repeated
         # rows over time. Add a dataset key if combining this identifier with other assays.

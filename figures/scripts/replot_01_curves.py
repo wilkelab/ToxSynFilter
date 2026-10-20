@@ -2,8 +2,7 @@
 """Replot ToxFilter PR and ROC curves from saved OOF_CV tables and test scores.
 
 Defaults to seed 5132030 and both heads. Marks BC's 75%-precision target and
-META's OOF-MCC deployment threshold; --annotate all shows the precision sweep.
-META test points use cached stage-01b crosscheck_predictions.csv.
+META's OOF-MCC deployment threshold.
 """
 from pathlib import Path
 
@@ -32,11 +31,7 @@ HEAD_COLOR = {"bc": GENERATED, "meta": NATURAL}
 # BC deploys at an OOF precision target; META deploys at its OOF-MCC optimum.
 # Both default markers describe one threshold applied to OOF and held-out scores.
 BC_DEPLOYED_TARGET = 0.75
-# ONE size for both panels. The ROC needs 3.6 in because it carries two AUC annotations
-# AND a three-entry legend, which crowd each other at the repo's usual 2.56 in. The PR
-# curve would fit at 2.56, but these two are read side by side as a pair -- a narrower PR
-# next to a wider ROC reads as a rendering mistake, and the placed text is proportionally
-# larger in the smaller panel even though both are sized from the same FS.
+# ONE size for both panels, which are read side by side as a pair.
 CURVE_W_IN, CURVE_ASPECT = 3.6, 0.875
 
 
@@ -53,9 +48,6 @@ def _curve_scales(main_color, with_baseline: bool):
 
 def deployed_meta_points(cv_dir: Path, pr: pd.DataFrame) -> pd.DataFrame:
     """Recover deployed META PR points from the MCC threshold and cached test scores.
-
-    Require the exact OOF ROC threshold: pruned ROC rows cannot support a nearest
-    threshold approximation. Test scores preserve all threshold decisions.
     """
     threshold = float(json.loads((cv_dir / "mcc_summary_meta.json").read_text())[
         "best_oof_threshold"
@@ -112,9 +104,8 @@ def operating_points(cv_dir: Path, head: str, pr: pd.DataFrame, annotate: str) -
     if annotate == "none":
         return pd.DataFrame()
     if not ts.exists():
-        # Used to return silently, so the panel rendered complete-looking but with no
-        # operating points at all -- a missing marker layer is far harder to notice
-        # than a missing file.
+        # Warn loudly: a panel missing only its marker layer still looks complete, so
+        # silence here is harder to notice than a missing file.
         print(f"  WARNING: {ts} missing -- {head} PR panel will have NO operating-point\n"
               f"           markers or labels. The curve itself is unaffected.")
         return pd.DataFrame()
@@ -152,11 +143,8 @@ def replot_pr(cv_dir: Path, head: str, out_dir: Path, annotate: str = "deployed"
     if len(annot):
         p += pln.geom_point(pln.aes(x="recall", y="precision", color="curve"),
                             data=annot, size=3, shape="o")
-        # The OOF and Test operating points for a target often land almost on top of
-        # each other, and both labels carry the SAME text, so
-        # a single shared nudge overprints them into an illegible blob. Push the OOF
-        # label above its point and the Test label below its own, which stays readable
-        # whether the two points coincide or are far apart.
+        # The OOF and Test points often coincide and carry the SAME label text, so a
+        # shared nudge overprints them. Push OOF above its point and Test below its own.
         for curve, dy, va in (("OOF (train)", 0.035, "bottom"),
                               ("Test", -0.035, "top")):
             sub = annot[annot["curve"] == curve]
