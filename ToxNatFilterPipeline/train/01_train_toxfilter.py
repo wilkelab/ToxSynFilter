@@ -894,6 +894,15 @@ def train_head(head_name, splits_dir):
         sweep_results = []
         point_annots  = []
         print(f"  [Platt] Re-sweeping precision targets on calibrated OOF ...")
+        # Clear the pre-Platt sweep's per-target artifacts first. Platt moves the score space
+        # from decision_function margins to probabilities, so a target reachable before can be
+        # unreachable after; anything left behind reports a margin threshold this model no
+        # longer uses and contradicts thresholds_summary.
+        for p_target in PREC_TARGETS:
+            stale_dir = Path(OOF_CV_DIR) / f"Precision_{int(p_target * 100):02d}pct"
+            for stale in (f"metrics_{short}.csv", f"cm_oof_{short}.png",
+                          f"cm_test_{short}.png", f"sentinel_predictions_{short}.csv"):
+                (stale_dir / stale).unlink(missing_ok=True)
         for p_target in PREC_TARGETS:
             pct_label = f"{int(p_target * 100):02d}pct"
             prec_dir  = os.path.join(OOF_CV_DIR, f"Precision_{pct_label}")
