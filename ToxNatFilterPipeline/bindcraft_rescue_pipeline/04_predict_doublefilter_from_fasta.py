@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Apply the five-seed BC ToxFilter and NatFilter to rescue variants.
+"""Apply the five-seed BindCraft ToxFilter and the NatFilter to rescue variants.
 
 Loads an existing --embeddings-csv or embeds --fasta with conditional start-Met
-prepending (--device cpu by default). Uses each bundle's P0.75 toxicity threshold
-and NatFilter argmax; natural means metagenomic or UniRef. Default pass rules
-require 5/5 votes, including simultaneous nontoxic-and-natural votes per seed.
+prepending (--device cpu by default). Toxicity uses each bundle's threshold for the
+--bc-precision-target; naturalness means metagenomic or UniRef, with the relaxed ratio
+override applied unless --nat-threshold is 0. Default pass rules require 5/5 votes,
+including simultaneous nontoxic-and-natural votes per seed.
 Writes doublefilter_predictions.csv with metadata from --meta-csv.
 """
 
@@ -90,7 +91,7 @@ def get_embeddings(args):
 
 def main():
     args = parse_args()
-    # Nothing in the output records which rule produced it except the filename.
+    # No column records which naturalness rule produced a row, so the filename must.
     if args.nat_threshold:
         args.out_csv = args.out_csv.with_name(
             args.out_csv.stem + RL.nat_out_suffix(args.nat_threshold) + args.out_csv.suffix)

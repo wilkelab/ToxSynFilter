@@ -13,7 +13,7 @@ from .figure_style import FS, WIDTHS  # single source of truth for sizes
 def paper_theme(base=None, figure_size=None):
     """Return a plotnine theme carrying the manuscript typography hierarchy.
 
-    axis/panel title 9 | axis label 8 | tick 8 | legend text+title 8 | strip 8.
+    The plot title is 9 pt; axis titles, tick labels, legend and facet strips are 8 pt.
     Add on top of an existing theme_* (e.g. ``theme_minimal() + paper_theme()``); this
     only overrides text sizes and (optionally) figure_size, not the visual theme.
     """

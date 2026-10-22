@@ -27,7 +27,8 @@ SOURCES = {
         "gz_cache":  OUT_DIR / "uniref50.fasta.gz",   # set to None to stream without saving
     },
     "mgnify": {
-        # MGnify non-redundant protein catalogue (current release)
+        # MGnify protein catalogue. The URL tracks EBI's current release rather than a
+        # fixed version, so a later run can download different data.
         "url": "https://ftp.ebi.ac.uk/pub/databases/metagenomics/peptide_database/current_release/mgy_proteins.fa.gz",
         "out_fasta": OUT_DIR / "mgnify_70_140.fasta",
         "gz_cache":  OUT_DIR / "mgnify.fa.gz",
@@ -58,7 +59,6 @@ def stream_filter_fasta(gz_source, out_fasta, min_len=MIN_LEN, max_len=MAX_LEN):
     def open_source(src):
         if isinstance(src, (str, Path)) and os.path.exists(src):
             return gzip.open(src, "rt")
-        # Stream directly from URL
         print(f"  Streaming from URL (no local cache)...")
         import urllib.request
         response = urllib.request.urlopen(str(src))
@@ -84,7 +84,7 @@ def stream_filter_fasta(gz_source, out_fasta, min_len=MIN_LEN, max_len=MAX_LEN):
             else:
                 seq_parts.append(line)
 
-        # last record
+        # the loop only writes a record once it sees the NEXT header, so flush the last one
         if header is not None:
             seq = "".join(seq_parts)
             total += 1

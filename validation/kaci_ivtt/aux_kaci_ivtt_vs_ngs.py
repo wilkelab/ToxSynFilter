@@ -1,6 +1,6 @@
 """Compare IVTT toxicity calls with NGS depletion for matched proteins.
 
-Pairs by ID then exact translated-protein identity. BC references prepend ATG;
+Pairs by ID then exact translated-protein identity. BindCraft references prepend ATG;
 metagenomic references translate as-is, matching data consolidation.
 NGS toxic means padj < 0.05 and log2FoldChange < -1. IVTT sequences are cleaned
 for matching. This comparison uses assay measurements, without model inference.
@@ -43,12 +43,10 @@ ID_COL = "ID"
 SEQ_COL = "Sequence"
 LABEL_COL = "IVTT toxicity"
 
-# pIF1245 carries an internal '*' at the exact junction where its 7 sibling constructs
+# pIF1245 carries an internal '*' at the junction where its sibling constructs
 # (pIF1240-1247) have an uninterrupted AAAEENSGGGG... linker, so the stop is almost
-# certainly a data-entry error and the true construct length is ambiguous. Excluded
-# rather than guessed. See also gA253, whose sheet entry was missing its AAAEENLIGRW
-# tag; corrected in the source CSV, and it no longer matches any 7k library entry
-# (0/7334 reference entries contain AAAEEN) so it now falls out as unmatched.
+# certainly a data-entry error and the real construct length is unknowable. Excluded
+# rather than guessed at.
 DROP_IDS = ["pIF1245"]
 
 
@@ -113,7 +111,7 @@ def pair(kaci, deseq):
     rows = []
     for _, r in kaci.iterrows():
         hit_id = r[ID_COL] if r[ID_COL] in by_id.index else None
-        # BC translations carry the prepended Met, so also try "M" + cleaned sequence
+        # BindCraft translations carry the prepended Met, so also try "M" + cleaned sequence
         cands = prot_map.get(r["seq_clean"], []) + prot_map.get("M" + r["seq_clean"], [])
         hit_seq = cands[0] if cands else None
         match = hit_id or hit_seq
@@ -204,7 +202,7 @@ def panel_box():
 
 
 def sig_stars(pv):
-    """Significance stars, same thresholds as 04_predict_leah.py:338-344."""
+    """Significance stars, using the same thresholds as _sig_stars in 04_predict_leah.py."""
     if not np.isfinite(pv):
         return "n.s."
     for thr, s in ((1e-4, "****"), (1e-3, "***"), (1e-2, "**"), (5e-2, "*")):

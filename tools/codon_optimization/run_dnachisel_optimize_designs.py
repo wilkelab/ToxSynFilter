@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Codon-optimize the 46 designed order-list sequences with DNAChisel 3.2.16.
+"""Codon-optimize the designed order-list proteins with DNAChisel 3.2.16.
 
-Uses E. coli codons, avoids CACCTGC, and sets GC 0.3-0.7 and minimum codon
-frequency 0.2. Keeps the 26 GSAF reference nucleotide sequences unchanged.
+Uses E. coli codons, avoids CACCTGC (an AarI site), and sets GC 0.3-0.7 with a minimum
+codon frequency of 0.2. Only rows whose nt_source is DESIGN_SRC are optimized, so the
+GSAF reference nucleotide rows are left as they were ordered.
 Writes designs_dnachisel_optimized.csv.
 """
 import sys, itertools, re, os, contextlib
@@ -10,11 +11,11 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(os.path.dirname(_HERE))
 sys.path.insert(0, _HERE)                   # so `from CodonOptimize import optimize` resolves
 import pandas as pd
-from CodonOptimize import optimize          # imports dnachisel + sets numpy.random.seed(123) (exact original)
+from CodonOptimize import optimize          # the unmodified Forsberg script: imports dnachisel, seeds numpy at 123
 
 XLSX = os.path.join(_REPO, "validation/order_list/collated_order_list_draft_0710_26.xlsx")
 OUT  = os.path.join(_HERE, "designs_dnachisel_optimized.csv")
-DESIGN_SRC = "revtrans_ref7k_scheme_bsaI_aarI_free"   # the 46 non-reference (design) rows to (re)optimize
+DESIGN_SRC = "revtrans_ref7k_scheme_bsaI_aarI_free"   # nt_source value marking the rows to (re)optimize
 
 # --- codon table for verification only ---
 FWD = "TCAG"; AAO = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
@@ -30,7 +31,7 @@ def main():
     rows, fails = [], []
     devnull = open(os.devnull, "w")
     for _, r in des.iterrows():
-        prot = str(r["sequence"])                       # M-prepended expressed protein
+        prot = str(r["sequence"])                       # expressed protein, leading start Met included
         try:
             # optimize() reverse-translates then strips a leading ATG -> nt encodes protein-minus-start-Met
             with contextlib.redirect_stderr(devnull), contextlib.redirect_stdout(devnull):

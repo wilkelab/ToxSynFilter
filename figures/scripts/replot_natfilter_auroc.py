@@ -1,8 +1,8 @@
 #!/usr/bin/env python
-"""Replot the NatFilter BC-versus-metagenomic ROC from natfilter_bc_vs_meta_auroc.csv.
+"""Replot the NatFilter BindCraft-versus-metagenomic ROC from natfilter_bc_vs_meta_auroc.csv.
 
-Defaults to seed 5132030; --seeds selects other runs. Uses the shared figure style
-and NATFILTER_ROC color without retraining or inference.
+Reads the stored curve only: nothing is retrained and no inference is run.
+Defaults to seed 5132030; --seeds selects other runs.
 """
 from pathlib import Path
 
@@ -48,7 +48,6 @@ def replot(nat_dir: Path):
         + pln.scale_linetype_manual(values={"Test": "solid",
                                             "Random classifier": "dashed"})
         + pln.xlim(0, 1)
-        # Place AUC top-left and the legend bottom-right to avoid overlap.
         + pln.annotate("text", x=0.03, y=0.97, ha="left", va="top", size=FS["annot"],
                        label=f"AUC = {auc:.3f}")
         + pln.labs(x="False positive rate  (metagenomic predicted as bindcraft)",
@@ -58,7 +57,6 @@ def replot(nat_dir: Path):
         + paper_theme()
         + legend_inside(x=.98, y=.02, xj=1, yj=0)
     )
-    # Long axis labels ("metagenomic predicted as bindcraft"), so intermediate not one_col.
     w, h = save_plotnine(p, nat_dir / STEM, width_class="intermediate", aspect=0.75)
     print(f"  wrote {nat_dir / STEM}.png  ({w} x {h} in)   AUC = {auc:.4f}")
 

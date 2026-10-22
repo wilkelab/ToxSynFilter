@@ -18,7 +18,7 @@ import pandas as pd
 
 WELL_RE = re.compile(r"^([A-H])(\d{1,2})$")
 LOG_FLOOR = 1e-3  # OD floor before log, so blank-corrected <=0 does not blow up
-BLANK_OUTLIER_FACTOR = 3.0  # flag a blank well whose final OD exceeds N x the median
+BLANK_OUTLIER_FACTOR = 3.0  # flag a blank well whose final OD exceeds this multiple of the blank median
 BLANK_GROWTH_TOL = 0.10     # flag a blank well that gains more than this OD over its own t0
 
 

@@ -313,7 +313,7 @@ def main():
     leakage = sent_reps_in_data & other_reps_in_data
     assert len(leakage) == 0, f"INTEGRITY ERROR: {len(leakage)} sentinel cluster_rep(s) appear in other splits!"
 
-    # Check no cluster_rep crosses train/val/test boundaries
+    # Check no cluster_rep crosses the train/test boundary
     for rep, group in df.filter(pl.col("split") != "sentinel").group_by("cluster_rep"):
         splits_for_rep = set(group["split"].to_list())
         assert len(splits_for_rep) == 1, f"INTEGRITY ERROR: cluster_rep {rep} appears in splits {splits_for_rep}"

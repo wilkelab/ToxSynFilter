@@ -260,7 +260,7 @@ def run_table(args, device, input_type):
         return
 
     if input_type == "xlsx":
-        # sheet_name=None / default reads the first sheet
+        # with no --sheet, polars reads the workbook's first sheet
         df = pl.read_excel(args.input, sheet_id=args.sheet) if args.sheet is not None \
             else pl.read_excel(args.input)
     else:
