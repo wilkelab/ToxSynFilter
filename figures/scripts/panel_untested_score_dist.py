@@ -60,9 +60,8 @@ G_TOX = "Toxic"
 G_BASE = "Nontoxic + Natural (base)"
 G_CANON = "Nontoxic + Natural"
 G_ADD = "Newly admitted (canonical only)"
-# Only these two are drawn. Base and newly-admitted are still computed for the counts
-# table -- they are what the KS test compares -- but the panel shows the canonical
-# group alone, in the original green, against the (rule-independent) toxic group.
+# Only these two are drawn. Base and newly-admitted are still computed because the KS
+# test compares them, but the panel shows the canonical group against the toxic group.
 PLOTTED = [G_TOX, G_CANON]
 PALETTE = {G_TOX: TOXIC, G_CANON: NATURAL}
 
@@ -120,8 +119,8 @@ def main():
         for grp, ids in [(G_TOX, toxic), (G_CANON, canon)]:
             sub = df[df.design_id.isin(ids)]
             if len(sub) < 10:
-                # Drawn because it was asked for; a KDE over this few points is a shape,
-                # not a distribution. The count is reported in the table above.
+                # A KDE over this few points shows a shape, not a distribution.
+                # The count is reported in the table above.
                 print(f"  [small n] {nice} / {grp}: n={len(sub)} -- KDE is indicative only")
             frames.append(sub[["mean_bc_score"]].assign(group=grp, dataset=nice))
         # Are the newly admitted designs more toxic than the ones base already kept?
@@ -148,8 +147,8 @@ def main():
     p = (
         pln.ggplot(long, pln.aes(x="mean_bc_score", fill="group", color="group"))
         + pln.geom_density(alpha=0.32, size=0.8)
-        # Free y: RFdiffusion3's toxic group is n=3 and peaks ~45, which on a shared
-        # scale squeezes 7,744 designs' curves into the bottom ~7% of the panel.
+        # Free y: one toxic group is tiny and peaks very high, so a shared scale would
+        # flatten every other curve into the bottom of the panel.
         + pln.facet_wrap("~dataset", nrow=1, scales="free_y")
         + pln.scale_fill_manual(values=PALETTE, limits=PLOTTED)
         + pln.scale_color_manual(values=PALETTE, limits=PLOTTED)
