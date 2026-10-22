@@ -145,7 +145,7 @@ SUPPLEMENTAL = [
      "K+E content, predicted toxic vs nontoxic; Mann-Whitney over individual sequences"),
     # To generate:
     #   RFD3/plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv
-    #     --stem leah_monoculture_to12h_purple --tmax 12 --only single
+    #     --outdir ../LEAH --stem leah_monoculture_to12h_purple --tmax 12 --only single
     #     --toxic-color '#650762' --safe-color '#92A3CD'
     #     --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'
     ("leah_monoculture",

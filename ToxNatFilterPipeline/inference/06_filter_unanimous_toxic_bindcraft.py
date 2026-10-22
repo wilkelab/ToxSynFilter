@@ -57,7 +57,7 @@ def parse_args():
     p.add_argument("--deseq-csv", type=Path, default=DESEQ_DEFAULT)
     p.add_argument("--id-col", default="ID")
     p.add_argument("--nat-threshold", type=float, default=NAT_RATIO_DEFAULT,
-                   help="Relaxed NatFilter ratio threshold. 0.2 (default): a bindcraft call becomes natural when P(bindcraft) <= 0.8. Pass 0 for plain per-seed argmax. Any value > 0 suffixes the output dir with `_natrelaxed`. "
+                   help="Relaxed NatFilter ratio threshold. 0.2 (default): a bindcraft call becomes natural when P(bindcraft) <= 0.8. Pass 0 to skip the override and keep each seed's own predict() call (one-vs-one voting, not proba.argmax). Any value > 0 suffixes the output dir with `_natrelaxed`. "
                         "NOTE: this is the repo's only EXCLUSION-polarity use of naturalness, "
                         "so relaxing can only SHRINK removed_unanimous_toxic.csv. Measured "
                         "2026-10-19 on the current inputs it changes nothing: 83 rows and "

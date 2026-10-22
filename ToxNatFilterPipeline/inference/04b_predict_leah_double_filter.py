@@ -71,7 +71,7 @@ def parse_args():
     p.add_argument("--bc-precision-target", type=float, default=BC_PRECISION_TARGET)
     p.add_argument("--no-twist-filter", action="store_true")
     p.add_argument("--nat-threshold", type=float, default=NAT_RATIO_DEFAULT,
-                   help="Relaxed NatFilter ratio threshold. 0.2 (default): a bindcraft call becomes natural when P(bindcraft) <= 0.8. Pass 0 for plain per-seed argmax. Any value > 0 suffixes the output dir with `_natrelaxed`. ")
+                   help="Relaxed NatFilter ratio threshold. 0.2 (default): a bindcraft call becomes natural when P(bindcraft) <= 0.8. Pass 0 to skip the override and keep each seed's own predict() call (one-vs-one voting, not proba.argmax). Any value > 0 suffixes the output dir with `_natrelaxed`. ")
     return p.parse_args()
 
 

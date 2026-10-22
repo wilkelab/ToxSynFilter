@@ -53,7 +53,7 @@ def parse_args():
                    help="Seeds to run (default: all). Options: " + " ".join(ALL_SEEDS))
     p.add_argument("--models-root", type=Path, default=MODELS_ROOT_DEFAULT)
     p.add_argument("--nat-threshold", type=float, default=NAT_RATIO_DEFAULT,
-                   help="Relaxed NatFilter ratio threshold. 0.2 (default): a bindcraft call becomes natural when P(bindcraft) <= 0.8. Pass 0 for plain per-seed argmax. Any value > 0 suffixes the output dir with `_natrelaxed`. ")
+                   help="Relaxed NatFilter ratio threshold. 0.2 (default): a bindcraft call becomes natural when P(bindcraft) <= 0.8. Pass 0 to skip the override and keep each seed's own predict() call (one-vs-one voting, not proba.argmax). Any value > 0 suffixes the output dir with `_natrelaxed`. ")
 
     args = p.parse_args()
 
@@ -93,8 +93,8 @@ def main():
     if unknown:
         sys.exit(f"ERROR: Unknown seeds: {unknown}. Known: {ALL_SEEDS}")
 
-    # A relaxed run and a plain-argmax run write identical column names, so the output
-    # directory name is the only record of which rule produced a result -- never merge them.
+    # A relaxed run and a plain-argmax run write identical column names. The directory
+    # suffix and run_args.json both record which rule was used -- never merge the two.
     if args.nat_threshold:
         args.output_dir = str(args.output_dir).rstrip("/") + nat_out_suffix(args.nat_threshold)
         print(f"NatFilter: relaxed at {args.nat_threshold} "

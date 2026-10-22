@@ -3,7 +3,7 @@
 Defaults to the RELAXED rule (ratio 0.2, i.e. natural when P(bindcraft) <= 0.8) across five
 seed models, matching every shipped figure and table. The output directory then carries a
 `_natrelaxed` suffix so a relaxed run can never overwrite a base-rule one. Pass
---nat-threshold 0 for the plain per-seed argmax, which writes to the unsuffixed directory.
+--nat-threshold 0 to skip the override and keep each seed's predict() call, which writes to the unsuffixed directory.
 
 Reads joint embeddings and writes per-seed confusion counts, a row-normalized
 mean-recall matrix, and non-BindCraft prediction percentages to --output-dir.
@@ -64,7 +64,7 @@ parser.add_argument("--natfilter-pkl",  default=NATFILTER_PKL)
 parser.add_argument("--embeddings-dir", default=EMBEDDINGS_DIR)
 parser.add_argument("--output-dir",     default=OUTPUT_DIR)
 parser.add_argument("--nat-threshold",  type=float, default=NAT_RATIO_DEFAULT,
-                    help="Relaxed NatFilter ratio threshold. 0.2 (default): a bindcraft call becomes natural when P(bindcraft) <= 0.8. Pass 0 for plain per-seed argmax. Any value > 0 suffixes the output dir with `_natrelaxed`. ")
+                    help="Relaxed NatFilter ratio threshold. 0.2 (default): a bindcraft call becomes natural when P(bindcraft) <= 0.8. Pass 0 to skip the override and keep each seed's own predict() call (one-vs-one voting, not proba.argmax). Any value > 0 suffixes the output dir with `_natrelaxed`. ")
 args = parser.parse_args()
 
 MODELS_ROOT    = args.models_root

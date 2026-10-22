@@ -108,8 +108,8 @@ GSAF_REF_7K  = GSAF_REFS / "reference7kLib.fa"      # BindCraft 7k library
 GSAF_REF_30K = GSAF_REFS / "reference30kLib.fna"    # metagenomic 30k library
 
 # ── rescue_inputs/: shipped ENTRY POINTS of the rescue pipeline ──────────────
-# Stages 00/01/02 need the DARPA-RIDDL campaign tree, so their outputs ship here and a
-# reproducer enters at stage 03. Read-only: every rescue stage writes under RESCUE_OUT.
+# Stages 00 and 01 need the DARPA-RIDDL campaign tree, so their outputs ship here and a
+# reproducer enters at stage 03. Treat this tree as read-only.
 RESCUE_INPUTS            = _bundle_or_lab("rescue_inputs",
                                           DATA_ROOT / "bindcraft_rescue_mfix")
 RESCUE_MEGA_METADATA     = RESCUE_INPUTS / "mega_metadata_final_design_stats.csv"
@@ -138,7 +138,8 @@ RESCUE_NOFIX_EMB         = _bundle_or_lab(
     DATA_ROOT / "bindcraft_rescue_mfix_T100_nofix/mpnn_variants/mpnn_variants_embeddings.csv")
 
 # ── Write sink for the rescue pipeline ───────────────────────────────────────
-# EXTERNAL_DATA is read-only, so every rescue stage default writes here instead.
+# Default write sink for the rescue stages that consume EXTERNAL_DATA. The two plotting
+# stages (07b, 09) instead write beside their own script.
 RESCUE_OUT = DATA_ROOT / "bindcraft_rescue_mfix"
 
 # ── Write sink for standalone runs ───────────────────────────────────────────

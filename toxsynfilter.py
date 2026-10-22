@@ -150,8 +150,8 @@ def _glob_single(directory, pattern, seed):
 def resolve_seed_paths(seed, models_root):
     """Return (bc_path, nat_path) for a seed, discovering filenames by glob.
 
-    Prefers AP-based_BC_platt/ when it exists, else AP-based_BC/, and prints which it took
-    because nothing in the output records that.
+    Prefers AP-based_BC_platt/ when it exists, else AP-based_BC/, announcing the Platt
+    bundle when it takes one. No such directory currently exists in this repo.
     """
     bc_dir_rel, nat_dir_rel = SEED_DIRS[seed]
     bc_dir_orig = models_root / bc_dir_rel

@@ -70,7 +70,8 @@ _parser.add_argument("--meta-threshold-csv", default=None,
                           "rows excluded). When omitted, META falls back to the bundle's "
                           "own meta_mcc_threshold key.")
 _parser.add_argument("--meta-threshold", type=float, default=None,
-                     help="Direct threshold value for META (overrides precision-target lookup). "
+                     help="Direct threshold value for META, taking precedence over --meta-threshold-csv and the bundle's meta_mcc_threshold key. META has no "
+                          "precision-target path. "
                           "Example: --meta-threshold 0.103435 for MCC-optimal threshold.")
 _args = _parser.parse_args()
 

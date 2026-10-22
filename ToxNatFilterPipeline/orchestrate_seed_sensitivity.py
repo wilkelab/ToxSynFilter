@@ -66,7 +66,9 @@ _parser.add_argument("--force-downstream", action="store_true",
                           "04_predict_leah, 04b_predict_leah_double_filter. "
                           "Leaves expensive training steps (00, 01) untouched.")
 _parser.add_argument("--skip-step", nargs="+", default=[],
-                     help="Step names to skip (e.g. 04 04b). Useful for partial reruns.")
+                     help="Step names to skip, spelled exactly as the run prints them "
+                          "(e.g. 04_predict_leah 04b_predict_leah_double_filter). "
+                          "Abbreviations match nothing and are ignored silently.")
 _parser.add_argument("--skip-env-check", action="store_true",
                      help="Skip the startup import-check for required modules.")
 ARGS = _parser.parse_args()

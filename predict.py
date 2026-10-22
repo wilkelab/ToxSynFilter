@@ -41,7 +41,8 @@ def parse_args():
                           "If it exists, encoding is skipped; if it does not, freshly computed "
                           "embeddings are cached there for reuse.")
     p.add_argument("--id", default="ID", dest="id_col", help="--csv only (default: ID)")
-    p.add_argument("--seq", default="sequence", dest="seq_col", help="--csv only (default: sequence)")
+    p.add_argument("--seq", default="sequence", dest="seq_col",
+                   help="Sequence column name; a column called Protein is preferred when present")
     p.add_argument("--out", type=Path, default=DEFAULT_OUT)
     p.add_argument("--device", default="cpu", help="cpu (default) or cuda:N for the encode step")
     p.add_argument("--models-root", type=Path, default=TSF.MODELS_ROOT_DEFAULT)
@@ -50,7 +51,8 @@ def parse_args():
                    help="Operating point of the toxicity head (default 0.75 = 75%% precision)")
     p.add_argument("--nat-threshold", type=float, default=TSF.NAT_RATIO_DEFAULT,
                    help="Relaxed-NatFilter ratio: natural when P(meta)+P(uniref) >= this "
-                        "(default %(default)s, i.e. P(bindcraft) <= 0.8). 0 = plain argmax.")
+                        "(default %(default)s, i.e. P(bindcraft) <= 0.8). 0 skips the override and "
+                        "keeps each seed's own predict() call.")
     p.add_argument("--force", action="store_true", help="Overwrite an existing --out")
     return p.parse_args()
 

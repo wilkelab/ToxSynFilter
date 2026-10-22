@@ -497,7 +497,7 @@ def main():
                          "filters applied to the AF2 passers -- PyRosetta interface energetics and "
                          "packing plus binder-alone refold agreement, not a dG cut alone. "
                          "Needs a populated 'n_tier2_allfilters_pass' column, which "
-                         "06 only writes when given --tier2-csv. Writes "
+                         "06 fills when its --tier2-csv input exists. Writes "
                          "panel3_survival_bars_tier2.png, leaving the shipped "
                          "3-bar panel alone.")
     ap.add_argument("--export-slim", action="store_true",

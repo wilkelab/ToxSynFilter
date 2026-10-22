@@ -339,8 +339,10 @@ def main():
     ap.add_argument("--keys", nargs="+", default=None,
                     help="Which matrices to render (default: the module's RENDER list).")
     ap.add_argument("--natgen-csv", type=Path, default=None,
-                    help="Override the Fig 4b source table, e.g. the _canonical dir written "
-                         "by eval_natfilter_3class_on_generated.py --nat-threshold 0.2.")
+                    help="Override the Fig 4b source CSV (not a directory): the tracked "
+                         "_canonical copy published by tools/export_figure_tables.py "
+                         "--panel 4b, whose raw input eval_natfilter_3class_on_generated.py "
+                         "writes into its _natrelaxed output dir.")
     ap.add_argument("--nattest-csv", type=Path, default=None,
                     help="Override the Fig 3d source table, written by "
                          "tools/export_figure_tables.py --panel 3d.")

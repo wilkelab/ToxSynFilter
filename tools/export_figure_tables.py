@@ -54,9 +54,9 @@ def _say(p, before=None):
 
 
 def _provenance(out_path, producer, source, **extra):
-    """Write a sibling provenance.json recording which rule produced a table, since nothing
-    inside the CSVs does and the two stage-03 tree names differ by four characters. Carries
-    no timestamp, so re-publishing an unchanged table leaves the working tree clean.
+    """Write a sibling provenance.json recording which rule produced a table, since the
+    CSV columns are identical under either rule. It stores the short HEAD, so re-publishing
+    after any commit rewrites the file even when the table itself is unchanged.
     """
     try:
         commit = subprocess.run(["git", "-C", str(_REPO), "rev-parse", "--short", "HEAD"],
@@ -78,7 +78,8 @@ def _provenance(out_path, producer, source, **extra):
 
 
 def export_3e(dest):
-    """Fig 3e reads 4 of 14 columns; `sequence` is ~95% of the file."""
+    """Fig 3e reads 4 of the source table's 14 columns; dropping the other ten, `sequence`
+    included, is where nearly all of the size saving comes from."""
     cols = ["source_class", "label", "pred_tox_bcmodel", "natfilter_pass"]
     for s in SEEDS:
         src = TRAIN / f"seed_{s}/{TREE}/test_combined_all_predictions.csv"
