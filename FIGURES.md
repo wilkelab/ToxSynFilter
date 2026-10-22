@@ -16,8 +16,9 @@ It runs each script below in its required working directory, then copies the res
 `figures/main/` and `figures/supplemental/`.
 
 **The default is a quick run**: every panel rebuildable from a stored table or a coordinate
-cache. It skips the eight targets that retrain, re-run inference, recompute SHAP or rewrite
-the DESeq2 label directory. Those panels are already tracked in `figures/supplemental/`, so
+cache. It skips the slow-tier targets — the ones that retrain, re-run inference, recompute
+SHAP, refit UMAPs or rewrite the DESeq2 label directory; `--list` prints each target's tier.
+Those panels are already tracked in `figures/supplemental/`, so
 a quick run still leaves the gallery complete — the collector will list them as
 stale/absent, which is expected. Naming a target runs it regardless of tier.
 
@@ -83,7 +84,7 @@ outside this repo and have no producer.
 | Step-01 PR / AUROC curves | `figures/scripts/replot_01_curves.py` (re-render only) | root |
 | Dataset-ablation QC | `PIPE/qc/aux_matched_hyperparam_comparison.py --seed <S> --splits-dir <data-root>/splits_mfix0611_seed<S> --output-dir PIPE/outputs_model_training_0611/seed_<S>/outputs_dataset_ablation_QC` | root |
 | 5-seed test-set overlap Venn | `PIPE/inference/05c_venn_testset_overlap.py` | root |
-| Untested-design predictions (BC / BoltzGen / RFd3) | `PIPE/inference/05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` (Venns + unanimous CSVs; the three separate score-dist panels it used to emit were folded into the single `untested_score_dist` panel on 2026-10-15). **05 requires `--embeddings` and `--output-dir`** — once per arm, over `<data-root>/joint_untested_csvs_BC_BG_RF3/{bindcraft,boltzgen,rfdiffusion3}_joint_embeddings.csv` into `PIPE/outputs/untested_{BindCraft,BoltzGen,RFdiffusion3}`. Run `bash tools/render_all_figures.sh --run untested_full` rather than assembling it by hand. The target passes **`--nat-threshold 0`**, which makes `double_pass__<seed>` the base-rule group; the panel adds the relaxed group from the stored `bc_nat_prob__<seed>`, so one base-rule run supplies both. Follow it with `tools/export_figure_tables.py --panel untested` to refresh the tracked copies | root |
+| Untested-design predictions (BC / BoltzGen / RFd3) | `PIPE/inference/05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` (Venns + unanimous CSVs). **05 requires `--embeddings` and `--output-dir`** — once per arm, over `<data-root>/joint_untested_csvs_BC_BG_RF3/{bindcraft,boltzgen,rfdiffusion3}_joint_embeddings.csv` into `PIPE/outputs/untested_{BindCraft,BoltzGen,RFdiffusion3}`. Run `bash tools/render_all_figures.sh --run untested_full` rather than assembling it by hand. The target passes **`--nat-threshold 0`**, which makes `double_pass__<seed>` the base-rule group; the panel adds the relaxed group from the stored `bc_nat_prob__<seed>`, so one base-rule run supplies both. Follow it with `tools/export_figure_tables.py --panel untested` to refresh the tracked copies | root |
 | `untested_score_dist` — mean BC score dist, all 3 untested sets | `figures/scripts/panel_untested_score_dist.py` | root |
 | 5-class NatFilter CM | `figures/scripts/render_confusion_matrices.py` → key `nat5` (re-render only) | root |
 | 3-class NatFilter on generated designs | `PIPE/inference/eval_natfilter_3class_on_generated.py` | `PIPE/` |
@@ -102,7 +103,7 @@ outside this repo and have no producer.
 | IVTT toxicity vs NGS log2FC | `validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py` (no model, no prediction) | root |
 | Leah PR/ROC, MPNN arm | `PIPE/inference/04_predict_leah.py` (no arguments) | root |
 | `ke_toxic_vs_nontoxic` — K+E, predicted toxic vs not | `PIPE/inference/04_predict_leah.py` (same run as the row above) | root |
-| `leah_no_mpnn_cm_BC`, `leah_no_mpnn_roc` — CAR-T no-MPNN control arm | `PIPE/inference/04_predict_leah.py --embeddings $TOXFILTER_DATA_ROOT/12k_esmc_embeddings_no_mpnn.csv --output-dir PIPE/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_no_mpnn` — every other flag stays default (Twist filter on, label `leah_12k_detected`, META threshold from the bundle). The output directory **must** contain `no_mpnn`: `04_predict_leah.py:417` reads it to move the ROC legend. n=2835, AUROC 0.342, ~1 min | root |
+| `leah_no_mpnn_cm_BC`, `leah_no_mpnn_roc` — CAR-T no-MPNN control arm | `PIPE/inference/04_predict_leah.py --embeddings $TOXFILTER_DATA_ROOT/12k_esmc_embeddings_no_mpnn.csv --output-dir PIPE/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_no_mpnn` — every other flag stays default (Twist filter on, label `leah_12k_detected`, META threshold from the bundle). The output directory **must** contain `no_mpnn` — `04_predict_leah.py` reads the directory name to place the ROC legend. n=2835, ~1 min | root |
 | `leah_monoculture` — Leah monoculture, 0–12 h | `MONO/RFD3/plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv --outdir ../LEAH --stem leah_monoculture_to12h_purple --tmax 12 --only single --toxic-color '#650762' --safe-color '#92A3CD' --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'` | `MONO/RFD3/` |
 | NatFilter-alone CAR-T enrichment | `figures/scripts/natfilter_alone_enrichment.py` | root |
 | RFd3 / BC / BoltzGen / Leah monoculture by replicate | `MONO/RFD3/plot_monoculture_rfd3.py --only bytrial_both` — once with `--outdir .`, then `--tidy ../BC/bc_monoculture_od_tidy.csv --stem bc_monoculture --outdir ../BC`, then the BoltzGen and LEAH equivalents (LEAH keeps `leah_monoculture`'s colour/label flags) | `MONO/RFD3/` |
@@ -111,7 +112,7 @@ outside this repo and have no producer.
 | Monoculture induction control, both arms | same `plot_monoculture_combined.py` run as 1c — no extra invocation | own |
 | K+E cross-paper comparison | `PropertyAnalysis/paper_comparison_summary_KE_ratios.ipynb` — notebook, run top to bottom; writes to a gitignored dir, so `--check` reports MISSING until run | any |
 
-## Monoculture tidy chain — the undocumented step under five targets
+## Monoculture tidy chain — the step no target runs
 
 Every monoculture target consumes a `*_od_tidy.csv` that no target produces. The chain,
 all with `cwd = MONO/` (or the plate subdirectory):
@@ -131,7 +132,7 @@ all with `cwd = MONO/` (or the plate subdirectory):
    `sentinel` and the induction control; the per-plate tidy tables feed `4c`, `suppmono`
    and `monobytrial`.
 
-`combine_trials.py` is in no target and was in no doc before 2026-10-19. Note the overwrite
+`combine_trials.py` is in no target, so it has to be run by hand. Note the overwrite
 hazard: a bare `python tidy_monoculture_od.py` writes `monoculture_odtrial2_tidy.csv` into
 its own directory, which is the tracked table step 2 reads.
 
@@ -187,9 +188,9 @@ one commit (`4dad81c`) and are deliberately left ignored rather than tracked.
 
 ## Eight `outputs/` dirs are figure INPUTS — do not clear them, unless planning to re-run
 
-Every subdirectory of `PIPE/outputs/` is a figure input. Note `outputs/<name>/`, not
-`outputs_<name>/`; `.gitignore` re-includes each of them deliberately (`.gitignore:288-312`,
-`:432`, `:439`, `:520`, `:534`, `:553`).
+The eight directories below are figure inputs; `.gitignore` re-includes each one
+deliberately. Other subdirectories of `PIPE/outputs/` are untracked working output and are
+not listed here. Note `outputs/<name>/`, not `outputs_<name>/`.
 
 | Dir under `PIPE/outputs/` | Feeds |
 |---|---|

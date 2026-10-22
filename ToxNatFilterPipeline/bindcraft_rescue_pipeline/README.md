@@ -29,7 +29,7 @@ variant is scored by all five, and the passes are counted. All three rules requi
 > **The double-filter is a per-seed conjunction, not `ToxFilter pass AND NatFilter pass`.** At
 > 5/5 the two happen to coincide, but the counting is still per-seed (`nontoxic & natural` within
 > a seed, then counted across seeds) so that a looser threshold cannot be satisfied by disjoint
-> sets of models. Do not "simplify" it to the conjunction of the two marginals.
+> sets of models.
 
 > **History.** These defaults were **≥4/5 tox, ≥3/5 nat, ≥3/5 double** until 2026-08-16. The
 > historical comparison reported 6,659 versus 6,393 double-filter variants for the then
@@ -41,11 +41,10 @@ variant is scored by all five, and the passes are counted. All three rules requi
 Per-seed calls, before the vote:
 
 - **toxic** if the BindCraft-head ToxFilter score ≥ that seed's threshold at a **precision target
-  of 0.75**, read from the model bundle (the threshold differs per seed — it is not a fixed number;
-  the five land between 0.687 and 0.832).
+  of 0.75**, read from the model bundle (the threshold differs per seed — it is not a fixed number).
 - **natural** if the 3-class NatFilter call is `metagenomic` or `uniref`, i.e. not `bindcraft`.
   Stage 04 applies the **relaxed ratio-0.2 override by default**
-  (`04_predict_doublefilter_from_fasta.py:48`, `RL.NAT_RATIO_DEFAULT`), the same rule as the
+  (`--nat-threshold` defaults to `RL.NAT_RATIO_DEFAULT`), the same rule as the
   rest of the repo: natural when `P(bindcraft) <= 0.8`. The override is monotone, so it can
   only move a call bindcraft → natural. Pass `--nat-threshold 0` for plain argmax; a relaxed
   run suffixes its output `_natrelaxed` so it cannot overwrite a base-rule one.
@@ -83,16 +82,14 @@ geometry terms that need a scored structure:
 | `Binder_RMSD` | ≤ 3.5 Å | | `Hotspot_RMSD` | ≤ 6 Å |
 | `Binder_pLDDT` | ≥ 0.80 | | `Binder_Loop%` | ≤ 90 |
 
-**The final rescue candidates are Tier 2** — `08_export_rescue_candidates.py` requires
-`pass_all_filters` **and** `toxfilter_pass` **and** `naturalness_pass`
-(`08_export_rescue_candidates.py:74-77`), not `pass_all_filters` alone. Tier-1 passers are an
-intermediate: in the historical
-`bindcraft_rescue_mfix` run reconstructed at 5/5, 499 Tier-1 passers yielded 20 Tier-2 candidates.
+**The final rescue candidates are Tier 2.** `08_export_rescue_candidates.py` requires
+`pass_all_filters` **and** `toxfilter_pass` **and** `naturalness_pass`, not `pass_all_filters`
+alone. Tier-1 passers are an intermediate, not the deliverable.
 
 **Figure 5c uses unanimous 5/5 votes.** Run
 `python 09_plot_rescue_temperature_panels.py --panel bars` to render it from the tracked
 canonical funnel `ToxNatFilterPipeline/outputs/rescue_funnel/funnel_per_temperature_canonical.csv`
-— the script's `--funnels` default (`09_plot_rescue_temperature_panels.py:64`, `FUNNELS`).
+— the `FUNNELS` default in that script, used when `--funnels` is not given.
 `funnel_per_temperature_base.csv` and `_relaxed_meta.csv` sit alongside it for the three-way
 rule comparison and are selected with `--funnels`. The funnel requires all five ToxFilter
 seeds to call nontoxic and all five same-seed ToxFilter/NatFilter pairs to pass for
@@ -139,9 +136,6 @@ separately included `T01A1011` parent from the manuscript.
 This run produced **20 unanimous rescue candidates**, all from `T01A1470`. `T01A1279`
 produced Tier-1 passers but **zero** survived Tier-2. Parent-dependent failure is an observed
 outcome here, not a guaranteed outcome for a new run.
-
-Under the pre-2026-08-16 majority rule the same run gave 3,873 double-filter passers, 601 Tier-1
-passers and **27** Tier-2 candidates; the 20 unanimous candidates are a strict subset of those 27.
 
 **The temperature trend is the result worth reproducing.** As MPNN sampling temperature rises,
 sequences drift further from the toxic parent, so the sequence filters pass more often — but the
@@ -235,8 +229,7 @@ python 06_summarize_rescue_funnel.py                   # CPU, the funnel table
 python 08_export_rescue_candidates.py                  # CPU, final FASTA + CSV
 ```
 
-**Budget.** AF2 dominates. Stage 05 takes `--af2-budget` (default 30 per parent). The
-historical 4/3/3 run submitted 3,594 sequences; its 5/5 reconstruction retains 3,248. For a
+**Budget.** AF2 dominates. Stage 05 takes `--af2-budget` (default 30 per parent). For a
 pilot, run stage 03 with `--n-per-temp 20 --temps 0.5`, then stage 04, and read the
 double-filter pass rate before scaling.
 
@@ -302,10 +295,9 @@ repo alone. The invocation above is the reproducible part.
 
 `rescue_lib.py` holds PDB chain parsing and provenance-id handling. Model-bundle loading and
 the NatFilter decision rule live in the repo-root `toxsynfilter.py` and are re-exported here.
-Embedding is no longer here — `esmc_embed` was removed 2026-08-18 and stage 04 now calls
-`data_prep/embed_sequences.py` through `data_prep/embed_runner.py` with
-`--prepend-m m_conditional`, which reproduces the old `ensure_leading_met` behaviour
-exactly (verified byte-identical on the full 10,002-variant run).
+Embedding lives upstream: stage 04 calls `data_prep/embed_sequences.py` through
+`data_prep/embed_runner.py` with `--prepend-m m_conditional`, so a start Met is prepended
+only to sequences that do not already begin with one.
 
 Stage 04 is standalone and not rescue-specific — point it at any protein FASTA to get 5-seed
 double-filter predictions.

@@ -13,9 +13,10 @@ a figure from scratch.
 | Download | Size | Contents |
 |---|---:|---|
 | `NGS_raw_toxicity.tar.gz` | 18.2 GB | The whole sequencing stage, 30 samples. Rebuild the toxicity labels from the reads. |
-| Analysis data bundle | 7.3 GB | Splits, embeddings and assay inputs. Retrain models and rebuild figures. |
+| Analysis data bundle | 7.2 GB unpacked | Splits, embeddings and assay inputs. Retrain models and rebuild figures. |
 
-The repository README says where to obtain both.
+The sequencing archive is deposited; the analysis bundle has no public location yet, so for
+now you build it yourself with the command below.
 
 To build the analysis bundle yourself, run `python tools/package_for_release.py --out-dir
 <path> --no-fastq`. Pass `--no-fastq`, since the reads already ship as the archive above.
@@ -28,9 +29,9 @@ The bundle unpacks next to your clone:
     ToxicityFilter/     your clone, models included
     external_data/      the big files
 
-Cloning names that folder after the repo, so you'll get `ToxicityFilter/` unless you rename
-it. The name doesn't matter to the code, which finds the repo by looking for `data_paths.py`
-and `colors.py`. Use your own name in the commands below if it differs.
+A plain `git clone` names that folder after the repository, so you'll get `ToxSynFilter/`
+unless you rename it. The name doesn't matter to the code, which finds the repo by looking
+for `data_paths.py` and `colors.py`. Substitute your own folder name in the commands below.
 
 ```bash
 cd external_data
@@ -43,9 +44,11 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt         # MMseqs2 must also be on your PATH (see below)
 ```
 
-MMseqs2 is needed by `data_prep/00_cluster_and_split.py` (stage 00), and also by
-`train/02_train_natfilter_5class.py`, which runs its own `mmseqs easy-cluster` pass
-(`:172-183`, invoked at `:278`), and by `tools/cluster_downsample.sh`.
+MMseqs2 must be on your PATH for every script that clusters sequences:
+`data_prep/00_cluster_and_split.py` (stage 00, which builds the splits),
+`train/02_train_natfilter_5class.py`, `naturalness_analysis/umap_before_after_clustering.py`,
+`qc/aux_select_for_testing.py` and `tools/cluster_downsample.sh`. Each shells out to `mmseqs`
+itself, so a missing binary fails at run time rather than at import.
 
 The DESeq2 step and the other Rscript panels need `Rscript` and the packages in
 `requirements-R.txt`; nothing else in the pipeline does.
@@ -75,7 +78,7 @@ whatever pip resolves.
 | Left out | Size | Why |
 |---|---:|---|
 | `train.csv`, `test.csv`, `Test_uniref.csv` in each splits folder | 5.7 GB | Nothing reads them. `train.csv` is the three `Train_*.csv` files concatenated. |
-| `outputs_model_training_0611/` | 18 GB | Rerunning training rebuilds it, and the finished models are in the repo. |
+| `outputs_model_training_0611/` | 18 GB for a full run | Rerunning training rebuilds it. The metric tables the figures read are already tracked in the repo, as are the finished models. |
 
 ## Where to start
 

@@ -16,15 +16,14 @@ and table uses this rule, and it is the default of every inference entry point.
 Pass `--nat-threshold 0` to any of them for plain per-seed argmax instead. The threshold is
 a ratio over both natural classes, so the rule is monotone: relaxing can only move a call
 from BindCraft-like to natural, never the reverse. Any pipeline stage run with a threshold
-above 0 writes to a directory suffixed `_natrelaxed`, so a relaxed run can never overwrite an
+above 0 writes to a directory suffixed `_natrelaxed` (the rescue pipeline's stage 04 puts
+the suffix on the output filename instead), so a relaxed run can never overwrite an
 argmax one. (`predict.py` writes a single `--out` file and takes no suffix; it prints the rule
 it used.)
 
 The one exception is `03_combined_inference.py`, which writes **both** trees on every run —
 `outputs_03_threshnat_p75/` (relaxed, what the figures use) and
-`outputs_03_DoubleFilter_inference_p75/` (argmax). That is deliberate; the argmax tree feeds
-no figure.
-
+`outputs_03_DoubleFilter_inference_p75/` (argmax, which no shipped panel reads).
 Toxicity labels come from a pooled growth-depletion assay. A nontoxic prediction does
 not establish expression, solubility, folding, binding, or function.
 
@@ -49,7 +48,8 @@ python predict.py --fasta designs.fasta --device cuda:0 --out predictions_gpu.cs
 python predict.py --embeddings-csv embeddings.csv --out predictions_cached.csv
 ```
 
-Precomputed inputs require an ID column and `column_0` through `column_959`.
+Precomputed inputs need `column_0` through `column_959` plus at least one other column; the
+first non-embedding column is read as the ID, and `--id` applies to `--csv` only.
 Inference prepends an N-terminal methionine only when absent. Run `python predict.py --help`
 for all options; `--force` replaces an existing output.
 
@@ -69,9 +69,11 @@ count. With the default five seeds:
 Per-seed probabilities and naturalness classes are also included. `--seeds` changes
 the ensemble; unanimity then applies to the selected seeds.
 
-To confirm the install, `python -m unittest discover tests` scores 12 stored embeddings
-and compares the result against a committed prediction table (a few seconds, CPU, no
-ESM-C weights needed). There is no CI; run it yourself after installing.
+To confirm the install, run `python -m unittest discover tests` from the repository root:
+a few seconds on CPU, no ESM-C weights needed. One test scores the 12 stored embeddings in
+`tests/` against a committed prediction table; the rest cover the NatFilter relaxation rule,
+the embedding cache, and the CAR-T team join. GitHub Actions runs the same command on every
+push to `main` and every pull request.
 
 ## Reproduce analyses and figures
 
@@ -171,26 +173,27 @@ Dashed boxes are external data; the red arrow is the one manual step, where DESe
 ToxFilter's two heads are fit separately, from 6,751 labeled BindCraft designs and
 28,183 labeled metagenomic sequences; NatFilter adds 50,000 UniRef50 sequences, which
 carry no toxicity label. Toxic means DESeq2 `padj < 0.05` and `log2FC < -1`, which holds
-for 27.8% of the BindCraft and 7.7% of the metagenomic libraries. Training sequences run
-67 to 150 aa; other lengths, and hosts other than *E. coli*, are untested.
-
+for 30.1% of those BindCraft and 7.7% of those metagenomic sequences. Both counts are
+smaller than the row counts of the shipped DESeq2 tables, mainly because labeling first
+drops rows with `baseMean < 5`. Training sequences run 67 to 150 aa; other lengths, and
+hosts other than *E. coli*, are untested.
 MMseqs2 clusters every sequence at 30% identity and 80% coverage, and both the 80/20
 train/test split and the 5-fold cross-validation keep whole clusters together.
 `predict.py` runs the BindCraft head at a 75%-precision operating point read from each
 seed bundle, and calls a sequence natural when the NatFilter result is metagenomic or
-uniref under the relaxed rule described above (`--nat-threshold 0` for plain argmax).
+uniref under the relaxed rule described above.
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `predict.py`, `models/` | Public inference and trained classifiers. |
+| `predict.py`, `toxsynfilter.py`, `models/` | Public inference entry point, the shared bundle loader and NatFilter relaxation rule, and the trained classifiers. |
 | `ToxNatFilterPipeline/` | Data preparation, training, inference, QC, naturalness, and rescue workflows. |
 | `PropertyAnalysis/` | SHAP, sequence properties, and ESM-C pseudo-likelihood. |
 | `validation/`, `R_scripts/` | Monoculture, IVTT, DESeq2, and assay plots. |
 | `figures/` | Shared styles, panel renderers, and published galleries. |
-| `tools/` | Data utilities, embedding manifest, codon optimization, and release packaging. |
-| `tests/` | Install smoke test: stored embeddings and the prediction table they must reproduce. |
+| `tools/` | Figure runner, figure-table exporter, data utilities, embedding manifest, codon optimization, and release packaging. |
+| `tests/` | Install smoke test, plus unit tests for the NatFilter relaxation rule, the embedding cache, and the CAR-T team join. |
 
 Embeddings are 960-dimensional ESM-C mean pools. Toxicity labels are `0` = nontoxic
 and `1` = toxic; use the `label` column, not `log2FoldChange`, as the class label.

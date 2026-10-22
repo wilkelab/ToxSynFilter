@@ -12,7 +12,10 @@ Outputs go to `figures/_renders/`. The default input is the tracked slim table
 `ToxNatFilterPipeline/outputs/figure_tables/leah_canonical/`, regenerated with
 `tools/export_figure_tables.py --panel 4e` from the seed-5132030 full tree
 `outputs_04b_LEAH_canonical_natrelaxed`; `--input-dir` selects another run.
-Stage 04b uses `LEAH_MPNN_EMBEDDINGS`. The regeneration recipe uses `--prepend-m never`
+Only the slim table carries the `team` column. For a full stage-04b tree the panels join
+teams from `--results-csv`, which defaults to a CAR-T results file outside the repo. If
+that file is missing the scripts warn and fall back to one team per sequence: the error
+bars become sequence-level while the plotted rates stay the same.Stage 04b uses `LEAH_MPNN_EMBEDDINGS`. The regeneration recipe uses `--prepend-m never`
 for internal CAR-T fusion domains; see [PROVENANCE.md](../../PROVENANCE.md) for the
 historical embedding inputs.
 
@@ -21,9 +24,10 @@ historical embedding inputs.
 `cart_doublefilter_recovery.py` partitions sequences into three disjoint groups:
 model-positive (predicted toxic), ToxFilter-pass/BindCraft-like, and double-pass.
 `natfilter_alone_enrichment.py` compares BindCraft-like with natural-like sequences.
-Both define natural as metagenomic or UniRef — i.e. not BindCraft — under the relaxed
-ratio-0.2 rule that produced their input table, and show the overall recovery rate as a
-reference line.
+Both define natural as metagenomic or UniRef — i.e. not BindCraft — and draw the overall
+recovery rate as a reference line. Their input table was produced under the relaxed
+NatFilter rule, which relabels a BindCraft call as the more probable of metagenomic /
+UniRef whenever P(BindCraft) <= 0.8 (ratio threshold 0.2).
 
 Rates are sequence-weighted. Default error bars are marginal 95% confidence intervals
 from resampling whole teams, preserving within-team dependence. The double-filter

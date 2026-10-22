@@ -25,11 +25,14 @@ machine do not exist — so you get a missing-file error naming a stranger's hom
 instead of naming the bundle entry that is actually missing. Setting it costs nothing and
 makes any gap point at your own copy. Test 1 does not need it, or any of the exports.
 
-Tests 1–6 are Python. Test 7 and the DESeq2 section below need `Rscript` plus the packages
-listed in `requirements-R.txt`.
+Tests 2, 4, 5 and 6 are Python; tests 1 and 3 are shell one-liners. Test 7 additionally needs
+`cutadapt`, `minimap2` and `samtools`. The DESeq2 section below needs `Rscript` plus the
+packages listed in `requirements-R.txt`.
 
-Cloning names that folder after the repo, so it is `ToxicityFilter/` unless you renamed it.
-Substitute your own name wherever it appears below.
+A fresh `git clone` names that folder `ToxSynFilter/`, while the commands below write
+`ToxicityFilter/` — substitute whatever your clone is called. The name is not load-bearing:
+every script run below finds the repo root by searching upwards for `data_paths.py` and
+`colors.py`.
 
 The numbers below are exact. If one comes out close but not identical, check your package
 versions first.
@@ -70,15 +73,17 @@ for n in ['DATA_ROOT','CANONICAL_SPLITS','DF_ORIGINAL','UNIREF_EMBEDDINGS',
 Any `MISSING` means the two variables are wrong or the download was incomplete. Fix it
 before going further.
 
-The last three fall back to the original lab paths if they aren't in the download. On a
-machine that has those, `OK` only tells you the file was found somewhere.
+Of the nine, `GSAF_REFS`, `RESCUE_INPUTS` and `RESCUE_UMAP_CACHE` are defined twice — once as
+a bundle subpath, once as a path on the machine that built the bundle. With
+`TOXFILTER_STRICT_BUNDLE=1` set as above the second location is switched off, so `OK` means the
+bundle itself holds the file; without it, `OK` only tells you the file was found somewhere.
 
 ---
 
 ## 3 · The read counts are the ones the paper used
 
-These 30 files are in the repo, and the sequencing archive carries a second copy, so this
-also confirms the two agree.
+These 30 files are in the repo; the sequencing archive carries a second copy. The md5 below is
+the reference value — test 7 is where you compare counts rebuilt from the reads against it.
 
 ```bash
 ls R_scripts/Deseq2_pipeline/GSAF_data_7k/*.csv | wc -l     # expect 15
@@ -121,8 +126,9 @@ cluster_rep overlap : 0
 sentinels leaked in : []
 ```
 
-Watch the cluster overlap. Zero means nothing in the test set resembles anything the model
-trained on. Anything above zero and the scores are inflated.
+Watch the cluster overlap. Zero means no test sequence shares an MMseqs2 cluster with a
+training sequence, and clusters are cut at 30% identity over 80% coverage, so nothing that
+similar straddles the split. Anything above zero and the scores are inflated.
 
 ---
 
@@ -152,6 +158,11 @@ scikit-learn 1.8.0; it doesn't change the answers.
 
 If the counts differ, your splits or models aren't the ones this project shipped.
 
+These counts are the plain-argmax naturalness rule. The same run writes a second copy under
+`--output-dir-thresh`, applying the relaxed rule (natural = metagenomic or UniRef50 once the
+probability-ratio override has run); that is the tree the published figures read, so its
+counts are not the same.
+
 ---
 
 ## 6 · A figure rebuilds *(optional)*
@@ -166,9 +177,10 @@ python figures/scripts/render_confusion_matrices.py
 **Expect** `figures/_renders/cm_playground_natgen.png`, top row reading **2888 / 108 / 12** and
 **96.0% ± 0.2 / 3.6% ± 0.1 / 0.4% ± 0.1**.
 
-Those are the relaxed-NatFilter numbers, in since 2026-10-15. This page used to
-expect 2954 / 48 / 6 — that is the plain-argmax rule, still on disk beside the canonical
-table as `confusion_matrix_summary.csv`, and no longer what the panel reads.
+Those are the relaxed-NatFilter numbers: natural = metagenomic or UniRef50 once the
+probability-ratio override has run. The panel reads `confusion_matrix_summary_canonical.csv`;
+the plain-argmax table tracked beside it, `confusion_matrix_summary.csv`, holds different
+counts, so check which file you opened before comparing.
 
 To rebuild its input instead of trusting the copy in the repo:
 
@@ -198,8 +210,12 @@ tar -xzf NGS_raw_toxicity.tar.gz -C <somewhere with 30 GB free>
 Before running anything, open
 `external_data/BaseSpace/FirstToxGSAFrun/scripts/DualReadScripts/minimap2_7klibR1R2.sh` and
 point the three paths in its `CONFIG` block at your own copies: `REFERENCE`, `ADAPTOR_LIST`
-and `INPUT`. `INPUT` is a text file listing one sample folder per line, so regenerate it for
-wherever you unpacked the archive:
+and `INPUT`. A fourth absolute path sits outside that block, near the end of both this script
+and its `30k` counterpart: the `python .../count_fasta_occurences.py` call that writes the
+per-ID counts. Repoint it at the bundle's copy,
+`external_data/BaseSpace/FirstToxGSAFrun/scripts/count_fasta_occurences.py`, or every sample
+dies at its last step. `INPUT` is a text file listing one sample folder per line, so regenerate
+it for wherever you unpacked the archive:
 
 ```bash
 ls -d <unpack path>/Doug_7k_* > my_input_7k.txt
@@ -246,6 +262,6 @@ None of these are failures.
 |---|---|
 | **Rerunning `00_cluster_and_split.py`** | The clustering step has no fixed random seed, so you get a different split (about 4.6% of sequences move) and slightly different retrained models. Use the bundled splits to match the paper. |
 | **Retraining the models** | Follows from the above. The shipped models go with the shipped splits. |
-| **The rescue pipeline** | It samples sequences at random. You should get the same funnel shape (10,002 → 8,937 → 3,873 → 601 → 27) and the same trend, but not the same sequences. |
+| **The rescue pipeline** | It samples sequences at random. You should get the same funnel shape and the same temperature trend as the stored run tabulated in `ToxNatFilterPipeline/bindcraft_rescue_pipeline/README.md`, but not the same sequences. |
 | **SHAP rankings** | No fixed seed. The top entries hold steady while the tail reorders between identical runs. |
 | **Byte-for-byte CSV equality after rerunning DESeq2** | Decimals drift around 1e-7. Compare the toxic calls, not the bytes. |

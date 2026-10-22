@@ -69,14 +69,22 @@ flowchart TD
 ```
 
 **Driver for the middle of the chain:** `ToxNatFilterPipeline/orchestrate_seed_sensitivity.py`
-runs 00_cluster_and_split → 01 → 02 → 01b → 03 → 04 → 04b per seed. There is **no** orchestration
-covering the complete upstream/downstream chain. Individual scripts and notebooks provide
-other branches, including `PropertyAnalysis/paper_comparison_summary_KE_ratios.ipynb`;
-there is no single command here that rebuilds every stage from FASTQ.
+runs these steps per seed, in order: `00_cluster_and_split`, `aux_matched_hyperparam`
+(dataset-ablation QC), `01_train_toxfilter_bc`, `01_train_toxfilter_meta`, `01b_crosscheck`,
+`02_train_natfilter`, `03_combined_inference`, `04_predict_leah` and
+`04b_predict_leah_double_filter`. It covers neither the NGS and DESeq2 work above it nor the
+analysis below it. The manuscript panels have their own driver,
+`tools/render_all_figures.sh`, documented in [`FIGURES.md`](FIGURES.md); other branches,
+including `PropertyAnalysis/paper_comparison_summary_KE_ratios.ipynb`, are launched one
+script at a time. No single command rebuilds every stage from FASTQ.
 
 **The ESM-C pLL branch is the one stage whose intermediates are tracked rather than
-regenerated.** Scoring is a masked forward pass per residue over 75k sequences, so the
-`pll_*.csv` tables are committed and a clone reproduces both panels on CPU from the notebook
-alone. `build_pll_inputs.py` exists to rebuild the step's inputs from the splits when the
-scores do need recomputing. Per-step commands and the orphan files in that directory are in
-[`FIGURES.md`](FIGURES.md) under "ESM-C pLL run order".
+regenerated.** Scoring is a masked forward pass per residue over ~75k sequences, so the eight
+tables the notebook reads are committed and it replots both panels on CPU in minutes. A fresh
+clone still needs two inputs those tables do not carry: the seed-5132030 splits under
+`TOXFILTER_DATA_ROOT`, and the three `untested_*/predictions_per_seed.csv` tables written by
+`05_predict_general_DF_inference_multiseed.py`, which are gitignored. Without both, the
+notebook raises partway through and neither panel is written. `build_pll_inputs.py` rebuilds
+the scoring inputs from the splits when the scores themselves need recomputing. Per-step
+commands and the orphan files in that directory are in [`FIGURES.md`](FIGURES.md) under
+"ESM-C pLL run order".

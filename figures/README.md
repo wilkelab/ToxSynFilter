@@ -10,9 +10,16 @@ Use [tools/render_all_figures.sh](../tools/render_all_figures.sh). It is a dry r
 default; `--list` prints every target with its tier and the working directory it must run
 from, which differs per producer. `--run` renders and then collects.
 
+`--run` on its own renders only the cheap set -- targets that re-render from stored
+predictions, tables, embeddings and coordinate caches. Refitting a model, re-running
+inference, recomputing SHAP and re-running the DESeq2 pipeline need `--run --full` and take
+hours. Without it those panels are not re-rendered and keep the published copies in `main/`
+and `supplemental/`, so anything the closing collector check calls stale or absent is
+expected on a quick run. Naming a target on the command line runs it whatever its tier.
 The collector copies outputs; it does not run producers. A clone includes rendered
 galleries, but regeneration can require the [external data bundle](../docs/BUNDLE.md).
-Schematics drawn outside the repository are listed separately in the panel map.
+The schematic panels are drawn outside this repository: the panel map gives them no
+producer, and the collector lists them without copying or checking them.
 
 See [CAR-T panel notes](scripts/README_cart_panels.md) for group and error-bar definitions.
 
@@ -26,7 +33,10 @@ Render at the intended physical width: `one_col` = 8.7 cm, `intermediate` = 11.4
 `two_col` = 17.8 cm. Default exports are 600-dpi PNGs. Pass `formats=("pdf", "png")`
 for vector output. Tight cropping can change the final dimensions.
 
-The `FS` settings use 8-point body text and 9-point titles; some `paper.mplstyle`
-defaults differ. Producers can override styles, so inspect the final render.
-`FIG_AUDIT=1` emits advisory text-size reports. `FIG_STD_ROOT` redirects saves routed
-through the shared helpers; direct saves and tables may still use their original paths.
+The `FS` sizes are the contract: 8-point body text, 9-point titles. `paper.mplstyle` sets the
+matplotlib base font, tick labels and legend to 7 point, so any tick, legend or annotation
+text left at the rc default renders a point under the contract -- size it from `FS`
+explicitly.`FIG_AUDIT=1` writes a `<stem>.audit.json` beside each saved figure with every text size in
+it, and warns inline about sizes outside 6-12 point and body text more than 2 point apart;
+nothing consumes those sidecars. `FIG_STD_ROOT` redirects saves routed through the shared
+helpers; direct saves and tables may still use their original paths.
