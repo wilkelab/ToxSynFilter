@@ -1,16 +1,11 @@
 #!/usr/bin/env python
-"""Export the slim, tracked tables that Fig 3e, Fig 4e and the supplemental
+"""Export the slim, tracked tables that Fig 3d, 3e, 4b, 4e and the supplemental
 untested_score_dist panel render from.
 
-Why. Those three panels read inference outputs under `outputs_*/`, which `.gitignore`
-excludes, so a fresh clone could not reproduce them -- the figure was correct but
-unverifiable without `TOXFILTER_DATA_ROOT` and a re-run of stages 03/04b/05. Fig 3d, Fig 4b
-and Fig 5c were already fixed by tracking the one small table each reads; this does the same
-for the remaining three.
-
-What it does NOT do: re-run inference or re-score anything. It copies the columns the panel
-scripts actually read out of the existing canonical outputs. `sequence` is the bulk of every
-source file and no panel uses it, so dropping it is most of the saving.
+Their real inputs live in gitignored `outputs_*/` inference trees, so without these copies a
+fresh clone could not reproduce the panels without re-running stages 03/04b/05. This only
+copies the columns each panel reads -- dropping `sequence`, which is most of the bulk -- and
+never re-runs or re-scores anything.
 
     python tools/export_figure_tables.py --panel all
 
@@ -59,12 +54,9 @@ def _say(p, before=None):
 
 
 def _provenance(out_path, producer, source, **extra):
-    """Write a sibling provenance.json recording which rule produced a table.
-
-    Nothing inside these CSVs records the naturalness rule, and the two stage-03 trees differ
-    by four characters, so "which rule is this number on?" has repeatedly cost real time. No
-    timestamp: the record stays deterministic, so re-publishing an unchanged table leaves the
-    working tree clean.
+    """Write a sibling provenance.json recording which rule produced a table, since nothing
+    inside the CSVs does and the two stage-03 tree names differ by four characters. Carries
+    no timestamp, so re-publishing an unchanged table leaves the working tree clean.
     """
     try:
         commit = subprocess.run(["git", "-C", str(_REPO), "rev-parse", "--short", "HEAD"],
@@ -110,8 +102,8 @@ def export_3e(dest):
 def export_3d(dest):
     """Fig 3d: crosstab stage 03's own canonical predictions for one seed.
 
-    Stage 03 already applied the naturalness rule when it wrote `pred_nat`, so this is a
-    pivot and nothing else. Reading the argmax tree instead would give a different matrix.
+    Stage 03 already applied the naturalness rule when it wrote `pred_nat`, so this is only
+    a pivot; the argmax tree would give a different matrix.
     """
     src = TRAIN / f"seed_{NATTEST_SEED}/{TREE}/test_combined_all_predictions.csv"
     if not src.exists():
@@ -131,8 +123,8 @@ def export_3d(dest):
 def export_4b(dest):
     """Fig 4b: publish eval_natfilter_3class_on_generated's own summary under the tracked name.
 
-    That stage scores the three generated sets through all five bundles and writes this table
-    itself; the `_natrelaxed` suffix on its directory marks that the override was applied.
+    That stage writes the table itself; its `_natrelaxed` directory suffix marks that the
+    override was applied.
     """
     if not NATGEN_SRC.exists():
         raise SystemExit(
@@ -148,9 +140,9 @@ def export_4b(dest):
 def export_untested(dest):
     """Supplemental untested_score_dist: one slim table per design set.
 
-    `bc_nat_prob__` is P(bindcraft) per seed, which is all the relaxed override needs, so the
-    panel reads only these tables -- no probability matrix and no re-scoring. Stage 05 must
-    have been run with --nat-threshold 0 so `double_pass__` is the base-rule group.
+    `bc_nat_prob__` is P(bindcraft) per seed, all the relaxed override needs, so the panel
+    re-scores nothing. Stage 05 must have run with --nat-threshold 0, so that
+    `double_pass__` is the base-rule group.
     """
     cols = ("bc_score__", "pred_tox__", "pred_nat__", "bc_nat_prob__", "double_pass__")
     for name in SETS:
@@ -171,11 +163,10 @@ def export_untested(dest):
 
 
 def export_4e(dest):
-    """Fig 4e needs 4 columns plus the CAR-T `team` label its cluster bootstrap resamples on.
+    """Fig 4e needs four columns plus the CAR-T `team` label its cluster bootstrap resamples on.
 
-    `team` lives in LEAH_RESULTS, a 5.4 MB third-party table outside the repo. Only the
-    id -> team key is folded in here, so the tracked file is self-contained; without it the
-    scripts fall back to singleton teams and the CIs change.
+    `team` lives in a third-party table outside the repo, so only the id -> team key is folded
+    in here. Without it the scripts fall back to singleton teams and the CIs change.
     """
     src = TRAIN / f"seed_5132030/{LEAH_DIR}/predictions.csv"
     if not src.exists():

@@ -1,8 +1,7 @@
 """Shared ToxSynFilter model-bundle helpers and the NatFilter decision rule.
 
-The training, inference, figure and tools layers all import this. It deliberately depends on
-nothing else in the repo -- pickle, pathlib and numpy only -- so any stage can import it
-without pulling in a downstream pipeline.
+Every layer imports this, so it depends only on pickle, pathlib and numpy -- never on
+anything downstream in the repo.
 """
 
 import pickle
@@ -103,18 +102,18 @@ NAT_RATIO_DEFAULT = 0.2   # the operating point when the override is enabled
 
 
 def apply_nat_ratio(proba, base_pred, threshold, dest="auto"):
-    """Promote a synthetic-like (BindCraft-like) sequence to natural-like when the combined natural probability clears the
-    threshold. This allows more sequences to pass the naturalness filter. Naturalness is metagenomic OR uniref, so the ratio
-    [P(meta) + P(uniref)] / [P(meta) + P(uniref) + P(bc)], so "natural if P(bc) <= 1 - threshold".
+    """Relabel a BindCraft call as natural when the combined natural probability clears the
+    threshold, so more sequences pass the naturalness filter. Natural means metagenomic OR
+    uniref, so the test is [P(meta)+P(uniref)] / [P(meta)+P(uniref)+P(bc)] >= threshold,
+    equivalently P(bindcraft) <= 1 - threshold.
 
     proba      (n, 3) predict_proba matrix, columns ordered [bindcraft, metagenomic, uniref].
     base_pred  (n,) class indices from the estimator's own predict().
     threshold  Ratio cutoff. 0 or None disables the override and returns base_pred untouched.
-    dest       Which natural class an overridden row is labelled. Never changes WHICH rows
-               are overridden, so `pred != BC_IDX` is identical under either setting; it
-               matters only where the 3-class label is shown rather than collapsed, i.e.
-               Fig 3d and Fig 4b. "auto"/"argmax" take whichever of metagenomic/uniref is
-               more probable; "meta" always labels metagenomic.
+    dest       Which natural class an overridden row is labelled "auto"/"argmax" take the
+               more probable of metagenomic/uniref, "meta" always metagenomic. This never
+               changes WHICH rows are overridden, so `pred != BC_IDX` is the same either
+               way; it matters only where the 3-class label is shown (Fig 3d, Fig 4b).
     """
     if not threshold or threshold <= 0:
         return base_pred
@@ -130,10 +129,9 @@ def apply_nat_ratio(proba, base_pred, threshold, dest="auto"):
 
 
 def nat_out_suffix(threshold):
-    """Suffix marking a relaxed-rule output dir, so it can never overwrite a base-rule one.
+    """Suffix marking a relaxed-rule output dir so it can never overwrite a base-rule one.
 
-    No artifact records which rule produced it -- column names are identical under both -- so
-    the directory name is the only marker. Keep it.
+    The columns are identical under both rules, so the directory name is the only marker.
     """
     return "_natrelaxed" if threshold and threshold > 0 else ""
 
@@ -162,8 +160,8 @@ def _glob_single(directory, pattern, seed):
 def resolve_seed_paths(seed, models_root):
     """Return (bc_path, nat_path) for a seed, discovering filenames by glob.
 
-    Prefers a Platt-recalibrated bundle in AP-based_BC_platt/ when one exists, falling back
-    to AP-based_BC/. Which one was taken is printed, because nothing in the output records it.
+    Prefers AP-based_BC_platt/ when it exists, else AP-based_BC/, and prints which it took
+    because nothing in the output records that.
     """
     bc_dir_rel, nat_dir_rel = SEED_DIRS[seed]
     bc_dir_orig = models_root / bc_dir_rel

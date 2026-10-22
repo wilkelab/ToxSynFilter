@@ -1,10 +1,8 @@
 """Rescue-pipeline PDB parsing, parent-structure resolution, and provenance id handling.
 
-Model-bundle helpers and the NatFilter decision rule live in the repo-root `toxsynfilter`
-module, because stages upstream of this pipeline (training, inference, figures, tools) need
-them too. They are re-exported below so existing `rescue_lib.*` callers keep working.
-
-Embedding runs separately through data_prep/embed_runner.py and embed_sequences.py.
+Model-bundle helpers and the NatFilter rule live in the repo-root `toxsynfilter` module
+because upstream stages need them too; they are re-exported here so existing
+`rescue_lib.*` callers keep working.
 """
 
 import re
@@ -53,11 +51,9 @@ _SAMPLE_RE = re.compile(r"mpnn_sample=([^|]+)")
 
 
 def parse_seq_id(seq_id):
-    """Parse a provenance seq_id into (parent, temp, sample).
+    """Parse a provenance seq_id into (parent, temp, sample); a missing field comes back None.
 
-    seq_id e.g. 'T01A1011|temp=0.3|mpnn_sample=000167|source=...pdb'
-                'T01A1011|temp=control|mpnn_sample=000000|source=...pdb'
-    Returns (parent, temp, sample) as strings; any missing field is None.
+    e.g. 'T01A1011|temp=0.3|mpnn_sample=000167|source=...pdb', or temp=control for a parent.
     """
     seq_id = str(seq_id)
     parent = seq_id.split("|", 1)[0] if "|" in seq_id else seq_id
@@ -67,10 +63,9 @@ def parse_seq_id(seq_id):
 
 
 def safe_design_name(seq_id):
-    """Convert a provenance seq_id to a deterministic filesystem-safe name.
-
-    Example: T01A1011|temp=0.3|mpnn_sample=000167|... -> T01A1011_t0p3_n000167.
-    Control IDs map to <parent>_control; unparsed IDs are scrubbed of punctuation.
+    """Convert a provenance seq_id to a deterministic filesystem-safe name:
+    T01A1011|temp=0.3|mpnn_sample=000167|... -> T01A1011_t0p3_n000167, controls to
+    <parent>_control, and anything unparsed is scrubbed of punctuation.
     """
     parent, temp, sample = parse_seq_id(seq_id)
     if temp is None or sample is None:
@@ -100,8 +95,8 @@ def resolve_parent_pdb(pdb_path):
 def parse_pdb_chains(pdb_path):
     """Return {chain_id: (sequence, [resnum_strings])} from CA atoms, in file order.
 
-    resnum_strings preserve the PDB residue-number field (cols 22:27, stripped)
-    so MPNN fixed-residue specifiers (e.g. 'B7') can be reproduced exactly.
+    resnum_strings keep the raw PDB residue-number field so MPNN fixed-residue specifiers
+    like 'B7' reproduce exactly.
     """
     seqs, resnums, seen = {}, {}, set()
     with open(pdb_path) as f:

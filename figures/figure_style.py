@@ -59,9 +59,8 @@ _REPO_ROOT = _REPO
 
 
 def std_stem(path_stem):
-    """If env FIG_STD_ROOT is set, remap an output stem into that separate directory
-    tree (mirroring the path relative to the repo root), so standardized renders never
-    overwrite a script's original outputs. Otherwise return the stem unchanged."""
+    """Remap an output stem into $FIG_STD_ROOT when that is set, mirroring the path relative
+    to the repo root, so standardized renders never overwrite a script's own outputs."""
     root = os.environ.get("FIG_STD_ROOT")
     if not root:
         return Path(path_stem)
@@ -172,9 +171,8 @@ def save_figure(fig, path_stem, width_class=None, target_w_in=None,
                 formats=("png",), dpi=600, tight=False):
     """Save at the requested physical width, preserving aspect ratio and point sizes.
 
-    Defaults to 600-dpi PNG; formats can request additional formats.
-    tight=True crops to content and may change saved dimensions.
-    Returns canvas (width_in, height_in), not measured saved-image dimensions.
+    600-dpi PNG unless `formats` asks for more; `tight=True` crops to content and may change
+    the saved dimensions. Returns the canvas (width_in, height_in), not the measured image.
     """
     if target_w_in is None and width_class is not None:
         target_w_in = WIDTHS[width_class]

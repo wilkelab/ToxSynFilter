@@ -2,8 +2,7 @@
 """Merge BindCraft final_design_stats.csv files with the design workbook.
 
 Writes mega_metadata_final_design_stats.csv, QA reports, and unmatched/ambiguous
-design tables to --out-dir. Use --dry-run to inspect or --force to replace the
-metadata table. See README.md in this directory for the rescue workflow.
+design tables to --out-dir. See README.md in this directory for the rescue workflow.
 """
 
 import argparse

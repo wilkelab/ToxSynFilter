@@ -5,14 +5,11 @@
     python predict.py --csv designs.csv --id design_id --seq sequence
     python predict.py --embeddings-csv precomputed.csv
 
-Uses the bundled models and ESMC embeddings with conditional start-Met prepending.
-Encoding defaults to CPU; --device cuda:N selects a GPU. Results are written to
-inference/output/predictions.csv, sorted by decreasing toxic-vote count.
+Embeds with ESMC using conditional start-Met prepending; CPU unless --device cuda:N is
+given. Writes inference/output/predictions.csv, sorted by decreasing toxic-vote count.
 
-NatFilter runs relaxed by default, matching every shipped figure and table: a sequence
-counts as natural when P(bindcraft) <= 0.8. Pass --nat-threshold 0 for the plain
-three-way argmax instead. The override is monotone, so relaxing can only move a call
-from bindcraft-like to natural, never the reverse.
+NatFilter runs relaxed by default, matching every shipped figure: a sequence counts as
+natural when P(bindcraft) <= 0.8. Pass --nat-threshold 0 for the plain three-way argmax.
 
 See README.md for voting rules, output columns, and the host-fitness assay scope.
 """

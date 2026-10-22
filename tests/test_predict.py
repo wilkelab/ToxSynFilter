@@ -5,13 +5,12 @@ Run from the repo root:
     python -m unittest discover tests
 
 Uses precomputed ESM-C embeddings, so it needs no model weights, no GPU and no data
-bundle -- only the classifiers in models/mfix0611/. Takes a few seconds.
+bundle -- only the classifiers in models/mfix0611/.
 
-example_embeddings.csv is the 12 sequences of inference/input/example_seqs.fasta,
-embedded once and kept here so the encoder is not on the test path.
-expected_predictions.csv was produced by this command under scikit-learn 1.9.0, with the
-relaxed NatFilter default (natural when P(bindcraft) <= 0.8); regenerate it deliberately
-(and say so in the commit) if the models are retrained or the decision rule changes:
+example_embeddings.csv holds the 12 sequences of inference/input/example_seqs.fasta,
+embedded once so the encoder stays off the test path. expected_predictions.csv came from
+the command below under scikit-learn 1.9.0; regenerate it deliberately, and say so in the
+commit, if the models or the decision rule change:
 
     python predict.py --embeddings-csv tests/example_embeddings.csv \
         --out tests/expected_predictions.csv --force

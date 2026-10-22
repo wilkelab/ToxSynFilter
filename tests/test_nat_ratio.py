@@ -1,20 +1,17 @@
-"""Unit test: the NatFilter relaxed NatFilter is monotone and default-off.
+"""Unit test: the relaxed NatFilter rule is monotone and can be disabled.
 
 Run from the repo root:
 
     python -m unittest discover tests
 
-Pure numpy -- no models, no data, no GPU, runs in milliseconds.
+Pure numpy -- no models, no data, no GPU. These two properties are what every "would
+relaxing the filter un-select my sequence?" argument rests on, so they are asserted:
 
-The two properties below are what every "would relaxing the filter un-select my sequence?"
-argument rests on, so they are asserted rather than reasoned about:
-
-  1. DISABLEABLE. threshold of 0 / None returns base_pred untouched, so --nat-threshold 0
-     recovers the plain per-seed argmax exactly. (Note: the relaxed rule is now the DEFAULT
-     of every caller, so omitting the flag gives the relaxed behaviour, not the base rule.)
-  2. MONOTONE. The override can only move bindcraft -> natural, so "looks natural"
-     (pred != BC_IDX) can only flip False -> True. Nothing that passes naturalness under the
-     plain rule can stop passing under the relaxed one.
+  1. DISABLEABLE. A threshold of 0 or None returns base_pred untouched, so --nat-threshold 0
+     recovers the plain per-seed argmax exactly. Every caller defaults to the relaxed rule.
+  2. MONOTONE. The override only moves bindcraft -> natural, so "looks natural"
+     (pred != BC_IDX) can only flip False -> True. Nothing that passes under the plain rule
+     can stop passing under the relaxed one.
 """
 import sys
 import unittest
@@ -51,11 +48,10 @@ class NatRatioOverrideTest(unittest.TestCase):
         self.assertGreaterEqual(relaxed_nat.sum(), base_nat.sum())
 
     def test_only_bindcraft_rows_move_and_only_to_a_natural_class(self):
-        """Used to assert `== META_IDX`, which pinned the 2026-10-14 bug in place: an
-        override may land on uniref. What must hold is that only bindcraft rows move, and
-        only ever to a NATURAL class -- never the reverse, and never between the two
-        natural classes. Labelling is asserted separately in test_can_label_uniref and
-        test_dest_meta_labels_everything_metagenomic.
+        """Only bindcraft rows may move, and only ever to a NATURAL class -- never the
+        reverse, and never between the two natural classes. An override may legitimately
+        land on uniref. Which label it gets is asserted separately in test_can_label_uniref
+        and test_dest_meta_labels_everything_metagenomic.
         """
         out = apply_nat_ratio(self.proba, self.base, NAT_RATIO_DEFAULT)
         moved = out != self.base

@@ -2,8 +2,10 @@
 """Codon-optimize the designed order-list proteins with DNAChisel 3.2.16.
 
 Uses E. coli codons, avoids CACCTGC (an AarI site), and sets GC 0.3-0.7 with a minimum
-codon frequency of 0.2. Only rows whose nt_source is DESIGN_SRC are optimized, so the
-GSAF reference nucleotide rows are left as they were ordered.
+codon frequency of 0.2. Records how the 46 designed order-list sequences were optimized;
+the 26 GSAF reference rows kept the nucleotides they were ordered with. The workbook now
+stores each row's post-optimization nt_source, so DESIGN_SRC selects nothing today and
+this is a record of method rather than a re-runnable step.
 Writes designs_dnachisel_optimized.csv.
 """
 import sys, itertools, re, os, contextlib

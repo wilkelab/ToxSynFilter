@@ -6,9 +6,8 @@ Run from the repo root:
 
 The failure this guards is SILENT. Merging `team` when the predictions table already carries
 it collides into team_x/team_y, leaving no plain `team`; every sequence then becomes its own
-singleton cluster and the bootstrap CI shrinks ~13x (+/-0.180 -> +/-0.014 on Fig 4e) while
-the plotted recovery rate is unchanged. The panel still renders, and it renders *more*
-confident than the truth. It shipped that way for one commit on 2026-10-18.
+singleton cluster and the bootstrap CI collapses while the plotted recovery rate is
+unchanged. The panel still renders, and it renders *more* confident than the truth.
 """
 import sys
 import unittest

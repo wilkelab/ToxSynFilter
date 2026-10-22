@@ -4,8 +4,8 @@ Run from the repo root:
 
     python -m unittest discover tests
 
-The cache is keyed on ID, so without the sequence check an edited sequence under a reused ID
-would silently inherit the previous run's embedding. That is the failure this asserts against:
+The cache is keyed on ID, so without the sequence check an edited sequence under a reused
+ID would silently inherit the previous run's embedding. This asserts:
 
   1. UNCHANGED ID+SEQUENCE is served from cache.
   2. CHANGED SEQUENCE under the same ID is refused, so the caller re-embeds it.

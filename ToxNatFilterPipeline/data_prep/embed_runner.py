@@ -1,8 +1,7 @@
 """Run ESMC embedding in a subprocess and load embedding CSVs for inference.
 
-The subprocess isolates torch/CUDA and embed_sequences.py's argument parsing.
-Callers must specify the start-Met policy; tools/embeddings_manifest.json records
-the policy for each artifact.
+The subprocess isolates torch/CUDA. Callers must state the start-Met policy, and
+tools/embeddings_manifest.json records which policy produced each artifact.
 """
 import subprocess
 import sys
@@ -27,10 +26,10 @@ EMBED_SCRIPT = _REPO / "ToxNatFilterPipeline" / "data_prep" / "embed_sequences.p
 def embed_to_csv(input_path, output_csv, prepend_m, device="cpu", input_type="auto",
                  id_col=None, seq_col=None, label_col=None, keep_cols=None,
                  model="esmc_300m"):
-    """Run embed_sequences.py as a subprocess. Returns the output path.
+    """Run embed_sequences.py as a subprocess and return the output path.
 
-    embed_sequences.py skips extraction entirely if output_csv already exists, so this
-    is restartable. Raises CalledProcessError if the subprocess fails.
+    Restartable, because embed_sequences.py skips extraction when output_csv already exists.
+    Raises CalledProcessError if the subprocess fails.
     """
     cmd = [sys.executable, str(EMBED_SCRIPT),
            "--input", str(input_path),
@@ -55,8 +54,8 @@ def embed_to_csv(input_path, output_csv, prepend_m, device="cpu", input_type="au
 def load_embeddings_csv(path, id_col=None, dtype=np.float64):
     """Return (ids, X[n, 960], non-embedding metadata) from a CSV.
 
-    Defaults to float64 to preserve sklearn threshold decisions made by existing
-    consumers. If id_col is omitted, uses the first non-embedding column.
+    float64 by default, to preserve the sklearn threshold decisions existing consumers
+    already made. Without id_col, the first non-embedding column is used.
     """
     df = pd.read_csv(path, low_memory=False)
     missing = [c for c in EMB_COLS if c not in df.columns]
