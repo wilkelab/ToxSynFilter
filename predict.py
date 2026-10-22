@@ -5,13 +5,13 @@
     python predict.py --csv designs.csv --id design_id --seq sequence
     python predict.py --embeddings-csv precomputed.csv
 
-Embeds with ESMC using conditional start-Met prepending; CPU unless --device cuda:N is
+Embeds with ESMC after adding a start-Metionine (ATG) if it doesn't already have one; Runs on CPU unless --device cuda:N is
 given. Writes inference/output/predictions.csv, sorted by decreasing toxic-vote count.
 
-NatFilter runs relaxed by default, matching every shipped figure: a sequence counts as
-natural when P(bindcraft) <= 0.8. Pass --nat-threshold 0 for the plain three-way argmax.
+NatFilter runs relaxed by default: a sequence counts as natural when P(bindcraft) <= 0.8. 
+Pass --nat-threshold 0 for the most stringent condition.
 
-See README.md for voting rules, output columns, and the host-fitness assay scope.
+See README.md for more details.
 """
 import argparse
 import sys
@@ -27,7 +27,7 @@ import embed_runner as ER          # noqa: E402
 import toxsynfilter as TSF         # noqa: E402
 
 DEFAULT_OUT = _REPO / "inference" / "output" / "predictions.csv"
-INFERENCE_PREPEND_M = "m_conditional"
+INFERENCE_PREPEND_M = "m_conditional" #this setting adds M wherever M doesn't exist as the starting amino acid, since ToxSynFilter was rained on M-containing sequences. 
 
 
 def parse_args():
@@ -131,8 +131,7 @@ def main():
             sys.exit(f"ERROR: NatFilter seed {seed} classes_ != [0,1,2].")
         thr = TSF.threshold_from_bundle(bc_bundle, args.bc_precision_target)
         prob = TSF.predict_scores(bc_bundle, X)
-        # base_pred MUST come from the estimator's own predict() (OvO voting), not
-        # proba.argmax -- see toxsynfilter.apply_nat_ratio's docstring.
+
         nat_idx = TSF.predict_class(nat_bundle, X)
         nat_proba = predict_nat_proba(nat_bundle, X)
         nat_idx = TSF.apply_nat_ratio(nat_proba, nat_idx, args.nat_threshold)
@@ -181,8 +180,7 @@ def main():
     print("-" * 30)
     print(f"{'passes double filter':<22} {int((out['passes_double_filter'] == 'YES').sum()):>7,} / {n:,}")
     print(f"\nSaved: {args.out}")
-    print("Reminder: a non-toxic call means 'no predicted fitness burden'. It is NOT evidence "
-          "that the sequence expresses, folds, or functions.")
+    print("Reminder: a non-toxic call means 'no predicted fitness burden' only.")
 
 
 if __name__ == "__main__":

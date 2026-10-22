@@ -395,6 +395,10 @@ docs/audit report figures 090726.ipynb
 # Same for the 2026-09-24 over-engineering pass: a ranked cut-list with re-runnable scans.
 # A work list for this checkout, not something a clone needs.
 docs/PONYTAIL_AUDIT.md
+# Same for the 2026-10-20 script-risk pass: a ranked per-script risk list plus its CSV and
+# evidence JSON. Two patterns because the report is upper-case and its data files are not.
+docs/SCRIPT_RISK_AUDIT_*.md
+docs/script_risk_audit_*
 
 # Scratch renders from one-off panel re-cuts. Not a published gallery.
 figures/temp/

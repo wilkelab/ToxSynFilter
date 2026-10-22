@@ -108,8 +108,7 @@ def apply_nat_ratio(proba, base_pred, threshold):
     threshold  Ratio cutoff. 0 or None disables the override and returns base_pred untouched.
 
     An overridden row is labelled whichever of metagenomic / uniref the model found more
-    probable. Collapsing both onto metagenomic is what froze the UniRef50 column of Fig 3d
-    and Fig 4b, so that is not offered.
+    probable. 
     """
     if not threshold or threshold <= 0:
         return base_pred
