@@ -5,7 +5,7 @@
     python predict.py --csv designs.csv --id design_id --seq sequence
     python predict.py --embeddings-csv precomputed.csv
 
-Embeds with ESMC after adding a start-Metionine (ATG) if it doesn't already have one; Runs on CPU unless --device cuda:N is
+Embeds with ESMC after adding a start methionine (M) if it doesn't already have one; Runs on CPU unless --device cuda:N is
 given. Writes inference/output/predictions.csv, sorted by decreasing toxic-vote count.
 
 NatFilter runs relaxed by default: a sequence counts as natural when P(bindcraft) <= 0.8. 

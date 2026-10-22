@@ -9,7 +9,8 @@ A missing input is logged and counted as zero, so a 0 in the funnel can also mea
 file was absent rather than that nothing passed.
 pass_af2_filters (Tier-1) and pass_all_filters (Tier-2) are separate gates; the Tier-2
 verdict is read as stage 05b wrote it and never recomputed here.
-AF2 and Tier-2 rows are kept only for sequences that still pass the double filter.
+The funnel counts and the --out-dir CSVs keep only AF2 and Tier-2 rows that still pass
+the double filter; rescue_final_design_stats.csv is written before that cut.
 """
 
 import argparse

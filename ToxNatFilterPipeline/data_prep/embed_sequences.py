@@ -153,7 +153,11 @@ def parse_fasta_header(record):
 # ── Core embedding loop ────────────────────────────────────────────────────────
 
 def embed_sequences(id_seq_pairs, model_name, device, cache=None):
-    """Embed (id, sequence) pairs. Returns dict {str(id): tensor(960)}."""
+    """Embed (id, sequence) pairs, adding to `cache` and returning it.
+
+    Values are 960-d: tensors for freshly embedded ids, plain lists for any
+    load_cache_dir preloaded. build_output_df accepts either.
+    """
     if cache is None:
         cache = {}
     need = [(sid, seq) for sid, seq in id_seq_pairs if str(sid) not in cache]
@@ -412,7 +416,7 @@ def main():
     parser.add_argument("--device",      default=DEVICE,
                         help="Physical CUDA device (e.g. cuda:1) or cpu")
     parser.add_argument("--cache-dir",   default=None,
-                        help="Directory of pre-existing embedding CSVs to pull from (CSV input only)")
+                        help="Directory of pre-existing embedding CSVs to pull from (CSV/XLSX input only)")
     args = parser.parse_args()
 
     device = _RESOLVED_DEVICE if torch.cuda.is_available() else "cpu"

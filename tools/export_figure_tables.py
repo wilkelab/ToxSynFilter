@@ -2,10 +2,10 @@
 """Export the slim, tracked tables that Fig 3d, 3e, 4b, 4e and the supplemental
 untested_score_dist panel render from.
 
-Their real inputs live in gitignored `outputs_*/` inference trees, so without these copies a
-fresh clone could not reproduce the panels without re-running stages 03/04b/05. This only
-copies the columns each panel reads -- dropping `sequence`, which is most of the bulk -- and
-never re-runs or re-scores anything.
+Their real inputs are all gitignored, so without these copies a fresh clone could not
+render the panels without re-running inference. This only copies the columns each panel
+reads -- dropping `sequence`, which is most of the bulk -- and never re-runs or re-scores
+anything.
 
     python tools/export_figure_tables.py --panel all
 

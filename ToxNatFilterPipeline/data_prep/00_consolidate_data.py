@@ -201,7 +201,8 @@ def main():
     df.write_csv(args.labels_csv)
     print(f"\nSaved labeled CSV → {args.labels_csv}")
 
-    # Check the columns required by 00_cluster_and_split.py.
+    # Guard the labeled CSV. 00_cluster_and_split.py reads the embeddings output
+    # instead, where source_class is absent and re-derived from the ID prefix.
     for col in ["ID", "Protein_Sequence", "label", "source_class"]:
         if col not in df.columns:
             sys.exit(f"ERROR: column '{col}' missing from labels CSV — check upstream logic.")

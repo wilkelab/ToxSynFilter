@@ -77,9 +77,10 @@ _parser.add_argument('--threshold',         type=float, default=THRESHOLD)
 _parser.add_argument('--seed',              type=int, default=SEED)
 _parser.add_argument('--regenerate-canonical', action='store_true',
                      help="Retarget seed/--models-dir/--output-dir(-thresh) at the "
-                          "canonical mfix0611 seed 5132030 tree, to reproduce the shipped "
-                          "bundle. OVERWRITES models/mfix0611/seed_5132030/. Any of those "
-                          "flags passed explicitly still wins.")
+                          "canonical mfix0611 seed 5132030 tree and retrain into it. "
+                          "OVERWRITES models/mfix0611/seed_5132030/, and the rewritten "
+                          "bundle pickles threshold=0.2 where the shipped one holds 0.15. "
+                          "Any of those flags passed explicitly still wins.")
 _args, _ = _parser.parse_known_args()
 
 # ── --regenerate-canonical ────────────────────────────────────────────────────
