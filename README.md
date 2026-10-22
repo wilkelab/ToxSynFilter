@@ -1,31 +1,16 @@
 # ToxSynFilter
 
-ToxSynFilter screens designed protein sequences with two classifiers:
+ToxSynFilter screens designed protein sequences with two ensembled classifiers:
 
-- **ToxFilter** predicts induction-dependent host-fitness burden in *E. coli*.
-- **NatFilter** classifies sequences as BindCraft-like, metagenomic-like, or UniRef-like.
-
-The double filter requires unanimous nontoxic and natural predictions across five seed
-models. Natural includes both metagenomic and UniRef classes.
+- **ToxFilter** predicts induction-dependent host-fitness burden of designed proteins in *E. coli*.
+- **NatFilter** an optional layer that classifies sequences as designed (represented by BindCraft sequences, which the classifier was trained on) or natural-like (represented as metagenomic- or UniRef-like sequences).
 
 **NatFilter runs relaxed by default.** A sequence counts as natural when
-`P(bindcraft) <= 0.8`, i.e. the combined metagenomic + UniRef probability carries it, rather
-than requiring metagenomic or UniRef to win the plain three-way argmax. Every shipped figure
-and table uses this rule, and it is the default of every inference entry point.
+`P(bindcraft) <= 0.8`. Every shipped figure and table uses this rule, because the stringent, un-relaxed version can lead to too few designed sequences passing the naturalness requirement. 
 
-Pass `--nat-threshold 0` to any of them for plain per-seed argmax instead. The threshold is
-a ratio over both natural classes, so the rule is monotone: relaxing can only move a call
-from BindCraft-like to natural, never the reverse. Any pipeline stage run with a threshold
-above 0 writes to a directory suffixed `_natrelaxed` (the rescue pipeline's stage 04 puts
-the suffix on the output filename instead), so a relaxed run can never overwrite an
-argmax one. (`predict.py` writes a single `--out` file and takes no suffix; it prints the rule
-it used.)
+If you wish to run NatFilter at its stringent condition, `--nat-threshold 0` should be passed. 
 
-The one exception is `03_combined_inference.py`, which writes **both** trees on every run —
-`outputs_03_threshnat_p75/` (relaxed, what the figures use) and
-`outputs_03_DoubleFilter_inference_p75/` (argmax, which no shipped panel reads).
-Toxicity labels come from a pooled growth-depletion assay. A nontoxic prediction does
-not establish expression, solubility, folding, binding, or function.
+Toxicity labels come from a pooled growth-depletion assay. A nontoxic prediction does not establish expression, solubility, folding, binding, or function.
 
 ## Run inference
 
@@ -38,23 +23,20 @@ pip install -r requirements.txt
 python predict.py --fasta inference/input/example_seqs.fasta
 ```
 
-The trained classifiers are included in `models/mfix0611/`. Encoding requires ESM-C
-weights, which may need downloading on first use; the reproduction data bundle is not
-needed for new-sequence inference. CPU is the default. Other inputs and devices:
+Encoding requires ESM-C weights, which may need downloading on first use. ESM-C encoding is defaulted to CPU, unless cuda is specified.
+
+Example run commands:
 
 ```bash
 python predict.py --csv designs.csv --id design_id --seq sequence --out predictions.csv
 python predict.py --fasta designs.fasta --device cuda:0 --out predictions_gpu.csv
 python predict.py --embeddings-csv embeddings.csv --out predictions_cached.csv
 ```
+Inference pre-pends an N-terminal methionine only when absent, by default. Run `python predict.py --help` for all options; `--force` replaces an existing output.
 
-Precomputed inputs need `column_0` through `column_959` plus at least one other column; the
-first non-embedding column is read as the ID, and `--id` applies to `--csv` only.
-Inference prepends an N-terminal methionine only when absent. Run `python predict.py --help`
-for all options; `--force` replaces an existing output.
+Both ToxFilter and NatFilter were trained on five random-seeded splits, so each is a 5-classifier ensemble filter that ranks toxicity and naturalness based on majority-vote (out of five). The classifiers are in `models/mfix0611/`. 
 
-Results default to `inference/output/predictions.csv`, sorted by decreasing toxic-vote
-count. With the default five seeds:
+Results default to `inference/output/predictions.csv`, sorted by decreasing toxic-vote count. With the default five seeds:
 
 | Column | Meaning |
 |---|---|
@@ -66,13 +48,11 @@ count. With the default five seeds:
 | `nat_prob_mean`, `nat_prob_std` | Mean and SD of P(metagenomic) + P(UniRef). |
 | `passes_double_filter` | `YES` only with zero toxic votes and five natural votes. |
 
-Per-seed probabilities and naturalness classes are also included. `--seeds` changes
-the ensemble; unanimity then applies to the selected seeds.
+Per-seed probabilities and naturalness classes are also included. `--seeds` changes the ensemble.
 
 To confirm the install, run `python -m unittest discover tests` from the repository root:
-a few seconds on CPU, no ESM-C weights needed. One test scores the 12 stored embeddings in
-`tests/` against a committed prediction table; the rest cover the NatFilter relaxation rule,
-the embedding cache, and the CAR-T team join. GitHub Actions runs the same command on every
+a few seconds on CPU, runs on the 12 stored embeddings in `tests/` to verify reproducibility. 
+GitHub Actions runs the same command on every
 push to `main` and every pull request.
 
 ## Reproduce analyses and figures
