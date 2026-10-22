@@ -1,5 +1,7 @@
 #!/usr/bin/env python
-"""Replot the NatFilter BindCraft-versus-metagenomic ROC from natfilter_bc_vs_meta_auroc.csv.
+"""Replot the NatFilter BindCraft-versus-natural ROC from natfilter_bc_vs_natural_auroc.csv.
+
+Natural pools both natural classes, metagenomic and uniref.
 
 Reads the stored curve only: nothing is retrained and no inference is run.
 Defaults to seed 5132030; --seeds selects other runs.
@@ -25,7 +27,7 @@ from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # 
 
 OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611"
 NAT_DIR = "outputs_02_natfilter_OOF"
-STEM = "natfilter_bc_vs_meta_auroc"
+STEM = "natfilter_bc_vs_natural_auroc"
 
 TEST_COLOR = NATFILTER_ROC
 RANDOM_COLOR = "#CCCCCC"
@@ -49,8 +51,8 @@ def replot(nat_dir: Path):
                                             "Random classifier": "dashed"})
         + pln.xlim(0, 1)
         + pln.annotate("text", x=0.03, y=0.97, ha="left", va="top", size=FS["annot"],
-                       label=f"AUC = {auc:.3f}")
-        + pln.labs(x="False positive rate  (metagenomic predicted as bindcraft)",
+                       label=f"AUC = {auc:.4f}")
+        + pln.labs(x="False positive rate  (natural predicted as bindcraft)",
                    y="True positive rate  (bindcraft correctly identified)",
                    color="", linetype="")
         + pln.theme_bw()

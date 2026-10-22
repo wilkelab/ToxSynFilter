@@ -356,23 +356,22 @@ print(f"Standard outputs:    {OUTPUT_DIR}")
 print(f"Thresholded outputs: {OUTPUT_DIR_THRESH}  (threshold={THRESHOLD})")
 print(f"Model:               {pkl_path}")
 
-# ── BindCraft vs metagenomic AUROC ────────────────────────────────────────────
-print(f"\n[BC-vs-meta AUROC] Computing binary AUROC on test set ...")
-_bc_test  = pl.read_csv(os.path.join(SPLITS_DIR, "Test_bindcraft.csv")).select(feature_cols).to_numpy()
-_meta_test = pl.read_csv(os.path.join(SPLITS_DIR, "Test_metagenomic.csv")).select(feature_cols).to_numpy()
-_X_bvm = np.vstack([_bc_test, _meta_test])
-_y_bvm = np.array([1] * len(_bc_test) + [0] * len(_meta_test))
-_X_bvm_pca = pca.transform(_X_bvm)
-_proba_bvm = clf.predict_proba(_X_bvm_pca)
-_scores_bvm = _proba_bvm[:, BC_IDX] / (_proba_bvm[:, BC_IDX] + _proba_bvm[:, META_IDX])
+# ── BindCraft vs natural AUROC ────────────────────────────────────────────────
+# Binary ROC over the whole test set: bindcraft positive, both natural classes pooled as
+# negative. The three probabilities sum to 1, so the pooled-natural score is just P(bc).
+print(f"\n[BC-vs-natural AUROC] Computing binary AUROC on test set ...")
+_y_bvn = (y_test == BC_IDX).astype(int)
+_scores_bvn = proba_test[:, BC_IDX]
 from sklearn.metrics import roc_auc_score as _roc_auc, roc_curve as _roc_curve
-_auc_bvm = _roc_auc(_y_bvm, _scores_bvm)
-_fpr, _tpr, _thr = _roc_curve(_y_bvm, _scores_bvm, pos_label=1)
-print(f"  AUROC (bc vs meta): {_auc_bvm:.4f}")
+_auc_bvn = _roc_auc(_y_bvn, _scores_bvn)
+_fpr, _tpr, _thr = _roc_curve(_y_bvn, _scores_bvn, pos_label=1)
+print(f"  bindcraft: {int(_y_bvn.sum()):,}   "
+      f"natural (metagenomic + uniref): {int((_y_bvn == 0).sum()):,}")
+print(f"  AUROC (bc vs natural): {_auc_bvn:.4f}")
 import pandas as _pd
 _roc_df = _pd.DataFrame({"fpr": _fpr.astype(float), "tpr": _tpr.astype(float),
-                          "threshold": _thr.astype(float), "roc_auc": float(_auc_bvm), "curve": "Test"})
-_roc_df.to_csv(os.path.join(OUTPUT_DIR, "natfilter_bc_vs_meta_auroc.csv"), index=False)
+                          "threshold": _thr.astype(float), "roc_auc": float(_auc_bvn), "curve": "Test"})
+_roc_df.to_csv(os.path.join(OUTPUT_DIR, "natfilter_bc_vs_natural_auroc.csv"), index=False)
 _rnd = _pd.DataFrame({"fpr": [0.0,1.0], "tpr": [0.0,1.0],
                        "threshold": [float("nan"), float("nan")],
                        "roc_auc": [0.5,0.5], "curve": ["Random classifier","Random classifier"]})
@@ -382,10 +381,10 @@ _p_auroc = (
     + pln.geom_line(size=1.1)
     + pln.scale_color_manual(values={"Test": NATFILTER_ROC, "Random classifier": "#CCCCCC"})
     + pln.scale_linetype_manual(values={"Test": "solid", "Random classifier": "dashed"})
-    + pln.xlim(0, 1)   
+    + pln.xlim(0, 1)
     + pln.annotate("text", x=0.03, y=0.97, ha="left", va="top", size=FS["annot"],
-                   label=f"AUC = {_auc_bvm:.3f}")
-    + pln.labs(x="False positive rate  (metagenomic predicted as bindcraft)",
+                   label=f"AUC = {_auc_bvn:.4f}")
+    + pln.labs(x="False positive rate  (natural predicted as bindcraft)",
                y="True positive rate  (bindcraft correctly identified)",
                color="", linetype="")
     + pln.theme_bw()
@@ -393,6 +392,6 @@ _p_auroc = (
     + legend_inside(x=.98, y=.02, xj=1, yj=0)
 )
 
-save_plotnine(_p_auroc, os.path.join(OUTPUT_DIR, "natfilter_bc_vs_meta_auroc"),
+save_plotnine(_p_auroc, os.path.join(OUTPUT_DIR, "natfilter_bc_vs_natural_auroc"),
               width_class="intermediate", aspect=0.75)
-print(f"  Saved: natfilter_bc_vs_meta_auroc.csv/.png → {OUTPUT_DIR}")
+print(f"  Saved: natfilter_bc_vs_natural_auroc.csv/.png → {OUTPUT_DIR}")

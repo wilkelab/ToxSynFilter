@@ -66,7 +66,7 @@ def seed_file_map(seed):
             # Relaxed-naturalness tree: a bindcraft call is overridden to its likelier
             # natural class on a probability ratio, instead of taking the plain argmax.
             inference_counts  = base / "outputs_03_threshnat_p75/summary_counts.csv",
-            natfilter_auroc   = base / "outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.csv",
+            natfilter_auroc   = base / "outputs_02_natfilter_OOF/natfilter_bc_vs_natural_auroc.csv",
             leah_metrics      = base / "outputs_04_LEAH_mpnn/performance_metrics.csv",
             bc_model_glob     = str(MODELS_ROOT / f"seed_{seed}/AP-based_BC/toxfilter_bc_pca*_oof.pkl"),
         )
@@ -123,12 +123,12 @@ def load_seed_row(seed, fm):
             row["meta_xcheck_mcc"]   = float(m.iloc[0]["mcc"])
             row["meta_threshold_target"] = float(m.iloc[0].get("threshold_precision_target", float("nan")))
 
-    # NatFilter BC-vs-meta AUROC on Test
+    # NatFilter BC-vs-natural AUROC on Test, pooling metagenomic and uniref
     df = _read(fm["natfilter_auroc"])
     if df is not None:
         t = df[df["curve"] == "Test"]
         if not t.empty:
-            row["natfilter_bc_vs_meta_auroc"] = float(t["roc_auc"].iloc[0])
+            row["natfilter_bc_vs_natural_auroc"] = float(t["roc_auc"].iloc[0])
 
     # Older tables have no double_pass row; fall back to their "strict" row, which
     # counted only metagenomic as natural and so undercounts the double pass.
@@ -198,7 +198,7 @@ NUMERIC_METRICS = [
     ("meta_xcheck_rec",            "META ToxFilter — Test Recall"),
     ("meta_xcheck_mcc",            "META ToxFilter — Test MCC"),
     ("meta_mcc_threshold",         "META ToxFilter — MCC-optimal Operating Threshold"),
-    ("natfilter_bc_vs_meta_auroc", "NatFilter — BC vs. Metagenomic Test AUROC"),
+    ("natfilter_bc_vs_natural_auroc", "NatFilter — BC vs. Natural (metagenomic + uniref) Test AUROC"),
     ("sentinel_n_false_toxic",     "Sentinel Sequences — False Toxic Predictions (n)"),
     ("double_bindcraft",           "Double Filter — BindCraft Sequences Passing (n)"),
     ("double_metagenomic",         "Double Filter — Metagenomic Sequences Passing (n)"),
@@ -280,7 +280,7 @@ STRIP_METRICS = [
     ("bc_test_ap",                 f"BC Test AP\n(P{int(ANCHOR_P*100)}% op. point)"),
     ("bc_test_auroc",              "BC Test\nAUROC"),
     ("meta_xcheck_ap",             "META crosscheck\nAP (matched)"),
-    ("natfilter_bc_vs_meta_auroc", "NatFilter\nAUROC"),
+    ("natfilter_bc_vs_natural_auroc", "NatFilter\nAUROC"),
     ("leah_bc_ap",                 "Leah BC\nAP"),
 ]
 

@@ -468,7 +468,7 @@ PropertyAnalysis/outputs_esmc_pll/*
 
 # ---- Stage 01/01b/02/04 training tables ------------------------------------
 # Panels: 3c, and the supplementals toxfilter_{BC,META}_{pr,auroc}_curves,
-#   natfilter_bc_vs_meta_auroc, seed_sensitivity_pr_curves, leah_no_mpnn_*.
+#   natfilter_bc_vs_natural_auroc, seed_sensitivity_pr_curves, leah_no_mpnn_*.
 # 3c is the sharp one: render_confusion_matrices.py:13 renders `tox` FIRST and
 # :119 reads this file with no guard, so on a clone its FileNotFoundError used to
 # abort 3d, 4b, 4d and nat5 as well -- four main panels lost to one missing file.
@@ -511,10 +511,10 @@ ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META
 !ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/thresholds_summary_meta.csv
 !ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/mcc_summary_meta.json
 
-# NatFilter BC-vs-meta ROC table, representative seed.
+# NatFilter BC-vs-natural ROC table, representative seed.
 !ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_02_natfilter_OOF/
 ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_02_natfilter_OOF/*
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.csv
+!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_02_natfilter_OOF/natfilter_bc_vs_natural_auroc.csv
 
 # CAR-T no-MPNN arm. NOTE: tracking this does NOT by itself rebuild
 # leah_no_mpnn_cm_BC / leah_no_mpnn_roc -- no documented command writes this

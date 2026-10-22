@@ -128,10 +128,11 @@ SUPPLEMENTAL = [
     ("toxfilter_META_auroc_curves",
      f"{SUPP_SEED}/outputs_01_AP_META_Training_OOF/OOF_CV/auroc_curves_meta.png", ""),
 
-    # NatFilter bindcraft-vs-metagenomic ROC, representative seed. Re-rendered from the
-    # saved CSV by figures/scripts/replot_natfilter_auroc.py -- no retraining.
-    ("natfilter_bc_vs_meta_auroc",
-     f"{SUPP_SEED}/outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.png", ""),
+    # NatFilter bindcraft-vs-natural ROC, representative seed. Natural pools metagenomic
+    # and uniref. Re-rendered from the saved CSV by
+    # figures/scripts/replot_natfilter_auroc.py -- no retraining.
+    ("natfilter_bc_vs_natural_auroc",
+     f"{SUPP_SEED}/outputs_02_natfilter_OOF/natfilter_bc_vs_natural_auroc.png", ""),
 
     # External CAR-T library (LEAH): the MPNN-redesigned arm and the no-MPNN arm.
     ("leah_no_mpnn_cm_BC",   f"{SUPP_SEED}/outputs_04_LEAH_no_mpnn/confusion_matrix_BC.png", ""),
