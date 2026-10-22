@@ -2,11 +2,8 @@
 """Supplemental untested_score_dist: mean predicted toxicity by unanimous 5-seed
 verdict, all three untested design sets.
 
-Replaces the three separate single-dataset densities that 05b_venn_unanimous_per_seed.py used
-to emit (one single-library panel per run), retired 2026-10-15.
-
-The shipped panel (05b_venn_unanimous_per_seed.py) splits designs into two groups by
-unanimous 5-seed verdict and plots their mean BC toxicity score:
+Designs are split into two groups by unanimous 5-seed verdict, and the mean BC toxicity
+score of each is plotted:
 
   "Nontoxic + Natural" -- intersection of per-seed `double_pass` (nontoxic AND natural)
   "Toxic"              -- intersection of per-seed `pred_tox == 1`
@@ -14,7 +11,7 @@ unanimous 5-seed verdict and plots their mean BC toxicity score:
 Only the first group depends on the naturalness rule, so the Toxic curve is identical
 under every rule and is drawn once. The relaxed rule can only move designs INTO the
 natural class (it promotes bindcraft toward metagenomic or uniref and never the reverse),
-so the green group can only grow.
+so the natural group can only grow.
 
 Both groups come straight off stage 05's per-seed table: the base group is its
 `double_pass__<seed>` columns, and the relaxed group adds the designs whose stored
