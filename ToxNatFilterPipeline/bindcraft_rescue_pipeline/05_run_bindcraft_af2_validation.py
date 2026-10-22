@@ -29,8 +29,7 @@ DEFAULT_OUT = RESCUE_OUT / "af2_validation"
 DEFAULT_DRIVER = HERE / "_bindcraft_af2_driver.py"
 CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"  # site-specific: replace with your own conda prefix (needs a BindCraft env)
 DEFAULT_BC_PYTHON = f"{CONDA_BASE}/envs/BindCraft/bin/python"
-# Default to parent-template rescoring (predict_initial_guess=True).
-# Use --advanced-json with de novo settings for independent redocking.
+# This config sets predict_initial_guess=true: AF2 starts from the parent pose instead of redocking.
 DEFAULT_ADVANCED = HERE / "configs" / "bindcraft_advanced_rescue.json"
 DEFAULT_FILTERS = Path("/stor/work/Ellington/DougC/BindCraft/settings_filters/default_filters.json")  # site-specific: point at your own BindCraft checkout
 
@@ -63,13 +62,17 @@ def parse_args():
 
 
 def downselect(pred, args):
-    """Per parent: keep doublefilter_pass, dedup sequences, rank, round-robin over temps to budget."""
+    """Pick the variants to send to AF2, one parent at a time.
+
+    Keeps double-filter passes, drops duplicate sequences, ranks by lowest mean toxicity
+    probability then most natural seed votes, and fills each parent's budget by taking
+    turns across MPNN temperatures so no single temperature uses it up.
+    """
     surv = pred[pred["doublefilter_pass"] == True].copy()  # noqa: E712
     if "is_control" in surv.columns:
         surv = surv[surv["is_control"] != True]            # noqa: E712 don't AF2 the parent control here
     surv = surv.drop_duplicates(subset=[args.parent_col, args.seq_col])
 
-    # restrict to requested parents only
     if args.only_parents:
         surv = surv[surv[args.parent_col].isin(args.only_parents)]
 
@@ -124,7 +127,6 @@ def main():
         print("No survivors to validate. (Run Stage 5 with real MPNN variants first.)")
         return
 
-    # warn about stale PDBs that could cause silent skips
     if args.run:
         _warn_stale_pdbs(args.out_dir, args.parents_csv, args.parent_col)
 
@@ -133,8 +135,8 @@ def main():
     manifests = []
     with open(cmd_log, "w") as log:
         for pid, grp in sel.groupby(args.parent_col):
-            # Resolve both recorded paths through the bundle mirror fallback.
-            # Reject missing pandas cells before constructing a Path.
+            # Parent PDB path: parents CSV first, else the predictions table; a NaN cell
+            # counts as missing. resolve_parent_pdb falls back to the bundled parent_structures.
             cand = None
             if parents is not None:
                 row = parents[parents.get("ID", parents.get("identifier")) == pid]

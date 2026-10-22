@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Plot rescue-variant and parent growth from pooled/rescue_pooled_tidy.csv.
 
-Uses the fixed settings below; takes no arguments. Writes two supplemental
-family panels (replicate x induction, within-replicate SD, three wells) and
-Figure 5d (induced, means across two runs, SEM of run means).
-At n=2, SEM is half the difference between run means. Panel types use separate
-y limits and error terms. Variants use viridis temperatures; parents and
-controls have separate colors.
+Takes no arguments; _BASE and FIGURES below hold every setting. Writes one supplemental
+panel per parent family (replicate rows x induction columns, error bars = SD of the three
+wells in one run) and Figure 5d (induced only, mean of the two run means, error bars =
+SEM across those means -- at n=2, half the gap between them).
 """
 
 from __future__ import annotations
@@ -23,7 +21,7 @@ import plotnine as p9
 
 HERE = Path(__file__).resolve().parent
 PARENT_DIR = HERE.parent                 # .../Plotting_monoculture
-REPO = HERE.parents[3]                   # .../ToxicityFilter_mfix  (depth-4 script)
+REPO = HERE.parents[3]                   # repo root, 4 levels up; moving this file breaks it
 sys.path.insert(0, str(PARENT_DIR))
 sys.path.insert(0, str(REPO))
 
@@ -31,10 +29,12 @@ import plot_monoculture_growth as G  # noqa: E402
 from figures.plotnine_style import save_plotnine  # noqa: E402
 from figures.figure_style import FS  # noqa: E402
 
-# Construct classes match the tidy table; CLASS_PARENT also keys the temperature scale.
+# Both labels must match construct_class in the tidy table. CLASS_PARENT doubles as a
+# level of the temperature colour scale, because parent rows have no mpnn_temperature.
 CLASS_PARENT = "Parent (toxic)"
 CLASS_RESCUED = "Rescued variant"
-# Validate construct classes so plate-map changes cannot drop wells unnoticed.
+# Order of the construct-class category. A construct_class missing from this list stops
+# the run instead of quietly vanishing from the plot.
 CLASS_ORDER = [CLASS_PARENT, CLASS_RESCUED]
 
 TEMP_BINS = [0.3, 0.5, 0.7, 1.0, 10.0, 100.0]
@@ -47,7 +47,7 @@ TEMP_PARENT_COLOR = "#FC434F"
 # Family values are the parent IDs, written by Rescue/tidy_monoculture_od.py.
 FAMILY_STRIP = "{family} family"
 
-# Fixed text, not a CLI option: the two series are replicates of one another.
+# Facet strip for each run. The two runs are replicates of the same plate layout.
 TRIAL_STRIP = "Replicate {trial}"
 
 # Fixed settings for the two supplemental family panels and main Figure 5d.
@@ -74,8 +74,8 @@ _BASE = dict(
     width_class="two_col", aspect=0.45,
 )
 
-# bytrial: one file per family, within-run SD (three wells).
-# trialunit: both families, SEM across two run means. Each view sets its y limits.
+# bytrial: one file per family, error bars = SD of the three wells in one run.
+# trialunit: one file, both families side by side, error bars = SEM of the two run means.
 FIGURES = (
     dict(kind="bytrial", stem="rescue_pooled_to12h",
          over=dict(error="sd", xbreaks=[0, 3, 6, 9, 12],
@@ -93,7 +93,11 @@ def settings(**over) -> SimpleNamespace:
 
 
 def family_labels(families) -> list[str]:
-    """Resolve display labels in family order, rejecting unknown keys in FAMILY_LABEL."""
+    """Display labels in family order, one per family.
+
+    A family missing from FAMILY_LABEL falls back to FAMILY_STRIP. A FAMILY_LABEL key that
+    names no family on the plate exits instead.
+    """
     unknown = sorted(set(FAMILY_LABEL) - set(families))
     if unknown:
         sys.exit(f"FAMILY_LABEL names {unknown}, which is not on the plate; families are "
@@ -102,7 +106,7 @@ def family_labels(families) -> list[str]:
 
 
 def x_scale(args, label_room: bool):
-    """Return an optional x scale with explicit breaks to avoid facet-edge label overlap."""
+    """Build the x scale from args.xbreaks and expand settings; None if neither is set."""
     kw = {}
     if args.xbreaks:
         kw["breaks"] = list(args.xbreaks)
@@ -114,7 +118,11 @@ def x_scale(args, label_room: bool):
 
 
 def font_override(scale: float) -> p9.theme:
-    """Scale shared font sizes to whole points, preserving hierarchy and a 6-point floor."""
+    """Multiply every shared FS size by `scale` and round to whole points.
+
+    One factor for every key, so the title-over-body hierarchy survives. Nothing clamps
+    the result: a small enough scale can push text below the project's 6 pt minimum.
+    """
     r = lambda key: round(FS[key] * scale)
     return p9.theme(
         text=p9.element_text(size=r("tick")),
@@ -129,9 +137,10 @@ def font_override(scale: float) -> p9.theme:
 
 def build_means(tidy: pd.DataFrame, value: str, error: str,
                 by_trial: bool = False) -> pd.DataFrame:
-    """Average wells by construct, condition, and timepoint, retaining construct_class.
+    """Average the wells for each construct at each condition and timepoint.
 
-    by_trial separates runs and their within-run errors; pooling includes run variation.
+    With by_trial=True each run is grouped on its own, so `sd` spans the wells inside one
+    run. Without it, wells from both runs pool and `sd` also absorbs run-to-run variation.
     """
     keys = ["condition", "construct_id", "construct_class", "family",
             "sample_type", "time_h"]
@@ -224,10 +233,10 @@ def temperature_legend_labels(levels) -> list[str]:
 
 
 def panel_temperature(constructs, controls, args, ew, ylim, ylab):
-    """Plot induced growth by family, coloring variants by MPNN temperature.
+    """One panel per parent family, induced wells only, variants colored by temperature.
 
-    Parent temperature text is a display label; parents retain a separate data key.
-    Returns None when no variant has a temperature.
+    Parents form their own color category instead of a temperature; only the legend text
+    gives them a number. Returns None if no variant carries an MPNN temperature.
     """
     induced = G.CONDITION_LABEL["M2"]
     con = constructs[constructs["condition"] == induced].copy()
@@ -316,7 +325,8 @@ def panel_temperature_bytrial(constructs, controls, args, ew, ylim, ylab, family
     values = {CLASS_PARENT: args.temp_parent_color, **{l: ramp[l] for l in present}}
     con["temp_key"] = pd.Categorical(con["temp_key"], levels, ordered=True)
 
-    # Controls carry their own trial and condition, so they need no replication here.
+    # Controls already carry trial and condition, so facet_grid places them as-is; unlike
+    # the family panels, no control row is duplicated here.
     p = p9.ggplot()
     p = G.add_uncertainty(p, con, args, ew, map_to="temp_key", group="construct_id")
     p += p9.geom_line(
@@ -352,15 +362,17 @@ def geometry(g: pd.DataFrame, args):
 
 
 def make_bytrial_plots(g: pd.DataFrame, args):
-    """One replicate x induction temperature figure per family, from a BY-TRIAL frame.
+    """One figure per parent family: replicate rows x induction columns.
 
-    Returns [(family, plot)], one entry per family, both of them canonical supplementals.
+    Takes a frame from build_means(..., by_trial=True) and returns [(family, plot)] in
+    family order. A plot is None when that family has no temperature-carrying variant.
     """
     constructs, controls = split_series(g)
     ew, ylim, ylab = geometry(g, args)
 
     families = sorted(constructs["family"].unique())
-    # Resolve against the FULL family list so a FAMILY_LABEL typo is caught once here.
+    # Pass the whole family list at once: checking one family at a time would reject the
+    # other family's label as a name that is not on the plate.
     labels = family_labels(families)
     trials = sorted(int(t) for t in g["trial"].unique())
     print(f"  by-replicate figures: families {families} x replicates {trials}; "
@@ -371,7 +383,7 @@ def make_bytrial_plots(g: pd.DataFrame, args):
 
 
 def report_depth(tidy: pd.DataFrame) -> None:
-    """Print replicate depth per construct so reduced-n series are never implicit."""
+    """Print the well count behind each construct (both runs pooled) and flag short ones."""
     key = "well_uid" if "well_uid" in tidy.columns else "well"
     con = tidy[tidy["sample_type"] == "construct"]
     depth = (con.groupby(["construct_id", "treatment"])[key].nunique()

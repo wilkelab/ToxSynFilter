@@ -3,7 +3,7 @@
 Classes are BindCraft, metagenomic, UniRef, BoltzGen, and RFdiffusion3.
 Uses MMseqs2 cluster-level 80/20 splits and balances training classes only.
 Writes evaluation outputs and natfilter_5class_pca<N_PCA>.pkl.
-Set --embeddings-dir and --output-dir to override the configured locations.
+The paths, the seed and the clustering/split parameters all accept command-line overrides.
 """
 from pathlib import Path
 
@@ -18,16 +18,16 @@ _sys.path.insert(0, str(_REPO))
 from data_paths import EMBEDDINGS_PCA_UMAP  # noqa: E402
 
 # ==================== CONFIGURATION ====================
-# M-fixed inputs: BindCraft rebuilt from the M-fixed splits, boltzgen/rfdiffusion3
-# from the m_conditional re-embeds. Assemble with aux_build_5class_embeddings_mfix.py.
+# Input: one *.csv per source class, assembled by aux_build_5class_embeddings_mfix.py.
+# SKIP_FILE holds BindCraft designs that were never in the NGS library, so they are
+# left out of the bindcraft class.
 EMBEDDINGS_DIR = str(EMBEDDINGS_PCA_UMAP)
 SKIP_FILE      = "bindcraft_joint_embeddings.csv"
-# Repo-anchored, like MODELS_DIR below.
 OUTPUT_DIR     = str(_REPO / "ToxNatFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix")
 MODELS_DIR     = str(_REPO / "models/5class_run_mfix/")
-# Not canonical (5132026-5132030) and deliberately so: this script is never orchestrated,
-# so this default is what trained the shipped models/5class_run_mfix/ bundle and its
-# confusion matrix. Re-running cannot restore agreement -- its mmseqs pass is unseeded.
+# Deliberately outside the five canonical seeds (5132026-5132030): no orchestrator runs this
+# script, and this value trained the shipped models/5class_run_mfix/ bundle. A re-run will not
+# reproduce that bundle -- the MMseqs2 clustering below never receives SEED.
 SEED           = 5112026
 N_PCA          = 20
 N_EMBED_DIMS   = 960
@@ -92,11 +92,11 @@ np.random.seed(SEED)
 random.seed(SEED)
 
 CLASS_COLORS = {
-    "bindcraft":    UMAP_DATASET_COLORS["BindCraft"],              # dark purple
-    "boltzgen":     UMAP_DATASET_COLORS["Boltzgen"],               # mid purple
-    "rfdiffusion3": UMAP_DATASET_COLORS["RFDiffusion3"],           # light purple
-    "metagenomic":  UMAP_DATASET_COLORS["Metagenomically mined"],  # green
-    "uniref":       UMAP_DATASET_COLORS["Uniref50 (control)"],     # tan
+    "bindcraft":    UMAP_DATASET_COLORS["BindCraft"],
+    "boltzgen":     UMAP_DATASET_COLORS["Boltzgen"],
+    "rfdiffusion3": UMAP_DATASET_COLORS["RFDiffusion3"],
+    "metagenomic":  UMAP_DATASET_COLORS["Metagenomically mined"],
+    "uniref":       UMAP_DATASET_COLORS["Uniref50 (control)"],
 }
 
 feature_cols = [f'column_{i}' for i in range(N_EMBED_DIMS)]
@@ -220,7 +220,9 @@ def attach_clusters(df, cluster_df, id_col):
 
 
 def two_way_split(df, train_frac, seed):
-    """80/20 cluster-level split, stratified by source_class."""
+    """Hold out 1 - train_frac of the MMseqs2 clusters -- never individual sequences -- as test.
+    Stratification by source_class is skipped if any class has fewer than ceil(1/test_frac) clusters.
+    """
     test_frac = 1.0 - train_frac
 
     rep_labels = (

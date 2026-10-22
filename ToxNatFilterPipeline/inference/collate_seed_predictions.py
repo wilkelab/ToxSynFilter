@@ -1,8 +1,11 @@
-"""Pool per-seed test predictions by protein sequence.
+"""Pool the per-seed held-out test predictions into one row per protein sequence.
 
-Resolves source collisions as BindCraft > metagenomic > UniRef. Each sequence is
-scored only by seeds that held it out; n_seeds records coverage and votes are
-averaged over those seeds. --consensus-frac and --min-seeds control selection.
+Each seed has its own split, so a sequence is scored only by the seeds that held it
+out; n_seeds records how many, and scores and votes are averaged over just those
+seeds. A sequence appearing under more than one source keeps the highest-priority
+one: bindcraft, else metagenomic, else uniref. --consensus-frac sets the fraction of
+a sequence's scoring seeds that must agree; --min-seeds sets the fewest seeds that
+may decide at all.
 """
 from pathlib import Path
 
@@ -18,7 +21,8 @@ import os
 import polars as pl
 
 SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
-# outputs_03_threshnat_p75 is the figure-generating thresholded version
+# Reads the relaxed tree: naturalness comes from the probability-ratio override,
+# not the classifier's plain argmax.
 BASE = (str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_{seed}/outputs_03_threshnat_p75/test_combined_all_predictions.csv"))
 OUT_DIR = (str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/collated"))
 
@@ -50,8 +54,9 @@ raw = pl.concat(frames).with_columns(
 print(f"Pooled {raw.height:,} prediction rows from {len(SEEDS)} seeds.")
 
 # ---- 2. reduce within-seed duplicates -> one row per (sequence, seed) ----
-# (same sequence -> identical embedding -> identical score within a seed, so
-#  first()/mean() are equivalent; this is what makes n_seeds a clean 0-5 count)
+# A sequence can appear twice in one seed's test set under two source classes and
+#  two IDs. The two scores differ only by float noise and agree on every call, so
+#  collapsing them keeps n_seeds a count of seeds (1-5), not of rows.
 per_seed = raw.group_by(["sequence", "seed"]).agg([
     pl.col("bc_tox_score").mean().alias("bc_tox_score"),
     pl.col("pred_tox_bcmodel").first().alias("pred_tox_bcmodel"),
@@ -75,7 +80,7 @@ votes = per_seed.group_by("sequence").agg([
 
 # ---- 3b. identity per sequence (source priority, label) ----
 identity = raw.sort("src_rank").group_by("sequence").agg([
-    pl.col("source_class").first().alias("source_class"),   # min src_rank wins
+    pl.col("source_class").first().alias("source_class"),   # bindcraft, else metagenomic, else uniref
     pl.col("ID").first().alias("ID"),
     pl.col("Name").first().alias("Name"),
     pl.col("cluster_rep").first().alias("cluster_rep"),
@@ -95,8 +100,8 @@ cf, ms = args.consensus_frac, args.min_seeds
 elig = pl.col("n_seeds") >= ms
 is_nontox = (pl.col("frac_nontox") >= cf) & elig
 is_tox = ((1 - pl.col("frac_nontox")) >= cf) & elig
-# frac_natpass is the metagenomic-OR-uniref vote: both are natural classes. It feeds
-# wetlab_group below.
+# frac_natpass is the fraction of a sequence's scoring seeds that called it
+# metagenomic or uniref. Both are natural classes, so neither is a naturalness failure.
 is_nat = (pl.col("frac_natpass") >= cf) & elig
 
 collated = collated.with_columns([
@@ -110,7 +115,8 @@ collated = collated.with_columns([
     .otherwise(pl.lit("none")).alias("wetlab_group")
 )
 
-# confidence: most votes first, then most extreme score for the group's call
+# confidence_rank: most scoring seeds first, then the score that most supports the
+# group's call -- highest for pred_toxic, lowest for every other group.
 collated = collated.with_columns(
     pl.when(pl.col("wetlab_group") == "pred_toxic")
     .then(-pl.col("mean_bc_tox_score"))
@@ -147,7 +153,8 @@ group_counts.write_csv(os.path.join(args.out_dir, "group_counts.csv"))
 print("Group counts (labeled rows):")
 print(group_counts)
 
-# group x actual toxicity label (the retrospective version of the comparison)
+# Hindsight table: per wetlab_group and source, how many labelled sequences were
+# called toxic vs nontoxic by the depletion assay, plus the resulting toxic rate.
 crosstab = (labeled.group_by(["wetlab_group", "source_class"]).agg([
     (pl.col("label") == 0).sum().alias("actual_nontoxic"),
     (pl.col("label") == 1).sum().alias("actual_toxic"),

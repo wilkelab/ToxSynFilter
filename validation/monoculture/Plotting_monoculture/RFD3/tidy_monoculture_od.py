@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Tidy OD600 exports for the RFD3-style prediction-validation plate.
+"""Tidy OD600 plate-reader exports for a predicted-group validation plate.
 
-Columns 1-5 hold Tox_1..5, 6-10 Safe_1..5, 11 GFP, and 12 blanks.
-Rows A/B and C/D are uninduced/induced colony 1; E/F and G/H are colony 2.
-Each condition has two technical wells per colony, four when pooled.
-trial denotes colony within one plate run. construct_class records predicted
-groups; no NGS depletion labels are joined.
+Defaults to the RFdiffusion3 (RFD3) plate. Columns 1-5 hold Tox_1..5, 6-10
+Safe_1..5, 11 GFP, 12 media blanks. Rows A/B are uninduced (M1) and C/D induced
+(M2) for colony 1; E/F and G/H repeat both arms for colony 2, giving two
+technical wells per construct, colony and arm.
 
-Writes rfd3_monoculture_od_tidy.csv and rfd3_monoculture_od_well_summary.csv.
-Use plot_monoculture_rfd3.py for these tables.
+trial is the colony: both colonies sit on the same plate. construct_class holds
+the model prediction; no NGS depletion labels are joined.
+
+Writes <prefix>_tidy.csv and <prefix>_well_summary.csv into --outdir. The plate
+map above is fixed, so only point --od at a plate laid out the same way.
 """
 
 from __future__ import annotations
@@ -37,15 +39,15 @@ COL_CONSTRUCT = {
     11: "GFP",
     12: "BLANK",
 }
-# Row -> (trial, treatment, replicate). The two rows of a pair are technical replicates of
-# the same colony under the same induction; the pairs alternate M1/M2 within each colony.
+# Row -> (trial, treatment, replicate). Colony 1 is rows A-D, colony 2 rows E-H; the two
+# rows of each pair are technical wells of one colony under one induction state.
 ROW_MAP = {
     "A": (1, "M1", 1), "B": (1, "M1", 2),
     "C": (1, "M2", 1), "D": (1, "M2", 2),
     "E": (2, "M1", 1), "F": (2, "M1", 2),
     "G": (2, "M2", 1), "H": (2, "M2", 2),
 }
-N_REPLICATE_WELLS = 2  # technical wells per (trial, treatment, construct); 4 when colonies pool
+N_REPLICATE_WELLS = 2  # technical wells per (trial, treatment, construct); 4 if both colonies are pooled
 
 # --- predicted-group split -------------------------------------------------
 # Read off the plate label, which records the double-filter call. These are MODEL
@@ -58,9 +60,8 @@ CLASS_SAFE = "Nontoxic and natural"
 CLASS_CONTROL = "control"
 CLASS_ORDER = [CLASS_TOXIC, CLASS_SAFE, CLASS_CONTROL]
 
-# Blanks are averaged per (trial, treatment) rather than per plate: each of the four
-# row pairs has its own two col-12 blanks, so every arm gets the media baseline read
-# alongside it.
+# Average blanks within each (trial, treatment) arm, not across the whole plate: each of
+# the four row pairs has its own two column-12 blank wells, read alongside its samples.
 BLANK_KEYS = ("source_file", "trial", "treatment", "time_s")
 
 # Per-well metrics carry these straight through from the well's first row.
@@ -118,7 +119,8 @@ def classify_construct(construct_id: pd.Series, sample_type: pd.Series) -> pd.Se
 
 
 def drop_wells(df: pd.DataFrame, wells: list[str]) -> pd.DataFrame:
-    """Remove individual wells before anything reads them (contamination, pipetting)."""
+    """Drop whole wells (contamination, pipetting error) up front, so they never reach the
+    coverage counts, the blank-quality check or the blank correction."""
     wells = [w.strip().upper() for w in wells]
     if not wells:
         return df
@@ -142,10 +144,8 @@ def report_blank_quality(df: pd.DataFrame) -> None:
     med = float(final.median())
     print(f"  blank wells kept: {len(final)}, median final OD = {med:.4f}")
 
-    # Two independent checks. The relative one catches a single dirty well among clean
-    # ones; it goes blind when every blank is contaminated, because the median moves with
-    # them. The growth check does not care what the other blanks did -- media alone cannot
-    # gain OD over its own t0.
+    # Two independent checks: ratio to the blank median, blind when every blank is dirty,
+    # plus growth over the well's own t0, which media alone cannot do whatever the others did.
     grew = final - first
     bad = sorted(set(final[final > BLANK_OUTLIER_FACTOR * med].index)
                  | set(grew[grew > BLANK_GROWTH_TOL].index))
@@ -206,9 +206,8 @@ def main() -> None:
     report_blank_quality(df)
     df = blank_correct(df, keys=BLANK_KEYS)
 
-    # Identify a well within this dataset by trial + well. The identifier repeats across
-    # timepoints and can collide across datasets, so combined analyses must also key on
-    # dataset.
+    # Well identity inside this plate = trial + well. One well spans many timepoint rows,
+    # and sibling plates reuse the same labels, so combined tables also key on dataset.
     df["well_uid"] = "t" + df["trial"].astype(str) + "_" + df["well"]
 
     col_order = [

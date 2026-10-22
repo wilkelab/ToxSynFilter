@@ -1,8 +1,9 @@
 """Summarize UMAP neighborhoods and export natural/synthetic lookalike sets.
 
-Reads umap_overlap_report.csv by default. Writes synthetic_natural_lookalikes.csv
-and natural_synthetic_lookalikes.csv beside the input using STRONG_THRESHOLD.
-Use --report-csv and --out-suffix for the nn15 replicate reports.
+A lookalike is a sequence with at least STRONG_THRESHOLD of its 10 UMAP neighbors in the
+opposite class. Reads one umap_overlap_report_<run>.csv and writes the two lookalike CSVs
+beside it. Pass --report-csv and --out-suffix together: the suffix is not read from the
+input name, so a mismatch overwrites another run's output.
 """
 
 import argparse
@@ -27,7 +28,7 @@ OUT_DIR    = REPORT_CSV.parent
 NATURAL   = ["Metagenomically mined", "Uniref50 (control)"]
 SYNTHETIC = ["BindCraft", "Boltzgen", "RFDiffusion3"]
 
-STRONG_THRESHOLD = 8  # "almost all neighbors are cross-class"
+STRONG_THRESHOLD = 8  # a lookalike has >=8 of its 10 UMAP neighbors in the other class
 
 
 def main() -> None:
@@ -156,6 +157,8 @@ def _print_tables(df: pl.DataFrame) -> None:
 
 def _write_lookalikes(df: pl.DataFrame, out_dir: Path, suffix: str = "") -> None:
     # ── 7. save filtered subsets ──────────────────────────────────────────────
+    # The synthetic export selects BindCraft and Boltzgen rows only, so RFDiffusion3
+    # never appears in it -- but its neighbors still count toward synthetic_nn_count.
     syn_lookalikes = (
         df.filter(
             pl.col("source_dataset").is_in(["BindCraft", "Boltzgen"]) &

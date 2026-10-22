@@ -1,15 +1,18 @@
-"""Compute SHAP importance and PC-property correlations for BC, META, and NatFilter.
+"""Which embedding PCs drive each filter, and what sequence properties those PCs track.
 
-Reads model bundles and precomputed embeddings from each seed's test split.
-Uses BC sequences for BC, metagenomic sequences for META, and the full
-bindcraft/metagenomic/uniref test split for NAT -- NatFilter's 3-class input
-domain.
-Writes beeswarms, importance tables, correlations, and full absolute-rho heatmaps.
-KernelSHAP uses test-PC k-means centers as its background (default k=50).
+For each seed requested, explain three classifier heads with KernelSHAP: the two
+ToxFilter heads (BC scored on bindcraft sequences, META on metagenomic) and NatFilter
+(all three source classes, which is its 3-class input domain). Inputs are the pickled
+model bundles plus the embeddings already stored in that seed's test split.
 
-Published supplemental: seed 5132030, BC with --shap-nsamples 700, and NAT with
---svm-decision-function. Run 09c_regenerate_heatmaps.py for the signed heatmaps;
-see FIGURES.md for full commands.
+KernelSHAP explains each row against a background of k-means centers of the test PCs
+(default k=50).
+
+Writes per head: a top-PC SHAP beeswarm, a PC importance table, Spearman rho between
+each top PC and every property in METRIC_COLS, and an unsigned |rho| heatmap.
+
+Published supplemental panels: seed 5132030, BC with --shap-nsamples 700, NAT with
+--svm-decision-function.
 """
 
 import argparse
@@ -43,8 +46,8 @@ DEFAULT_SEED      = 5132030   # representative (median) seed for the mfix0611 ru
 MODELS_ROOT       = _REPO / "models" / "mfix0611"
 OUTPUT_DIR        = Path(__file__).resolve().parent / "outputs_shap_pc_property_0611"
 
-# Bundle globs allow PCA dimensions to vary by seed/head.
-# Decision functions and probability predictions require different axis labels.
+# BC/META bundle filenames embed a PCA size that varies across seeds, hence the glob.
+# Each head carries two score labels: one for predict_proba, one for decision_function.
 FILTER_CONFIG = {
     "BC":   {
         "bundle":  "AP-based_BC/toxfilter_bc_pca*_oof.pkl",
@@ -73,9 +76,9 @@ FILTER_CONFIG = {
 TOP_N_PCS         = 10
 BACKGROUND_K      = 50      # kmeans clusters for KernelSHAP background
 SHAP_NSAMPLES     = 100     # KernelSHAP perturbation samples per explanation.
-                            # Rule of thumb: >= 2*n_features for stability.
-                            # ToxFilter has 300 PCs; nsamples=50 produced unstable
-                            # huge-magnitude SHAP values, 700 stabilizes.
+                            # Rule of thumb: >= 2*n_features. The ToxFilter heads use
+                            # 125-300 PCs, so pass --shap-nsamples 700; at 50 the SHAP
+                            # values were unstable and hugely inflated.
 RNG_SEED          = 0
 
 
@@ -108,7 +111,10 @@ def load_bundle(filter_name: str, seed: int):
 
 
 def load_test(seed: int, src_class_subset: list[str]) -> pd.DataFrame:
-    """Load IDs, sequences, source classes, labels, and embeddings from the test split."""
+    """Return the seed's test split filtered to the requested source classes.
+
+    Rows carry ID, sequence, source_class, label and the 960 stored embedding columns.
+    """
     path = splits_dir(seed) / "Test_combined.csv"
     df = pd.read_csv(path)
     df = df[df["source_class"].isin(src_class_subset)].reset_index(drop=True)
@@ -123,7 +129,8 @@ def make_decision_fn(clf, cfg: dict, extras: dict, use_decision_function: bool =
     """Return a PC-score prediction function and its matching probability/score label.
 
     Uses decision_function when requested and available, otherwise predict_proba.
-    The target affects SHAP values and rankings, but not fixed-PC property correlations.
+    Switching target changes the SHAP values and the PC ranking; rho for a given PC is
+    unaffected, but the ranking decides which PCs reach the correlation table.
     """
     decision = cfg["decision"]
     can_df = use_decision_function and hasattr(clf, "decision_function")
@@ -159,7 +166,8 @@ def plot_shap_beeswarm(shap_values: np.ndarray, pc_scores: np.ndarray,
     sv = shap_values[:, pc_indices]
     fv = pc_scores[:, pc_indices]
 
-    # Order rows by mean |SHAP| (already passed in that order via pc_indices)
+    # pc_indices arrives already ranked by mean |SHAP|, which is also beeswarm's own
+    # default row order, so no re-sorting is needed here.
     expl = shap.Explanation(
         values=sv, data=fv, feature_names=feature_names,
     )
@@ -180,7 +188,6 @@ def plot_shap_beeswarm(shap_values: np.ndarray, pc_scores: np.ndarray,
     print(f"    Saved: {out_path} (standardized)")
 
 
-# PC-vs-property heatmap is 10 PCs x 47 properties -- far wider than one_col can carry.
 HEATMAP_WIDTH_CLASS = "two_col"
 
 
@@ -230,8 +237,8 @@ def analyze_filter(filter_name: str, seed: int, out_root: Path,
     pca, clf, extras = load_bundle(filter_name, seed)
     print(f"  Bundle: PCA n_components={pca.n_components_}, clf={type(clf).__name__}")
 
-    # Separate outputs by the score actually explained, including probability fallbacks.
-    # The supplemental uses BC probability and NAT_dscore decision-score outputs.
+    # --svm-decision-function falls back to predict_proba when the estimator has no
+    # decision_function, so the output dir is named after the score actually explained.
     used_decision_function = use_decision_function and hasattr(clf, "decision_function")
     out_name = f"{filter_name}_dscore" if used_decision_function else filter_name
     out_dir = out_root / f"seed_{seed}" / out_name
@@ -258,10 +265,9 @@ def analyze_filter(filter_name: str, seed: int, out_root: Path,
         print(f"  Using decision_function (margin) instead of predict_proba — fast path")
     print(f"  SHAP target: {decision_label}")
     print(f"  Building KernelSHAP background (kmeans, k={bg_k}) ...")
-    # For higher SHAP throughput. Built from the FULL X_pc before any row slicing, and shap.kmeans pins
-    # random_state=0 (shap/utils/_legacy.py:41), so every --row-slice worker
-    # derives a bit-identical background. Slicing changes no SHAP math at all,
-    # only which process computes which rows.
+    # Summarized to bg_k k-means centers for SHAP throughput, from the full X_pc before
+    # any row slicing, and shap.kmeans pins random_state=0 (shap/utils/_legacy.py:41).
+    # So --row-slice only splits which rows a process explains; no SHAP value changes.
     bg = shap.kmeans(X_pc, bg_k)
     slice_dir = out_dir / "_shap_slices"
 

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Compare BindCraft, RFdiffusion3, and BoltzGen monoculture growth and AUC.
 
-Reads existing tidy tables to preserve plate maps and well exclusions.
-Defaults to induced growth from colony 1 (two technical wells per construct);
-AUC pools both colonies (four wells) and always integrates blank-corrected OD.
-trial means colony within a single plate run. --condition selects induction.
+Reads the per-dataset tidy tables, so their plate maps and well exclusions carry over.
+"trial" means one colony within a single plate run. Both figures show one condition
+(--condition, induced by default). The growth figure uses one colony (two technical
+wells per construct); the AUC figure pools both colonies (four wells) and always
+integrates blank-corrected OD.
 
-Writes <stem>_growth_trial1.png and <stem>_auc.png with shared dataset axes.
-Groups are model predictions; growth is the measured outcome. Construct-level
-points are the default; well-level points show technical replicate spread.
+Writes <stem>_growth_trial<N>.png and <stem>_auc.png, one panel per dataset in the
+same order on both. Groups are model predictions; growth is the measured outcome.
+One point per construct by default; --point-level well draws one point per well.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ import plotnine as p9
 from scipy.stats import levene, mannwhitneyu, shapiro, ttest_ind
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]                   # .../ToxicityFilter_mfix  (depth-3 script)
+REPO = HERE.parents[2]                   # repo root, 3 levels above this file's directory
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO))
 
@@ -33,7 +34,8 @@ from figures.figure_style import FS  # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 from colors import TOXIC, ENRICHED  # noqa: E402
 
-# Dataset registry: (subdirectory, panel label). Panel order is figure order.
+# Dataset registry: (subdirectory under --root, panel label).
+# List order sets the left-to-right panel order.
 DATASETS = [
     ("BC", "BindCraft"),
     ("RFD3", "RFdiffusion3"),
@@ -46,7 +48,8 @@ CLASS_ORDER = [CLASS_TOXIC, CLASS_SAFE]
 CLASS_LEGEND_TITLE = "Predicted groups"
 CLASS_AXIS_LABEL = {CLASS_TOXIC: "Toxic", CLASS_SAFE: "Nontoxic"}
 
-# Asterisk coding for the pairwise Toxic-vs-Nontoxic bracket. Conventional thresholds
+# Asterisks on the Toxic-vs-Nontoxic bracket, at the conventional thresholds. stars()
+# returns the mark from the first row with p < threshold, so keep this list ascending.
 SIG_LEVELS = [(0.001, "***"), (0.01, "**"), (0.05, "*")]
 SIG_NS = "ns"
 
@@ -112,9 +115,8 @@ def load(root: Path, tmax: float | None) -> pd.DataFrame:
         sys.exit("unmapped treatment(s): "
                  f"{sorted(all_.loc[all_['condition'].isna(), 'treatment'].unique())}")
 
-    # A timepoint grid that differs between plates would make the shared x axis a lie and
-    # would make AUC windows non-comparable. They are written by the same reader protocol,
-    # so check rather than assume.
+    # All three plates must share one timepoint grid; otherwise the shared x axis
+    # misleads and the AUC windows cover different spans. This only warns.
     grids = {lbl: np.array(sorted(g["time_h"].unique()))
              for lbl, g in all_.groupby("dataset", observed=True)}
     ref_lbl, ref = next(iter(grids.items()))
@@ -242,9 +244,10 @@ def parse_add_point(spec: str) -> dict:
 
 
 def add_imputed(df: pd.DataFrame, specs: list[dict]) -> pd.DataFrame:
-    """Append one marker per imputed construct, including in well-level views.
+    """Append one row per --add-point spec, so each adds exactly one marker.
 
-    Imputed constructs have no measured wells; measured constructs may have several.
+    A measured construct can contribute several wells; an added one has no wells at
+    all, so it stays a single point even when the panel draws one point per well.
     """
     if "imputed" not in df.columns:
         df = df.assign(imputed=False)
@@ -353,14 +356,13 @@ def auc_figure(pts: pd.DataFrame, sig: pd.DataFrame, args) -> p9.ggplot:
     y_text = y_line + vmax * 0.015    # asterisks sit just above the rail
     # Reclaim the bracket's headroom when nothing is drawn in it.
     ytop = (y_line + vmax * 0.17) if draw_br else vmax * 1.08
-    # Open a sliver below 0 only when a point sits AT 0, so every other figure keeps
-    # the flush baseline.
+    # Only drop the axis below 0 when a plotted value is 0 or negative; otherwise the
+    # baseline stays flush at 0.
     ybot = -0.03 * vmax if float(pts["value"].min()) <= 0 else 0.0
 
     # One 4-point path per panel: down-tick, across, down-tick.
-    # iterrows() hands back plain strings, so the rebuilt frame must be re-cast to the
-    # ordered Categorical. Without it plotnine sees one layer whose `dataset` is unordered
-    # and falls back to ALPHABETICAL facets -- BindCraft | BoltzGen | RFdiffusion3.
+    # iterrows() yields plain strings, so re-cast `dataset` to the ordered Categorical.
+    # If any one layer's column is unordered, plotnine orders the facets alphabetically.
     order = [l for _, l in DATASETS]
     br = pd.concat([
         pd.DataFrame({"dataset": str(r["dataset"]),
@@ -490,8 +492,8 @@ def report_auc(wells: pd.DataFrame, pts: pd.DataFrame, sig: pd.DataFrame,
               f"negative, so the y axis stops at 0 and those error bars are drawn "
               f"CLIPPED -- the spread is wider than the figure can show.")
 
-    # The caveat is not the same one at the two stat levels, and getting it backwards is
-    # how a pseudoreplicated p-value ends up quoted as a result.
+    # Each --stat-level needs its own caveat: well-level p-values are pseudoreplicated,
+    # construct-level ones have too few units to have power. Do not swap them.
     if stat_level == "well":
         print("  CAVEAT: --stat-level well tests WELLS, and the 4 wells of a construct are "
               "technical replicates\n          of one plasmid, not independent samples. "

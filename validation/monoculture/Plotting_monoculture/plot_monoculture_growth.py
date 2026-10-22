@@ -2,12 +2,9 @@
 """Shared plotting code for replicate-averaged monoculture OD600 panels coloured
 by NGS depletion class.
 
-Library only -- there is no CLI here. The callers are plot_monoculture_combined.py
-(Figure 1c), plot_monoculture_three_datasets.py, RFD3/plot_monoculture_rfd3.py and
-Rescue/plot_monoculture_rescue.py; they parse their own arguments and pass the
-resulting namespace to the functions below.
-Inputs are tidy_monoculture_od.py output. GFP and blanks get separate
-control colours; `args.value` selects raw or blank-corrected OD.
+Library only -- no CLI. Each calling script parses its own arguments and passes the
+resulting namespace in as `args`; `args.value` picks raw or blank-corrected OD.
+Inputs are the tidy per-well tables written by tidy_monoculture_od.py.
 """
 
 from __future__ import annotations
@@ -32,8 +29,8 @@ DEFAULT_TIDY = HERE / "monoculture_odtrial2_tidy.csv"
 CONDITION_LABEL = {"M1": "Uninduced", "M2": "Induced"}
 CONDITION_ORDER = ["Uninduced", "Induced"]
 
-# Constructs dropped from the figure only -- they stay in the tidy table. Override with
-# --exclude ID [ID ...], or pass a bare --exclude to plot everything.
+# Unused: nothing reads this list. The scripts that support --exclude drop those rows
+# from the tidy frame themselves, and excluded constructs stay in the tidy CSV.
 EXCLUDE_CONSTRUCTS = []
 
 CTRL = {
@@ -53,8 +50,8 @@ TOX3_LEGEND_TITLE = "NGS read change"
 ENRICH_LFC_THRESHOLD = 1.0
 PADJ_THRESHOLD = 0.05
 
-# Fixed, deliberately NOT a CLI option: both series on every plate here are replicates
-# of each other, so the wording must not vary between figures.
+# Facet strip label for the by-trial panels. Deliberately not a CLI option: every trial
+# on these plates is a replicate of the others, so the wording must not vary by figure.
 TRIAL_STRIP = "Replicate {trial}"
 
 
@@ -87,7 +84,10 @@ def build_means(tidy: pd.DataFrame, value: str, error: str,
 
 
 def split_series(g: pd.DataFrame):
-    """Split into constructs vs the two controls, and give controls display names."""
+    """Split constructs from the GFP and blank controls.
+
+    Controls get display names; constructs get the `tox` and `tox3` class columns.
+    """
     g = g.assign(
         display=np.where(g["sample_type"] == "blank", "Blank (media)",
                          np.where(g["sample_type"] == "GFP", "GFP", g["construct_id"]))
@@ -131,8 +131,8 @@ def add_controls(p, controls, args, ew, legend: bool, yvar="od", group_col="disp
     if legend and present:
         p += p9.scale_linetype_manual(
             values={k: CTRL[k]["linetype"] for k in present},
-            limits=present,             # pins legend key order -> override_aes order
-            labels=[CTRL[k]["label"] for k in present],   # display only; keys match data
+            limits=present,             # key order must match the override_aes list below
+            labels=[CTRL[k]["label"] for k in present],   # legend text only; keys match data
             name="Control",
         )
         p += p9.guides(linetype=p9.guide_legend(
@@ -144,7 +144,7 @@ def add_controls(p, controls, args, ew, legend: bool, yvar="od", group_col="disp
 
 
 def thin(d, args):
-    """Subsample timepoints so 56 x N error bars stay legible."""
+    """Thin to every `args.errorbar_every`-th timepoint so error bars stay readable."""
     keep = sorted(d["time_h"].unique())[:: args.errorbar_every]
     return d[d["time_h"].isin(keep)]
 
@@ -153,7 +153,7 @@ def add_uncertainty(p, d, args, ew, ymin="ymin", ymax="ymax",
                     map_to=None, fixed=None, group=None):
     """Draw thinned error bars before lines, using series colors or fixed control colors.
 
-    Reads optional width/alpha settings with defaults for the subset-script caller.
+    `errorbar_width_frac` and `errorbar_alpha` fall back to defaults if `args` omits them.
     """
     if not args.errorbars:
         return p
@@ -175,7 +175,7 @@ def add_uncertainty(p, d, args, ew, ymin="ymin", ymax="ymax",
 
 def base_theme(args, ylim, ylab):
     return [
-        p9.coord_cartesian(ylim=ylim),          # shared y across the two figures
+        p9.coord_cartesian(ylim=ylim),          # caller's y range, shared by its plots
         p9.labs(x="Time (h)", y=ylab),
         p9.theme_bw(), paper_theme(),
         p9.theme(panel_grid_minor=p9.element_blank(),
@@ -220,7 +220,10 @@ def panel_toxicity(constructs, controls, args, ew, ylim, ylab,
 
 
 def make_plots(g: pd.DataFrame, args):
-    """Write induced-only and both-arm figures at explicit sizes with shared y limits."""
+    """Return the induced-only and both-arm plots, built on one shared y range.
+
+    The caller sizes and saves them; this function writes no files.
+    """
     constructs, controls = split_series(g)
     ew = (g["time_h"].max() - g["time_h"].min()) * 0.012  # error-bar cap width
     pad = 0.04 * (g["ymax"].max() - g["ymin"].min())

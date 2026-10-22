@@ -22,7 +22,8 @@ apply_style()
 
 # ==================== CONFIGURATION ====================
 SPLITS_DIR = str(splits_dir(5132026))
-# Anchor outputs to the pipeline directory expected by the figure collector.
+# Output path is anchored to the repo root, so the panel lands in the same place
+# whichever directory the script is launched from.
 OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs")
 # =======================================================
 
@@ -30,9 +31,8 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 _COLS = ['ID', 'sequence', 'label', 'source_class']
 
-# Load entire dataset for BindCraft and Metagenomic libraries.
-
-# Sentinels are added in to the pie chart, but not used in the model training or evaluation.
+# Pool train and test so each pie covers the whole library, not a single split.
+# Sentinels sit outside both splits: counted here, never used to fit a model.
 df = pl.concat([
     pl.read_csv(f"{SPLITS_DIR}/Train_bindcraft.csv").select(_COLS),
     pl.read_csv(f"{SPLITS_DIR}/Test_bindcraft.csv").select(_COLS),
@@ -46,7 +46,7 @@ groups = {
     'Metagenomic': df.filter(pl.col('source_class') == 'metagenomic'),
 }
 
-# Author at the FINAL width so save_figure's rescale is 1x.
+# Build the canvas at the final two-column width so save_figure scales nothing.
 _W = WIDTHS["two_col"]
 fig, axes = plt.subplots(1, 2, figsize=(_W, _W * 0.5))
 
@@ -67,7 +67,8 @@ for ax, (origin, subset) in zip(axes, groups.items()):
         textprops=dict(fontsize=PIE_FS['tick']),
         pctdistance=0.8,
     )
-    # Set per-text pctdistance manually
+    # Pull each large slice's percentage label inward, toward the pie center.
+    # Small slices keep the pctdistance=0.8 position set in the pie() call above.
     total = sum(counts)
     for i, (wedge, autotext) in enumerate(zip(wedges, autotexts)):
         fraction = counts[i] / total

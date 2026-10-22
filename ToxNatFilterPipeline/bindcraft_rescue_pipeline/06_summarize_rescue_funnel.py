@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Merge rescue predictions, Tier-1 AF2 results, and Tier-2 interface scores.
+"""Merge every rescue stage into one table, then summarise the funnel.
 
-Writes rescue_final_design_stats.csv under --af2-dir and funnel counts by parent
-and temperature under --out-dir, with merged designs and Tier-1 passers.
-Missing inputs are reported. Tier-1 pass_af2_filters and Tier-2 pass_all_filters
-are separate gates; the latter is read from stage 05b, not recomputed here.
-Stored structural results are restricted to the current double-filter survivors.
+Joins the per-parent Tier-1 AF2 stats, the double-filter predictions and the Tier-2
+interface scores into rescue_final_design_stats.csv (--merged-out, default --af2-dir).
+--out-dir receives the per-parent, per-temperature and global funnel counts plus the
+Tier-1 passers, the merged designs and a run manifest.
+A missing input is logged and counted as zero, so a 0 in the funnel can also mean the
+file was absent rather than that nothing passed.
+pass_af2_filters (Tier-1) and pass_all_filters (Tier-2) are separate gates; the Tier-2
+verdict is read as stage 05b wrote it and never recomputed here.
+AF2 and Tier-2 rows are kept only for sequences that still pass the double filter.
 """
 
 import argparse
@@ -51,9 +55,10 @@ def load(path, label):
 
 
 def build_merged(af2_dir, pred_csv, tier2_csv, id_col, merged_out=None):
-    """Merge per-parent Tier-1 stats + upstream predictions + Tier-2 interface stats.
+    """Merge per-parent Tier-1 stats, upstream predictions and Tier-2 interface stats.
 
-    Returns the merged DataFrame (written to af2_dir/rescue_final_design_stats.csv).
+    Writes rescue_final_design_stats.csv into merged_out (default: af2_dir) and returns
+    the merged frame, or returns None when no per-parent final_design_stats.csv was found.
     """
     # 1. gather per-parent Tier-1 final_design_stats.csv
     frames = []
@@ -67,10 +72,9 @@ def build_merged(af2_dir, pred_csv, tier2_csv, id_col, merged_out=None):
     af2 = pd.concat(frames, ignore_index=True)
     print(f"  [merge] Tier-1: {len(af2):,} rows from {len(frames)} parent(s)")
 
-    # The same seq_id can appear in more than one subdir of a run dir. Concatenating them
-    # unfiltered double-counts those designs and inflates every downstream count, because the
-    # Tier-2 join fans out one row per copy. Collapse to one row per seq_id, preferring one
-    # that carries a Tier-1 pass verdict.
+    # A seq_id can appear more than once — a resumed run re-appends it to its own stats file,
+    # or two run subdirs both hold it. Keep one row per seq_id, preferring a Tier-1 pass, so the
+    # Tier-2 join does not fan out and inflate every count below.
     if id_col in af2.columns and af2[id_col].duplicated().any():
         n_before = len(af2)
         order = af2.get("pass_af2_filters")
@@ -98,7 +102,8 @@ def build_merged(af2_dir, pred_csv, tier2_csv, id_col, merged_out=None):
         else:
             print(f"  [merge] WARNING: {id_col} missing; upstream pred merge skipped")
 
-    # 3. merge Tier-2 interface stats (carries BindCraft head cols + pass_all_filters)
+    # 3. merge Tier-2 interface stats, which also bring BindCraft's own design fields
+    #    (Design, Protocol, Seed, Length, MPNN_score, ...) and its pass_all_filters verdict.
     if tier2_csv.exists():
         t2 = pd.read_csv(tier2_csv, low_memory=False)
         join_col = "safe_name" if ("safe_name" in af2.columns and "safe_name" in t2.columns) \
@@ -127,9 +132,10 @@ def _grouped_counts(df, group_cols, col, predicate=None):
 
 
 def _restrict_to_survivors(df, pred, id_col, label):
-    """Keep structural results only for current double-filter survivors.
+    """Keep only rows whose id_col is flagged doublefilter_pass in the predictions table.
 
-    Stored AF2/Tier-2 rows may include sequences submitted under a looser vote rule.
+    A stored AF2/Tier-2 table can hold sequences submitted when fewer of the five model
+    seeds had to agree, so keeping them would mix two selection rules in one count.
     """
     if df is None or pred is None or id_col not in df.columns or id_col not in pred.columns:
         return df
@@ -168,7 +174,8 @@ def funnel_table(mpnn, pred, af2, tier2, group_cols, args):
                                lambda d: d["pass_af2_filters"] == True) if af2 is not None and \
         "pass_af2_filters" in af2.columns else {}
 
-    # Tier-2: use pass_all_filters (written by 05b via check_filters — single source of truth)
+    # pass_all_filters is BindCraft's own verdict on the Tier-2 metrics, stored by stage 05b.
+    # Count it as written; do not re-evaluate the filters here.
     t2_scored = {}
     t2_allpass = {}
     if tier2 is not None:
@@ -224,8 +231,8 @@ def main():
     if mpnn is None and pred is None and af2 is None:
         sys.exit("ERROR: no stage outputs found. Run Stages 03-05b first.")
 
-    # Reported counts describe the CURRENT vote rule, so the structural tables are cut down
-    # to today's survivors (no-op in the forward pipeline; see _restrict_to_survivors).
+    # Cut the AF2 and Tier-2 tables down to double-filter survivors, so every count and CSV
+    # below reports one selection rule. A no-op in a forward run: stage 05 only submits survivors.
     af2 = _restrict_to_survivors(af2, pred, args.id_col, "af2/report")
     tier2 = _restrict_to_survivors(tier2, pred, args.id_col, "tier2/report")
 
@@ -269,7 +276,7 @@ def main():
         tier1_pass.to_csv(tier1_path, index=False)
         print(f"Saved tier1_design_passers.csv: {len(tier1_pass):,} rows → {tier1_path}")
 
-    # final merged designs (af2 is now the fully-merged rescue_final_design_stats)
+    # af2 here is the fully merged table restricted to survivors, not Tier-1 stats alone
     if af2 is not None:
         af2.to_csv(args.out_dir / "final_merged_designs.csv", index=False)
     elif pred is not None:

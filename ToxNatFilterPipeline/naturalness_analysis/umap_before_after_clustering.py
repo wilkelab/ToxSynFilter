@@ -1,7 +1,8 @@
 """Compare UMAPs of all input sequences and MMseqs2 cluster representatives.
 
-Uses M-corrected embeddings and UniRef inputs, colored by library origin.
---recompute ignores cached coordinates; --show-hits overlays selected matches.
+Pools the BindCraft + metagenomic table with the UniRef50 sample, colored by source
+library. --recompute rebuilds the cached coordinates; --show-hits highlights the
+functional-hit designs in HIT_IDS.
 """
 from pathlib import Path
 
@@ -33,7 +34,7 @@ from colors import UMAP_DATASET_COLORS
 from data_paths import DF_ORIGINAL, UNIREF_EMBEDDINGS  # noqa: E402
 
 # ── config ────────────────────────────────────────────────────────────────────
-INPUT_CSV        = str(DF_ORIGINAL)  # mfix-corrected (BC MM fix)
+INPUT_CSV        = str(DF_ORIGINAL)  # BindCraft sequences keep a leading MM: cloning prepended ATG to every reference
 UNIREF_CSV       = str(UNIREF_EMBEDDINGS)
 OUT_DIR          = _REPO / "ToxNatFilterPipeline/outputs/PCA_UMAP"
 COORDS_CACHE     = OUT_DIR / "umap_coords_before_after_clustering.csv"

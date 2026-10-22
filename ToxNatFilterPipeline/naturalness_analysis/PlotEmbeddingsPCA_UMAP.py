@@ -21,9 +21,9 @@ from umap import UMAP
 
 # ==================== SETUP ====================
 
-# Anchor outputs to the pipeline directory expected by the figure collector.
+# Output directory is pinned to the repo, so the panel lands here from any working directory.
 OUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs/PCA_UMAP")
-UMAP_COORDS_CACHE = os.path.join(OUT_DIR, "umap_coords_cache.csv")  # fit-once UMAP coords
+UMAP_COORDS_CACHE = os.path.join(OUT_DIR, "umap_coords_cache.csv")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 seed = 1282026
@@ -50,7 +50,8 @@ skip_prefixes = ()
 umap_raw = []
 umap_ids = []
 
-#read almost every csv in embed_dir and keep only rows that have feature columns not null, then store the features and the label name in umap_raw
+# Load every embedding CSV except those in skip_files, keeping only rows whose feature
+# columns are all non-null. Each file becomes one (name, features) entry in umap_raw.
 for fname in sorted(os.listdir(embed_dir)):
     if not fname.endswith('.csv') or fname in skip_files or fname.startswith(skip_prefixes):
         continue
@@ -81,8 +82,9 @@ for fname in sorted(os.listdir(embed_dir)):
 # ==================== UMAP ====================
 #%%
 if umap_raw:
-    # UMAP coordinate cache: fit once, then reuse the saved coordinates so re-runs are
-    # reproducible. Delete UMAP_COORDS_CACHE to force a refit.
+    # Fit UMAP once, then redraw from the cached coordinates so the panel stays identical.
+    # Deleting UMAP_COORDS_CACHE refits on the embedding CSVs as they stand now; if any has
+    # been rebuilt since, the panel changes and the published one cannot be recovered.
     os.makedirs(OUT_DIR, exist_ok=True)
     if os.path.exists(UMAP_COORDS_CACHE):
         print(f"\nLoading cached UMAP coordinates: {UMAP_COORDS_CACHE}")
@@ -124,12 +126,11 @@ if umap_raw:
     )
 
 
-    # Colors come from colors.UMAP_DATASET_COLORS -- edit there, not here.
     shared_colors = dict(UMAP_DATASET_COLORS)
 
 
-    # Legend order, decoupled from the color assignment so reordering one cannot
-    # change the other.
+    # Legend row order, set independently of the palette dict. A label with no color in
+    # shared_colors is filtered out here and never appears in the legend.
     legend_order = [lbl for lbl in ["BindCraft", "Boltzgen", "RFDiffusion3",
                                     "Metagenomically mined", "Uniref50 (control)"]
                     if lbl in shared_colors]

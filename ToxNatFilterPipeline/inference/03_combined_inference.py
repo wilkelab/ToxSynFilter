@@ -1,10 +1,11 @@
 """Evaluate the focused BC ToxFilter with the three-class NatFilter on test splits.
 
 Writes predictions, confusion matrices, counts, and toxicity performance.
-Evaluates NatFilter argmax and a ratio override: change BindCraft to metagenomic
-when P(meta)/(P(meta)+P(bc)) meets the threshold. UniRef calls are unchanged.
+Evaluates the NatFilter under two rules: its plain argmax, and a relaxed override that
+re-labels a BindCraft call as its more likely natural class when
+[P(meta)+P(uniref)] / [P(meta)+P(uniref)+P(bc)] clears --nat-threshold.
 A sequence passes when ToxFilter calls nontoxic and NatFilter calls metagenomic or UniRef.
-See FIGURES.md for the thresholded outputs used in the manuscript.
+Each rule writes its own output directory; see FIGURES.md for the one the manuscript uses.
 """
 from pathlib import Path
 
@@ -86,8 +87,8 @@ NAT_MODEL = args.nat_model
 OUTPUT_DIR = args.output_dir
 OUTPUT_DIR_THRESH = args.output_dir_thresh
 NAT_THRESHOLD = args.nat_threshold
-# The relaxed tree gets its own name, so a run can never overwrite the published meta-only
-# figures' inputs in outputs_03_thresh_p75 -- a tree this code no longer produces.
+# Send the relaxed tree to its own directory name: outputs_03_thresh_p75/ holds results
+# from a different naturalness rule, and writing there would overwrite them.
 OUTPUT_DIR_THRESH = OUTPUT_DIR_THRESH.replace("outputs_03_thresh_", "outputs_03_threshnat_")
 TOX_PRECISION_TARGET = args.tox_precision_target
 
@@ -118,7 +119,7 @@ def _positive_scores(raw_scores):
 
 
 def _legacy_estimator(bundle):
-    """Return (estimator, transformed-X function) for old clf/pca bundles."""
+    """Return (estimator, transform) for bundles that store clf/pca, not a pipeline."""
     clf = bundle["clf"]
     pca = bundle.get("pca")
 
@@ -204,8 +205,7 @@ def threshold_from_bundle(bundle, precision_target, explicit_threshold=None):
 
 
 def nat_cm_plot(y_true, y_pred, out_dir):
-    # Short axis tick labels for the CM (kept separate from NAT_DISPLAY_LABELS,
-    # which is still used by the classification_report).
+    # Short tick labels for the confusion matrix; classification_report prints NAT_DISPLAY_LABELS.
     nat_cm_labels = ["BindCraft", "Metagenomic", "Uniref50"]
     nat_cm = confusion_matrix(y_true, y_pred, labels=list(range(len(NAT_CLASSES))))
     nat_cm_pct = nat_cm / np.maximum(nat_cm.sum(axis=0, keepdims=True), 1) * 100
@@ -251,8 +251,8 @@ def nat_cm_plot(y_true, y_pred, out_dir):
 def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, out_dir, tag):
     """Write predictions, NatFilter confusion matrix, and summary counts to out_dir.
 
-    Manuscript consumers use the thresholded output directory. Toxicity performance
-    is written separately once to the standard output directory.
+    Called once per naturalness rule. Toxicity metrics are not written here -- they do not
+    depend on the rule, so the caller writes them once to the standard directory.
     """
     # Both metagenomic and UniRef calls count as natural.
     natfilter_pass = pred_nat != BC_IDX
@@ -280,8 +280,7 @@ def run_analysis(test_df, pred_nat, pred_tox_bc, bc_tox_scores, y_nat_true_all, 
         (pl.col("pred_tox_bcmodel") == 0) & (pl.col("pred_nat_str") == "bindcraft")
     )
 
-    # This step reports group SIZES only (summary_counts.csv + the SUMMARY block); it does
-    # not dump per-group members or plot them.
+    # Print each group's size and, where ground-truth labels exist, its toxic/nontoxic split.
     for label, grp in [
         ("Focused BC-Tox + NatFilter (double pass)", group_double),
     ]:
@@ -350,7 +349,7 @@ pred_tox_bc = (bc_tox_scores >= bc_threshold).astype(int)
 pred_nat = predict_class(nat, X_raw)
 proba_nat = predict_proba_multiclass(nat, X_raw)
 pred_nat_thresh = apply_nat_ratio(proba_nat, pred_nat, NAT_THRESHOLD)
-# != BC_IDX, not == META_IDX: under the natural arm an override may land on uniref.
+# Count with != BC_IDX, not == META_IDX: an override can land on uniref, not just metagenomic.
 n_overridden = int(((pred_nat == BC_IDX) & (pred_nat_thresh != BC_IDX)).sum())
 print(f"  Relaxed naturalness at ratio {NAT_THRESHOLD}: {n_overridden} "
       f"bindcraft->natural overrides -> {OUTPUT_DIR_THRESH}")

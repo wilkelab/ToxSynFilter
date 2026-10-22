@@ -1,8 +1,8 @@
 """Join DESeq2 results to reference sequences, label toxicity, and embed with ESMC.
 
-Filters low-baseMean rows and metagenomic mpnn IDs; assigns label 1 when both
-padj and log2FoldChange meet the configured depletion thresholds. Writes labeled
-sequences and a datestamped df_original_<YYYYMMDD>.csv for clustering/splitting.
+Keeps rows with baseMean >= BASECOUNT_MIN, drops metagenomic IDs containing "mpnn", and
+sets label=1 (toxic) where padj and log2FoldChange both pass the thresholds below. Writes
+the labeled sequences and a datestamped df_original_<YYYYMMDD>.csv for clustering/splitting.
 
 With default DESeq2 paths, run from ToxNatFilterPipeline:
     python data_prep/00_consolidate_data.py
@@ -22,13 +22,13 @@ _sys.path.insert(0, str(_REPO))
 from data_paths import GSAF_REF_7K, GSAF_REF_30K, DATA_ROOT  # noqa: E402
 
 # ==================== CONFIGURATION ====================
-BINDCRAFT_DESEQ_CSV   = "../data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"   # fill in or pass via --bindcraft-deseq
-METAGENOMIC_DESEQ_CSV = "../data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv"   # fill in or pass via --metagenomic-deseq
-BINDCRAFT_REF_FASTA   = str(GSAF_REF_7K)   # fill in or pass via --bindcraft-fasta
-METAGENOMIC_REF_FASTA = str(GSAF_REF_30K)   # fill in or pass via --metagenomic-fasta (can be same as above)
+BINDCRAFT_DESEQ_CSV   = "../data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"   # resolved from your cwd; or pass --bindcraft-deseq
+METAGENOMIC_DESEQ_CSV = "../data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv"   # resolved from your cwd; or pass --metagenomic-deseq
+BINDCRAFT_REF_FASTA   = str(GSAF_REF_7K)   # or pass --bindcraft-fasta
+METAGENOMIC_REF_FASTA = str(GSAF_REF_30K)   # or pass --metagenomic-fasta
 
-# Datestamped by default so a run cannot overwrite the old files; rename to
-# combined_labeled.csv / df_original_mfix0603.csv once the results are accepted.
+# Output names carry today's date, so a run on a new day cannot overwrite earlier results.
+# Rename an accepted run to combined_labeled_mfix0603.csv / df_original_mfix0603.csv.
 DATA_DIR   = str(DATA_ROOT / "MMseqs2_output")
 
 BASECOUNT_MIN  = 5      # drop rows with baseMean < this
@@ -50,10 +50,11 @@ from Bio.Seq import Seq
 
 
 def find_and_translate(dna_sequence, force_prepend_m=False):
-    """Translate from position 0, prepending ATG when force_prepend_m is set.
+    """Translate DNA from position 0; despite the name, nothing searches for a start codon.
 
-    BindCraft cloning added ATG unconditionally, so ATG-starting references retain
-    the resulting MM prefix. Metagenomic references use their native start codon.
+    force_prepend_m adds an ATG first, mirroring the ATG BindCraft cloning added to every
+    construct, so an ATG-starting BindCraft reference translates to a leading MM.
+    Metagenomic callers pass force_prepend_m=False and keep the native start codon.
     """
     dna = str(dna_sequence).upper()
     if force_prepend_m:
@@ -125,9 +126,11 @@ def process_batch(deseq_csv, fasta_path, source_class, drop_mpnn=False, force_pr
 
 
 def run_embeddings(labels_csv, output_csv, id_col, seq_col, model, device):
-    """Run embed_sequences.py via subprocess (GPU work isolated).
-    Uses --prepend-m never because find_and_translate already applied the correct
-    M-prepend to all sequences before writing labels_csv."""
+    """Embed labels_csv by calling embed_sequences.py in a subprocess, isolating GPU work.
+
+    Passes --prepend-m never because find_and_translate already made the M-prepend decision
+    per source (BindCraft only), so the embedder must not revisit it.
+    """
     extractor = _REPO / "ToxNatFilterPipeline" / "data_prep" / "embed_sequences.py"
     if Path(output_csv).exists():
         Path(output_csv).unlink()
@@ -188,7 +191,6 @@ def main():
     df = pl.concat([bc, meta], how="diagonal")
     print(f"\nCombined: {len(df):,} rows  ({(df['label']==1).sum():,} toxic / {(df['label']==0).sum():,} nontoxic)")
 
-    # column order: DESeq2 stats first, then ID, Protein_Sequence, label, source_class
     col_order = ["baseMean", "log2FoldChange", "lfcSE", "pvalue", "padj",
                  "ID", "Protein_Sequence", "label", "source_class"]
     available = [c for c in col_order if c in df.columns]

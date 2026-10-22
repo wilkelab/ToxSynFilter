@@ -1,8 +1,9 @@
 #!/usr/bin/env python
 """Copy manuscript panels into figures/main/ and figures/supplemental/.
 
- --check reports missing or stale copies
-without writing. See FIGURES.md for producer commands and working directories.
+Each entry names the producer output it is copied from; schematics drawn outside the
+repo are listed and skipped. --check reports missing or stale copies without writing.
+See FIGURES.md for producer commands and working directories.
 """
 from pathlib import Path
 
@@ -17,8 +18,8 @@ import shutil
 import sys
 
 PIPE = "ToxNatFilterPipeline"
-SEED = "outputs_model_training_0611/seed_5132030" #our representative seed for the main figures
-RESCUE = f"{PIPE}/bindcraft_rescue_pipeline/outputs_rescue_figure" #Resurfacing related path
+SEED = "outputs_model_training_0611/seed_5132030" # representative seed for the single-seed panels
+RESCUE = f"{PIPE}/bindcraft_rescue_pipeline/outputs_rescue_figure" # rescue-pipeline figure outputs
 MONO = "validation/monoculture/Plotting_monoculture"
 
 # panel -> (destination stem, source path relative to the repo root, note)
@@ -70,7 +71,8 @@ PANELS = [
 ]
 
 
-# Supplementals use descriptive names. Sources can be a path,
+# Supplementals use descriptive names. A source is a path, ("newest", glob) to take the
+# newest match, or ("all", glob) to take every match.
 SUPP_SHAP  = "PropertyAnalysis/outputs_shap_pc_property_0611/seed_5132030"
 SUPP_SEED  = f"{PIPE}/{SEED}"
 SUPP_DESEQ = "R_scripts/Deseq2_pipeline/deseq2_results_GSAF"
@@ -86,7 +88,7 @@ SUPPLEMENTAL = [
     ("shap_NAT_pc_property_heatmap",    f"{SUPP_SHAP}/NAT_dscore/pc_property_heatmap_top10x10.png", ""),
 
 
-    # Exact reproduction is not required for this panel. EXTERNAL = collector skips it.
+    # EXTERNAL: listed, never copied or checked -- the stored render IS the panel.
     ("fig1a_log2fold-toxic-nontoxic_BC_GSAF", EXTERNAL,
      "kept render, part of Fig 1a; data reproducible via R_scripts/log2fold-toxic-nontoxic.R, "
      "bytes are not"),
@@ -115,9 +117,8 @@ SUPPLEMENTAL = [
     # Dataset-ablation QC -- the whole directory
     ("ablationQC",  ("all", f"{SUPP_SEED}/outputs_dataset_ablation_QC/*.png"), ""),
 
-    # Step-01 curves, representative seed
-    # Both ToxFilter heads. All four are re-rendered from the saved OOF CSVs by
-    # figures/scripts/replot_01_curves.py (no retraining)
+    # Precision-recall and ROC for both ToxFilter heads, representative seed. Each panel is
+    # redrawn from the saved out-of-fold and test curve CSVs by replot_01_curves.py.
     ("toxfilter_BC_pr_curves",
      f"{SUPP_SEED}/outputs_01_AP_BC_Training_OOF/OOF_CV/pr_curves_bc.png", ""),
     ("toxfilter_BC_auroc_curves",
@@ -132,7 +133,7 @@ SUPPLEMENTAL = [
     ("natfilter_bc_vs_meta_auroc",
      f"{SUPP_SEED}/outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.png", ""),
 
-    # CAR-T / Leah, both arms
+    # External CAR-T library (LEAH): the MPNN-redesigned arm and the no-MPNN arm.
     ("leah_no_mpnn_cm_BC",   f"{SUPP_SEED}/outputs_04_LEAH_no_mpnn/confusion_matrix_BC.png", ""),
     ("leah_no_mpnn_roc",     f"{SUPP_SEED}/outputs_04_LEAH_no_mpnn/roc_overlay_leah.png", ""),
     ("leah_mpnn_pr",         f"{SUPP_SEED}/outputs_04_LEAH_mpnn/pr_overlay_leah.png", ""),
@@ -154,7 +155,7 @@ SUPPLEMENTAL = [
     # Seed sensitivity + 5-class + overlap
     ("seed_sensitivity_pr_curves",
      f"{PIPE}/outputs_model_training_0611/seed_sensitivity_report/pr_curves_bc_seeds.png", ""),
-    # Reads the renderer's output, like the other four CMs (:50, :51, :55, :61).
+    # All five cm_playground_*.png confusion matrices come from render_confusion_matrices.py.
     ("natfilter_5class_cm",
      "figures/_renders/cm_playground_nat5.png", ""),
     ("venn_testset_overlap_5seeds",
@@ -173,10 +174,10 @@ SUPPLEMENTAL = [
     ("umap_before_after_clustering",
      f"{PIPE}/outputs/PCA_UMAP/umap_before_after_clustering.png", ""),
 
-    # IVTT
+    # IVTT -- in-vitro transcription/translation calls against the NGS depletion log2FC
     ("ivtt_log2FC_by_ivtt",  f"{PIPE}/outputs/KACI_IVTT_vs_NGS/log2FC_by_ivtt.png", ""),
 
-    # Resurfacing plotting
+    # Rescue-pipeline panels
     ("rescue_umap_T01A1011",
      f"{RESCUE}/temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped_T01A1011.png",
      ""),
@@ -208,11 +209,9 @@ SUPPLEMENTAL = [
      f"{MONO}/sentinel_panel/sentinel_toxicity3_both_errorbar.png",
      "SD over 6 wells pooled across both replicates"),
 
-    # K+E cross-paper comparison. NOTE the producer is a NOTEBOOK, not a script -- the only
-    # such entry here. Run PropertyAnalysis/paper_comparison_summary_KE_ratios.ipynb top to
-    # bottom; it takes no arguments and writes into its own gitignored
-    # outputs_paper_comparison/, so --check reports MISSING until someone has run it. That is
-    # the same arrangement as the SHAP entries above, which read a gitignored outputs_* dir.
+    # K+E cross-paper comparison. The producer is a notebook, not a script: run
+    # PropertyAnalysis/paper_comparison_summary_KE_ratios.ipynb top to bottom, no
+    # arguments. Its output is gitignored, so --check reports MISSING until it has run.
     ("ke_aa_per_kb_cart_vs_bindcraft",
      f"{KE_OUT}/cart_replication.png",
      "AA dinucleotides per kb, CAR-T library vs BindCraft 7k; length-normalised because raw "
@@ -222,11 +221,9 @@ SUPPLEMENTAL = [
      "per-residue Spearman vs log2FC, with the Proteina-Complexa B.5 control groups "
      "(charge R/D, A-rich codon N/Q, helix A/M/L) highlighted"),
 
-    # ESM-C pseudo-likelihood baseline. Both written by the same run of
-    # PropertyAnalysis/esmc_pll_vs_natfilter.ipynb into a gitignored outputs_* dir, the
-    # same arrangement as the SHAP and KE entries above, so --check reports MISSING until
-    # the notebook has been run. Unlike those two, the notebook's scored inputs ARE
-    # tracked (see .gitignore), so running it needs no GPU -- see FIGURES.md.
+    # ESM-C pseudo-likelihood baseline. Both panels come from one run of
+    # PropertyAnalysis/esmc_pll_vs_natfilter.ipynb; its scored inputs are tracked, so the
+    # run needs no GPU. Output is gitignored: --check reports MISSING until it has run.
     ("pll_auroc_by_generator",
      f"{PLL_OUT}/pll_auroc_by_generator.png",
      "designed-vs-natural AUROC per generator: NatFilter against four training-free "
@@ -258,8 +255,7 @@ def resolve(src):
         if not hits:
             return []
         return hits[:1] if mode == "newest" else sorted(hits)
-    # A bare string containing "*" still means "newest match" -- Fig 1b uses that form
-    # for the timestamped DESeq2 run directories.
+    # A bare string containing "*" means "newest match", for the timestamped DESeq2 run dirs.
     if "*" in src:
         return _glob(src)[:1]
     q = Path(src)
@@ -271,7 +267,7 @@ def _process(rows, out_dir, check):
     """Copy (or report) one section.
 
     Every row is (label, dest_stem, src, note) -- main figures use the panel letter as
-    the label, supplementals reuse the leading part of their stem.
+    the label, supplementals use the first six characters of their stem.
     Returns (copied, external, missing, stale).
     """
     copied, external, missing, stale = [], [], [], []

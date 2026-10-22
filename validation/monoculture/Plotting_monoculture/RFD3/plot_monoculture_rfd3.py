@@ -4,8 +4,8 @@
 Reads tidy tables with construct_class; classes are model predictions, while
 growth is the measured outcome. Each trial is a colony on the same plate.
 Writes pooled, by-colony, and colony-mean panels; --only selects a view.
-Pooled/by-colony panels share limits. Colony-mean panels use their own limits
-and quantify between-colony variation, not between-run variation.
+Pooled and by-colony panels share one y-axis range. Colony-mean panels get their own,
+and their error bars measure colony-to-colony spread within one run, not run-to-run.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ import plotnine as p9
 
 HERE = Path(__file__).resolve().parent
 PARENT_DIR = HERE.parent                 # .../Plotting_monoculture
-REPO = HERE.parents[3]                   # .../ToxicityFilter_mfix  (depth-4 script)
+REPO = HERE.parents[3]                   # repo root; the 3 breaks if this file moves
 sys.path.insert(0, str(PARENT_DIR))
 sys.path.insert(0, str(REPO))
 
@@ -65,7 +65,7 @@ def build_means(tidy: pd.DataFrame, value: str, error: str,
 def build_means_trial_unit(tidy: pd.DataFrame, value: str, error: str) -> pd.DataFrame:
     """Average wells within colonies, then compute mean and error across colony means.
 
-    Both colonies share a plate run, so this estimates colony variation only.
+    Both colonies come from one plate run, so this measures colony spread, not run-to-run.
     With two colonies, SD = abs(t1-t2)/sqrt(2) and SEM = abs(t1-t2)/2.
     """
     keys = ["condition", "construct_id", "construct_class", "sample_type", "time_h"]
@@ -111,9 +111,11 @@ def class_colors(args) -> dict[str, str]:
 
 def panel(g, args, ew, ylim, ylab, both_conditions: bool, by_trial: bool,
           by_class: bool = False) -> p9.ggplot:
-    """Plot predicted-group growth with optional induction and colony facets.
+    """Draw one figure: predicted-group curves plus the GFP and blank controls.
 
-    Controls retain their actual colony assignments.
+    both_conditions=False drops the uninduced arm; True shows both side by side.
+    Facets split by colony (by_trial) or predicted group (by_class); in a colony
+    facet each control curve stays in the colony it came from.
     """
     constructs, controls = split_series(g)
     if not both_conditions:
@@ -154,7 +156,7 @@ def panel(g, args, ew, ylim, ylab, both_conditions: bool, by_trial: bool,
 
 
 def report_depth(tidy: pd.DataFrame) -> None:
-    """Print replicate depth per construct so reduced-n series are never implicit."""
+    """Print wells per construct; name any construct with fewer wells than the rest."""
     con = tidy[tidy["sample_type"] == "construct"]
     per_trial = (con.groupby(["construct_id", "trial", "treatment"])["well_uid"].nunique()
                  .groupby("construct_id").min())
@@ -173,8 +175,9 @@ def report_depth(tidy: pd.DataFrame) -> None:
 
 
 def report_endpoint(tidy: pd.DataFrame, value: str) -> None:
-    """Per-construct endpoint OD in each arm -- the number behind each curve's right end.
-        added for QC purposes
+    """QC table: each construct's endpoint OD per arm -- where each curve ends.
+
+    The last column is the gap between the colonies' induced endpoint means.
     """
     last = tidy["time_h"].max()
     end = tidy[tidy["time_h"] == last]
@@ -319,16 +322,16 @@ def main() -> None:
 
     report_endpoint(tidy, args.value)
 
-    # Trial as the unit of replication: wells -> per-trial mean -> mean ACROSS trials.
-    # Its own y range, because the error term is a different quantity from the other four.
+    # Colony (`trial`) is the unit of replication: average wells, then across colonies.
+    # These error bars span colonies, not wells, so these figures get their own y range.
     unit = build_means_trial_unit(tidy, args.value, args.error)
     n_u = sorted(int(x) for x in unit.query("sample_type == 'construct'")['n'].unique())
     print(f"trial-unit figure: n = {n_u} TRIALS per mean, error = {args.error} ACROSS "
           f"trials (1 d.f. at n=2; on this plate family both trials are COLONIES in one "
           f"run, so this is colony-to-colony, NOT run-to-run)")
 
-    # One y range across all four files, driven by the per-trial frame: n=2 means give
-    # wider error bars than the pooled n=4.
+    # Shared y range for the four pooled and by-colony figures, spanning both frames.
+    # A by-colony mean of 2 wells has wider error bars than a pooled mean of 4.
     ew = (pooled["time_h"].max() - pooled["time_h"].min()) * 0.012  # error-bar cap width
     lo = float(min(pooled["ymin"].min(), per_trial["ymin"].min()))
     hi = float(max(pooled["ymax"].max(), per_trial["ymax"].max()))
@@ -345,7 +348,7 @@ def main() -> None:
                   by_class=True),
             f"{args.stem}_trialunit_{args.error}_classgrid_errorbar",
             args.width_class, args.grid_aspect),
-        # Same trial-unit frame, both predicted groups in one panel per arm.
+        # Same colony-mean frame; both predicted groups share a panel, one per condition.
         "trialunit_both": (
             panel(unit, args, ew, ylim_u, ylab, both_conditions=True, by_trial=False,
                   by_class=False),

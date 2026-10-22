@@ -1,9 +1,10 @@
 #!/usr/bin/env python
-"""Render five manuscript confusion matrices from saved counts and summaries.
+"""Render five manuscript confusion matrices from saved predictions and count tables.
 
 Panels: tox (3c), natgen (4b), nattest (3d), leah (4d), and nat5 (supplemental).
-natgen uses row-normalized recall; nattest and nat5 use precision normalization.
-CONFIG supplies palettes and fill ranges. See FIGURES.md for input provenance.
+Each tile shows a count plus a percentage: for natgen that percentage is recall, the share
+of each true class; for the other four it is the share of each predicted class.
+Nothing is refitted here. See FIGURES.md for the script that produces each input table.
 """
 
 # ======================================================================
@@ -12,7 +13,7 @@ CONFIG supplies palettes and fill ranges. See FIGURES.md for input provenance.
 # Render only the ones you're tuning (comment out the rest to go faster):
 RENDER = ["tox", "natgen", "nattest", "leah", "nat5"]
 
-# Palettes come from the repo-root colors.py so the pipeline CMs
+# Find the repo root and import its colors.py here: the palette constants below need it.
 import sys as _sys                                                   # noqa: E402
 from pathlib import Path                                             # noqa: E402
 
@@ -31,7 +32,7 @@ TOX_PALETTE     = TOX_CM_CMAP
 TOX_FILL_LIMITS = (0, 100)      # ToxFilter CM is drawn on a fixed 0-100% scale
 
 # ---- natgen : 3x3 NatFilter on generated designs (Recall %) --------------
-NATGEN_PALETTE     = NATURALNESS_CM_PALETTE   # cubehelix kwargs, see colors.py
+NATGEN_PALETTE     = NATURALNESS_CM_PALETTE
 NATGEN_FILL_LIMITS = None       # None = auto-range to the data
 
 # ---- nattest : 3x3 NatFilter on the test set (Precision %) ---------------
@@ -43,8 +44,8 @@ NAT5_PALETTE     = NATGEN_PALETTE
 NAT5_FILL_LIMITS = None
 
 # ---- leah : 2x2 ToxFilter (BC) on the Leah cross-kingdom host-burden set --
-LEAH_PALETTE     = TOX_PALETTE   # shares the ToxFilter palette
-LEAH_FILL_LIMITS = (0, 100)      # native Leah CM scale is fixed 0-100%
+LEAH_PALETTE     = TOX_PALETTE
+LEAH_FILL_LIMITS = (0, 100)      # fixed 0-100% scale, like the ToxFilter panel
 # ======================================================================
 # =========================  END CONFIG  ==============================
 # ======================================================================
@@ -89,7 +90,7 @@ def grad(cmap):
 
 
 def text_picker(cmap, lo, hi):
-    """Return f(value)->'white'/'black' using the mapped cell luminance."""
+    """Return a function picking a cell's text color: white on a dark fill, black on a light one."""
     def f(v):
         norm = (v - lo) / (hi - lo) if hi > lo else 0.0
         r, g, b, _ = cmap(float(np.clip(norm, 0, 1)))
@@ -197,7 +198,7 @@ def build_leah(spec, fill_limits):
 def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
                fill_col, pct_labels, y_lab, fill_lab, width_in=5.625):
     cmap = make_cmap(spec)
-    pct = col_normalize(cm_counts)              # every nat CM is column-normalized
+    pct = col_normalize(cm_counts)              # % of each predicted class = precision
     n_r, n_c = cm_counts.shape
     vals = [float(pct[i, j]) for i in range(n_r) for j in range(n_c)]
     lo, hi = limits_for(vals, fill_limits)
@@ -243,8 +244,8 @@ def build_nattest(spec, fill_limits):
     pred_order = ["BindCraft", "Metagenomic", "UniRef50"]
     test_rows = ["bindcraft", "metagenomic", "uniref"]
     if not NATTEST_CSV.exists():
-        # FileNotFoundError, not SystemExit: main() isolates per key on that type, so a
-        # missing 3d table must not take the other four matrices down with it.
+        # FileNotFoundError, not SystemExit: main() catches it per panel, so a missing
+        # table skips this matrix instead of killing the whole render.
         raise FileNotFoundError(
             2, "missing -- generate with: python tools/export_figure_tables.py "
                "--panel 3d", str(NATTEST_CSV))
@@ -262,7 +263,7 @@ def build_natgen(spec, fill_limits):
     actual_order = ["BindCraft", "RFdiffusion3", "BoltzGen"]
     pred_order = ["BindCraft", "Metagenomic", "UniRef50"]
     summ = pd.read_csv(NATGEN_CSV)
-    # recall% and ±std come straight from the summary CSV; recolor only.
+    # Recall and its standard deviation are read from the summary CSV, not recomputed.
     counts = np.zeros((3, 3), dtype=int)
     recall = np.zeros((3, 3))
     pct_labels = {}
@@ -272,7 +273,8 @@ def build_natgen(spec, fill_limits):
             counts[i, j] = int(round(float(r["mean_count"])))
             recall[i, j] = float(r["mean_recall_pct"])
             pct_labels[(i, j)] = f"{recall[i, j]:.1f}% ± {float(r['std_recall_pct']):.1f}"
-    # natgen fill is ROW-normalized recall (not column) — build rows directly.
+    # Fill is recall -- the share of each TRUE class -- so this panel builds its own frame
+    # rather than calling build_nat3, which fills by share of the predicted class.
     cmap = make_cmap(spec)
     vals = [recall[i, j] for i in range(3) for j in range(3)]
     lo, hi = limits_for(vals, fill_limits)
@@ -306,10 +308,8 @@ def build_natgen(spec, fill_limits):
 
 
 # ---------------- nat5 : 5-class NatFilter CM, replotted from saved counts ----
-# Render-only path for the 5-class matrix. Its generator
-# (ToxNatFilterPipeline/train/02_train_natfilter_5class.py) is a TRAINING script: running it to
-# refresh the panel would refit the SVM and rewrite models/5class_run_mfix/. The counts are
-# already on disk, so rebuild from those instead -- same rule as every other CM here.
+# Replots counts already on disk. Do not run train/02_train_natfilter_5class.py to refresh
+# this panel -- it is a training script and refitting would overwrite models/5class_run_mfix/.
 def build_nat5(spec, fill_limits):
     raw = pd.read_csv(NAT5_CSV)
     actual_order = raw["Actual"].tolist()
@@ -363,9 +363,8 @@ def main():
     if a.out_dir:
         RENDERS = a.out_dir
         RENDERS.mkdir(parents=True, exist_ok=True)
-    # Render each key independently: a missing input is reported and skipped rather than
-    # taking the other panels down, and the exit code is non-zero at the end so a broken
-    # input is never silently ignored.
+    # A missing input skips just that panel instead of killing the render; the non-zero
+    # exit code at the end keeps the skip from passing unnoticed.
     failed = []
     for key in (a.keys or RENDER):
         builder, spec, limits = BUILDERS[key]

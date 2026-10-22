@@ -1,9 +1,9 @@
 """Shared external-data paths for training, analysis, and figure reproduction.
 
-Set TOXFILTER_DATA_ROOT and BITS_TO_BINDERS_DATA for the main data directories.
-TOXFILTER_EXTERNAL_DATA sets the delivery root. Inputs that sit at different subpaths
-in the lab and bundle layouts resolve themselves via _bundle_or_lab below.
-See docs/BUNDLE.md for the expected contents.
+Set TOXFILTER_DATA_ROOT and BITS_TO_BINDERS_DATA to your two data folders; those two are the
+whole configuration. TOXFILTER_EXTERNAL_DATA optionally points at the unpacked bundle root.
+Files that sit at a different subpath in the bundle than on the machine that built them
+resolve through _bundle_or_lab() below. See docs/BUNDLE.md for the expected contents.
 """
 import os
 from pathlib import Path
@@ -16,38 +16,39 @@ BITS_TO_BINDERS_DATA = Path(os.environ.get(
     "BITS_TO_BINDERS_DATA", "/home/dhc837/bits-to-binders/data"))
 
 # ── Seeds ────────────────────────────────────────────────────────────────────
-# The 5 canonical seeds trained into models/mfix0611/. CANONICAL_SEED is the
-# representative seed used by single-seed panels and by every standalone default
-# below; it matches the representative seed named in FIGURES.md.
+# The five seeds trained into models/mfix0611/. CANONICAL_SEED is the representative one:
+# splits_dir() returns its splits when a caller names no seed.
 SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 CANONICAL_SEED = 5132030
 
 
 def splits_dir(seed: int = CANONICAL_SEED) -> Path:
-    """Directory holding the 13 split CSVs for one seed."""
+    """Directory holding one seed's split CSVs: train, test, sentinel and cluster tables."""
     return DATA_ROOT / f"splits_mfix0611_seed{seed}"
 
 
 # ── Named inputs ─────────────────────────────────────────────────────────────
 CANONICAL_SPLITS = splits_dir()
 
-# Consolidated + ESMC-embedded table written by 00_consolidate_data.py.
+# Consolidated + ESMC-embedded table from 00_consolidate_data.py, which datestamps its
+# output — this filename is the copy that was accepted and trained on.
 # BindCraft sequences translate ATG + reference DNA, matching the assay's unconditional
 # added start codon; a reference already starting ATG retains the resulting MM prefix.
 # Metagenomic sequences retain their native start.
 DF_ORIGINAL = DATA_ROOT / "MMseqs2_output/df_original_mfix0603.csv"
 
-# The 'natural control' class of the NatFilter: 50,000 UniRef50 sequences, ESMC-embedded.
+# NatFilter's uniref class: 50,000 ESMC-embedded UniRef50 sequences. One of its two natural
+# classes, alongside metagenomic; these rows carry no toxicity label.
 UNIREF_EMBEDDINGS = DATA_ROOT / "Naturalness_classification/embeddings/uniref50_sample_embeddings.csv"
 
 # Leah / CAR-T cross-kingdom transfer set, both written by prepare_leah_embeddings.py.
-# _no_mpnn is the Fig 5 control arm.
+# The _no_mpnn file is the control arm: designs whose sequences never passed through MPNN.
 LEAH_MPNN_EMBEDDINGS     = DATA_ROOT / "12k_esmc_embeddings_mpnn.csv"
 LEAH_NO_MPNN_EMBEDDINGS  = DATA_ROOT / "12k_esmc_embeddings_no_mpnn.csv"
 LEAH_RESULTS             = BITS_TO_BINDERS_DATA / "12k_all_results.csv"
 
 # ── The external delivery root (external_data/) ──────────────────────────────
-# Optional: contains BaseSpace/ (NGS refs), rescue_inputs/, and supplemental/.
+# Optional. Holds the unpacked bundle; docs/BUNDLE.md lists its folders.
 # Default: sibling of this checkout, or parent of TOXFILTER_DATA_ROOT.
 # Override: export TOXFILTER_EXTERNAL_DATA=/path/to/external_data
 # READ-ONLY: scripts write under RESCUE_OUT or beside themselves in the repo, never here.
@@ -57,28 +58,28 @@ EXTERNAL_DATA = Path(os.environ.get(
     _EXTERNAL_DATA_SIBLING if _EXTERNAL_DATA_SIBLING.is_dir() else DATA_ROOT.parent))
 
 # ── Directories under DATA_ROOT that more than one script names ──────────────
-# Three of the six CSVs in EMBEDDINGS_PCA_UMAP are joint-embedding symlinks created by
-# setup_links.sh. A missing link silently omits generated libraries from plots, so
-# preserve or recreate them when relocating.
+# Some CSVs here are symlinks into the sibling embedding folders, made by the bundle's
+# setup_links.sh. Scripts glob this directory, so a missing link drops whole libraries from
+# a plot or a training set with no error — recreate the links after moving anything.
 EMBEDDINGS_PCA_UMAP = DATA_ROOT / "embeddings_PCA_UMAP_mfix"
 JOINT_UNTESTED      = DATA_ROOT / "joint_untested_csvs_BC_BG_RF3"
 
-# The bundle spelling wins when present on disk, otherwise the lab path. Each name
-# below carries both and resolves itself.
+# Each name below is defined twice — a bundle subpath and a lab path — and takes whichever
+# exists, bundle first.
 #
-# export TOXFILTER_STRICT_BUNDLE=1 to rehearse a release: the lab fallback is then
-# disabled, so a name whose bundle copy is missing keeps the bundle spelling and fails
-# at the point of use instead of silently resolving to a local tree a recipient has no
-# access to. Without it, a rehearsal run on the authoring machine passes on the strength
-# of the lab filesystem and proves nothing about the bundle.
-#
-# It does NOT police TOXFILTER_DATA_ROOT or BITS_TO_BINDERS_DATA, whose defaults are
-# plain lab paths — export those per README.md before rehearsing.
+# Set TOXFILTER_STRICT_BUNDLE=1 to rehearse a release. The lab fallback is off, so a path
+# missing from the bundle fails where it is used instead of quietly resolving to a local tree
+# the recipient cannot see; without the flag a rehearsal on this machine proves nothing. It
+# does not cover TOXFILTER_DATA_ROOT or BITS_TO_BINDERS_DATA, which still default to lab
+# paths — export those per README.md first.
 STRICT_BUNDLE = os.environ.get("TOXFILTER_STRICT_BUNDLE", "") not in ("", "0")
 
 
 def _bundle_or_lab(bundle_subpath: str, lab_path: Path | str) -> Path:
-    """Return the bundle location if it exists, else the lab location."""
+    """Return the bundle location, falling back to the lab path when it is missing.
+
+    TOXFILTER_STRICT_BUNDLE disables that fallback.
+    """
     bundle = EXTERNAL_DATA / bundle_subpath
     if bundle.exists() or STRICT_BUNDLE:
         return bundle

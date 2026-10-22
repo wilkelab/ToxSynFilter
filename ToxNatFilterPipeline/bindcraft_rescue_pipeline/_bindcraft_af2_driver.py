@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Run Tier-1 AF2 rescue validation inside the BindCraft GPU environment.
+"""Run the Tier-1 AF2 confidence check on rescue sequences, inside the BindCraft GPU environment.
 
-Invoked by 05_run_bindcraft_af2_validation.py. The Accepted complex supplies
-target chain A and binder chain B as templates. Writes one row per sequence to
-<out-dir>/final_design_stats.csv, retaining seq_id.
+A worker: stage 05 launches it with a job CSV, it is not run by hand. The parent Accepted
+complex (chain A target, chain B binder) templates the target chain; the binder chain is
+templated too only when predict_initial_guess or predict_bigbang is set in the advanced JSON.
+Writes one row per sequence, keyed by seq_id, to <out-dir>/final_design_stats.csv.
 Set CUDA_VISIBLE_DEVICES and XLA_PYTHON_CLIENT_PREALLOCATE=false before launch.
 """
 
@@ -37,8 +38,8 @@ def main():
 
     sys.path.insert(0, args.bindcraft_folder)
     os.chdir(args.bindcraft_folder)            # BindCraft uses relative resource paths
-    # `from functions import *` is unreliable (star-export gaps) and illegal inside a function,
-    # so use qualified access; mk_afdesign_model/clear_mem come straight from colabdesign.
+    # BindCraft's own scripts do `from functions import *`, which Python forbids inside a
+    # function body, so import the module and qualify every call as F.<name>.
     import functions as F
     from colabdesign import mk_afdesign_model, clear_mem
     import pyrosetta as pr
@@ -50,13 +51,16 @@ def main():
         jobs = jobs.head(args.max_seqs)
     binder_len = len(str(jobs[args.seq_col].iloc[0]))
 
-    # GPU sanity (exits loudly if JAX sees no GPU)
+    # check_jax_gpu() calls exit() when no GPU is visible, raising SystemExit. That is not a
+    # subclass of Exception, so the handler below cannot swallow it and a missing GPU still
+    # halts the run; the handler is only there for errors raised while JAX starts up.
     try:
         F.check_jax_gpu()
     except Exception as e:
         print(f"[driver] check_jax_gpu warning: {e}")
 
-    # ---- build a minimal target-settings JSON; load all three (mirror bindcraft.py) ----
+    # ---- target settings: F.load_json_settings reads them from a file, so write one ----
+    # It takes the target, filters and advanced JSONs together, the way bindcraft.py does.
     target_settings = {
         "design_path": os.path.join(args.out_dir, ""),     # trailing sep, like BindCraft
         "binder_name": Path(args.jobs).stem,
@@ -113,9 +117,9 @@ def main():
             df_new = pd.concat([pd.read_csv(csv_path), df_new], ignore_index=True)
         df_new.to_csv(csv_path, index=False)
 
-    # Already-completed design names, for resume-after-interrupt. Primary source is the
-    # safe_name column of af2_design_index.csv, which covers passing AND failing
-    # sequences; the relaxed-PDB fallback misses the majority that fail early.
+    # Which designs are already finished, so an interrupted run can resume. Prefer
+    # af2_design_index.csv: it gets a row per sequence whether or not it passed, while
+    # relaxed PDBs exist only for passers, so that fallback would redo every failure.
     import re
     done_names = set()
     if os.path.exists(idx_csv) and os.path.getsize(idx_csv) > 0:
@@ -139,8 +143,8 @@ def main():
     for _, job in jobs.iterrows():
         seq = str(job[args.seq_col])
         seq_id = str(job[args.id_col])
-        # PDBs are written as <design_name>_model<N>.pdb, so the design name MUST be
-        # filesystem-safe (seq_id contains '|', '=', '.pdb'). Tier-2 maps back via seq_id.
+        # The design name becomes a filename (<name>_model<N>.pdb), and a raw seq_id carries
+        # '|', '=' and '.pdb', so sanitise it. The full seq_id stays in the output columns.
         design_name = RL.safe_design_name(seq_id)
         parent, temp, sample = RL.parse_seq_id(seq_id)
 
@@ -155,9 +159,9 @@ def main():
         rec = {args.id_col: seq_id, "safe_name": design_name,
                "parent_identifier": job.get("parent_identifier", parent),
                "temperature": temp, "sequence": seq, "pass_af2_filters": bool(pass_af2)}
-        # predict_binder_complex returns a flat dict of averages when it passes, but a
-        # nested {model_num: {pLDDT,pTM,i_pTM,...}} when it fails the base filters early.
-        # Flatten both into model<N>_<metric> / <metric> columns so the schema is consistent.
+        # predict_binder_complex always returns {model_number: {pLDDT, pTM, i_pTM, pAE, i_pAE}},
+        # with a model missing if its PDB already exists or an earlier model failed the filters.
+        # Flatten to model<N>_<metric> columns so every row in the CSV shares one schema.
         if isinstance(stats, dict):
             for k, v in stats.items():
                 if isinstance(v, dict):

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Render a 2x3 temperature-panel rescue UMAP from the combined coordinate cache.
+"""Render the 2x3 temperature-panel rescue UMAP from cached coordinates.
 
-Groups backgrounds as Designed and Natural and overlays parent stars.
---parent each renders separate parents with shared background and axis limits;
-the default pools parents. CONFIG and CLI options control styling.
-Figure 5b is `--palette damped --parent all` (see PALETTES below).
+Backgrounds collapse into two groups, Designed and Natural. Each panel adds one MPNN
+sampling-temperature bin, plus the parent binders as stars. Axis limits come from the
+background points, so every panel -- and every `--parent` figure -- shares one scale.
+This script only plots: it reads a stored UMAP and never fits one.
+Figure 5b is `--palette damped --parent all`.
 """
 import sys, argparse
 from pathlib import Path
@@ -23,17 +24,17 @@ from data_paths import RESCUE_UMAP_CACHE  # noqa: E402
 
 # ---- data locations (the combined cache 07 writes) --------------------------------------
 CACHE = RESCUE_UMAP_CACHE
-# Panels land beside the script, in the same gitignored dir 09 writes to -- NOT in
-# CACHE.parent, which under a bundle layout is the read-only rescue_inputs/ tree.
+# Panels are written next to this script, never next to the cache: in the release bundle
+# layout the cache sits in a read-only inputs tree.
 OUT_ROOT = HERE / "outputs_rescue_figure" / "temp_panels_grouped"
 
-# ---- background regrouping: which datasets fall in each group (edit COLORS in CONFIG below) ----
+# ---- background datasets, collapsed into the two groups the panels show ----------------
 GROUP_MEMBERS = [
     ("Designed", ["BindCraft", "Boltzgen", "RFDiffusion3"]),
     ("Natural",  ["Metagenomically mined", "Uniref50 (control)"]),
 ]
 
-# ---- temperature bins: (panel key, display label, temp-group key as written by 07) ----
+# ---- one panel per temperature bin: (panel key, display label, group label in the cache) ----
 BINS = [
     ("0.3",    "T=0.3",  "T=0.3"),
     ("0.5",    "T=0.5",  "T=0.5"),
@@ -43,12 +44,12 @@ BINS = [
     ("100fix", "T=100",  "T=100.0"),
     # T=100 (no fix) intentionally excluded from the panel figure.
 ]
-PARENT_GROUP = "parent (control)"   # group name written into the cache by 07
+PARENT_GROUP = "parent (control)"   # must match the group label stored in the cache
 PARENT_LABEL = "Parent Sequences"
 PARENT_LABEL_ONE = "Parent Sequence"     # used when a single parent is plotted (--parent)
 
 # =========================================================================================
-# CONFIG -- edit freely; the most-iterated knobs are also exposed on the CLI at the bottom.
+# CONFIG -- edit these defaults directly; the CLI flags at the bottom override the most-used ones.
 # =========================================================================================
 CONFIG = {
     # --- output ---
@@ -56,21 +57,21 @@ CONFIG = {
     "out_stem": "umap_temp_grid_grouped",
     "tag":      None,          # filename tag; None = "custom" if temp_colors else the cmap name
 
-    # --- parent binder split ---
-    #   "all"  = pool every parent's siblings into each panel (original figure)
-    #   "each" = render one separate figure per parent found in the cache
+    # --- which parent binder's variants to plot ---
+    #   "all"  = pool every parent's variants into each panel
+    #   "each" = one separate figure per parent found in the cache
     #   "<ID>" = just that parent, e.g. "T01A1011" (matched case-insensitively)
     "parent":   "all",
 
-    # --- BASE COLORS: edit these hex values right here; no need to touch colors.py ---
+    # --- background group colors ---
     "group_colors": {"Designed": "#DFBEED", "Natural": "#A0D6AD"},
 
     # --- temperature colormap (one color per bin, evenly sampled lo..hi) ---
     "cmap":     "plasma",
     "cmap_lo":  0.0,
     "cmap_hi":  1.0,
-    # Override the colormap with explicit per-bin colors (must be exactly len(BINS)=6 hex strings);
-    # None = use the colormap above. e.g. ["#0d0887","#6a00a8","#b12a90","#e16462","#fca636","#f0f921"]
+    # One color per bin, overriding the colormap above; needs exactly len(BINS) entries.
+    # None = sample the colormap instead.
     "temp_colors": None,
 
     # --- background: Designed / Natural ---
@@ -104,7 +105,7 @@ CONFIG = {
     "yticks":           [-5, 0, 5, 10],
 
     # --- legends (figure fractions; sit in the reserved right margin) ---
-    "right_margin":        0.74,   # axes grid occupies [0, right_margin]; legends go right of it
+    "right_margin":        0.74,   # the axes grid ends here (figure fraction); legends sit to its right
     "legend_group_edge":       "none",  # outline on the Designed/Natural legend chips only
     "legend_group_edge_width": 0,
     "group_legend_anchor": (0.755, 0.70),
@@ -118,7 +119,6 @@ CONFIG = {
 
 
 # ---- named palettes (a --palette preset overrides the individual colour flags) -----------
-#Custom viridis color pallete for less color saturation for fig 5b
 PALETTES = {
     "damped": {
         "cmap": "viridis",
@@ -166,7 +166,8 @@ def split_by_parent(m_emb, mg, mpar, parent):
 
 
 def subsample_idx(bg_ds, cap):
-    """Deterministic per-dataset subsample (seed 0), so density is stable across runs."""
+    """Indices of the background points to plot: a fixed-seed draw per dataset, capped at
+    `cap`, so every run plots the same background."""
     rng = np.random.default_rng(0)
     out = {}
     for _g, names in GROUP_MEMBERS:
@@ -256,8 +257,8 @@ def render(data, cfg, cmap_name, suffix=""):
     # flush packing (same margins used to size the figure above)
     fig.subplots_adjust(left=mL, right=mR, top=mT, bottom=mB,
                         wspace=cfg["wspace"], hspace=cfg["hspace"])
-    # center the shared axis labels on the axes GRID (not the whole figure, whose right
-    # margin is reserved for the legends), so they stay put at any figure height.
+    # Center the axis labels on the axes grid, not on the figure: the figure's right
+    # margin is reserved for the legends.
     fig.supxlabel("UMAP-1", fontsize=FS["axis"], x=(mL + mR) / 2, y=0.03)
     fig.supylabel("UMAP-2", fontsize=FS["axis"], x=0.02, y=(mB + mT) / 2)
 

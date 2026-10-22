@@ -4,7 +4,8 @@ Reads stage-03 thresholded predictions: all designs, ToxFilter pass, double pass
 Bars show mean toxic percentage, points show seeds, and error bars show SD
 (--errorbar sem selects SEM). Reports one-sided paired Wilcoxon tests against
 the unfiltered pool, with the alternative fixed to lower toxicity after filtering.
-Seed spread describes split/model sensitivity on this dataset.
+The spread across seeds shows how much the result depends on which train/test
+split was drawn and which model was fitted on it.
 """
 from pathlib import Path
 
@@ -48,12 +49,15 @@ RNG_SEED = 0
 TREE = "outputs_03_threshnat_p75"   # canonical: ratio override over BOTH natural classes
 
 
-# Tracked slim copy; regenerate with tools/export_figure_tables.py --panel 3e.
+# Per-seed tables carrying only the four columns this panel reads.
+# Regenerate with tools/export_figure_tables.py --panel 3e.
 TRACKED = _REPO / "ToxNatFilterPipeline/outputs/figure_tables"
 
 
 def predictions_path(seed: int) -> Path:
-    """Prefer the tracked slim table; fall back to the full inference tree when present."""
+    """Return one seed's predictions path: the tracked table if it exists, else the
+    path into the full stage-03 tree. Existence is not checked here; main() skips
+    seeds whose file is missing."""
     slim = TRACKED / f"funnel_seed_{seed}.csv"
     return slim if slim.exists() else (
         OUTPUTS_ROOT / f"seed_{seed}/{TREE}/test_combined_all_predictions.csv")
@@ -67,8 +71,8 @@ def stars(p: float) -> str:
 
 
 def draw_bracket(ax, y0, y1, x, w, text):
-    """Bracket spanning rows y0..y1, drawn to the RIGHT of the bars at x, with
-    arms of length w and the significance text just beyond the arm."""
+    """Draw a significance bracket right of the bars: an arm of length w leaves each
+    row (y0, y1) at x, a vertical spine joins the arms at x+w, text sits past it."""
     ax.plot([x, x + w, x + w, x], [y0, y0, y1, y1], lw=0.9, color="black", zorder=6)
     ax.text(x + w + 0.6, (y0 + y1) / 2, text, ha="left", va="center",
             fontsize=FS["annot"], color="black")
@@ -76,7 +80,8 @@ def draw_bracket(ax, y0, y1, x, w, text):
 
 def per_seed_pct_toxic(seed: int):
     """Return dict stage -> (pct_toxic, n) for one seed's labeled BindCraft."""
-    # Recompute naturalness from predicted classes to handle older prediction CSVs.
+    # Prediction tables normally carry natfilter_pass; derive it from the predicted
+    # class when a table only has pred_nat_str.
     cols = pd.read_csv(predictions_path(seed), nrows=0).columns
     want = ["source_class", "label", "pred_tox_bcmodel"]
     want += ["natfilter_pass"] if "natfilter_pass" in cols else ["pred_nat_str"]
@@ -111,7 +116,6 @@ def main():
                          "natural-arm ratio tree. Pass outputs_03_thresh_p75 for the legacy "
                          "metagenomic-only tree that produced the originally published panel, "
                          "or outputs_03_DoubleFilter_inference_p75 for no override at all.")
-    # 1.3 x the original 2.125 in placement width; save_figure rescales uniformly.
     ap.add_argument("--target-w-in", type=float, default=2.7625)
     ap.add_argument("--errorbar", choices=["sd", "sem"], default="sd",
                     help="Error-bar meaning across the 5 seeds: sd = seed-to-seed "
@@ -119,7 +123,8 @@ def main():
     args = ap.parse_args()
     TREE = args.tree
 
-    # per-seed % toxic and n at each stage
+    # One entry per seed in each list: pct[stage] = % of labeled BindCraft that is
+    # toxic, nct[stage] = how many labeled BindCraft designs reach that stage.
     pct = {s: [] for s in STAGE_ORDER}
     nct = {s: [] for s in STAGE_ORDER}
     for seed in args.seeds:
@@ -137,7 +142,8 @@ def main():
     mean_n = {s: float(np.mean(nct[s])) for s in STAGE_ORDER}
     base_rate = means["all"]
 
-    # error-bar half-widths (lo, hi offsets from the mean), per --errorbar
+    # Error-bar offsets from the mean. The low offset is capped at the mean, so the
+    # left whisker stops at 0 instead of extending below it.
     half = {s: sd[s] / np.sqrt(n_seeds) if args.errorbar == "sem" else sd[s]
             for s in STAGE_ORDER}
     err = {s: (min(means[s], half[s]), half[s]) for s in STAGE_ORDER}
@@ -165,7 +171,8 @@ def main():
     ax.errorbar(vals, ypos, xerr=[lo, hi], fmt="none", ecolor="black",
                 elinewidth=0.8, capsize=2.5, zorder=4)
 
-    # overlay the 5 per-seed points
+    # One point per seed, jittered vertically (fixed RNG_SEED, so renders repeat)
+    # so seeds with near-equal values stay visible.
     rng = np.random.default_rng(RNG_SEED)
     for i, s in enumerate(STAGE_ORDER):
         jit = rng.uniform(-0.13, 0.13, size=len(pct[s]))

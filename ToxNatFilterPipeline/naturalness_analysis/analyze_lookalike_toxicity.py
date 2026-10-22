@@ -1,10 +1,12 @@
 """Compare labeled toxicity in UMAP lookalike sets and their library remainders.
 
-Lookalikes have at least 8 opposite-origin neighbors among 15 UMAP neighbors
-(REPORT_TAG = "nn15"; the reports on disk are *_nn15_rs0..9.csv).
+A lookalike has at least 8 of its 10 nearest neighbors in the 2-D UMAP map coming from
+the opposite origin. The "nn15" in each filename is the UMAP fit's n_neighbors=15, a
+different setting; the input files are *_nn15_rs0..9.csv.
 BindCraft Natural-like and metagenomic Synthetic-like bars are selected sets;
 their opposite bars are library remainders, not independent UMAP classifications.
-Only labeled rows enter rates; the BC remainder includes held-out sentinels.
+Rates count only labeled rows. The BindCraft pool is the train and test splits plus the
+held-out constructs in sentinel.csv, so those count toward its remainder bar.
 
 Seed 0 determines plotted rates, Wilson intervals, counts, and Fisher tests.
 Seeds 1-9 assess membership stability and per-draw significance; they are repeated
@@ -43,8 +45,9 @@ from data_paths import splits_dir  # noqa: E402
 
 OUT_DIR = _REPO / "ToxNatFilterPipeline" / "outputs" / "neighbors_sweep"
 
-# Replicate UMAP draws written by umap_neighbors_sweep.py --report-only. Must match
-# REPORT_N_NEIGHBORS_UMAP / REPORT_SEEDS there.
+# One lookalike CSV per UMAP draw, written by summarize_overlap_report.py from the
+# per-seed overlap reports of umap_neighbors_sweep.py. REPORT_TAG and REPORT_SEEDS must
+# match the n_neighbors and seeds used for those reports.
 REPORT_TAG   = "nn15"
 REPORT_SEEDS = list(range(10))
 CANONICAL_SEED = REPORT_SEEDS[0]
@@ -60,11 +63,11 @@ META_SPLIT_FILES = {
     "Train_metagenomic": SPLITS_DIR / "Train_metagenomic.csv",
 }
 
-# 1 = toxic (depleted in M2), 0 = nontoxic
+# 1 = toxic (depleted in the induced condition of the pooled NGS assay), 0 = nontoxic
 LABEL_NAMES = {0: "nontoxic", 1: "toxic"}
 
-# Only BC Natural-like and metagenomic Synthetic-like are affirmative lookalike sets;
-# the other bar in each panel is its labeled-library complement.
+# The neighbor rule defines one lookalike set per panel: Natural-like for BindCraft,
+# Synthetic-like for metagenomic. Each panel's other bar is the rest of that labeled library.
 BC_PANEL, META_PANEL = "BindCraft designs", "Metagenomic-mined"
 NATURAL_LIKE, SYNTHETIC_LIKE = "Natural-like", "Synthetic-like"
 GROUP_ORDER = [NATURAL_LIKE, SYNTHETIC_LIKE]
@@ -201,7 +204,7 @@ def build_stats(name, records, id_sets, pool_toxic, pool_n) -> list[dict]:
          "note": f"canonical seed {CANONICAL_SEED}, {k}/{n} lookalike vs {rest_tox}/"
                  f"{rest_tox + rest_non} rest-of-pool; tests whether a lookalike sequence "
                  f"is less/more likely to be toxic. This is the claim-level test."},
-        # How many draws individually clear p<0.05; the caption quotes this for robustness.
+        # How many of the 10 draws individually clear p<0.05.
         {"pool": name, "test": "fisher_seeds_significant", "statistic": n_sig,
          "p_value": float("nan"), "n": len(records),
          "note": f"{n_sig}/{len(records)} replicate draws individually reach Fisher p<0.05 "
@@ -214,11 +217,10 @@ def build_stats(name, records, id_sets, pool_toxic, pool_n) -> list[dict]:
 
 
 def remainder_records(records, pool_toxic, pool_n):
-    """Per-draw disjoint complement: the pool MINUS that draw's lookalikes.
+    """The pool minus that draw's lookalikes, recomputed for every draw.
 
-    This is the group the Fisher test actually compares against, and because lookalike
-    membership shifts from draw to draw the remainder shifts too -- so it carries its own
-    replicate spread rather than being a single fixed number.
+    This complement is each panel's second bar and the group the Fisher test compares
+    against. Lookalike membership shifts from draw to draw, so the remainder shifts too.
     """
     out = []
     for r in records:
@@ -238,14 +240,12 @@ def _bar_row(panel, label, records):
 
 
 def build_plot_frames(bc_records, meta_records, pools):
-    """Bar frame for the 2-panel figure.
+    """Bar frame for the 2-panel figure; both bars come from the canonical draw.
 
-    The two bars in a panel are disjoint and exhaust the library, so the full-library rate is
-    just their weighted average -- it is reported to the console rather than drawn. Both bars
-    are read off the canonical draw, so the panel is reproducible from one table.
+    A panel's two bars are disjoint and together cover the whole library, so the
+    full-library rate is just their weighted average and is printed, not drawn.
     """
     bars = []
-    # Each lookalike set is compared with its labeled-library complement.
     specs = [
         (BC_PANEL,   NATURAL_LIKE,   SYNTHETIC_LIKE, bc_records,   *pools["bc"]),
         (META_PANEL, SYNTHETIC_LIKE, NATURAL_LIKE,   meta_records, *pools["meta"]),
@@ -305,8 +305,6 @@ def plot_panels(bar_df, seg_df, lab_df, stem: Path):
         + geom_errorbar(aes(ymin="ci_lo", ymax="ci_hi"), width=0.18, size=0.35)
         + geom_text(aes("group", f"ci_hi + {N_LABEL_OFFSET}", label="label"),
                     inherit_aes=False, size=FS["annot"], va="bottom")
-        # 'ns' is drawn rather than left blank so the metagenomic null is stated
-        # outright. Exact p is in the stats CSV.
         + geom_segment(aes(x="x", xend="xend", y="y", yend="yend"), data=seg_df,
                        inherit_aes=False, size=0.3, color="black")
         + geom_text(aes(x="x", y="y", label="star"), data=lab_df, inherit_aes=False,

@@ -1,8 +1,8 @@
 """Render signed PC-property heatmaps from saved pc_property_correlations.csv files.
 
-Defaults to seed 5132030, filters BC/META/NAT_dscore, and at most 10 PCs by
-10 properties. Writes pc_property_heatmap_top<rows>x<cols>.png beside each input.
-The supplemental collector uses the BC and NAT_dscore top10x10 panels.
+Reads the saved correlations only; no SHAP values are recomputed. Writes
+pc_property_heatmap_top<rows>x<cols>.png beside each input. Defaults to seed 5132030,
+filters BC/META/NAT_dscore, and at most 10 PCs by 10 properties.
 """
 
 import argparse
@@ -29,7 +29,6 @@ DEFAULT_SEED = 5132030
 DEFAULT_FILTERS = ["BC", "META", "NAT_dscore"]
 DEFAULT_ROOT = Path(__file__).resolve().parent / "outputs_shap_pc_property_0611"
 
-# Width class for the shipped panel: one_col is too narrow for a 10-column grid.
 WIDTH_CLASS = "intermediate"
 
 
@@ -52,8 +51,8 @@ def regenerate(
     if missing_cols:
         raise ValueError(f"{csv} is missing required columns: {missing_cols}")
 
-    # Top PCs by first appearance in the long-form CSV.
-    # This preserves the SHAP-importance ordering from the original script.
+    # The saved CSV lists PCs in descending mean |SHAP| order, so selecting by
+    # first appearance keeps that ranking.
     pc_order = list(dict.fromkeys(df["pc"].tolist()))[:top_n_pcs]
 
     pivot = df.pivot(index="pc", columns="metric", values="spearman_rho")
@@ -86,7 +85,6 @@ def regenerate(
         columns=pivot.columns,
     )
 
-    # Lay out at the final width: point-sized text does not shrink with the canvas.
     fig, ax = plt.subplots(
         figsize=(WIDTHS[WIDTH_CLASS], max(3.0, n_rows * 0.30 + 1.5))
     )
@@ -111,7 +109,6 @@ def regenerate(
         linewidths=0,
     )
 
-    # Diagonal, matching 09_shap_pc_property_analysis.py.
     ax.set_xticklabels(
         ax.get_xticklabels(),
         rotation=45,
@@ -129,16 +126,13 @@ def regenerate(
     ax.set_xlabel("")
     ax.set_ylabel("")
 
-    format_colorbar(ax.collections[0].colorbar)  # label and ticks use the shared 8 pt roles
+    format_colorbar(ax.collections[0].colorbar)
 
-    # seaborn hides all four spines; re-enable them to box the heatmap. The colorbar
-    # is a separate axes and is deliberately left unboxed.
+    # seaborn hides all four spines; re-enable them to box the heatmap.
     for spine in ax.spines.values():
         spine.set_visible(True)
         spine.set_color("black")
         spine.set_linewidth(1.2)
-
-    # No title: the filter and the top-N are stated in the caption and the filename.
 
     plt.tight_layout()
 

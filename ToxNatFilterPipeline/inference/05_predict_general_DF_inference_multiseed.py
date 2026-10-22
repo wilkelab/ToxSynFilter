@@ -1,6 +1,9 @@
-"""Apply BC ToxFilter and NatFilter bundles across seeds to precomputed embeddings.
+"""Score precomputed embeddings with the BindCraft-trained ToxFilter and the NatFilter.
 
-Writes predictions_per_seed.csv, summary_per_seed.csv, and bundle_summary.csv.
+Runs one model pair per seed. A sequence is a double-filter pass when it is predicted
+nontoxic AND predicted natural (metagenomic or uniref); the final verdict takes the
+majority of seeds. Writes per-seed predictions, the per-seed and per-bundle summaries,
+the unanimous pass/toxic subsets and run_args.json into --output-dir.
 --config accepts a saved JSON configuration; explicit CLI options take precedence.
 
     python 05_predict_general_DF_inference_multiseed.py --embeddings input.csv --output-dir out/
@@ -21,7 +24,6 @@ import sys
 import numpy as np
 import pandas as pd
 
-# Reuse the shared bundle-loading and prediction helpers.
 sys.path.insert(0, str(_REPO))
 from toxsynfilter import (  # noqa: E402
     ALL_SEEDS, BC_PRECISION_TARGET_DEFAULT, META_IDX, MODELS_ROOT_DEFAULT, NAT_CLASSES,
@@ -91,8 +93,8 @@ def main():
     if unknown:
         sys.exit(f"ERROR: Unknown seeds: {unknown}. Known: {ALL_SEEDS}")
 
-    # --output-dir has no default here, so suffix whatever was given. Nothing records which
-    # rule produced an output except the directory name -- keep the two trees separate.
+    # A relaxed run and a plain-argmax run write identical column names, so the output
+    # directory name is the only record of which rule produced a result -- never merge them.
     if args.nat_threshold:
         args.output_dir = str(args.output_dir).rstrip("/") + nat_out_suffix(args.nat_threshold)
         print(f"NatFilter: relaxed at {args.nat_threshold} "
@@ -147,11 +149,12 @@ def main():
 
         bc_scores = predict_scores(bc_bundle, X)
         pred_tox = (bc_scores >= bc_threshold).astype(int)
-        # DEFAULT is relaxed NatFilter ratio threshold!!
+        # Start from the estimator's own 3-class prediction, then relax it: by default
+        # (--nat-threshold 0.2) a bindcraft call flips to natural when P(bindcraft) <= 0.8.
         pred_nat_idx = predict_class(nat_bundle, X)
         nat_proba = predict_proba_class(nat_bundle, X)
         pred_nat_idx = apply_nat_ratio(nat_proba, pred_nat_idx, args.nat_threshold)
-        # P(bindcraft): class 0 column (classes_ asserted == [0,1,2] above)
+        # Column 0 of nat_proba is P(bindcraft); the class order is checked above.
         bc_nat_prob = nat_proba[:, 0]
         nat_str_map = {i: c for i, c in enumerate(NAT_CLASSES)}
         pred_nat_str = np.array([nat_str_map.get(p, str(p)) for p in pred_nat_idx])
@@ -201,7 +204,8 @@ def main():
             "threshold": nat_bundle.get("threshold"),
         })
 
-    # Final verdict columns — strict majority (> n/2), not ceil(n/2)
+    # Overall verdict: a sequence passes when MORE than half the seeds pass it.
+    # With an even number of seeds a tie therefore fails.
     n_seeds = len(args.seeds)
     threshold_pass = n_seeds // 2 + 1
     dp_cols = [f"double_pass__{s}" for s in args.seeds]
@@ -214,11 +218,12 @@ def main():
     print(f"\nFinal verdict (majority >= {threshold_pass}/{n_seeds} seeds): "
           f"{n_verdict_pass:,} pass / {n_total - n_verdict_pass:,} fail")
 
-    # Average BC toxicity score across seeds (per sequence)
+    # Mean BindCraft-head ToxFilter score per sequence across seeds; higher means more likely toxic.
     score_cols = [f"bc_score__{s}" for s in args.seeds]
     df_meta["avg_bc_score"] = df_meta[score_cols].mean(axis=1)
 
-    # Average P(bindcraft) naturalness score across seeds (per sequence)
+    # Mean P(bindcraft) per sequence across seeds: HIGHER means more design-like,
+    # not more natural. Naturalness is 1 - this value.
     nat_prob_cols = [f"bc_nat_prob__{s}" for s in args.seeds]
     df_meta["avg_bc_nat_prob"] = df_meta[nat_prob_cols].mean(axis=1)
 
@@ -237,7 +242,8 @@ def main():
     pd.DataFrame(bundle_rows).to_csv(bundle_path, index=False)
     print(f"Saved: {bundle_path}")
 
-    # Unanimous subsets — explicit comparisons so encoding changes can't silently break this
+    # Rows every seed agreed on. Compare to the expected value (True / 1) rather than
+    # relying on truthiness: a column stored as strings would otherwise match every row.
     dp_cols = [f"double_pass__{s}" for s in args.seeds]
     tox_cols = [f"pred_tox__{s}" for s in args.seeds]
 

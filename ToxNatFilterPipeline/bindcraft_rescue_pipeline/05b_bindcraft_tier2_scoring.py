@@ -169,7 +169,9 @@ def _rebuild_design_indexes(val_dir, seq_to_seqid, args):
 # ===================================================================
 
 def load_bindcraft(bindcraft_folder):
-    """Import BindCraft functions package. Must run inside BindCraft conda env."""
+    """Import BindCraft's `functions` package. Also changes the process working directory to
+    the BindCraft folder. Must run inside the BindCraft conda env.
+    """
     sys.path.insert(0, bindcraft_folder)
     os.chdir(bindcraft_folder)
     import functions as F
@@ -180,12 +182,13 @@ def load_bindcraft(bindcraft_folder):
 def score_one_design(safe_name, parent_out_dir, accepted_pdb, binder_chain, target_chain,
                      prediction_models, advanced_settings, binder_prediction_model,
                      design_labels, F, binder_sequence=None):
-    """Compute all Tier-2 metrics for one design. Returns a flat dict or None if skipped."""
+    """Compute every Tier-2 metric for one design. Returns a flat dict of metrics, or None
+    when the design has no relaxed PDB, which means it failed Tier-1.
+    """
     mpnn_dir = parent_out_dir / "MPNN"
     relaxed_dir = parent_out_dir / "MPNN" / "Relaxed"
 
-    # collect per-model stats that predict_binder_complex already produced
-    # (pLDDT/pTM/i_pTM/pAE/i_pAE are written to the design PDB we saved)
+    # Locate the relaxed and unrelaxed complex PDB that Tier-1 wrote for each AF2 model.
     per_model = {}
     relaxed_pdbs = {}
     unrelaxed_pdbs = {}
@@ -215,7 +218,8 @@ def score_one_design(safe_name, parent_out_dir, accepted_pdb, binder_chain, targ
                     if _col in _r.index and pd.notna(_r[_col]):
                         per_model.setdefault(_n, {})[_metric] = float(_r[_col])
 
-    interface_residues_by_model = {}  # model_n -> ires string (kept out of per_model/averages)
+    # Interface residues are a string, so they are kept out of per_model and the averages.
+    interface_residues_by_model = {}   # model number -> interface-residue string
     for model_n, rpdb in relaxed_pdbs.items():
         stats = {}
         # clashes
@@ -230,7 +234,6 @@ def score_one_design(safe_name, parent_out_dir, accepted_pdb, binder_chain, targ
         # PyRosetta interface scoring
         try:
             isc, iaa, ires = F.score_interface(rpdb, binder_chain)
-            # ires is a string — keep it OUT of per_model so calculate_averages never sees it
             interface_residues_by_model[model_n] = ires
             stats.update({
                 "Binder_Energy_Score": isc["binder_score"],
@@ -278,8 +281,8 @@ def score_one_design(safe_name, parent_out_dir, accepted_pdb, binder_chain, targ
 
         per_model.setdefault(model_n, {}).update(stats)
 
-    # binder-alone AF2 (GPU). predict_binder_alone returns only pLDDT/pTM/pAE; Binder_RMSD is
-    # computed separately afterward (mirror bindcraft.py:311-317). accepted_pdb is the space-free copy.
+    # Binder-alone AF2 prediction (GPU). predict_binder_alone returns only pLDDT/pTM/pAE, so
+    # Binder_RMSD is computed in the loop below (mirrors bindcraft.py:311-317).
     binder_dir = parent_out_dir / "MPNN" / "Binder"
     os.makedirs(binder_dir, exist_ok=True)
     if binder_sequence:
@@ -294,7 +297,8 @@ def score_one_design(safe_name, parent_out_dir, accepted_pdb, binder_chain, targ
                     "Binder_pTM": bs.get("pTM"),
                     "Binder_pAE": bs.get("pAE"),
                 })
-            # Binder_RMSD: align binder-alone (chain A) to parent binder (chain B)
+            # Binder_RMSD: RMSD of the binder-alone model (chain A) against the parent binder
+            # (chain B), computed without superposition.
             for model_num in prediction_models:
                 n = model_num + 1
                 bpdb = binder_dir / f"{safe_name}_model{n}.pdb"
@@ -416,9 +420,8 @@ def run_tier2_scoring(args):
         parent_rows = []
         for safe_name in safe_names:
             if safe_name in cached and not args.recompute:
-                # reuse cached metrics, but (re)build the BindCraft head fields from metadata.
-                # InterfaceResidues comes from PyRosetta scoring; a cache without it needs
-                # --recompute to populate.
+                # Reuse the cached metrics, but refill the BindCraft head columns from metadata.
+                # Only the PyRosetta pass fills InterfaceResidues, so a cache without it needs --recompute.
                 crow = cached[safe_name]
                 c_seq_id, c_seq = _lookup_seq(safe_name, parent_dir)
                 if not crow.get("seq_id"):
@@ -450,8 +453,8 @@ def run_tier2_scoring(args):
             row["temperature"] = temp
             row["sequence"] = seq or ""
 
-            # reconstruct BindCraft head fields (Design/Protocol/Seed/Helicity/Target_Hotspot/
-            # Length/MPNN_score/MPNN_seq_recovery/InterfaceResidues) from provenance + parent run
+            # Fill the BindCraft head columns (Design through MPNN_seq_recovery, plus
+            # TargetSettings) from this variant's provenance and its parent BindCraft run.
             _populate_head_fields(row, seq_id, seq, meta_lut)
 
             if filters:
@@ -494,7 +497,6 @@ def _write_bindcraft_final_stats(all_rows, final_labels, out_csv):
     with Rank assigned per-parent by descending Average_i_pTM (BindCraft convention)."""
     df = pd.DataFrame(all_rows)
 
-    # Rank within each parent by Average_i_pTM desc (matches BindCraft acceptance ordering).
     df["Rank"] = (
         df.groupby("parent_identifier")["Average_i_pTM"]
           .rank(method="first", ascending=False).astype("Int64")
@@ -514,7 +516,10 @@ def _write_bindcraft_final_stats(all_rows, final_labels, out_csv):
 
 
 def _resolve_accepted_pdb(parent_dir, val_dir):
-    """Resolve a parent PDB from the design index or jobs CSV, including the bundle mirror."""
+    """Return this parent's Accepted complex PDB, or None if no recorded path resolves.
+
+    Looks for `accepted_pdb` in af2_design_index.csv, then `accepted_pdb_path` in jobs_*.csv.
+    """
     def _try(val):
         if not pd.notna(val):
             return None
@@ -542,12 +547,12 @@ def _resolve_accepted_pdb(parent_dir, val_dir):
 
 
 def _infer_binder_len(relaxed_dir, binder_chain):
-    """Read chain-B length from the first relaxed PDB."""
+    """Return the binder-chain length, checking up to the first three relaxed PDBs for that chain."""
     for pdb in sorted(relaxed_dir.glob("*.pdb"))[:3]:
         chains = RL.parse_pdb_chains(str(pdb))
         if binder_chain in chains:
             return len(chains[binder_chain][0])
-    return 80  # safe fallback
+    return 80  # fallback when no relaxed PDB contains the binder chain
 
 
 def _lookup_seq(safe_name, parent_dir):

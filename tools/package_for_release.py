@@ -41,11 +41,10 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
     missing: list[Path] = []
 
     def add(src: Path, dst: str) -> None:
-        """Record one source. A missing source is collected and raised at the end.
+        """Record one source, or collect it as missing so one run reports them all.
 
-        This used to warn on stderr and continue, which let a bundle be built silently
-        incomplete -- the one failure mode a recipient cannot detect. Collect every
-        miss first so one run reports them all, then refuse to build.
+        Never warn and continue on a missing source: a silently incomplete bundle is
+        the one failure a recipient cannot detect. plan() raises at the end instead.
         """
         if src.exists():
             items.append((src, dst))
@@ -117,10 +116,6 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
     for f in ("GSAF_bindcraft.csv", "GSAF_metagenomic.csv"):
         add(DATA_ROOT / "embeddings_PCA_UMAP_mfix" / f,
             f"ToxFilter_data/embeddings_PCA_UMAP_mfix/{f}")
-
-    # The two archive-only tox-score tables that used to be staged here fed only
-    # R_scripts/plot_tox_score_dist.R, archived 2026-10-19 as OBSOLETE. Nothing reads
-    # them now, so the bundle no longer depends on the lab archive tree.
 
     # ---- NGS stage ----------------------------------------------------------
     for f in ("References/reference7kLib.fa", "References/reference30kLib.fna",

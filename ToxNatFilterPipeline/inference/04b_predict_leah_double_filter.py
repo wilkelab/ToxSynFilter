@@ -1,10 +1,14 @@
-"""Apply the BC ToxFilter and NatFilter to Leah 12k MPNN embeddings.
+"""Run the double filter over the Leah 12k CAR-T MPNN embeddings.
 
-NatFilter defaults to the RELAXED rule (ratio 0.2, natural when P(bindcraft) <= 0.8), so
---output-dir gains a `_natrelaxed` suffix. Pass --nat-threshold 0 for plain argmax.
+Scores every sequence with the BindCraft-trained ToxFilter and the 3-class NatFilter, then
+tags each one with which of the two it passed (`venn_region`).
 
-Writes predictions.csv, bundle_summary.csv, and recovery counts when labels exist.
-figures/scripts/cart_doublefilter_recovery.py uses these predictions for Figure 4e.
+NatFilter uses the relaxed rule by default: ratio threshold 0.2, so a BindCraft call counts
+as natural when P(bindcraft) <= 0.8, and the output directory gains a `_natrelaxed` suffix.
+Pass --nat-threshold 0 to keep the classifier's own 3-class call instead.
+
+Writes predictions.csv and bundle_summary.csv, plus per-region recovery counts when the
+input carries a recovery label.
 """
 from pathlib import Path
 
@@ -25,7 +29,6 @@ import polars as pl
 
 sys.path.insert(0, str(_REPO))
 
-# Reuse the shared bundle-loading and prediction helpers.
 from toxsynfilter import (  # noqa: E402
     NAT_RATIO_DEFAULT, apply_nat_ratio, load_bundle, nat_out_suffix, predict_class,
     predict_proba_class,
@@ -35,7 +38,6 @@ from toxsynfilter import (  # noqa: E402
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-# Use the same Leah MPNN embeddings as stage 04 and the orchestrator.
 from data_paths import LEAH_MPNN_EMBEDDINGS, LEAH_RESULTS   # noqa: E402
 EMBEDDINGS_CSV = str(LEAH_MPNN_EMBEDDINGS)
 RESULTS_CSV = str(LEAH_RESULTS)
@@ -44,7 +46,6 @@ BC_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter
 
 NAT_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/natfilter_pca20.pkl")
 
-# Figure 4e renderers consume this output directory.
 OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter")
 ID_COL = "global_id"
 LABEL_COL = "leah_12k_detected"
@@ -76,7 +77,8 @@ def parse_args():
 
 def main():
     args = parse_args()
-    # Nothing in the output records which rule produced it except the directory name.
+    # Both NatFilter rules write the same column names, so the directory name is the only
+    # record of which rule a run used.
     if args.nat_threshold:
         args.output_dir = str(args.output_dir).rstrip("/") + nat_out_suffix(args.nat_threshold)
         print(f"NatFilter: relaxed at {args.nat_threshold} "
@@ -132,14 +134,14 @@ def main():
     print("\nRunning predictions ...")
     bc_scores = predict_scores(bc_bundle, X)
     pred_tox_bc = (bc_scores >= bc_threshold).astype(int)
-    # Base call from predict() (OvO voting), NOT proba.argmax -- see toxsynfilter.apply_nat_ratio.
+    # The base call comes from the classifier's own predict() (one-vs-one voting), which can
+    # disagree with the predict_proba values the relaxed override reads on the next line.
     pred_nat = predict_class(nat_bundle, X)
     if args.nat_threshold:
         pred_nat = apply_nat_ratio(predict_proba_class(nat_bundle, X), pred_nat,
                                    args.nat_threshold)
-    # metagenomic OR uniref -- both are natural sources, so naturalness is "not
-    # BindCraft" rather than "metagenomic". Many CAR-T rows are uniref-called, so the
-    # distinction moves the panel.
+    # Natural means metagenomic OR uniref: both are natural sources, so the test is
+    # "not BindCraft" rather than "metagenomic".
     natfilter_pass = pred_nat != BC_IDX
 
     n_nontox = int((pred_tox_bc == 0).sum())

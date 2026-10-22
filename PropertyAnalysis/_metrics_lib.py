@@ -27,7 +27,8 @@ METRIC_COLS = [
     "aromaticity", "instability_index",
     "helix_fraction", "turn_fraction", "sheet_fraction",
     "aliphatic_index", "hydrophobic_moment",
-    # Charge windows / density (seq_charge, isoelectric_point, molecular_weight dropped: collinear)
+    # Charge windows / density. isoelectric_point and molecular_weight are never computed.
+    # seq_charge is computed to build net_charge_per_res, but is left out here as collinear.
     "max_charge_len_20", "min_charge_len_20",
     "max_gravy_len_20", "min_gravy_len_20", "max_gravy_window_9",
     "net_charge_per_res",
@@ -56,12 +57,11 @@ METRIC_COLS = [
 def _standardized(seqs, seq_col):
     """One uppercase, standard-residue-only string per row, shared by every metric.
 
-    Missing and empty sequences raise: `.astype(str)` renders NaN as "nan", which
-    uppercases into the scorable tripeptide NAN. Non-standard residues are dropped
-    rather than rejected, because UniRef entries carry X (0.3% of rows) and ProtParam's
-    gravy and instability_index have no parameter for it. The drop is reported, not
-    silent, and costs two things: seq_length counts standard residues only, and
-    neighbours in the cleaned string need not be neighbours in the source (KXK -> KK).
+    Raises on a missing sequence, or one with no standard residues: `.astype(str)` turns
+    NaN into "nan", whose uppercase NAN is three real amino acids and would score
+    silently. Other non-standard residues (mostly X) are dropped and the count printed,
+    because ProtParam's gravy and instability_index raise KeyError on them. So seq_length
+    counts standard residues only, and a drop can make non-neighbours adjacent (KXK -> KK).
     """
     if seqs.isna().any():
         raise ValueError(f"{seq_col}: {int(seqs.isna().sum())} missing sequences")
@@ -87,12 +87,11 @@ def _longest_stretch(seq, char):
 def _longest_dup(seq):
     """Longest substring occurring at least twice without overlap, and how often.
 
-    Binary search on length: two length-L occurrences at least L apart imply two
-    length-(L-1) occurrences at least L-1 apart, so the predicate is monotone.
-    Comparing adjacent sorted suffixes cannot answer this -- in "AAAA" the pair that
-    realizes the answer ("AA" at 0 and 2) is two apart in suffix order, never adjacent.
-    Occurrences are counted non-overlapping to match the length; ties between equally
-    long motifs go to the leftmost first occurrence.
+    Binary search on the length is valid because the test is monotone: two length-L hits
+    at least L apart contain two length-(L-1) hits at least L-1 apart. Do not replace it
+    with adjacent-suffix comparison -- that misses homopolymers, where the winning pair
+    ("AA" at 0 and 2 of "AAAA") is never adjacent in suffix order. Occurrences are counted
+    without overlap; ties go to the motif whose first occurrence is leftmost.
     """
     def first_repeat(length):
         """The qualifying substring of this length whose first occurrence is leftmost."""
@@ -134,10 +133,11 @@ def _aliphatic_index(seq):
     return (n["A"] + 2.9 * n["V"] + 3.9 * (n["I"] + n["L"])) / len(seq) * 100
 
 def _hydrophobic_moment(seq, window=11, angle_deg=100.0):
-    """Max mean Eisenberg hydrophobic moment over `window`-residue ideal-helix windows.
+    """Largest per-residue Eisenberg hydrophobic moment over any `window`-long stretch.
 
-    Measures potential helical amphipathicity; it does not establish that the sequence
-    forms a helix. Eisenberg scale here, Kyte-Doolittle for the GRAVY columns.
+    A high value means that if the stretch forms a helix, that helix is amphipathic -- not
+    that it forms one. The default `angle_deg` spaces successive residues 100 degrees
+    apart, the ideal alpha-helix periodicity; the GRAVY columns use Kyte-Doolittle instead.
     """
     n = len(seq)
     w = min(window, n); delta = math.radians(angle_deg); max_hm = 0.0
@@ -167,7 +167,7 @@ def compute_metrics(df: pd.DataFrame, seq_col="sequence") -> pd.DataFrame:
     df["instability_index"]   = seqs.apply(lambda s: ProteinAnalysis(s).instability_index())
     print("  Secondary structure ...")
     # Fraction of residues in ProtParam's helix/turn/sheet preference sets, not predicted
-    # structure. The sets overlap, so these three need not sum to 1.
+    # structure. L is in two sets and C, H, Q, R in none, so the three rarely sum to 1.
     ss = seqs.apply(lambda s: ProteinAnalysis(s).secondary_structure_fraction())
     df["helix_fraction"] = ss.apply(lambda x: x[0])
     df["turn_fraction"]  = ss.apply(lambda x: x[1])
@@ -208,16 +208,15 @@ def compute_metrics(df: pd.DataFrame, seq_col="sequence") -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    # Non-overlapping repeats. The adjacent-suffix version returned length 1 for every
-    # homopolymer, because adjacent suffixes of A^n always start one residue apart.
+    # Non-overlapping repeats; the homopolymer cases are where a naive scan goes wrong.
     assert _longest_dup("AAAA") == (2, 2), _longest_dup("AAAA")
     assert _longest_dup("AAAAAAAA") == (4, 2), _longest_dup("AAAAAAAA")
     assert _longest_dup("ABAB") == (2, 2), _longest_dup("ABAB")
     assert _longest_dup("ABCABC") == (3, 2), _longest_dup("ABCABC")
     assert _longest_dup("ABCDE") == (0, 0), _longest_dup("ABCDE")
     assert _longest_dup("A") == (0, 0), _longest_dup("A")
-    # One basis for every column: KXK scores as KK on the Biopython and the count paths
-    # alike. Before, seq_length was 3, ratio_K 1.0 and ratio_positive 0.667.
+    # Every column must share one basis: after cleaning, KXK scores as KK on the
+    # Biopython path and the hand-counted path alike.
     row = compute_metrics(pd.DataFrame({"sequence": ["KXK"]})).iloc[0]
     assert row["seq_length"] == 2, row["seq_length"]
     assert row["ratio_K"] == 1.0 and row["ratio_positive"] == 1.0, row[["ratio_K", "ratio_positive"]]

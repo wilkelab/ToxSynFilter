@@ -3,8 +3,8 @@
 Classes are BindCraft, metagenomic, and UniRef. Evaluates Test_combined.csv two ways:
 the classifier's own prediction, and the relaxed naturalness override that promotes a
 BindCraft call to its more likely natural class when P(bindcraft) <= 1 - THRESHOLD.
-Saves natfilter_pca<N_PCA>.pkl with PCA and classifier. --regenerate-canonical targets
-the canonical seed run.
+Saves natfilter_pca<N_PCA>.pkl with the fitted PCA, the classifier and the class order.
+--regenerate-canonical rebuilds the shipped seed-5132030 bundle instead of the replication copy.
 """
 from pathlib import Path
 
@@ -24,9 +24,8 @@ from toxsynfilter import (  # noqa: E402
 SPLITS_DIR       = str(CANONICAL_SPLITS)
 OUTPUT_DIR       = "outputs_replication/single_seed_replica/natfilter"
 OUTPUT_DIR_THRESH = "outputs_replication/single_seed_replica/natfilter_thresholded"
-# The defaults below deliberately write to a "replication sink directory" so a stray run
-# cannot overwrite the canonical published bundles. The orchestrator passes --models-dir
-# explicitly.
+# OUTPUT_DIR, OUTPUT_DIR_THRESH and MODELS_DIR all default into a separate replication tree on
+# purpose: a stray run must not overwrite the published bundles in models/mfix0611/.
 MODELS_DIR       = str(_REPO / "models/outputs_replication/single_seed_replica")
 SEED         = 5132026
 N_PCA        = 20
@@ -39,8 +38,8 @@ CACHE_MB     = 2000   # SVC kernel cache in MB; larger = fewer recomputations
 # to natural, never the reverse.
 THRESHOLD    = NAT_RATIO_DEFAULT
 
-# Class order and the column indices come from the shared module, so the override and this
-# file's own label handling cannot disagree about which probability column is which.
+# NAT_CLASSES fixes the integer label order and BC_IDX / META_IDX index the matching
+# predict_proba columns. All three come from toxsynfilter, so apply_nat_ratio agrees.
 CLASSES        = list(NAT_CLASSES)
 DISPLAY_LABELS = ["BindCraft Designed", "Metagenomically mined", "UniRef50"]
 # =======================================================
@@ -84,9 +83,8 @@ _parser.add_argument('--regenerate-canonical', action='store_true',
 _args, _ = _parser.parse_known_args()
 
 # ── --regenerate-canonical ────────────────────────────────────────────────────
-# See the note on MODELS_DIR above: the bare defaults write to a replication sink so a
-# stray run cannot clobber the canonical bundles. This flag is the documented way to
-# reproduce them, and only replaces values left at the module default.
+# Rebuild the shipped seed-5132030 bundle instead of the replication copy; this OVERWRITES it.
+# Each value is swapped only if it still equals the module default, so an explicit flag wins.
 if _args.regenerate_canonical:
     _seed_dir = "seed_5132030"
     _canon_out = _REPO / f"ToxNatFilterPipeline/outputs_model_training_0611/{_seed_dir}"
@@ -329,8 +327,6 @@ def evaluate_and_save(y_true_test, y_pred_test, y_true_train, y_pred_train, out_
                     legend_text=pln.element_text(size=11),
                     legend_background=pln.element_rect(color='#888888', size=0.8))
     )
-    # Class names here are the long DISPLAY_LABELS ("Metagenomically mined"), so this 3x3
-    # needs the intermediate column -- same reason natgen does in render_confusion_matrices.
     save_plotnine(p, os.path.join(out_dir, "confusion_matrix"),
                   width_in=6.0, aspect=0.95)
     print(f"  Outputs saved to: {out_dir}")
@@ -359,7 +355,7 @@ print(f"Standard outputs:    {OUTPUT_DIR}")
 print(f"Thresholded outputs: {OUTPUT_DIR_THRESH}  (threshold={THRESHOLD})")
 print(f"Model:               {pkl_path}")
 
-# ── BC-vs-meta binary AUROC ───────────────────────────────────────────────────
+# ── BindCraft vs metagenomic AUROC ────────────────────────────────────────────
 print(f"\n[BC-vs-meta AUROC] Computing binary AUROC on test set ...")
 _bc_test  = pl.read_csv(os.path.join(SPLITS_DIR, "Test_bindcraft.csv")).select(feature_cols).to_numpy()
 _meta_test = pl.read_csv(os.path.join(SPLITS_DIR, "Test_metagenomic.csv")).select(feature_cols).to_numpy()

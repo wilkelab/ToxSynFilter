@@ -1,8 +1,10 @@
-"""Aggregate five-seed metrics and plot BC performance and precision-recall curves.
+"""Compare metrics across the trained seeds and pick one to report as representative.
 
-Writes per-seed and aggregate tables plus representative_seed.txt.
-Selects the seed closest to median bc_test_ap, breaking ties by fewer sentinel
-false-toxic calls. Inputs must use the META OOF-MCC threshold in stages 01b and 04.
+Reads each seed's training, crosscheck, NatFilter and inference tables, then writes
+seed_metrics_per_seed.csv, seed_metrics_aggregate.csv, representative_seed.txt and two
+plots. The representative seed is the one whose BC test average precision is closest to
+the median; ties go to the seed with fewer false-toxic sentinel calls. Stage 01b must have
+run at the META MCC-optimal threshold for the META rows to mean what their labels say.
 """
 from pathlib import Path
 
@@ -35,7 +37,7 @@ except ImportError:
     GENERATED = "#E69F00"
     NATURAL   = "#56B4E9"
 
-ANCHOR_P      = 0.75   # BC deployment operating point
+ANCHOR_P      = 0.75   # BC deployment precision target; also picks the Precision_75pct input dirs
 DEFAULT_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 SEED_PALETTE  = ["#E69F00", "#56B4E9", "#009E73", "#D55E00", "#CC79A7"]
 
@@ -61,7 +63,8 @@ def seed_file_map(seed):
             bc_sentinel_preds = bc_oof / f"Precision_{pct}pct/sentinel_predictions_bc.csv",
             bc_pr_curves      = bc_oof / "pr_curves_bc.csv",
             crosscheck        = base / "outputs_01b_crosscheck_toxfilters/performance_metrics.csv",
-            # The relaxed tree, which is the only one 03 now writes alongside argmax.
+            # Relaxed-naturalness tree: a bindcraft call is overridden to its likelier
+            # natural class on a probability ratio, instead of taking the plain argmax.
             inference_counts  = base / "outputs_03_threshnat_p75/summary_counts.csv",
             natfilter_auroc   = base / "outputs_02_natfilter_OOF/natfilter_bc_vs_meta_auroc.csv",
             leah_metrics      = base / "outputs_04_LEAH_mpnn/performance_metrics.csv",
@@ -98,7 +101,8 @@ def load_seed_row(seed, fm):
             row["bc_test_rec"]   = float(r["recall"])
             row["bc_test_mcc"]   = float(r["mcc"])
 
-    # Sentinel false-toxic count at 75% operating point
+    # Sentinels are BindCraft designs known to be functional and nontoxic, so any
+    # toxic call among them at the 75% operating point is a false positive.
     df = _read(fm["bc_sentinel_preds"])
     if df is not None:
         pred_col = next((c for c in df.columns if c.startswith("pred_at_")), None)
@@ -106,7 +110,8 @@ def load_seed_row(seed, fm):
             row["sentinel_n_total"]       = len(df)
             row["sentinel_n_false_toxic"] = int(df[pred_col].sum())
 
-    # META crosscheck on matched split (Metagenomic), threshold via max OOF MCC
+    # The matched row is the META head scored on metagenomic sequences, the source it was
+    # trained on (the unmatched row scores it on BindCraft). Threshold = max OOF MCC.
     df = _read(fm["crosscheck"])
     if df is not None:
         m = df[(df["model"] == "META") & _matched_bool(df["matched"])]
@@ -125,7 +130,8 @@ def load_seed_row(seed, fm):
         if not t.empty:
             row["natfilter_bc_vs_meta_auroc"] = float(t["roc_auc"].iloc[0])
 
-    # Accept the legacy "strict" group name when reading older summary tables.
+    # Older tables have no double_pass row; fall back to their "strict" row, which
+    # counted only metagenomic as natural and so undercounts the double pass.
     df = _read(fm["inference_counts"])
     if df is not None:
         s = df[df["group"] == "double_pass"]
@@ -137,7 +143,8 @@ def load_seed_row(seed, fm):
             row["double_metagenomic"] = int(s["metagenomic"].iloc[0])
             row["double_uniref"]      = int(s["uniref"].iloc[0])
 
-    # BC model family winner + PCA components
+    # Winning model family and Platt flag come from the saved bundle; the PCA
+    # component count comes from its filename.
     matches = sorted(glob.glob(fm["bc_model_glob"]))
     if matches:
         m = re.search(r"pca(\d+)", Path(matches[0]).name)
@@ -152,7 +159,7 @@ def load_seed_row(seed, fm):
         except Exception:
             pass
 
-    # META model family winner
+    # Winning model family and MCC-optimal threshold from the saved META bundle.
     meta_glob = str(MODELS_ROOT / f"seed_{seed}/AP-based_META/toxfilter_meta_pca*_oof.pkl")
     meta_matches = sorted(glob.glob(meta_glob))
     if meta_matches:
@@ -208,7 +215,9 @@ METRIC_COLS = [col for col, _ in NUMERIC_METRICS] + [col for col, _ in CATEGORIC
 
 
 def make_aggregate(per_df):
-    """Build publication-ready aggregate table (mean ± SD for numeric, mode for categorical)."""
+    """One row per metric: mean ± SD for the numeric metrics, and for model families
+    every family with the number of seeds that chose it.
+    """
     rows = []
 
     for col, label in NUMERIC_METRICS:
@@ -249,7 +258,11 @@ def make_aggregate(per_df):
 
 
 def select_representative_seed(per_df):
-    """Return (seed, median_ap, rep_ap). Rule locked before inspecting numbers."""
+    """Return (seed, median_ap, that seed's bc_test_ap) for the representative seed.
+
+    The seed whose BC test average precision is closest to the median wins; ties go to
+    fewer false-toxic sentinel calls. The rule was fixed before the numbers were seen.
+    """
     col = "bc_test_ap"
     valid = per_df.dropna(subset=[col]).copy()
     median_ap = valid[col].median()

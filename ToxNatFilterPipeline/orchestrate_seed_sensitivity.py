@@ -1,8 +1,8 @@
 """Run splitting, model selection, training, and evaluation for each requested seed.
 
-Defaults to all five canonical seeds. Complete run takes ~1.5 hours on 48 cores (2 GB cache per core). Use --dry-run to print
-
---force rebuilds splits and clears affected model directories before training.
+Defaults to all five canonical seeds; a full run takes ~1.5 hours on 48 cores (each
+parallel fit holds a ~2 GB cache). --dry-run prints the commands instead of running
+them. --force rebuilds the splits and clears the affected model directories first.
 
     python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dry-run
 
@@ -45,8 +45,8 @@ MODELS_ROOT   = Path(str(_REPO / "models/mfix0611"))
 OUTPUTS_ROOT  = Path(str(_REPO / "ToxNatFilterPipeline/outputs_model_training_0611"))
 SCRIPT_DIR    = Path(__file__).resolve().parent
 N_JOBS_01     = 48
-# Pass external inputs explicitly from data_paths.py to keep stages consistent.
-# LEAH_MPNN_EMBEDDINGS uses --prepend-m never; DF_ORIGINAL is M-corrected.
+# Stages take their external inputs from data_paths.py, so every seed reads the same
+# tables. The LEAH embeddings were built with no Met prepended (--prepend-m never).
 
 REQUIRED_MODULES = ["polars", "sklearn", "plotnine", "matplotlib_venn", "pandas", "numpy"]
 
@@ -137,11 +137,10 @@ def read_meta_threshold_from_bundle(bundle_path) -> float:
     import pickle
     with open(bundle_path, "rb") as f:
         bundle = pickle.load(f)
-    # Prefer baked-in MCC threshold; fall back to mcc_summary_meta.json for back-compat.
+    # The threshold is normally baked into the bundle; fall back to mcc_summary_meta.json.
     thr = bundle.get("meta_mcc_threshold")
     if thr is not None:
         return float(thr)
-    # Back-compat: read from mcc_summary_meta.json in the OOF_CV dir next to the bundle
     import json
     bundle_dir = Path(bundle_path).parent
     json_path = bundle_dir / "OOF_CV" / "mcc_summary_meta.json"
@@ -166,7 +165,11 @@ def clear_dir(path: Path, label: str) -> None:
 
 
 def run(step_name: str, script: str, args: list, log_path: Path, sentinels: list) -> None:
-    """Run a pipeline step. Tees output to log file. Sentinels gate the skip-check."""
+    """Run one pipeline step, sending all of its output to log_path, not the console.
+
+    Sentinels are the files the step must produce: all present already -> skip the step;
+    any missing after it runs -> fail even though the step exited 0.
+    """
     if step_name in ARGS.skip_step:
         print(f"  [skip] {step_name} (requested via --skip-step)", flush=True)
         return
@@ -174,8 +177,6 @@ def run(step_name: str, script: str, args: list, log_path: Path, sentinels: list
         print(f"  [skip] {step_name} — sentinels present (use --force or --force-downstream to override)", flush=True)
         return
 
-    # `script` carries its subdirectory (e.g. "train/01_train_toxfilter.py"); SCRIPT_DIR
-    # is the pipeline root, so the join resolves.
     cmd = [sys.executable, str(SCRIPT_DIR / script), *[str(a) for a in args]]
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -214,9 +215,8 @@ def run_seed(seed: int) -> None:
     bc_models   = models_dir / "AP-based_BC"
     meta_models = models_dir / "AP-based_META"
 
-    # Step 00 writes the train/test splits, so we look for those split CSVs to tell
-    # whether it already ran. It does assert that no sequence cluster is split across
-    # train and test, but nothing checks which input table it was handed.
+    # Step 00's only sentinels are the split CSVs it writes. It asserts that no sequence
+    # cluster lands in both train and test, but nothing verifies which input table it read.
     step_00_force_arg = ["--force"] if ARGS.force else []
     run("00_cluster_and_split", "data_prep/00_cluster_and_split.py",
         ["--seed", seed, "--input", DF_ORIGINAL, "--uniref", UNIREF_EMBEDDINGS,
@@ -229,7 +229,7 @@ def run_seed(seed: int) -> None:
             splits_dir / "Train_uniref.csv",
         ])
 
-    # aux_matched_hyperparam — dataset ablation QC (run_manifest.json is final)
+    # Dataset-ablation QC. run_manifest.json is written last, so it proves the run finished.
     qc_dir = out_root / "outputs_dataset_ablation_QC"
     run("aux_matched_hyperparam", "qc/aux_matched_hyperparam_comparison.py",
         ["--seed", seed, "--splits-dir", splits_dir, "--output-dir", qc_dir],
@@ -242,7 +242,7 @@ def run_seed(seed: int) -> None:
     # Step 01 BC — sentinel is the trained pkl (last write)
     bc_out = out_root / "outputs_01_AP_BC_Training_OOF"
     if ARGS.force and "01_train_toxfilter_bc" not in ARGS.skip_step:
-        clear_dir(bc_models, "BC models dir")  # avoid glob_one stale-match
+        clear_dir(bc_models, "BC models dir")  # a stale bundle would make glob_one abort on two matches
     run("01_train_toxfilter_bc", "train/01_train_toxfilter.py",
         [
             "--head", "bc", "--seed", seed,
@@ -287,10 +287,9 @@ def run_seed(seed: int) -> None:
             meta_out / "OOF_CV" / "thresholds_summary_meta.csv",
         ])
 
-    # Resolve actual produced model filenames (PCA winner varies per seed).
-    # META training may be intentionally skipped (--skip-step 01_train_toxfilter_meta);
-    # in that case leave its bundle/threshold unresolved instead of crashing in
-    # glob_one. Only 01b_crosscheck and 04_predict_leah consume META downstream.
+    # Find the bundles that were actually written: the winning PCA count varies by seed.
+    # If META training was skipped and no bundle exists, leave META unresolved rather than
+    # aborting here -- the guard below fails only if a META consumer still runs.
     meta_glob = str(meta_models / "toxfilter_meta_pca*_oof.pkl")
     meta_deferred = "01_train_toxfilter_meta" in ARGS.skip_step and not glob.glob(meta_glob)
     if ARGS.dry_run:
@@ -310,8 +309,8 @@ def run_seed(seed: int) -> None:
                      f"META-consuming step(s) not skipped: {sorted(unskipped_consumers)}. "
                      f"Add them to --skip-step.")
 
-    # Platt recalibration and the META MCC scan happen inside 01_train_toxfilter.py, so
-    # the BC and META bundles are the effective downstream bundles.
+    # Platt recalibration and the META MCC threshold scan both happen inside training, so
+    # the BC and META bundles are already what the downstream steps consume.
     bc_tox_pkl_effective   = bc_tox_pkl
     meta_tox_pkl_effective = meta_tox_pkl
 
@@ -341,7 +340,8 @@ def run_seed(seed: int) -> None:
             cc_out / "bundle_summary.csv",  # 01b's last write
         ])
 
-    # Step 02 — NatFilter (standard argmax mode only; thresh dir routed to per-seed sink)
+    # Step 02 trains NatFilter and evaluates it twice: plain argmax into nat_out, and
+    # the relaxed probability-ratio rule into nat_out_thresh.
     nat_out        = out_root / "outputs_02_natfilter_OOF"
     nat_out_thresh = out_root / "outputs_02_natfilter_threshnat"
     run("02_train_natfilter", "train/02_train_natfilter.py",
@@ -357,7 +357,8 @@ def run_seed(seed: int) -> None:
             natfilter_pkl,
         ])
 
-    # Figure consumers read outputs_03_threshnat_p75, the correctly named thresholded outputs
+    # 03 rewrites the "outputs_03_thresh_" prefix of --output-dir-thresh to
+    # "outputs_03_threshnat_", so the sentinel below checks the name it actually writes.
     inf_out        = out_root / "outputs_03_DoubleFilter_inference_p75"
     inf_out_thresh = out_root / "outputs_03_thresh_p75"
     inf_out_thresh_eff = out_root / "outputs_03_threshnat_p75"

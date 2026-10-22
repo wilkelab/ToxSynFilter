@@ -1,7 +1,7 @@
 """Partition labeled BindCraft designs using five-seed toxicity and naturalness votes.
 
 A design enters removed_unanimous_toxic.csv only when its label is toxic, all
-ToxFilters call toxic at their P0.75 thresholds, and all NatFilters call BindCraft.
+ToxFilters call toxic at their 75%-precision thresholds, and all NatFilters call BindCraft.
 Writes the complement, all predictions, summary counts, and run arguments to
 --output-dir. Uses precomputed train/test embeddings and CPU inference.
 """
@@ -24,7 +24,6 @@ import pandas as pd
 sys.path.insert(0, str(_REPO))
 from data_paths import splits_dir  # noqa: E402
 
-# Reuse the shared bundle-loading and prediction helpers.
 from toxsynfilter import (  # noqa: E402
     ALL_SEEDS, BC_IDX, BC_PRECISION_TARGET_DEFAULT, MODELS_ROOT_DEFAULT, NAT_CLASSES,
     NAT_RATIO_DEFAULT, N_EMBED_DIMS, SEED_DIRS, apply_nat_ratio, load_bundle,
@@ -112,10 +111,6 @@ def load_bindcraft_inputs(train_csv, test_csv, feature_cols, id_col):
 
 
 def run_seeds(df, X, seeds, models_root, precision_target, nat_threshold):
-    # nat_threshold is a PARAMETER, not the module-level `args`. It referenced
-    # `args.nat_threshold` here from outside main()'s scope, so every call raised
-    # NameError -- the flag was added after the shipped output was produced and the
-    # script was never re-run, so nothing caught it.
     """Run BC ToxFilter + NatFilter per seed; attach per-seed prediction columns.
 
     Returns (df_meta, summary_rows). df_meta drops embedding columns and carries
@@ -151,7 +146,8 @@ def run_seeds(df, X, seeds, models_root, precision_target, nat_threshold):
 
         bc_scores = predict_scores(bc_bundle, X)
         pred_tox = (bc_scores >= bc_threshold).astype(int)
-        # Base call from predict() (OvO voting), NOT proba.argmax -- see toxsynfilter.apply_nat_ratio.
+        # The NatFilter SVC votes one-vs-one in predict(), which can disagree with the argmax
+        # of its predict_proba. Keep predict() as the base call; do not switch it to argmax.
         pred_nat_idx = predict_class(nat_bundle, X)
         if nat_threshold:
             pred_nat_idx = apply_nat_ratio(predict_proba_class(nat_bundle, X), pred_nat_idx,
@@ -181,8 +177,12 @@ def run_seeds(df, X, seeds, models_root, precision_target, nat_threshold):
 
 
 def compute_conditions(df_meta, seeds):
-    """Add the three condition booleans + removed flag. Explicit comparisons so an
-    encoding change can't silently break the logic."""
+    """Add unanimous_toxic, actually_toxic and unanimous_nat_bindcraft, plus the
+    removed_unanimous_toxic flag that requires all three.
+
+    Compare to 1 and True explicitly: if these columns ever became strings, a bare
+    truthiness test would read every row as unanimous.
+    """
     tox_cols = [f"pred_tox__{s}" for s in seeds]
     nat_cols = [f"nat_is_bindcraft__{s}" for s in seeds]
 
@@ -226,7 +226,8 @@ def merge_deseq(df_meta, deseq_csv, id_col):
 
 
 def write_outputs(df_meta, summary_rows, n_matched, args):
-    # Nothing in the output records which rule produced it except the directory name.
+    # A relaxed run writes to its own `_natrelaxed` directory, so it cannot overwrite a
+    # base-rule run. No prediction column records the rule; run_args.json stores it.
     if args.nat_threshold:
         args.output_dir = str(args.output_dir).rstrip("/") + nat_out_suffix(args.nat_threshold)
         print(f"NatFilter: relaxed at {args.nat_threshold} "
@@ -249,7 +250,7 @@ def write_outputs(df_meta, summary_rows, n_matched, args):
     df_meta.to_csv(all_path, index=False)
     print(f"Saved: {all_path}  ({len(df_meta):,} rows)")
 
-    # Tidy metric,value summary (avoids a fixed column count when --seeds is a subset)
+    # One metric per row, so running a subset of --seeds changes the row count, not the columns.
     n_total = len(df_meta)
     n_train = int((df_meta["gsaf_split"] == "train").sum())
     n_test = int((df_meta["gsaf_split"] == "test").sum())

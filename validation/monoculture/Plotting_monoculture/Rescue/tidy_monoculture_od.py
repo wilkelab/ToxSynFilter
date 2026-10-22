@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Tidy the two retained rescue growth runs using the fixed PLATES configuration.
+"""Tidy the two rescue growth plates listed in PLATES into one pooled table.
 
-Columns 1-6 hold the T01A1011 family; 7-12 hold T01A1470. Each block contains
-uninduced/induced triplicates. Rows A-E are variants, F parents, G left GFP,
-and remaining wells blanks. RESCUE_VARIANT maps wells to tested MPNN designs.
+Columns 1-6 hold the T01A1011 family, 7-12 the T01A1470 family, each as
+uninduced (M1) then induced (M2) triplicates. Rows A-E are rescued variants,
+F the parent, G is GFP in the left block only, and all other wells are blank.
+RESCUE_VARIANT names the MPNN design tested in each variant row.
 
-Drops contaminated wells listed in PLATES. The contaminated second physical run
-is excluded: trial 2 refers to "Rescue trial 3.csv". source_file identifies each
-physical run. No NGS labels are joined; use plot_monoculture_rescue.py.
+Drops the contaminated wells listed in PLATES. The contaminated second physical run is
+not listed there at all, so trial 2 is the plate file "Rescue trial 3.csv". source_file
+records which plate each row came from; no DESeq2/NGS columns are joined here.
 Writes pooled/rescue_pooled_tidy.csv and pooled/rescue_pooled_well_summary.csv.
 Takes no arguments.
 """
@@ -29,9 +30,8 @@ from od_common import (  # noqa: E402
 )
 
 # --- the plates this table is built from --------------------------------------
-# One entry per REPLICATE, in replicate order. `trial` is the replicate index written into
-# the table, NOT the plate's own run number: the contaminated second physical run was
-# dropped, so trial 2 is "Rescue trial 3.csv". Drop rules are per plate.
+# One entry per replicate, in replicate order. `trial` is the replicate index written
+# into the table, not the plate's own run number -- replicate 2 is "Rescue trial 3.csv".
 PLATES = (
     dict(od=HERE / "rescue_trial_1.csv", trial=1,
          drop_rows=["H"], drop_wells=[]),
@@ -41,10 +41,9 @@ PLATES = (
 OUTDIR = HERE / "pooled"
 PREFIX = "rescue_pooled"
 
-# `time_h` is snapped to this many decimals before the plates are concatenated: the two
-# exports timestamp the same nominal read a few ms apart, which would otherwise make them
-# DISTINCT x values and alternate the pooled n. time_s keeps the exact reading, and the
-# largest shift this applies is 0.62 s on a 15-minute interval.
+# Decimals `time_h` is rounded to, after the plates are pooled. The two exports timestamp the
+# same nominal read a few ms apart, so unrounded they land on separate x values and each point
+# holds only one plate's wells. `time_s` keeps the unrounded reading.
 TIME_ROUND = 3
 
 # --- plate map -------------------------------------------------------------
@@ -78,8 +77,8 @@ COL_MAP = {
 }
 
 # --- parent / rescued split ------------------------------------------------
-# The two experimentally toxic BindCraft designs this plate tries to rescue. Everything
-# matching RESCUE_RE is one of their SolubleMPNN children.
+# The two experimentally toxic BindCraft designs this plate tries to rescue. Any construct ID
+# starting with RESCUE_PREFIX (matched case-insensitively) is one of their SolubleMPNN children.
 PARENT_IDS = ("T01A1011", "T01A1470")
 RESCUE_PREFIX = "RESCUE_"
 CLASS_PARENT = "Parent (toxic)"
@@ -87,8 +86,8 @@ CLASS_RESCUED = "Rescued variant"
 CLASS_CONTROL = "control"
 CLASS_ORDER = [CLASS_PARENT, CLASS_RESCUED, CLASS_CONTROL]
 
-# Rescue family: a parent and the variants derived from it. `Rescue_1011_3` -> `T01A1011`,
-# keyed on the numeric tail of the parent ID, so adding a third parent needs no new code.
+# A family is one parent plus the variants derived from it, keyed on the numeric tail of
+# the parent ID: `Rescue_1011_3` and `T01A1011` both land in family `T01A1011`.
 FAMILY_OF_KEY = {re.search(r"(\d+)$", pid).group(1): pid for pid in PARENT_IDS}
 FAMILY_CONTROL = "control"
 
@@ -143,7 +142,7 @@ def annotate_plate_map(df: pd.DataFrame) -> pd.DataFrame:
         FAMILY_CONTROL if cls == CLASS_CONTROL else family_of(cid)
         for cid, cls in zip(df["construct_id"], df["construct_class"])
     ]
-    # NaN for parents, controls, and any rescued variant not listed in RESCUE_TEMPERATURE
+    # NaN for parents, controls, and any rescued variant missing from RESCUE_VARIANT
     df["mpnn_variant_id"] = df["construct_id"].map(RESCUE_VARIANT)
     df["mpnn_temperature"] = df["mpnn_variant_id"].map(temperature_of)
 
@@ -196,10 +195,10 @@ def family_of(construct_id: str) -> str | None:
 
 
 def drop_rows(df: pd.DataFrame, rows: list[str], wells: list[str]) -> pd.DataFrame:
-    """Remove whole plate rows and/or individual wells before anything reads them.
+    """Drop whole plate rows and/or individual wells, per this plate's PLATES entry.
 
-    Apply each current PLATES entry's exclusions: row H in the first plate, and
-    individual wells G4/H1/H12 in the third-run plate (pooled replicate 2).
+    Dropped wells never reach blank correction, so a contaminated blank cannot
+    shift the corrected OD of its whole arm.
     """
     rows = [r.strip().upper() for r in rows]
     wells = [w.strip().upper() for w in wells]

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Project rescue variants into a shared UMAP with natural and designed backgrounds.
 
-Writes PNG panels colored by temperature and funnel stage, for all parents and for
-parents with Tier-2 passers. Produces the combined umap_cache.npz that 07b reads for
-Figure 5b; an existing --umap-cache is loaded instead of refitting, so delete it to
-force one. CPU only. See this directory's README for the combined-run invocation.
+Writes one PNG with two panels — variants colored by MPNN sampling temperature, and by
+funnel stage — plus a second PNG restricted to parents that produced a Tier-2 passer.
+With --umap-cache, coordinates load from that file if it exists and are saved there if
+not, so delete it to force a refit. CPU only. See this directory's README for the
+combined-run invocation.
 """
 
 import argparse
@@ -70,7 +71,12 @@ def parse_args():
 
 
 def load_feats(path, subsample=None, seed=0):
-    """Load column_0..959 from a CSV (polars), drop NaN rows, optional subsample."""
+    """Load the 960 embedding columns from a CSV; returns (ids, feature array).
+
+    Returns (None, None) if a feature column is missing. Rows with a null in any feature
+    column are dropped, but a float NaN is not null and survives. ids come from the "ID"
+    column, else the first column; `subsample` caps the rows kept, sampled with `seed`.
+    """
     df = pl.read_csv(path, ignore_errors=True)
     missing = [c for c in FEATURE_COLS if c not in df.columns]
     if missing:
@@ -162,7 +168,7 @@ def main():
                      mids=np.array(mids), mgroups=np.array(mgroups))
             print(f"  UMAP cache saved: {cache}")
 
-    # ---- load funnel-stage labels (Tier-1 / Tier-2 passers) ----
+    # ---- load funnel-stage labels: double-filter, Tier-1 (AF2) and Tier-2 passers ----
     import json, pandas as pd
 
     double_pass_ids = set()
@@ -185,10 +191,9 @@ def main():
     tier2_pass_ids = set()
     if args.tier2_csv.exists():
         t2df = pd.read_csv(args.tier2_csv, low_memory=False)
-        # Prefer 05b's authoritative pass_all_filters (BindCraft check_filters, which
-        # also evaluates non-numeric filters like InterfaceAAs that a numeric re-derivation
-        # cannot). Falling back to a local threshold sweep over-counts (it skips NaN/
-        # composition filters) and disagrees with the 08 deliverable.
+        # Prefer the stored pass_all_filters column: BindCraft's own check_filters wrote it,
+        # so it also applies non-numeric filters such as InterfaceAAs. The fallback below
+        # compares numeric thresholds only, skips NaN columns, and so over-counts passers.
         if "pass_all_filters" in t2df.columns and "seq_id" in t2df.columns:
             tier2_pass_ids = set(t2df.loc[t2df["pass_all_filters"] == True, "seq_id"].astype(str))  # noqa: E712
         elif args.tier2_filters_json.exists():
@@ -217,8 +222,8 @@ def main():
 
     mstages = [funnel_stage(i) for i in mids]
 
-    # parents with >=1 Tier-2 passer (for the productive-parents-only "final" figure).
-    # seq_id provenance format is "<parentIdentifier>|temp=...|mpnn_sample=...".
+    # Parents with at least one Tier-2 passer, for the second figure below. Each seq_id
+    # starts with its parent: "<parent>|temp=...|mpnn_sample=...|source=...".
     def parent_of(seq_id):
         return str(seq_id).split("|")[0]
     productive_parents = {parent_of(t) for t in tier2_pass_ids}
@@ -255,7 +260,7 @@ def main():
             legend_handle.set_alpha(1.0)
 
     def render(m_emb_f, mgroups_f, mstages_f, mids_f, out_stem, subtitle):
-        """Render both panels for a given (possibly filtered) set of MPNN variants."""
+        """Draw the temperature and funnel-stage panels for one set of variants; writes <out_stem>.png into --out-dir."""
         mgroups_f = np.array(mgroups_f)
         mstages_f = np.array(mstages_f)
 

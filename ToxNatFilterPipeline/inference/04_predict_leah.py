@@ -1,8 +1,8 @@
-"""Evaluate BC and metagenomic ToxFilters on Leah 12k embeddings.
+"""Score the Leah/CAR-T 12k external set with both ToxFilter heads.
 
-Scores raw embeddings through each bundle's fitted PCA/classifier pipeline.
-BC uses its 75%-precision threshold; META uses meta_mcc_threshold from its bundle
-or --meta-threshold, with no precision-target fallback.
+Raw 960-dim embeddings feed each bundle's fitted PCA + classifier pipeline. The
+BindCraft head (BC) thresholds at 75% precision. The metagenomic head (META) has no
+precision target: it takes --meta-threshold, else the MCC-optimal threshold in its bundle.
 """
 from pathlib import Path
 
@@ -45,11 +45,10 @@ from sklearn.metrics import (
 
 
 def _darken(hex_color: str, factor: float = 0.6) -> str:
-    """Return an opaque, lower-luminance version of a fill hex.
+    """Return an opaque, darker version of a fill hex.
 
-    Accepts #RRGGBB or #RRGGBBAA (the alpha byte is dropped) and multiplies the
-    RGB channels by `factor` so violin/boxplot borders read as a darker shade of
-    the fill already in place.
+    Accepts #RRGGBB or #RRGGBBAA (the alpha byte is dropped) and scales each RGB
+    channel by `factor`.
     """
     h = hex_color.lstrip("#")[:6]
     r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
@@ -61,9 +60,9 @@ def _darken(hex_color: str, factor: float = 0.6) -> str:
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-# Default = m_conditional (non-addM) Leah embeddings: the manuscript run (218 predicted
-# toxic at P75). The addM variant embeds with a prepended Met and lands 343 toxic in
-# outputs_04_LEAH_mpnn_addM; it is NOT the figure we show.
+# Defaults to the MPNN arm of the Leah/CAR-T 12k set, embedded with no start Met added.
+# The no-MPNN control arm needs --embeddings 12k_esmc_embeddings_no_mpnn.csv and an
+# --output-dir whose name contains "no_mpnn".
 from data_paths import LEAH_MPNN_EMBEDDINGS, LEAH_RESULTS   # noqa: E402
 EMBEDDINGS_CSV = str(LEAH_MPNN_EMBEDDINGS)
 RESULTS_CSV = str(LEAH_RESULTS)
@@ -118,8 +117,8 @@ def load_oof_bundle(tag, path, meta_threshold=None):
         raise KeyError(f"{path} does not contain a fitted 'pipeline' key.")
 
     if tag == "META":
-        # META is always MCC-optimal, never a precision target. The bundle's own
-        # meta_mcc_threshold tracks whichever --meta-bundle is passed.
+        # META has no precision target. Use --meta-threshold if given, else the
+        # MCC-optimal threshold stored in whichever --meta-bundle was loaded.
         target_p = None
         if meta_threshold is not None:
             threshold = float(meta_threshold)
@@ -230,7 +229,7 @@ def plot_ke_by_cm_cell(pred_df: pd.DataFrame, output_dir: str):
     df = pred_df.dropna(subset=["label", "pred_BC", "sequence"]).copy()
     df["ratio_KE"] = df["sequence"].apply(compute_ke_ratio)
 
-    # CM cell labels matching the confusion matrix: (actual_label, predicted)
+    # One label per confusion-matrix cell: predicted on top, actual below.
     def _cell(row):
         lbl = "not recovered" if row["label"] == 1 else "recovered"
         pred = "toxic" if row["pred_BC"] == 1 else "nontoxic"
@@ -247,7 +246,7 @@ def plot_ke_by_cm_cell(pred_df: pd.DataFrame, output_dir: str):
     ]
     df["cm_cell"] = pd.Categorical(df["cm_cell"], categories=cell_order, ordered=True)
 
-    # Pairwise Mann-Whitney with BH-FDR across all 6 pairs
+    # Mann-Whitney U on every pair of cells, then Benjamini-Hochberg FDR on those p-values.
     cells = [c for c in cell_order if c in df["cm_cell"].cat.categories]
     pairs, pvals = [], []
     for i, ca in enumerate(cells):
@@ -340,8 +339,7 @@ def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
     stats_df.to_csv(stats_path, index=False)
     print(f"  Saved: {stats_path}")
 
-    # Pairwise significance shown as a bracket + stars (from the Mann-Whitney p above),
-    # not a p-value subtitle.
+    # Report significance as stars over a bracket, from the Mann-Whitney p_val above.
     def _sig_stars(pv):
         if not np.isfinite(pv):
             return "n.s."
@@ -386,13 +384,12 @@ def plot_ke_pred_vs_nontox(pred_df: pd.DataFrame, output_dir: str):
         + pln.theme_bw()
         + paper_theme()
     )
-    # Preserve the supplemental K+E panel's physical dimensions: no tight cropping.
     save_plotnine(p, os.path.join(output_dir, "ke_predicted_toxic_vs_nontoxic_BC"),
                   width_class="one_col", aspect=1.0)
     print("  Saved: ke_predicted_toxic_vs_nontoxic_BC.png")
 
 
-# One width for the PR and ROC panels, matching figures/scripts/replot_01_curves.py.
+# Shared physical size for the ROC and PR panels.
 CURVE_W_IN, CURVE_ASPECT = 3.6, 0.875
 
 
@@ -431,7 +428,7 @@ def plot_curves(curve_df, curve_type, output_dir):
             + pln.geom_line(size=1.1)
             + pln.scale_color_manual(values=color_map, labels=labels)
             + pln.scale_linetype_manual(values=linetype_map, labels=labels)
-            + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
+            + pln.xlim(0, 1)   # pin x to the full false-positive-rate range
             + pln.labs(x=x_lab, y=y_lab, color="Toxicity Classifier Model",
                        linetype="Toxicity Classifier Model")
             + pln.theme_bw()
@@ -448,7 +445,7 @@ def plot_curves(curve_df, curve_type, output_dir):
             + pln.scale_color_manual(
                 values=LINE_COLORS,
                 labels=_metric_labels(curve_df, "avg_precision", "AP"))
-            + pln.xlim(0, 1)   # y left free: precision never spans 0-1 on this data
+            + pln.xlim(0, 1)   # pin x to the full recall range; y is left to the data
             + pln.labs(x=x_lab, y=y_lab, color="Toxicity Classifier Model")
             + pln.theme_bw()
             + paper_theme()

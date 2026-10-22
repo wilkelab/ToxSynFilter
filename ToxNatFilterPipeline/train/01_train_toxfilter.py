@@ -1,9 +1,13 @@
-"""Train BC or metagenomic ToxFilters with grouped cross-validation and OOF thresholds.
+"""Train the BindCraft or metagenomic ToxFilter head, with cross-validation folds grouped by
+sequence cluster.
 
-Searches five model families, refines the best two, refits the winner, and evaluates
-the held-out test set (plus sentinels a.k.a. functional-binders for BC). Selects by AP unless --refit-metric
-specifies recall at a precision target. Saves model bundles and thresholds across
-the OOF precision sweep. --regenerate-canonical targets the canonical seed run.
+Stage 1 screens five model families plus a Dummy floor on a coarse grid; Stage 2 refines the
+top two. The winner across both stages is refit on the full training set and scored on the
+held-out test set -- and, for the BindCraft head, on the withheld sentinels (known functional,
+nontoxic designs). --refit-metric names the cross-validated metric that picks the winner; the
+default is average precision. The saved bundle stores one score threshold per out-of-fold
+precision target. --regenerate-canonical retargets the run at the canonical seed tree and
+OVERWRITES it.
 """
 from pathlib import Path
 
@@ -18,7 +22,7 @@ import sys as _sys                                        # noqa: E402
 _sys.path.insert(0, str(_REPO))
 from data_paths import CANONICAL_SPLITS                    # noqa: E402
 SPLITS_DIR   = str(CANONICAL_SPLITS)
-OUTPUT_DIR   = "outputs_replication/single_seed_replica" # Standalone sink; regenerate-canonical retargets paths/seed, not the search grids.
+OUTPUT_DIR   = "outputs_replication/single_seed_replica" # Standalone runs land in a replication tree, so they cannot overwrite the canonical bundles.
 MODELS_DIR   = str(_REPO / "models/outputs_replication/single_seed_replica")
 SEED         = 5132026
 N_CV_FOLDS   = 5
@@ -101,9 +105,9 @@ _parser.add_argument("--regenerate-canonical", action="store_true",
 _args, _ = _parser.parse_known_args()
 
 # ── --regenerate-canonical ────────────────────────────────────────────────────
-# The defaults below deliberately write to a "replication sink directory" so a stray run cannot
-# overwrite the canonical published bundles. This flag retargets paths/seed only; it does not
-# restore the canonical PCA/precision search grids.
+# The default output paths above write to a replication tree, so a stray run cannot overwrite
+# the published canonical bundles. This flag changes only the seed and those two paths -- it
+# does not restore the canonical PCA or precision grids, so pass those flags yourself.
 
 if _args.regenerate_canonical:
     _canon_head = "both" if _args.include_metagenomic else _args.head
@@ -289,7 +293,8 @@ def cross_val_score_vector(estimator, X, y, groups):
 
 
 def threshold_for_precision(y_true, scores, target_precision, min_support=MIN_SUPPORT):
-    """Lowest score threshold that reaches target precision with support."""
+    """Lowest score threshold reaching target_precision on at least min_support predicted
+    positives. Returns NaN when no threshold qualifies."""
     precision, _, thresholds = precision_recall_curve(y_true, scores, pos_label=1)
     for i, threshold in enumerate(thresholds):
         n_pred = int((scores >= threshold).sum())
@@ -401,12 +406,14 @@ def filter_model_families(pipelines_dict):
 
 # ── Model families ────────────────────────────────────────────────────────────
 def make_pca_pipeline(clf):
-    """PCA -> clf. Param grids reference pca__* / clf__* only."""
+    """PCA then classifier. The steps are named 'pca' and 'clf', so grid keys read pca__* and
+    clf__*."""
     return Pipeline([("pca", PCA(random_state=SEED)), ("clf", clf)])
 
 
 def _coarse_pca_components():
-    """Small PCA subset for Stage-1 family triage (Stage 2 uses full PCA_COMPONENTS)."""
+    """At most three PCA sizes -- enough to triage model families in Stage 1. Stage 2 searches a
+    wider grid, over all of PCA_COMPONENTS for every family except SVM."""
     preferred = [c for c in (60, 100, 300) if c in PCA_COMPONENTS]
     return preferred if preferred else PCA_COMPONENTS[: min(3, len(PCA_COMPONENTS))]
 
@@ -472,7 +479,7 @@ def make_pipelines_coarse(spw=1.0):
                 ("pca", PCA(random_state=SEED)),
                 ("clf", DummyClassifier(strategy="stratified", random_state=SEED)),
             ]),
-            {"pca__n_components": [PCA_COARSE[0]]},   # single param — just needs one entry
+            {"pca__n_components": [PCA_COARSE[0]]},   # DummyClassifier ignores the features, so one PCA size is enough.
         ),
         "MLP": (
             make_pca_pipeline(
@@ -697,7 +704,6 @@ def save_cm_plot(cm, title, fname, cmap=TOX_CM_CMAP, norm="col"):
         + pln.theme_minimal()
         + cm_style("one_col")
     )
-    # Diagnostic CM: wider column so the axis labels and legend fit.
     save_plotnine(p, str(fname).removesuffix(".png"),
                   width_in=5.0, aspect=0.70)
 
@@ -860,8 +866,8 @@ def train_head(head_name, splits_dir):
             {**{k: v for k, v in m_test.items() if k != "cm"}, "split": "Test", "target_p": p_target, "unreachable": False},
         ]).to_csv(os.path.join(prec_dir, f"metrics_{short}.csv"), index=False)
 
-    # Thresholds summary and PR/ROC plots are written after the Platt block so they
-    # reflect the final score space: decision_function for non-SVM, probabilities for SVM.
+    # Written after the Platt block below, so the thresholds summary and PR/ROC plots describe
+    # the score space the saved model really uses -- an SVM winner's margins become probabilities.
 
     # ── Platt recalibration (SVM winners only) ────────────────────────────────
     platt_applied = False
@@ -894,10 +900,9 @@ def train_head(head_name, splits_dir):
         sweep_results = []
         point_annots  = []
         print(f"  [Platt] Re-sweeping precision targets on calibrated OOF ...")
-        # Clear the pre-Platt sweep's per-target artifacts first. Platt moves the score space
-        # from decision_function margins to probabilities, so a target reachable before can be
-        # unreachable after; anything left behind reports a margin threshold this model no
-        # longer uses and contradicts thresholds_summary.
+        # Delete the pre-Platt per-target files first. Calibration moves scores from margins to
+        # probabilities, and a target reachable before can be unreachable after, so a leftover
+        # file would report a threshold this model no longer uses.
         for p_target in PREC_TARGETS:
             stale_dir = Path(OOF_CV_DIR) / f"Precision_{int(p_target * 100):02d}pct"
             for stale in (f"metrics_{short}.csv", f"cm_oof_{short}.png",
@@ -951,7 +956,6 @@ def train_head(head_name, splits_dir):
     oof_scores_final  = oof_scores    # already updated by Platt block if applicable
     scores_test_final = scores_test   # already updated by Platt block if applicable
 
-    # Recompute PR/ROC data from final scores
     prec_oof_f, rec_oof_f, _ = precision_recall_curve(y_train, oof_scores_final, pos_label=1)
     prec_tst_f, rec_tst_f, _ = precision_recall_curve(y_test,  scores_test_final, pos_label=1)
     pr_rows_f = (
@@ -1038,7 +1042,6 @@ def train_head(head_name, splits_dir):
             "Random classifier": "dashed",
         })
         + pln.xlim(0, 1)
-        # Place AUCs top-left and the legend bottom-right to avoid overlap.
         + pln.annotate("text", x=0.03, y=0.97, ha="left", va="top", size=FS["annot"],
                        label=f"OOF AUC = {auc_oof_f:.3f}")
         + pln.annotate("text", x=0.03, y=0.89, ha="left", va="top", size=FS["annot"],
@@ -1048,7 +1051,6 @@ def train_head(head_name, splits_dir):
         + paper_theme()
         + legend_inside(x=.98, y=.02, xj=1, yj=0)
     )
-    # Wider than the PR curve: two AUC annotations plus a three-entry legend.
     save_plotnine(roc_plot, os.path.join(OOF_CV_DIR, f"auroc_curves_{short}"),
                   width_in=3.6, aspect=0.875)
 

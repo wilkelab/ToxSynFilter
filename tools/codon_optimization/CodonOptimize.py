@@ -1,6 +1,10 @@
 """
-Script adapted from Siri Kothapalli, Forsberg lab.
+Codon-optimize a protein sequence into DNA for one species with DNAChisel.
 
+`optimize()` reverse-translates the protein and strips the leading ATG, so the
+DNA it returns encodes the protein minus its start Met.
+
+Script adapted from Siri Kothapalli, Forsberg lab.
 """
 import sys
 import os
@@ -35,7 +39,7 @@ def optimize(sequence, species, avoid_pattern, gc_min, gc_max, rare_codon_min_fr
     try:
         problem.resolve_constraints()
         problem.optimize()
-    except Exception as e:  # GC content out of bounds, try again with relaxed constraints.
+    except Exception as e:  # Any constraint failure (usually GC) triggers one retry with the GC window widened to 0.2-0.9.
         print(f"Strict optimization failed: {e}")
         print("Retrying with relaxed GC constraints...")
 

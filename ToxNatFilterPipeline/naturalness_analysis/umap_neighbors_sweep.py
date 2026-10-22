@@ -1,21 +1,22 @@
-"""Render UMAP neighborhood sweeps and generate seeded overlap reports.
+"""Render UMAP n_neighbors sweep panels and the per-sequence overlap reports.
 
-Sweeps eight n_neighbors values at min_dist 0.01, 0.1, and 0.5; the 0.1 panel is
-the manuscript supplemental. Sweep fits are unseeded: preserve coordinate caches
-for exact replay. --replot uses caches; --recompute refits.
+Fits every uncached (min_dist, n_neighbors) pair from MIN_DIST_LIST x N_NEIGHBORS_LIST and
+saves one panel figure per min_dist; the min_dist=0.1 figure is the manuscript supplemental.
+The sweep fits are unseeded, so a refit lands on different coordinates -- keep the caches if
+you need the published panel. --replot redraws from cache; --recompute refits.
 
---report-only produces nn15 reports for seeds 0-9 (seed 0 is canonical), used by
-summarize_overlap_report.py and analyze_lookalike_toxicity.py. Existing reports
-require --force-report to replace.
+--report-only writes one overlap report per requested seed and skips the sweep. An existing
+report is never overwritten without --force-report, because downstream analysis reads these
+CSVs.
 Outputs are under ToxNatFilterPipeline/outputs/neighbors_sweep/.
 
-"n_neighbors" means three separate things here; keep them apart:
-  N_NEIGHBORS_LIST         UMAP n_neighbors swept for the panels (4-20).
-  REPORT_N_NEIGHBORS_UMAP  UMAP n_neighbors for the report fit (15). The "nn15"
-                           in every report filename is this one.
+Three different numbers here are all called "n_neighbors":
+  N_NEIGHBORS_LIST         UMAP n_neighbors values swept for the panels (4-20).
+  REPORT_N_NEIGHBORS_UMAP  UMAP n_neighbors for the report fit (15); report
+                           filenames abbreviate it as "nn15".
   REPORT_KNN_K             how many 2-D neighbours are counted per sequence in
-                           the report (10). Downstream thresholds are out of
-                           this, not out of 15.
+                           the report (10). Every neighbour count in the report
+                           CSV is out of 10, not out of 15.
 """
 
 import argparse
@@ -80,7 +81,7 @@ ID_COLS = {
 # under the three synthetic ones.
 DRAW_ORDER = ["Uniref50 (control)", "Metagenomically mined",
               "RFDiffusion3", "Boltzgen", "BindCraft"]
-# Legend order is decoupled from the draw order so reordering one cannot change the other.
+# Legend order is the reverse of DRAW_ORDER, so the synthetic sets are listed first.
 LEGEND_ORDER = ["BindCraft", "Boltzgen", "RFDiffusion3",
                 "Metagenomically mined", "Uniref50 (control)"]
 
@@ -92,9 +93,9 @@ REPORT_N_NEIGHBORS_UMAP = 15
 REPORT_MIN_DIST_UMAP    = 0.1
 REPORT_RANDOM_STATE     = 0    # seeded so the CSV is reproducible
 REPORT_KNN_K            = 10   # nearest neighbors in 2-D to inspect per sequence
-# Replicate seeds. rs=0 is canonical; 1-9 measure how much the UMAP draw moves the
-# lookalike sets. They are replicates of the ANALYSIS, not of the experiment -- each
-# re-measures the same sequences with the same labels, so their spread is not an error bar.
+# random_state values for the report fit; seed 0 is the canonical one. Seeds 1-9 show how
+# far the lookalike sets move under a different UMAP draw. They re-analyse the same
+# sequences with the same labels, so their spread is not an experimental error bar.
 REPORT_SEEDS            = list(range(10))
 
 NATURAL_DATASETS   = {"Metagenomically mined", "Uniref50 (control)"}
@@ -111,7 +112,7 @@ def _coords_path(min_dist, n_nbrs):
 
 
 def _report_tag(n_nbrs, random_state):
-    """'nn15_rs0'. Parameter-tags every overlap-report artefact."""
+    """Filename tag for one report fit: 'nn15_rs0' means n_neighbors=15, random_state=0."""
     return f"nn{n_nbrs}_rs{random_state}"
 
 
@@ -120,7 +121,7 @@ def _report_csv_path(n_nbrs, random_state):
 
 
 def _report_coords_path(n_nbrs, random_state):
-    """Cached report embedding, so lookalike sets can be re-derived without a refit."""
+    """Cached 2-D report coordinates, so the report CSV can be rebuilt without a refit."""
     return CACHE_DIR / f"coords_report_{_report_tag(n_nbrs, random_state)}.npy"
 
 
@@ -157,9 +158,10 @@ def load_embeddings():
 
 
 def load_meta():
-    """Sequence ids + dataset labels from the cache, written on the first compute run.
+    """Read the dataset labels and sequence ids back from meta.csv in the cache dir.
 
-    "meta" here is metadata, not metagenomic!!
+    save_meta() writes that file on any run that loads the embedding CSVs. "meta" is
+    short for metadata here, not metagenomic.
     """
     df = pl.read_csv(META_CSV)
     return np.array(df["dataset"].to_list()), np.array([str(v) for v in df["seq_id"].to_list()])
@@ -173,7 +175,7 @@ def save_meta(all_labels, all_ids):
 
 # ── plotting ──────────────────────────────────────────────────────────────────
 def plot_sweep(min_dist, n_neighbors_list, all_labels):
-    """One 2x4 panel figure for a single min_dist, drawn entirely from cached coords."""
+    """One 4-column panel grid for a single min_dist, drawn only from cached coordinates."""
     apply_style()
     ncol = 4
     nrow = int(np.ceil(len(n_neighbors_list) / ncol))
@@ -232,11 +234,13 @@ def write_overlap_report(all_feats, all_labels, all_ids,
                          n_neighbors=REPORT_N_NEIGHBORS_UMAP,
                          random_state=REPORT_RANDOM_STATE,
                          report_path=None):
-    """Fit one seeded report UMAP and write its per-sequence neighbour table.
+    """Write the per-sequence neighbour table for one seeded report UMAP.
 
-    Called once per replicate seed. Counts REPORT_KNN_K nearest neighbours in the 2-D
-    embedding for each sequence; ``report_path`` defaults to the parameter-tagged name.
+    Called once per replicate seed. Reuses that seed's cached coordinates when present,
+    otherwise fits and caches them, then counts each sequence's REPORT_KNN_K nearest
+    neighbours in the 2-D embedding. ``report_path`` defaults to _report_csv_path().
     """
+
     if report_path is None:
         report_path = _report_csv_path(n_neighbors, random_state)
     t0 = time.time()
@@ -337,7 +341,8 @@ def main():
         (md, nn) for md in args.min_dist for nn in args.n_neighbors
         if args.recompute or not _coords_path(md, nn).exists()]
 
-    # One report per seed, parameter-tagged.
+    # One report per requested seed; a seed whose CSV already exists is skipped unless
+    # --force-report.
     report_todo = [s for s in args.report_seeds
                    if args.force_report
                    or not _report_csv_path(args.report_n_neighbors, s).exists()]
@@ -363,7 +368,8 @@ def main():
         print(f"Using cached coordinates for {len(all_labels):,} sequences "
               f"(no embedding CSVs read).\n")
 
-    # Unseeded UMAP enables multithreading; preserve caches for exact figure replay.
+    # No random_state here: UMAP only multithreads when unseeded. A refit therefore gives
+    # different coordinates, so the cached .npy files are the only way to redraw a panel.
     for md, nn in tqdm(todo, desc="UMAP fits"):
         emb = UMAP(n_components=2, n_neighbors=nn, min_dist=md, verbose=False)\
             .fit_transform(all_feats)

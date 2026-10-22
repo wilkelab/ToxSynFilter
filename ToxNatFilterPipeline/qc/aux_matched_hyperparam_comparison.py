@@ -1,8 +1,8 @@
-"""Compare BC- and metagenomic-trained ToxFilters with fixed hyperparameters and PCA=20.
+"""Compare a BindCraft-trained and a metagenomic-trained ToxFilter, hyperparameters held
+equal at PCA=20, so any gap between them comes from the training data and not from tuning.
 
-Evaluates both labeled test domains and writes AUROC/PR plots, scores_long.csv,
-metrics_summary.csv, and run_manifest.json. Confusion counts are retained in the
-summary; manuscript matrices are rendered by figures/scripts/render_confusion_matrices.py.
+Scores the labeled BindCraft and metagenomic test rows, then writes ROC and PR curve
+panels, scores_long.csv, metrics_summary.csv and run_manifest.json.
 """
 
 from __future__ import annotations
@@ -34,14 +34,14 @@ from sklearn.metrics import (
 from sklearn.pipeline import Pipeline
 from sklearn.svm import SVC
 
-# Allow `from colors import ...` when running from this directory or repo root.
+# Put the repo root on sys.path so the colors and figures imports below work from any cwd.
 _REPO_ROOT = _REPO
 sys.path.insert(0, str(_REPO_ROOT))
 from colors import GENERATED, NATURAL  # noqa: E402
 from figures.figure_style import FS  # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
-# ── Default configuration (overridable via CLI) ──────────────────────────────
+# ── Configuration. Only --seed, --splits-dir, --output-dir have CLI flags ────
 N_PCA         = 20
 SVM_KERNEL    = "rbf"
 SVM_C         = 1.0
@@ -52,8 +52,7 @@ N_EMBED_DIMS  = 960
 
 from data_paths import CANONICAL_SPLITS  # noqa: E402
 SPLITS_DIR_DEFAULT = CANONICAL_SPLITS
-# Matches the path FIGURES.md documents and the one the orchestrator passes, so a bare
-# run lands where the supplemental is read from.
+# Chosen so a bare run writes to the same per-seed QC folder as an orchestrated run.
 OUT_DIR_DEFAULT    = (_REPO / "ToxNatFilterPipeline" / "outputs_model_training_0611"
                       / f"seed_{SEED_DEFAULT}" / "outputs_dataset_ablation_QC")
 
@@ -86,8 +85,8 @@ def load_train(csv_path: Path):
 
 
 def load_test_gsaf(csv_path: Path) -> pd.DataFrame:
-    """Load Test_combined.csv, keep only labeled GSAF rows (label not null),
-    keep BC and metagenomic sources only (UniRef has no toxicity labels)."""
+    """Keep only test rows with a toxicity label, from the BindCraft and metagenomic
+    sources. UniRef sequences were never assayed, so they carry no labels."""
     df = pl.read_csv(csv_path, null_values=["", "NA", "NaN"])
     df = df.filter(pl.col("label").is_not_null())
     df = df.filter(pl.col("source_class").is_in(["bindcraft", "metagenomic"]))
@@ -131,18 +130,14 @@ def pr_df(y: np.ndarray, s: np.ndarray, model_name: str) -> pd.DataFrame:
     return pd.DataFrame({"precision": prec, "recall": rec, "model": model_name})
 
 
-# The metric annotations serve as the legend, so they are placed clear of the curves.
-ANNOT_STEP = 0.085      # vertical gap between the two model lines, panel-relative
+# These panels carry no legend: the color of each metric label is the only key.
+ANNOT_STEP = 0.085      # vertical gap between the two model labels, in data units
 PR_ANNOT   = dict(x=0.97, ha="right", y0=0.97)    # upper-right
 ROC_ANNOT  = dict(x=0.97, ha="right", y0=0.195)   # lower-right, just above the x axis
 
 
 def metric_annotations(values: dict, metric_label: str, placement: dict) -> list:
-    """Color-coded '<short> <metric> = <value>' lines, stacked downward from y0.
-
-    One layer per model so each line carries its own model color; together they are the
-    panel's color key.
-    """
+    """One text layer per model, '<short> <metric> = <value>', stacked downward from y0."""
     layers = []
     for i, model_name in enumerate(m for m in MODEL_COLORS if m in values):
         layers.append(pln.annotate(
@@ -158,7 +153,8 @@ def metric_annotations(values: dict, metric_label: str, placement: dict) -> list
 
 def _curve_panel(df: pd.DataFrame, x_col: str, y_col: str, baseline: pd.DataFrame,
                  x_lab: str, y_lab: str, annotations: list):
-    """Shared PR/ROC panel. The baseline is drawn unmapped, matching the curve styling."""
+    """Shared ROC/PR panel. The baseline frame has no `model` column, so inherit_aes=False
+    keeps it off the color scale."""
     return (
         pln.ggplot(df, pln.aes(x=x_col, y=y_col, color="model"))
         + pln.geom_line(baseline, pln.aes(x=x_col, y=y_col),

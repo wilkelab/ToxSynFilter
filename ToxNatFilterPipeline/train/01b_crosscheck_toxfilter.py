@@ -1,8 +1,9 @@
-"""Cross-evaluate BC and metagenomic ToxFilter bundles on both test domains.
+"""Score both ToxFilter heads on both test splits, matched and off-domain.
 
-Scores raw embeddings through each fitted PCA/classifier pipeline. BC uses its
-75%-precision threshold; META requires an MCC-optimal threshold from CLI, CSV,
-or bundle metadata and raises if none is available.
+BC (BindCraft-trained) and META (metagenomic-trained) each run on the BindCraft and
+the metagenomic test split, scoring raw embeddings through the bundle's own
+PCA/classifier pipeline. BC uses its 75%-precision threshold; META requires an
+MCC-optimal threshold from CLI, CSV, or bundle metadata and raises if none exists.
 """
 from pathlib import Path
 
@@ -42,8 +43,9 @@ from sklearn.metrics import (
 
 # ==================== DEFAULTS (overridable via CLI) ====================
 
-# Defaults point at the canonical mfix0611 bundle, representative seed 5132030.
-# The orchestrator overrides these per seed; these matter only for a standalone run.
+# These defaults score seed 5132030 in a standalone run. For another seed, pass
+# --bc-bundle, --meta-bundle, --splits-dir and --output-dir -- miss the last one
+# and the new seed's results overwrite seed 5132030's output folder.
 BC_BUNDLE_PATH_DEFAULT = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
 META_BUNDLE_PATH_DEFAULT = str(_REPO / "models/mfix0611/seed_5132030/AP-based_META/toxfilter_meta_pca300_oof.pkl")
 from data_paths import CANONICAL_SPLITS                    # noqa: E402
@@ -207,7 +209,7 @@ def make_cm_plot(cm, model_name):
         + pln.scale_fill_cmap(CM_CMAPS[model_name], limits=(0, 100))
         + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
         + pln.scale_y_discrete(limits=["nontoxic", "toxic"])
-        + pln.coord_equal()   # square tiles regardless of the legend's horizontal footprint
+        + pln.coord_equal()
         + pln.labs(x="Predicted", y="Actual", fill="% of predicted")
         + pln.theme_minimal()
         + cm_style("one_col")
@@ -297,7 +299,6 @@ def plot_matched_model_overlay(curve_df, curve_type):
             + paper_theme()
             + legend_inside()
         )
-    # Use shared typography and 600-dpi export at 2.56 x 2.24 inches for both curves.
     save_plotnine(p, os.path.join(OUTPUT_DIR, fname[:-4]), width_in=2.56, aspect=0.875)
     print(f"  Saved: {fname[:-4]}.png")
 
@@ -333,7 +334,6 @@ def plot_score_distributions(predictions_df):
         + pln.theme_bw()
         + paper_theme()
     )
-    # 2x2 facet grid, so it needs the intermediate column rather than one_col.
     save_plotnine(p, os.path.join(OUTPUT_DIR, "score_distribution_by_model_split"),
                   width_class="intermediate", aspect=0.75)
     print("  Saved: score_distribution_by_model_split.png")
@@ -436,8 +436,6 @@ for model_name, model_info in models.items():
 
         cm = confusion_matrix(y_true, preds)
         stem = os.path.join(OUTPUT_DIR, f"confusion_matrix_{model_name}_{split_name}")
-        # Landscape canvas + coord_equal give square tiles with minimal whitespace;
-        # width_in/aspect chosen so the balanced text sits legibly beside the legend.
         save_plotnine(make_cm_plot(cm, model_name), stem, width_in=6.0, aspect=0.82)
         print(f"  Saved: {os.path.basename(stem)}.png")
 

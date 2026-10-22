@@ -1,15 +1,17 @@
-"""Plot CAR-T recovery for model-positive, ToxFilter-only, and double-pass groups.
+"""Plot CAR-T recovery rate for three predicted groups: toxic, non-toxic but
+BindCraft-like, and non-toxic and natural (double-pass).
 
-Reads saved stage-04b MPNN predictions produced under the relaxed NatFilter rule
-(threshold 0.2, natural arm) -- not plain argmax. Natural means
-metagenomic or UniRef, and because the override promotes a bindcraft call toward natural
-whenever P(bindcraft) <= 0.8, more rows are natural here than under argmax. The three
-groups partition the input. Rates are sequence-weighted.
+Reads a saved stage-04b predictions table. Each group's rate is the fraction of its
+sequences recovered in the CAR-T screen (label 0), and the three groups partition the
+input. A sequence counts as natural when NatFilter calls it metagenomic or UniRef --
+including calls that the relaxed ratio override (threshold 0.2, i.e. P(bindcraft) <= 0.8)
+promoted from bindcraft, which is how the default input table was produced.
 
-Default error bars are marginal 95% CIs from whole-team bootstrap resampling.
---errorbar se assumes independent sequences; sd shows between-team rate spread.
-Cluster/SD modes join team labels from --results-csv. Marginal CIs are not a test
-of between-group differences. The dashed line marks overall MPNN recovery.
+Default error bars are 95% CIs from resampling whole CAR-T teams with replacement; team
+labels come from the input table, or are joined from --results-csv. --errorbar se assumes
+sequences are independent; sd shows the spread of per-team rates. These are per-group
+intervals, not a test of between-group differences. The dashed line marks the recovery
+rate over all input sequences.
 """
 from pathlib import Path
 
@@ -66,8 +68,8 @@ GROUP_EDGE = {
 }
 N_BOOT = 5000
 RNG_SEED = 0
-NARROW_W_IN = 3  # physical width (in); narrower than one_col (3.425 in)
-NARROW_H_IN = 3   # physical height (in); taller than wide
+NARROW_W_IN = 3  # saved canvas size, inches (square)
+NARROW_H_IN = 3
 
 
 
@@ -80,9 +82,10 @@ def assign_group(df):
 
 
 def per_group_error(df, teamcol, mode):
-    """Return {group: (lo, hi)} error-bar half-widths, clamped at zero below.
+    """Return {group: (lo, hi)} error-bar half-widths; the lower bar never crosses zero.
 
-    sd uses between-team rate spread; se uses the pooled binomial standard error.
+    mode "se" is the binomial standard error of that group's own rate. mode "sd" is the
+    standard deviation of the per-team rates inside the group.
     """
     err = {}
     for g in GROUP_ORDER:
@@ -122,7 +125,7 @@ def main():
     df["group"] = assign_group(df)
     labels = GROUP_LABEL
 
-    # join team (needed for --errorbar sd; ignored by se)
+    # Give every row a team label; the default cluster CI and the sd bars group by it.
     df, teamcol, teams_ok = resolve_teams(df, args.results_csv, args.id_col)
 
     rates, counts = {}, {}
@@ -164,7 +167,7 @@ def main():
                 ha="center", va="bottom", fontsize=FS["annot"], color="#333333")
 
     ax.set_xticks(x)
-    # size ticks from FS: paper.mplstyle still carries the pre-bump xtick/ytick 7 pt
+    # Size tick labels from FS; paper.mplstyle's own default is one point smaller.
     ax.set_xticklabels([labels[g] for g in GROUP_ORDER], fontsize=FS["tick"])
     ax.tick_params(axis="y", labelsize=FS["tick"])
     ax.set_ylim(0, 1.0)
@@ -174,7 +177,7 @@ def main():
     ax.spines["right"].set_visible(False)
 
     out = Path(args.output_dir) / args.stem
-    # Explicit narrow width (keeps height); overrides the one_col width_class sizing.
+    # This panel always saves at NARROW_W_IN, so --width-class has no effect.
     size = save_figure(fig, str(out), target_w_in=NARROW_W_IN)
     plt.close(fig)
 

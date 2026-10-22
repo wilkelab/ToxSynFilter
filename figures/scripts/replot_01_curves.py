@@ -1,8 +1,9 @@
 #!/usr/bin/env python
-"""Replot ToxFilter PR and ROC curves from saved OOF_CV tables and test scores.
+"""Replot ToxFilter precision-recall and ROC curves from the trainer's saved tables.
 
-Defaults to seed 5132030 and both heads. Marks BC's 75%-precision target and
-META's OOF-MCC deployment threshold.
+Reads each seed's OOF_CV directory, which stores both the cross-validated out-of-fold
+curves and the held-out test curves. On the PR panel, marks where each head is deployed:
+BC at its 75%-precision target, META at its best-OOF-MCC threshold.
 """
 from pathlib import Path
 
@@ -28,16 +29,15 @@ from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # 
 OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611"
 HEAD_DIR = {"bc": "outputs_01_AP_BC_Training_OOF", "meta": "outputs_01_AP_META_Training_OOF"}
 HEAD_COLOR = {"bc": GENERATED, "meta": NATURAL}
-# BC deploys at an OOF precision target; META deploys at its OOF-MCC optimum.
-# Both default markers describe one threshold applied to OOF and held-out scores.
+# BC is marked at the lowest OOF threshold reaching this precision, META at its
+# best-OOF-MCC threshold; each is then applied unchanged to the held-out test split.
 BC_DEPLOYED_TARGET = 0.75
-# ONE size for both panels, which are read side by side as a pair.
 CURVE_W_IN, CURVE_ASPECT = 3.6, 0.875
 
 
 def _curve_scales(main_color, with_baseline: bool):
     """Colour + linetype maps shared by the PR and ROC panels of one head."""
-    test_color = main_color + "80"          # 50% alpha, as 01 does it
+    test_color = main_color + "80"          # 50% alpha
     colors = {"OOF (train)": main_color, "Test": test_color}
     lines = {"OOF (train)": "solid", "Test": "solid"}
     if with_baseline:
@@ -47,7 +47,10 @@ def _curve_scales(main_color, with_baseline: bool):
 
 
 def deployed_meta_points(cv_dir: Path, pr: pd.DataFrame) -> pd.DataFrame:
-    """Recover deployed META PR points from the MCC threshold and cached test scores.
+    """Rebuild META's deployed PR points (one OOF, one test) at the best-OOF-MCC threshold.
+
+    The saved PR curve has no threshold column and the sweep table covers only precision
+    targets, so derive both points from the ROC curve, class counts and cached test scores.
     """
     threshold = float(json.loads((cv_dir / "mcc_summary_meta.json").read_text())[
         "best_oof_threshold"
@@ -143,8 +146,8 @@ def replot_pr(cv_dir: Path, head: str, out_dir: Path, annotate: str = "deployed"
     if len(annot):
         p += pln.geom_point(pln.aes(x="recall", y="precision", color="curve"),
                             data=annot, size=3, shape="o")
-        # The OOF and Test points often coincide and carry the SAME label text, so a
-        # shared nudge overprints them. Push OOF above its point and Test below its own.
+        # OOF and Test markers often coincide and carry the same label text, so nudge the
+        # two labels in opposite directions.
         for curve, dy, va in (("OOF (train)", 0.035, "bottom"),
                               ("Test", -0.035, "top")):
             sub = annot[annot["curve"] == curve]
@@ -174,7 +177,6 @@ def replot_roc(cv_dir: Path, head: str, out_dir: Path):
         + pln.scale_color_manual(values=colors)
         + pln.scale_linetype_manual(values=lines)
         + pln.xlim(0, 1)              # y left free, matching the PR panel
-        # Place AUCs top-left and the legend bottom-right to avoid overlap.
         + pln.annotate("text", x=0.03, y=0.97, ha="left", va="top", size=FS["annot"],
                        label=f"OOF AUC = {oof:.3f}")
         + pln.annotate("text", x=0.03, y=0.89, ha="left", va="top", size=FS["annot"],

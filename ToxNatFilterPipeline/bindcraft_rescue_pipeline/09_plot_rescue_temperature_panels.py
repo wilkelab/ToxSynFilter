@@ -32,7 +32,6 @@ HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 import colors as C  # noqa: E402
-# Shared manuscript-figure convention (single source of truth).
 from figures.figure_style import FS  # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
@@ -48,8 +47,8 @@ SLIM_T10_META = FIG_TABLES / "rescue_T10_meta.csv.gz"
 SLIM_T10_PROBS = FIG_TABLES / "rescue_T10_probs.csv"
 SLIM_NOFIX_META = FIG_TABLES / "rescue_nofix_meta.csv.gz"
 SLIM_NOFIX_PROBS = FIG_TABLES / "rescue_nofix_probs.csv"
-# Columns the panels read: the violin needs seq_id/bc_tox_prob_mean, the AA panels need
-# `sequence`; both filter to PARENTS. Everything else in the source tables is unused.
+# Columns the slim tables keep: seq_id (merge key), parent_identifier/temperature/is_control
+# (grouping), `sequence` (AA panels), bc_tox_prob_mean (sanity-check print only).
 T10_META_COLS = ["seq_id", "parent_identifier", "temperature", "is_control",
                  "bc_tox_prob_mean", "sequence"]
 NOFIX_META_COLS = ["seq_id", "parent_identifier", "temperature", "is_control", "sequence"]
@@ -58,9 +57,7 @@ COMBINED_PRED = SLIM_T10_META if SLIM_T10_META.exists() else RESCUE_T10_PRED
 NOFIX_META = SLIM_NOFIX_META if SLIM_NOFIX_META.exists() else RESCUE_NOFIX_META
 COMBINED_EMB = RESCUE_T10_EMB
 NOFIX_EMB = RESCUE_NOFIX_EMB
-# Figure 5c input, tracked in the repo so the shipped panel is reproducible from a clean
-# clone. Pass --funnels to render another rule; _base and _relaxed_meta sit alongside this
-# file for the three-way comparison.
+# Figure 5c input, tracked in the repo so a clean clone reproduces the shipped panel.
 FUNNELS = [REPO_ROOT / "ToxNatFilterPipeline/outputs/rescue_funnel/funnel_per_temperature_canonical.csv"]
 OUTDIR = HERE / "outputs_rescue_figure"
 STATS_CSV = OUTDIR / "rescue_panel_stats.csv"
@@ -68,13 +65,14 @@ STATS_CSV = OUTDIR / "rescue_panel_stats.csv"
 PARENTS = ["T01A1011", "T01A1470"]
 FEATURE_COLS = [f"column_{i}" for i in range(RL.N_EMBED_DIMS)]
 
-# temperature label + ordering (nofix carried as sentinel "100nofix" internally)
+# Temperature labels and plotting order. The control sampled with no fixed interface
+# residues also ran at T=100, so it gets its own sentinel value to avoid colliding there.
 NOFIX_SENTINEL = "100nofix"
-NOFIX_LABEL = "random\ncontrol"  # the no-interface-fix rung is shown as the random control
+NOFIX_LABEL = "random\ncontrol"
 TEMP_LABEL = {"0.3": "0.3", "0.5": "0.5", "0.7": "0.7", "1.0": "1.0", "10.0": "10", "100.0": "100"}
 VIOLIN_ORDER = ["0.3", "0.5", "0.7", "1.0", "10", "100", NOFIX_LABEL]
 BAR_ORDER = ["0.3", "0.5", "0.7", "1.0", "10", "100"]
-REF_TEMP = "0.3"  # reference rung for pairwise tests
+REF_TEMP = "0.3"  # baseline temperature for the pairwise tests
 
 STAGES = ["ToxFilter", "Tox+Nat", "Tox+Nat+AF2"]
 # Optional 4th stage (--with-tier2): BindCraft's 54 Tier-2 filters from default_filters.json,
@@ -83,17 +81,17 @@ TIER2_STAGE = "Tox+Nat+AF2+Energetics"
 STAGE_FILL = {"ToxFilter": "#B7C9DE", "Tox+Nat": "#00BFC4", "Tox+Nat+AF2": "#1F4E79",
               TIER2_STAGE: "#0D1B2A"}
 
-# 20 AAs grouped hydrophobic -> polar -> positive -> negative (K/E adjacent). C dropped
-# (SolubleMPNN never samples it -> constant 0).
+# 20 AAs grouped hydrophobic -> polar -> positive -> negative. The AA panels drop C,
+# which SolubleMPNN never samples here, so its bar would be a constant 0.
 AA_ORDER = list("AVLIMFWPGSTCYNQKRHDE")
 AA_SET = set(AA_ORDER)
 
 _PLASMA = plt.get_cmap("plasma")
 _PLASMA_XS = np.linspace(0, 1, 7)
 AA_TEMP_LABELS = {"0.3": "T = 0.3", "1.0": "T = 1.0", NOFIX_SENTINEL: "T = 100 (no fix)"}
-AA_TEMP_COLORS = {"T = 0.3": mcolors.to_hex(_PLASMA(_PLASMA_XS[0])),          # #0d0887
-                  "T = 1.0": mcolors.to_hex(_PLASMA(_PLASMA_XS[3])),          # #cc4778
-                  "T = 100 (no fix)": mcolors.to_hex(_PLASMA(_PLASMA_XS[6]))}  # #f0f921
+AA_TEMP_COLORS = {"T = 0.3": mcolors.to_hex(_PLASMA(_PLASMA_XS[0])),
+                  "T = 1.0": mcolors.to_hex(_PLASMA(_PLASMA_XS[3])),
+                  "T = 100 (no fix)": mcolors.to_hex(_PLASMA(_PLASMA_XS[6]))}
 
 # caption styling the shared paper_theme does not set
 CAPTION_THEME = theme(plot_caption=element_text(size=FS["tick"], color="#555555"))
@@ -156,7 +154,7 @@ def export_slim():
                             (SLIM_NOFIX_PROBS, RESCUE_NOFIX_EMB, SLIM_NOFIX_META)):
         keep = set(pd.read_csv(meta, usecols=["seq_id"])["seq_id"].astype(str))
         p = recompute_probs(emb)
-        p = p[p["seq_id"].isin(keep)]            # the rest are dropped by the PARENTS filter
+        p = p[p["seq_id"].isin(keep)]            # keep the rows in the slim metadata, cut to PARENTS
         p.to_csv(slim, index=False)
         print(f"  wrote {slim.name}  {slim.stat().st_size/1024:.0f} KB  ({len(p):,} rows, "
               f"from {emb.stat().st_size/1048576:.0f} MB)")
@@ -174,7 +172,7 @@ def cliffs_delta(x, y):
 
 
 def cochran_armitage(passes, totals, scores):
-    """Cochran-Armitage trend z, two-sided p. scores = ordinal rung index."""
+    """Cochran-Armitage trend z and two-sided p. `scores` ranks the temperatures 0, 1, 2, ..."""
     passes = np.asarray(passes, float)
     totals = np.asarray(totals, float)
     t = np.asarray(scores, float)
@@ -191,8 +189,7 @@ def cochran_armitage(passes, totals, scores):
 
 # ---------------------------------------------------------------- violin color helpers
 def _darken(hex_color, factor=0.6):
-    """Deep violin/box BORDER: a lower-luminance, same-hue shade of the fill
-    (RGB * factor). Matches the Leah K+E violin styling (04_predict_leah.py)."""
+    """Return a darker shade of a hex color by scaling its RGB channels by `factor`."""
     r, g, b = mcolors.to_rgb(hex_color)
     return mcolors.to_hex((r * factor, g * factor, b * factor))
 
@@ -220,8 +217,8 @@ def build_prob_df():
     df = df[df["parent_identifier"].isin(PARENTS)].copy()
     df["temperature"] = df["temperature"].astype(str)
 
-    # Diagnostic comparison with historical stored means; equality is not asserted.
-    # The plotted violin uses the recomputed values, not these stored means.
+    # Print the largest gap between the recomputed and the stored toxicity means. Diagnostic
+    # only -- nothing is asserted, and the violin always plots the recomputed values.
     chk = df[df["bc_tox_prob_mean"].notna()]
     if len(chk):
         d = float(np.nanmax(np.abs(chk["tox_prob_mean"] - chk["bc_tox_prob_mean"])))
@@ -239,13 +236,13 @@ def build_prob_df():
 
 
 def plot_panel1(variants):
-    """Separated (faceted) P(toxic) / P(natural) violins vs temperature. Compact single
-    figure: no asterisks, no reference lines, no caption; fonts sit at the top of the
-    manuscript band (9 pt). Stats (KW omnibus + Mann-Whitney vs T=0.3) go to the CSV only."""
+    """Faceted violins of P(toxic) and P(natural) against MPNN sampling temperature,
+    each averaged over the five model seeds.
+
+    No significance marks are drawn on the panel: the Kruskal-Wallis omnibus and the
+    Mann-Whitney tests against T=0.3 are returned for the stats CSV instead.
+    """
     metric_map = {"tox_prob_mean": "Toxic Probability", "nat_prob_mean": "Naturalness Probability"}
-    # Toxic panel = palette red (colors.py TOXIC), matching the Leah K+E violin.
-    # Naturalness panel = palette teal (colors.py NATURAL).
-    # Translucent fill (alpha 0.6) + a lower-luminance same-hue border per metric.
     fill_map = {"Toxic Probability": C.TOXIC, "Naturalness Probability": C.NATURAL}
     border_map = {"Toxic Probability": _darken(C.TOXIC), "Naturalness Probability": _darken(C.NATURAL)}
     long = variants.melt(id_vars=["temp_label"], value_vars=list(metric_map),
@@ -305,8 +302,12 @@ def aa_long(seqs, temp_label):
 
 
 def aa_composition_summary():
-    """Per-(temperature, AA) mean/SD of per-sequence fraction for the 3 AA-panel rungs
-    (0.3, 1.0, 100 no-fix), both parents pooled, controls & Cys dropped. Returns (summ, n_per, temp_order)."""
+    """Mean and SD of each amino acid's per-sequence fraction, at the three temperatures the
+    AA panels show: 0.3, 1.0, and the T=100 no-fixed-residue control.
+
+    Both parents pooled; the parent sequences (is_control) and cysteine are dropped.
+    Returns (summary table, sequence count per temperature, temperature display order).
+    """
     d = pd.read_csv(COMBINED_PRED, low_memory=False,
                     usecols=["sequence", "parent_identifier", "temperature", "is_control"])
     d = d[d["parent_identifier"].isin(PARENTS) & d["temperature"].astype(str).isin(["0.3", "1.0"])]
@@ -360,8 +361,7 @@ def plot_panel2():
 
 
 def plot_panel2_grouped():
-    """Grouped bars: x = amino acid, 3 dodged temperature bars per group, colored with the
-    UMAP plasma_full palette (0.3=indigo, 1.0=magenta, 100 no-fix=yellow)."""
+    """Grouped bars: one group per amino acid, one dodged bar per temperature."""
     summ, n_per, temp_order = aa_composition_summary()
     rename = {"T = 100 (no fix)": "T = 100 (random control)"}
     new_order = [rename.get(t, t) for t in temp_order]
@@ -394,7 +394,6 @@ def build_funnel(with_tier2=False):
     d = d[d["temperature"] != "control"]
     keep = ["n_generated", "n_toxfilter_pass", "n_doublefilter_pass", "n_af2_pass"]
     if with_tier2:
-        # 06 writes this empty when handed no --tier2-csv; re-run it with --tier2-csv to fill it.
         if "n_tier2_allfilters_pass" not in d.columns:
             sys.exit("ERROR: --with-tier2 needs an 'n_tier2_allfilters_pass' column in the "
                      "funnel CSV; regenerate it by re-running 06_summarize_rescue_funnel.py "
@@ -438,7 +437,6 @@ def plot_panel3(agg, with_tier2=False):
                               expand=(0, 0, 0.05, 0))
          + labs(x="MPNN sampling temperature", y="% of generated variants surviving")
          + theme_bw() + paper_theme()
-         # legend swatch matched to the drawn bar width (6.7 pt incl. outline at 4.05 in)
          + theme(legend_key_width=7.5, legend_key_height=7.5))
 
     stem, width = (("panel3_survival_bars_tier2", 5.2) if with_tier2
