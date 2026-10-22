@@ -1,8 +1,4 @@
-"""Shared ToxSynFilter model-bundle helpers and the NatFilter decision rule.
-
-Every layer imports this, so it depends only on pickle, pathlib and numpy -- never on
-anything downstream in the repo.
-"""
+"""Shared ToxSynFilter model-bundle helpers and the NatFilter threshold relaxation code."""
 
 import pickle
 import sys
@@ -101,7 +97,7 @@ def predict_proba_class(bundle, X):
 NAT_RATIO_DEFAULT = 0.2   # the operating point when the override is enabled
 
 
-def apply_nat_ratio(proba, base_pred, threshold, dest="auto"):
+def apply_nat_ratio(proba, base_pred, threshold):
     """Relabel a BindCraft call as natural when the combined natural probability clears the
     threshold, so more sequences pass the naturalness filter. Natural means metagenomic OR
     uniref, so the test is [P(meta)+P(uniref)] / [P(meta)+P(uniref)+P(bc)] >= threshold,
@@ -110,21 +106,16 @@ def apply_nat_ratio(proba, base_pred, threshold, dest="auto"):
     proba      (n, 3) predict_proba matrix, columns ordered [bindcraft, metagenomic, uniref].
     base_pred  (n,) class indices from the estimator's own predict().
     threshold  Ratio cutoff. 0 or None disables the override and returns base_pred untouched.
-    dest       Which natural class an overridden row is labelled "auto"/"argmax" take the
-               more probable of metagenomic/uniref, "meta" always metagenomic. This never
-               changes WHICH rows are overridden, so `pred != BC_IDX` is the same either
-               way; it matters only where the 3-class label is shown (Fig 3d, Fig 4b).
+
+    An overridden row is labelled whichever of metagenomic / uniref the model found more
+    probable. Collapsing both onto metagenomic is what froze the UniRef50 column of Fig 3d
+    and Fig 4b, so that is not offered.
     """
     if not threshold or threshold <= 0:
         return base_pred
     natural = proba[:, META_IDX] + proba[:, UNIREF_IDX]
     ratio = natural / (natural + proba[:, BC_IDX] + 1e-12)
-    if dest in ("auto", "argmax"):
-        target = np.where(proba[:, UNIREF_IDX] > proba[:, META_IDX], UNIREF_IDX, META_IDX)
-    elif dest == "meta":
-        target = META_IDX
-    else:
-        raise ValueError(f"dest must be 'auto', 'argmax' or 'meta', got {dest!r}")
+    target = np.where(proba[:, UNIREF_IDX] > proba[:, META_IDX], UNIREF_IDX, META_IDX)
     return np.where((base_pred == BC_IDX) & (ratio >= threshold), target, base_pred)
 
 

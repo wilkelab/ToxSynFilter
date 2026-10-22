@@ -240,8 +240,10 @@ still implements the old numerator itself in order to verify the already-shipped
 Knock-ons, all behaviour-preserving: stage 03 lost its one-choice `--nat-arm` flag and the
 always-true branch behind it, the orchestrator stopped passing it, and the three places that
 printed `arm=` were reworded. `tools/natfilter_cm_tables.py` lost its `--arm meta` choice.
-`tests/test_nat_ratio.py` went from 12 cases to 10: the two that only compared arms were
-deleted and the legacy-labelling case was repurposed to cover `dest="meta"`.
+`tests/test_nat_ratio.py` lost the cases that only compared arms. The `dest` parameter, which
+could collapse both natural classes onto metagenomic, was removed on **2026-10-22** once it
+was clear no caller passed it — that collapse is what froze the UniRef50 column of Fig 3d
+and Fig 4b.
 
 **The single-source claim now holds for the decision rule**, with one deliberate exception.
 `tools/natfilter_rule_sensitivity.py` keeps a hardcoded metagenomic-only copy, labelled as
