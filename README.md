@@ -3,7 +3,7 @@
 ToxSynFilter screens designed protein sequences with two ensembled classifiers:
 
 - **ToxFilter** predicts induction-dependent host-fitness burden of designed proteins in *E. coli*.
-- **NatFilter** an optional layer that classifies sequences as designed (represented by BindCraft sequences, which the classifier was trained on) or natural-like (represented as metagenomic- or UniRef-like sequences).
+- **NatFilter** is an optional layer that classifies sequences as designed (represented by BindCraft sequences, which the classifier was trained on) or natural-like (represented as metagenomic- or UniRef-like sequences).
 
 **NatFilter runs relaxed by default.** A sequence counts as natural when
 `P(bindcraft) <= 0.8`. Every shipped figure and table uses this rule, because the stringent, un-relaxed version can lead to too few designed sequences passing the naturalness requirement. 
@@ -147,21 +147,6 @@ lineage, verification evidence, and remaining reproduction gaps.
 ![ToxSynFilter pipeline: raw FASTQ through NGS trimming and alignment, DESeq2, toxicity labels, ESM-C embedding, MMseqs2 splits, model training, inference and figures](docs/pipeline_flow.svg)
 
 Dashed boxes are external data; the red arrow is the one manual step, where DESeq2 output is lifted out of its timestamped run directory and renamed.
-
-## Scope and limitations
-
-ToxFilter's two heads are fit separately, from 6,751 labeled BindCraft designs and
-28,183 labeled metagenomic sequences; NatFilter adds 50,000 UniRef50 sequences, which
-carry no toxicity label. Toxic means DESeq2 `padj < 0.05` and `log2FC < -1`, which holds
-for 30.1% of those BindCraft and 7.7% of those metagenomic sequences. Both counts are
-smaller than the row counts of the shipped DESeq2 tables, mainly because labeling first
-drops rows with `baseMean < 5`. Training sequences run 67 to 150 aa; other lengths, and
-hosts other than *E. coli*, are untested.
-MMseqs2 clusters every sequence at 30% identity and 80% coverage, and both the 80/20
-train/test split and the 5-fold cross-validation keep whole clusters together.
-`predict.py` runs the BindCraft head at a 75%-precision operating point read from each
-seed bundle, and calls a sequence natural when the NatFilter result is metagenomic or
-uniref under the relaxed rule described above.
 
 ## Repository layout
 
