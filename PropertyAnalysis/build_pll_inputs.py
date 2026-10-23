@@ -27,23 +27,30 @@ read = lambda n: pd.read_csv(sd / n, usecols=COLS)   # noqa: E731
 bc = pd.concat([read("Train_bindcraft.csv"), read("Test_bindcraft.csv")], ignore_index=True)
 bc.to_csv(OUT / "_input_bindcraft_labelled.csv", index=False)
 
-# Natural = all uniref + all metagenomic rows. UniRef has no test file, so
-# Train_uniref.csv is the whole of it.
-nat = pd.concat([read("Train_uniref.csv").assign(source="uniref"),
-                 read("Train_metagenomic.csv").assign(source="metagenomic"),
-                 read("Test_metagenomic.csv").assign(source="metagenomic")], ignore_index=True)
+# Natural = all uniref + all metagenomic rows. There is no Test_uniref.csv: the
+# held-out uniref rows sit in Test_combined.csv, picked out by source_class.
+bulk = pd.concat([read("Train_uniref.csv").assign(source="uniref"),
+                  read("Train_metagenomic.csv").assign(source="metagenomic"),
+                  read("Test_metagenomic.csv").assign(source="metagenomic")], ignore_index=True)
+tc = pd.read_csv(sd / "Test_combined.csv", usecols=COLS + ["source_class"])
+uni_test = tc[tc.source_class == "uniref"][COLS].assign(source="uniref").reset_index(drop=True)
 
-nat["gpu"] = nat.index % 2
-nat[["ID", "source", "gpu"]].to_csv(OUT / "_natural_manifest.csv", index=False)
-for g, part in nat.groupby("gpu"):
-    part[COLS].to_csv(OUT / f"_input_natural_gpu{g}.csv", index=False)
+# Rows are dealt round-robin into one input file per worker of the run that scored them,
+# so these names match the pll_*.csv already on disk: the bulk set ran over 2 GPUs,
+# uniref test over 8 processes.
+shards = {f"natural_gpu{g}": part for g, part in bulk.groupby(bulk.index % 2)}
+shards.update({f"uniref_test_sh{i}": part for i, part in uni_test.groupby(uni_test.index % 8)})
+for name, part in shards.items():
+    part[COLS].to_csv(OUT / f"_input_{name}.csv", index=False)
+
+nat = pd.concat([part.assign(shard=name) for name, part in shards.items()], ignore_index=True)
+nat[["ID", "source", "shard"]].to_csv(OUT / "_natural_manifest.csv", index=False)
 
 assert not nat.ID.duplicated().any(), "duplicate natural IDs across splits"
-assert len(nat) == sum((nat.gpu == g).sum() for g in (0, 1)), "shards do not partition"
 
 print(f"  _input_bindcraft_labelled.csv  {len(bc):,}")
 print(f"  _natural_manifest.csv          {len(nat):,}  "
       + "  ".join(f"{k}={v:,}" for k, v in nat.source.value_counts().items()))
-for g in (0, 1):
-    print(f"  _input_natural_gpu{g}.csv       {int((nat.gpu == g).sum()):,}")
+print(f"  _input_natural_gpu{{0,1}}.csv      {len(bulk):,}")
+print(f"  _input_uniref_test_sh{{0..7}}.csv  {len(uni_test):,}")
 print(f"  -> {OUT}")

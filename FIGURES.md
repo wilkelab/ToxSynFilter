@@ -142,10 +142,14 @@ One notebook run writes both panels: `pll_auroc_and_roc.png` (cell 18) and
 `pll_auroc_by_generator.png` (cell 20).
 
 **Steps 1–2 can be skipped.** The scored tables they produce are tracked — `.gitignore`
-re-includes them, ~14 MB — so the notebook runs on CPU in a few minutes and reproduces
+re-includes them, ~16 MB — so the notebook runs on CPU in a few minutes and reproduces
 `pll_auroc_by_generator.png` byte-identically against the copy in `figures/supplemental/`.
 Steps 1–2 recompute those tables from scratch and want a GPU: the score is one masked
-forward pass per residue, ~6 s per sequence on one CPU core, over 75k sequences.
+forward pass per residue, ~6 s per sequence on one CPU core, over 85k sequences.
+
+Keep the eight `pll_uniref_test_sh*.csv` in place. Cell 3 collects them with a glob, so if
+they go missing it matches nothing and the natural group falls back to 68,199 rows instead
+of 78,183 with no error, dropping the held-out uniref sequences from every pooled number.
 
 **Step 3 alone is still not enough on a fresh clone.** Cell 10 reads
 `PIPE/outputs/untested_{BindCraft,BoltzGen,RFdiffusion3}/predictions_per_seed.csv` for its
@@ -154,14 +158,19 @@ forward pass per residue, ~6 s per sequence on one CPU core, over 75k sequences.
 (see the input list below) or cell 10 raises, taking both panels with it.
 
 1. `python PropertyAnalysis/build_pll_inputs.py` — writes `_input_bindcraft_labelled.csv`
-   (6,751 = Train+Test bindcraft), `_input_natural_gpu{0,1}.csv` and `_natural_manifest.csv`
-   (68,199 = Train_uniref + Train+Test metagenomic) from `splits_mfix0611_seed5132030/`.
+   (6,751 = Train+Test bindcraft), `_input_natural_gpu{0,1}.csv`,
+   `_input_uniref_test_sh{0..7}.csv` and `_natural_manifest.csv` (78,183 = Train_uniref +
+   Train+Test metagenomic + 9,984 held-out uniref) from `splits_mfix0611_seed5132030/`.
+   There is no `Test_uniref.csv`; those 9,984 rows come out of `Test_combined.csv` where
+   `source_class == "uniref"`. The manifest is the only thing that labels a scored row
+   uniref or metagenomic, because the pLL score files carry no source class.
 2. `compute_esmc_pll.py` once per set, plus `validate_esmc_pll_shuffle.py` for the control.
    Every `--output` goes to `PropertyAnalysis/outputs_esmc_pll/`, where the notebook reads it:
 
    | `--input` | `--id-col` / `--seq-col` | `--output` |
    |---|---|---|
    | `outputs_esmc_pll/_input_natural_gpu{0,1}.csv` | `ID` / `sequence` | `pll_natural_gpu{0,1}.csv` |
+   | `outputs_esmc_pll/_input_uniref_test_sh{0..7}.csv` | `ID` / `sequence` | `pll_uniref_test_sh{0..7}.csv` |
    | `outputs_esmc_pll/_input_bindcraft_labelled.csv` | `ID` / `sequence` | `pll_labelled_bindcraft.csv` |
    | `PIPE/outputs/untested_{BindCraft,BoltzGen,RFdiffusion3}/predictions_per_seed.csv` | `design_id` / `sequence` | `pll_untested_{bindcraft,boltzgen,rfd3}.csv` |
 
@@ -176,7 +185,9 @@ Inputs from outside that directory: `models/mfix0611/seed_5132030/natfilter_pca2
 which are step-05 output and gitignored — regenerate them with
 `05_predict_general_DF_inference_multiseed.py`.
 
-The shard split in step 1 is a convenience for running two scorers at once, not a parameter:
+The shard split in step 1 is a convenience for running several scorers at once, not a
+parameter: the bulk natural set is dealt round-robin over 2 files and the held-out uniref
+rows over 8, matching the two runs that produced the stored scores.
 PLL is computed per sequence, so which shard a sequence lands in changes nothing. A CPU
 re-score lands ~8e-4 from the stored GPU values, the same device drift documented for the
 embeddings; scores do not move, but a sequence already on a vote boundary can still flip.

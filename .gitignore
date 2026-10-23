@@ -426,6 +426,7 @@ docs/sentinel_withhold_followup_*.md
 !PropertyAnalysis/outputs_esmc_pll/
 PropertyAnalysis/outputs_esmc_pll/*
 !PropertyAnalysis/outputs_esmc_pll/pll_natural_gpu*.csv
+!PropertyAnalysis/outputs_esmc_pll/pll_uniref_test_sh*.csv
 !PropertyAnalysis/outputs_esmc_pll/pll_labelled_bindcraft.csv
 !PropertyAnalysis/outputs_esmc_pll/pll_untested_*.csv
 !PropertyAnalysis/outputs_esmc_pll/pll_shuffle_control.csv
