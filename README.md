@@ -10,7 +10,7 @@ ToxSynFilter screens designed protein sequences with two ensembled classifiers:
 
 If you wish to run NatFilter at its stringent condition, `--nat-threshold 0` should be passed. 
 
-Toxicity labels come from a pooled growth-depletion assay. A nontoxic prediction does not establish expression, solubility, folding, binding, or function.
+Toxicity labels come from a pooled growth-depletion assay. A nontoxic prediction does not establish expression, solubility, folding, binding, or function! Those need to be separately screened for using other conventional methods.
 
 ## Run inference
 
