@@ -37,7 +37,7 @@ NATGEN_FILL_LIMITS = None       # None = auto-range to the data
 
 # ---- nattest : 3x3 NatFilter on the test set (Precision %) ---------------
 NATTEST_PALETTE     = NATGEN_PALETTE
-NATTEST_FILL_LIMITS = None
+NATTEST_FILL_LIMITS = (0, 100)  # fixed 0-100, so one shade means one % here and in tox
 
 # ---- nat5 : 5x5 NatFilter (BindCraft/BoltzGen/RFdiffusion3/Meta/UniRef) ---
 NAT5_PALETTE     = NATGEN_PALETTE
@@ -70,6 +70,11 @@ sys.path.insert(0, str(REPO))
 from figures.cm_plotnine import cm_style  # noqa: E402
 from figures.plotnine_style import save_plotnine                # noqa: E402
 from figures.figure_style import FS  # noqa: E402
+from figures.ggplot_theme import GG  # noqa: E402
+
+
+# The box around a matrix, in the grey and weight every other panel's border uses.
+PANEL_BORDER = pln.element_rect(color=GG["border"], fill="none", size=GG["border_lw"])
 
 
 def _sz(default):
@@ -164,7 +169,7 @@ def limits_for(values, fill_limits):
 # ---------------------------------------------------------------- tox 2x2
 def build_tox(spec, fill_limits):
     cmap = make_cmap(spec)
-    labels = ["nontoxic", "toxic"]
+    labels = ["Nontoxic", "Toxic"]
     preds = pd.read_csv(TOX_CSV)
     sub = preds[(preds["model"] == "BC") & (preds["split"] == "Bindcraft")]
     cm = confusion_matrix(sub["label"].to_numpy(), sub["prediction"].to_numpy())
@@ -181,23 +186,27 @@ def build_tox(spec, fill_limits):
     })
     df["count_label"] = df["count"].astype(str)
     df["pct_label"] = "(" + df["percentage"].round(1).astype(str) + "%)"
-    fill_lab, cbar = _cbar("% of predicted")
+    fill_lab, cbar = _cbar("% Precision")
     p = (
         pln.ggplot(df, pln.aes(x="predicted", y="actual", fill="percentage"))
-        + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=_sz(15))
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=_sz(13), nudge_y=-0.15)
+        + pln.geom_tile(color=GG["cell_border"], size=1.0)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=FS["cell"],
+                        nudge_y=0.0625)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=FS["cell"],
+                        nudge_y=-0.0825)
         + pln.scale_color_identity()
         + fill_scale(cmap, fill_limits)
-        + pln.scale_x_discrete(limits=["toxic", "nontoxic"], **_expand())
-        + pln.scale_y_discrete(limits=["nontoxic", "toxic"], **_expand())
+        + pln.scale_x_discrete(limits=["Toxic", "Nontoxic"], **_expand())
+        + pln.scale_y_discrete(limits=["Nontoxic", "Toxic"], **_expand())
         + _coord()
         + pln.labs(x="Predicted", y="Actual", fill=fill_lab)
         + pln.theme_minimal()
         + cm_style("one_col")
-        + pln.theme(axis_title=pln.element_text(size=_sz(15)), axis_text=pln.element_text(size=_sz(13)),
-                    legend_title=pln.element_text(size=_sz(12)), legend_text=pln.element_text(size=_sz(11)),
-                    **cbar)
+        + pln.theme(axis_title=pln.element_text(size=FS["axis"]),
+                    axis_text=pln.element_text(size=FS["tick"]),
+                    legend_title=pln.element_text(size=FS["legend"]),
+                    legend_text=pln.element_text(size=FS["legend"]),
+                    panel_border=PANEL_BORDER, **cbar)
     )
     return p, dict(width_in=6.0, aspect=0.82)
 
@@ -206,9 +215,10 @@ def build_tox(spec, fill_limits):
 def build_leah(spec, fill_limits):
     cmap = make_cmap(spec)
     # BC ToxFilter on the Leah cross-kingdom host-burden set, seed 5132030.
-    # rows = actual [recovered, not recovered]; cols = predicted [nontoxic, toxic].
-
-    labels = ["recovered", "not recovered"]
+    # Stored label 0 = recovered in the CAR-T screen, 1 = not recovered; stored
+    # pred_tox_bcmodel 0 = nontoxic, 1 = toxic. The ticks answer the axis titles, so the
+    # rows read Yes / No under "Recovered in CAR-T screen".
+    labels = ["Yes", "No"]
     d = pd.read_csv(LEAH_CSV)
     cm = pd.crosstab(d["label"], d["pred_tox_bcmodel"]).reindex(
         index=[0, 1], columns=[0, 1], fill_value=0).to_numpy()
@@ -218,7 +228,7 @@ def build_leah(spec, fill_limits):
     tcol = text_picker(cmap, lo, hi)
     df = pd.DataFrame({
         "actual": [labels[i] for i in [0, 0, 1, 1]],
-        "predicted": ["nontoxic", "toxic", "nontoxic", "toxic"],
+        "predicted": ["Nontoxic", "Toxic", "Nontoxic", "Toxic"],
         "count": [int(cm[0, 0]), int(cm[0, 1]), int(cm[1, 0]), int(cm[1, 1])],
         "percentage": pcts,
         "text_color": [tcol(p) for p in pcts],
@@ -228,21 +238,25 @@ def build_leah(spec, fill_limits):
     fill_lab, cbar = _cbar("% of predicted")
     p = (
         pln.ggplot(df, pln.aes(x="predicted", y="actual", fill="percentage"))
-        + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=_sz(15))
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=_sz(13), nudge_y=-0.15)
+        + pln.geom_tile(color=GG["cell_border"], size=1.0)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=FS["cell"],
+                        nudge_y=0.070)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=FS["cell"],
+                        nudge_y=-0.080)
         + pln.scale_color_identity()
         + fill_scale(cmap, fill_limits)
-        + pln.scale_x_discrete(limits=["toxic", "nontoxic"], **_expand())
-        + pln.scale_y_discrete(limits=["recovered", "not recovered"], **_expand())
+        + pln.scale_x_discrete(limits=["Toxic", "Nontoxic"], **_expand())
+        + pln.scale_y_discrete(limits=["Yes", "No"], **_expand())
         + _coord()
-        + pln.labs(x="Predicted $\\it{E.\\,coli}$ toxicity", y="Actual CAR-T recovery",
+        + pln.labs(x="Predicted $\\it{E.\\,coli}$ toxicity", y="Recovered in CAR-T screen",
                    fill=fill_lab)
         + pln.theme_minimal()
         + cm_style("one_col")
-        + pln.theme(axis_title=pln.element_text(size=_sz(15)), axis_text=pln.element_text(size=_sz(13)),
-                    legend_title=pln.element_text(size=_sz(12)), legend_text=pln.element_text(size=_sz(11)),
-                    **cbar)
+        + pln.theme(axis_title=pln.element_text(size=FS["axis"]),
+                    axis_text=pln.element_text(size=FS["tick"]),
+                    legend_title=pln.element_text(size=FS["legend"]),
+                    legend_text=pln.element_text(size=FS["legend"]),
+                    panel_border=PANEL_BORDER, **cbar)
     )
     return p, dict(width_in=6.0, aspect=0.82)
 
@@ -271,10 +285,10 @@ def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
     df = pd.DataFrame(rows)
     p = (
         pln.ggplot(df, pln.aes(x="predicted", y="actual", fill=fill_col))
-        + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=_sz(15),
+        + pln.geom_tile(color=GG["cell_border"], size=1.0)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=FS["cell"],
                         nudge_y=count_nudge)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=_sz(13),
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=FS["annot"],
                         nudge_y=pct_nudge)
         + pln.scale_color_identity()
         + fill_scale(cmap, fill_limits)
@@ -284,10 +298,12 @@ def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
         + _coord()
         + pln.theme_minimal()
         + cm_style("one_col")
-        + pln.theme(axis_title=pln.element_text(size=_sz(15)), axis_text=pln.element_text(size=_sz(13)),
-                    axis_text_x=pln.element_text(angle=35, hjust=1, size=_sz(13)),
-                    legend_title=pln.element_text(size=_sz(12)), legend_text=pln.element_text(size=_sz(11)),
-                    **cbar)
+        + pln.theme(axis_title=pln.element_text(size=FS["axis"]),
+                    axis_text=pln.element_text(size=FS["tick"]),
+                    axis_text_x=pln.element_text(angle=35, hjust=1, size=FS["tick"]),
+                    legend_title=pln.element_text(size=FS["legend"]),
+                    legend_text=pln.element_text(size=FS["legend"]),
+                    panel_border=PANEL_BORDER, **cbar)
     )
     return p, dict(width_in=width_in, aspect=0.95)
 
@@ -313,8 +329,8 @@ def build_nattest(spec, fill_limits):
     pct = col_normalize(counts)
     pct_labels = {(i, j): f"({pct[i, j]:.1f}%)" for i in range(3) for j in range(3)}
     return build_nat3(spec, fill_limits, counts, labels, labels,
-                      "precision", pct_labels, "Actual", "Precision\n(%)",
-                      count_nudge=0.06, pct_nudge=-0.24)
+                      "precision", pct_labels, "Actual", "% Precision",
+                      count_nudge=0.006, pct_nudge=-0.187)
 
 
 # ---------------- natgen : NatFilter on generated designs (Recall %) -----
@@ -335,7 +351,7 @@ def build_natgen(spec, fill_limits):
     # Fill is recall -- the share of each TRUE class -- so this panel builds its own frame
     # rather than calling build_nat3, which fills by share of the predicted class.
     cmap = make_cmap(spec)
-    fill_lab, cbar = _cbar("Recall\n(%)")
+    fill_lab, cbar = _cbar("Recall (%)")
     vals = [recall[i, j] for i in range(3) for j in range(3)]
     lo, hi = limits_for(vals, fill_limits)
     tcol = text_picker(cmap, lo, hi)
@@ -348,9 +364,11 @@ def build_natgen(spec, fill_limits):
     df = pd.DataFrame(rows)
     p = (
         pln.ggplot(df, pln.aes(x="predicted", y="actual", fill="recall"))
-        + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=_sz(15), nudge_y=0.15)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=_sz(10), nudge_y=-0.18)
+        + pln.geom_tile(color=GG["cell_border"], size=1.0)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=FS["cell"],
+                        nudge_y=0.085)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=FS["annot"],
+                        nudge_y=-0.110)
         + pln.scale_color_identity()
         + fill_scale(cmap, fill_limits)
         + pln.scale_x_discrete(limits=pred_order, **_expand())
@@ -359,10 +377,13 @@ def build_natgen(spec, fill_limits):
         + _coord()
         + pln.theme_minimal()
         + cm_style("one_col")
-        + pln.theme(axis_title=pln.element_text(size=_sz(15)), axis_text=pln.element_text(size=_sz(13)),
-                    axis_text_x=pln.element_text(angle=35, hjust=1, size=_sz(13)),
-                    legend_title=pln.element_text(size=_sz(12)), legend_text=pln.element_text(size=_sz(11)),
-                    legend_background=pln.element_blank(), **cbar)
+        + pln.theme(axis_title=pln.element_text(size=FS["axis"]),
+                    axis_text=pln.element_text(size=FS["tick"]),
+                    axis_text_x=pln.element_text(angle=35, hjust=1, size=FS["tick"]),
+                    legend_title=pln.element_text(size=FS["legend"]),
+                    legend_text=pln.element_text(size=FS["legend"]),
+                    legend_background=pln.element_blank(),
+                    panel_border=PANEL_BORDER, **cbar)
     )
     return p, dict(width_in=5.625, aspect=0.95)
 

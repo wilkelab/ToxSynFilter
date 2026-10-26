@@ -120,14 +120,16 @@ if __name__ == "__main__":
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     import numpy as np
-    from figures.figure_style import apply_style
+    from figures.figure_style import (apply_style, save_figure, std_axes, std_size,
+                                      std_stem)
 
     apply_style()
-    out = _repo / "outputs_std_explore/FIGS/panel_1c.png"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    rect = [0.13, 0.20, 0.50, 0.74]
-    fig = plt.figure(figsize=(4.6, 2.5))
-    ax = fig.add_axes(rect)
+    stem = _repo / "outputs_std_explore/FIGS/panel_1c"
+    fig = plt.figure(figsize=std_size() or (4.6, 2.5))
+    # The axes is created on the rectangle it will be saved at, so _centre_stack measures
+    # the final plot box; measured against a box that is resized afterwards, the stack
+    # keeps the old box's centre and rides above the new one.
+    ax = std_axes(fig, [0.13, 0.20, 0.50, 0.74])
     before = ax.get_position().bounds
     draw(ax)
     fig.canvas.draw()
@@ -143,5 +145,5 @@ if __name__ == "__main__":
     print(f"legend stack centre {stack:.1f} px, plot box centre {box.y0 + box.height/2:.1f} px")
     assert abs(stack - (box.y0 + box.height / 2)) < 1, "legend stack is off the box centre"
 
-    fig.savefig(out, dpi=600)
-    print(f"wrote {out}")
+    save_figure(fig, stem, target_w_in=fig.get_size_inches()[0])
+    print(f"wrote {std_stem(stem)}.png")

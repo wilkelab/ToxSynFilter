@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]                   # .../ToxicityFilter_mfix
 sys.path.insert(0, str(REPO))
 from figures.plotnine_style import paper_theme  # noqa: E402
+from figures.figure_style import std_panel  # noqa: E402
 from colors import TOXIC, NONTOXIC, ENRICHED  # noqa: E402
 
 DEFAULT_TIDY = HERE / "monoculture_odtrial2_tidy.csv"
@@ -114,15 +115,17 @@ def classify_three(df: pd.DataFrame) -> np.ndarray:
                     np.where(enriched, "Enriched", "Not significant"))
 
 
-def add_controls(p, controls, args, ew, legend: bool, yvar="od", group_col="display"):
+def add_controls(p, controls, args, ew, legend: bool, yvar="od", group_col="display",
+                 name="Control"):
     """Add GFP and blank curves, with legend keys only for controls present.
 
     group_col distinguishes curves sharing a display label, such as separate trials.
+    name titles the legend block; "" leaves it untitled.
     """
     present = [k for k in CTRL_ORDER if not controls[controls["display"] == k].empty]
-    for name in present:
-        d = controls[controls["display"] == name]
-        spec = CTRL[name]
+    for key in present:
+        d = controls[controls["display"] == key]
+        spec = CTRL[key]
         p = add_uncertainty(p, d, args, ew, fixed=spec["color"], group=group_col)
         p += p9.geom_line(
             d, p9.aes("time_h", yvar, linetype="display", group=group_col),
@@ -135,8 +138,10 @@ def add_controls(p, controls, args, ew, legend: bool, yvar="od", group_col="disp
             labels=[CTRL[k]["label"] for k in present],   # legend text only; keys match data
             name="Control",
         )
+        # The title rides on the guide, not the scale: an empty scale name falls back to
+        # the mapped column's name, while an empty guide title draws nothing.
         p += p9.guides(linetype=p9.guide_legend(
-            override_aes={"color": [CTRL[k]["color"] for k in present]}))
+            title=name, override_aes={"color": [CTRL[k]["color"] for k in present]}))
     else:
         p += p9.scale_linetype_manual(
             values={k: CTRL[k]["linetype"] for k in CTRL_ORDER}, guide=None)
@@ -180,7 +185,12 @@ def base_theme(args, ylim, ylab):
         p9.theme_bw(), paper_theme(),
         p9.theme(panel_grid_minor=p9.element_blank(),
                  legend_key=p9.element_blank(),
-                 legend_box_spacing=0.012),
+                 # Spacing is a fraction of figure WIDTH, which a pinned panel
+                 # rectangle cannot shrink, so it would push the panel narrow. With no
+                 # spacing the legend's white backdrop would paint over the outer half of
+                 # the panel's right border, so it goes too.
+                 **(dict(legend_box_spacing=0, legend_background=p9.element_blank())
+                    if std_panel() else dict(legend_box_spacing=0.012))),
     ]
 
 

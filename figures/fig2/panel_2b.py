@@ -18,9 +18,9 @@ import pandas as pd                                      # noqa: E402
 from matplotlib.lines import Line2D                      # noqa: E402
 
 from colors import GENERATED, TOXIC, UMAP_DATASET_COLORS            # noqa: E402
-from figures.fig2.panel_2a import KEY_MS, NONTOXIC_FLAT            # noqa: E402
+from figures.fig2.panel_2a import KEY_MS, LEGEND_DROP_IN, NONTOXIC_FLAT   # noqa: E402
 from figures.figure_style import FS                      # noqa: E402
-from figures.ggplot_theme import ggplot_legend, ggplot_panel       # noqa: E402
+from figures.ggplot_theme import below_axes, ggplot_legend, ggplot_panel   # noqa: E402
 
 # Coordinates and the explained-variance percentages, both written by
 # naturalness_analysis/aux_compute_PCA_embeddings.py. Read only -- no PCA is fitted here.
@@ -78,7 +78,8 @@ def draw(ax):
         handles = [Line2D([], [], marker="o", linestyle="none", markersize=KEY_MS,
                           color=colours[level], label=level) for level in order]
         ggplot_legend(sub, handles=handles, loc="upper center",
-                      bbox_to_anchor=(0.5, -0.17), ncol=len(order), columnspacing=1.0)
+                      bbox_to_anchor=(0.5, below_axes(sub, LEGEND_DROP_IN)),
+                      ncol=len(order), columnspacing=1.0)
 
 
 if __name__ == "__main__":

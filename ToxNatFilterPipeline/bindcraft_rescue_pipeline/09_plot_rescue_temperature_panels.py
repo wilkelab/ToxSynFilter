@@ -33,7 +33,7 @@ REPO_ROOT = HERE.parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 import colors as C  # noqa: E402
 from figures.figure_style import FS  # noqa: E402
-from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
+from figures.plotnine_style import legend_inside, paper_theme, save_plotnine  # noqa: E402
 
 # ----------------------------------------------------------------------------- paths
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -71,10 +71,16 @@ NOFIX_SENTINEL = "100nofix"
 NOFIX_LABEL = "random\ncontrol"
 TEMP_LABEL = {"0.3": "0.3", "0.5": "0.5", "0.7": "0.7", "1.0": "1.0", "10.0": "10", "100.0": "100"}
 VIOLIN_ORDER = ["0.3", "0.5", "0.7", "1.0", "10", "100", NOFIX_LABEL]
-BAR_ORDER = ["0.3", "0.5", "0.7", "1.0", "10", "100"]
+# Bar groups, left to right. The funnel also holds a T=100 run, which the bars leave
+# out; the pooled tests below still cover it.
+BAR_ORDER = ["0.3", "0.5", "0.7", "1.0", "10"]
 REF_TEMP = "0.3"  # baseline temperature for the pairwise tests
 
 STAGES = ["ToxFilter", "Tox+Nat", "Tox+Nat+AF2"]
+# Half again the 100% the tallest bar can reach, so the bars fill the lower two thirds and
+# the legend fits in the empty top third instead of beside the panel.
+BAR_Y_MAX = 1.5
+BAR_Y_BREAKS = [0.0, 0.25, 0.5, 0.75, 1.0]   # nothing above 100% is a survival rate
 # Optional 4th stage (--with-tier2): BindCraft's 54 Tier-2 filters from default_filters.json,
 # applied to the AF2 passers.
 TIER2_STAGE = "Tox+Nat+AF2+Energetics"
@@ -418,6 +424,7 @@ def plot_panel3(agg, with_tier2=False):
     stages = STAGES + [TIER2_STAGE] if with_tier2 else STAGES
     long = agg.melt(id_vars=[c for c in agg.columns if c not in stages],
                     value_vars=stages, var_name="stage", value_name="frac")
+    long = long[long["temp_label"].isin(BAR_ORDER)]
     summ = long.groupby(["temp_label", "temperature", "stage"], as_index=False)["frac"].agg(
         mean="mean", sd="std")
     summ["sd"] = summ["sd"].fillna(0.0)
@@ -427,16 +434,21 @@ def plot_panel3(agg, with_tier2=False):
 
     dodge = position_dodge(width=0.8)
     p = (ggplot(summ, aes("temp_label", "mean", fill="stage"))
-         + geom_col(position=dodge, width=0.72, color="black", size=0.25)
+         + geom_col(position=dodge, width=0.72, color="black", size=0.17)
          + geom_errorbar(aes(ymin="mean-sd", ymax="mean+sd"), position=dodge, width=0.25, size=0.3)
-         + geom_point(aes("temp_label", "frac", fill="stage"), data=long, inherit_aes=False,
+         # Open circles, so a mean sitting between two very different parents cannot be
+         # read as a value the parents share. `group` is what dodges them onto their bars.
+         + geom_point(aes("temp_label", "frac", group="stage"), data=long, inherit_aes=False,
                       position=position_dodge(width=0.8), size=1.1, stroke=0.3,
-                      color="black", show_legend=False)
-         + scale_fill_manual(values=STAGE_FILL, name="filter stage")
+                      color="black", fill="white", show_legend=False)
+         + scale_fill_manual(values=STAGE_FILL, name="Filter Stage")
          + scale_y_continuous(labels=lambda l: [f"{v*100:.0f}%" for v in l],
-                              expand=(0, 0, 0.05, 0))
+                              breaks=BAR_Y_BREAKS, expand=(0, 0, 0, 0))
+         # Zoom rather than a scale limit: a scale limit would drop the two error bars
+         # whose lower whisker reaches below zero, upper whisker and all.
+         + coord_cartesian(ylim=(0, BAR_Y_MAX))   # bars flush on the x axis
          + labs(x="MPNN sampling temperature", y="% of generated variants surviving")
-         + theme_bw() + paper_theme()
+         + theme_bw() + paper_theme() + legend_inside(0.02, 0.98, 0, 1, box=False)
          + theme(legend_key_width=7.5, legend_key_height=7.5))
 
     stem, width = (("panel3_survival_bars_tier2", 5.2) if with_tier2
@@ -450,9 +462,9 @@ def plot_panel3(agg, with_tier2=False):
         count_col[TIER2_STAGE] = "n_tier2_allfilters_pass"
     pooled = agg.groupby("temperature", as_index=False)[
         ["n_generated"] + list(count_col.values())].sum()
-    pooled = pooled[pooled["temperature"].isin(BAR_ORDER + ["10.0", "100.0"])]
-    pooled["order"] = pooled["temperature"].map({t: i for i, t in enumerate(
-        ["0.3", "0.5", "0.7", "1.0", "10.0", "100.0"])})
+    ladder = ["0.3", "0.5", "0.7", "1.0", "10.0", "100.0"]
+    pooled = pooled[pooled["temperature"].isin(ladder)]
+    pooled["order"] = pooled["temperature"].map({t: i for i, t in enumerate(ladder)})
     pooled = pooled.sort_values("order")
     rows = []
     for stage, cc in count_col.items():

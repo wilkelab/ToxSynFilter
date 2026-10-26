@@ -8,7 +8,7 @@ import warnings
 
 import plotnine as pln
 
-from .figure_style import FS, WIDTHS  # single source of truth for sizes
+from .figure_style import FS, WIDTHS, data_axes, union_box  # one source of truth for sizes
 
 
 def paper_theme(base=None, figure_size=None):
@@ -51,7 +51,8 @@ def _fit_panel(p, w, h, rect, dpi=600, iters=3, tol=0.002):
     """Draw ``p`` on a ``w`` x ``h`` inch canvas with its data panel on ``rect``.
 
     ``rect`` is (left, bottom, width, height) in inches from the canvas bottom-left, so
-    panels assembled side by side share one internal plot box. The rectangle is reached by
+    panels assembled side by side share one internal plot box. On a faceted plot the block
+    of facets lands on the rectangle and plotnine divides it. The rectangle is reached by
     solving plotnine's four plot margins rather than by repositioning the axes afterwards:
     plotnine draws axis titles and legends as figure-level artists, not axes children, so
     moving the axes leaves every one of them behind. One correction lands a panel whose
@@ -75,7 +76,7 @@ def _fit_panel(p, w, h, rect, dpi=600, iters=3, tol=0.002):
         # Not canvas.draw(): that one does not run plotnine's layout engine, which leaves
         # every panel and figure text at the (0, 0) it was created with.
         fig.draw_without_rendering()
-        box = fig.axes[0].get_position()
+        box = union_box(fig)   # the facet block, not whichever facet was drawn first
         x0, x1, y0, y1 = box.x0 * w, box.x1 * w, box.y0 * h, box.y1 * h
         if max(abs(x0 - left), abs(y0 - bottom),
                abs(x1 - x0 - pw), abs(y1 - y0 - ph)) < tol:
@@ -158,3 +159,12 @@ if __name__ == "__main__":
         got = [round(v, 3) for v in (b.x0 * 3.5, b.y0 * 2.5, b.width * 3.5, b.height * 2.5)]
         assert got == [round(v, 3) for v in rect], (name, got)
         print(f"_fit_panel self-check OK ({name}):", got)
+
+    # Faceted: it is the block of facets that has to land on the rectangle. Solving the
+    # first facet alone would aim one third of the width at a target meant for all of it.
+    fig = _fit_panel(p + pln.facet_wrap("~g"), 3.5, 2.5, rect)
+    assert len(data_axes(fig)) == 2, len(data_axes(fig))
+    u = union_box(fig)
+    got = [round(v, 3) for v in (u.x0 * 3.5, u.y0 * 2.5, u.width * 3.5, u.height * 2.5)]
+    assert got == [round(v, 3) for v in rect], got
+    print("_fit_panel self-check OK (2 facets):", got)

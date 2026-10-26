@@ -82,6 +82,16 @@ def ggplot_strip(ax, text, h=None):
     return strip
 
 
+def below_axes(ax, inches):
+    """A ``bbox_to_anchor`` y that sits ``inches`` below ``ax``'s plot box, in axes coordinates.
+
+    The furniture a legend under a box has to clear -- a tick row, an axis title -- is a fixed
+    physical height, so a plain axes fraction overprints it on a short box and floats above it
+    on a tall one. Call it while drawing, on an axes already at its final rectangle.
+    """
+    return -inches / (ax.get_position().height * ax.get_figure().get_size_inches()[1])
+
+
 def ggplot_legend(ax, **kw):
     """Add a legend with plotnine's key size and spacing: no frame, no key background."""
     return ax.legend(**{"frameon": False, "fontsize": FS["legend"],

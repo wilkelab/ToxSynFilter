@@ -89,7 +89,9 @@ for stale_path in Path(OUTPUT_DIR).glob("threshold_sweep_*"):
 # ==================== HELPERS ====================
 
 feature_cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]
-MODEL_COLORS = {"BC": GENERATED, "META": NATURAL}
+# Darker than the GENERATED / NATURAL class colours used for filled areas elsewhere:
+# two thin curves on white need more contrast than a patch of the same colour does.
+MODEL_COLORS = {"BC": "#6D2C81", "META": "#3C611A"}
 MODEL_DISPLAY = {"BC": "BindCraft", "META": "Metagenomic"}  # readable legend labels
 SPLIT_COLORS = {"Bindcraft": GENERATED, "Metagenomic": NATURAL}
 CM_CMAPS = {"BC": TOX_CM_CMAP, "META": META_CM_CMAP}
@@ -293,12 +295,21 @@ def plot_matched_model_overlay(curve_df, curve_type):
         x_lab, y_lab = "Recall", "Precision"
         p = (
             pln.ggplot(curve_df[curve_df["matched"]], pln.aes(x=x_col, y=y_col, color="model_label"))
-            + pln.geom_line(size=1.1)
+            + pln.geom_line(size=1.0)
             + pln.scale_color_manual(values=MODEL_COLORS, labels=MODEL_DISPLAY)
+            # Both axes on the full 0-1 range with the same breaks, so the two heads are read
+            # off one frame instead of off whatever range each one's own curve happens to span.
+            + pln.scale_x_continuous(limits=(0, 1), breaks=[0, 0.25, 0.5, 0.75, 1.0],
+                                     expand=(0.05, 0))
+            + pln.scale_y_continuous(limits=(0, 1), breaks=[0, 0.25, 0.5, 0.75, 1.0],
+                                     expand=(0.05, 0))
             + pln.labs(x=x_lab, y=y_lab, color="Toxicity Classifier Model")
             + pln.theme_bw()
             + paper_theme()
             + legend_inside()
+            # An opaque white key with no outline, so the gridlines stop at the labels
+            # instead of running through them.
+            + pln.theme(legend_background=pln.element_rect(fill="white", color="none"))
         )
     save_plotnine(p, os.path.join(OUTPUT_DIR, fname[:-4]), width_in=2.56, aspect=0.875)
     print(f"  Saved: {fname[:-4]}.png")

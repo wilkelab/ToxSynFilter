@@ -35,6 +35,7 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, str(_REPO))
 from figures.cart_teams import resolve_teams  # noqa: E402
 from figures.figure_style import apply_style, FS, save_figure
+from figures.ggplot_theme import ggplot_panel  # noqa: E402
 from figures.scripts.natfilter_alone_enrichment import team_clustered_ci  # noqa: E402
 from data_paths import LEAH_RESULTS  # noqa: E402
 
@@ -52,7 +53,7 @@ GROUP_ORDER = ["model_positive", "tox_pass_nat_fail", "double_pass"]
 NAT_NATURAL = {"metagenomic", "uniref"}
 GROUP_LABEL = {
     "model_positive": "Toxic",
-    "tox_pass_nat_fail": "Non-toxic /\nBindCraft-like",
+    "tox_pass_nat_fail": "Non-toxic /\nBindCraft",
     "double_pass": "Non-toxic /\nNatural",
 }
 X_AXIS_TITLE = "Predicted group"
@@ -167,14 +168,15 @@ def main():
                 ha="center", va="bottom", fontsize=FS["annot"], color="#333333")
 
     ax.set_xticks(x)
-    # Size tick labels from FS; paper.mplstyle's own default is one point smaller.
-    ax.set_xticklabels([labels[g] for g in GROUP_ORDER], fontsize=FS["tick"])
-    ax.tick_params(axis="y", labelsize=FS["tick"])
+    ax.set_xticklabels([labels[g] for g in GROUP_ORDER])
+    # margins(y=0) as well as the limit: a later autoscale re-pads the bar bases otherwise.
     ax.set_ylim(0, 1.0)
-    ax.set_ylabel("Recovery rate", fontsize=FS["title"])
-    ax.set_xlabel(X_AXIS_TITLE, fontsize=FS["title"])
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
+    ax.margins(y=0)
+    # The plotnine panel every other Figure 4 panel draws: grey box, grey major grid, and
+    # tick labels sized and coloured to match. It also sizes the ticks from FS.
+    ggplot_panel(ax)
+    ax.set_ylabel("Recovery rate", fontsize=FS["axis"], labelpad=2)
+    ax.set_xlabel(X_AXIS_TITLE, fontsize=FS["axis"])
 
     out = Path(args.output_dir) / args.stem
     # This panel always saves at NARROW_W_IN, so --width-class has no effect.

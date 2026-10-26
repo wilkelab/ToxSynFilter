@@ -26,7 +26,7 @@ from figures.figure_style import FS, apply_style, save_figure           # noqa: 
 apply_style()
 
 OUT_STEM = _repo / "outputs_std_explore/FIGS/fig2"
-FIG_W, FIG_H = 7.0, 2.52
+FIG_W = 7.0
 
 # Margins in inches, fitted to the furniture each panel draws outside its plot box
 # (measured with Axes.get_tightbbox, not estimated).
@@ -41,7 +41,9 @@ M_BOTTOM = 0.56   # two-line x tick labels, panel B's axis titles, and the legen
 _RATIO = 2 * panel_2b.GAP / (1 - panel_2b.GAP)
 COL_W = (FIG_W - M_LEFT - M_RIGHT) / (3 + 2 * _RATIO)
 COL_GAP = _RATIO * COL_W
-ROW_H = FIG_H - M_TOP - M_BOTTOM
+# Square plot boxes: three equal columns set the width, and the canvas height follows.
+ROW_H = COL_W
+FIG_H = M_TOP + ROW_H + M_BOTTOM
 
 LEGEND_PAD = 0.07                  # inches between the deepest tick label and the legends
 
@@ -85,8 +87,10 @@ def _align_legends(fig):
 
     baseline = furniture - LEGEND_PAD / FIG_H
     for ax, leg in legends:
+        # In this axes' own coordinates, so the legend rides with it if anything moves the
+        # rectangle afterwards -- a figure-coordinate anchor stays where the old layout was.
         p = ax.get_position()
-        leg.set_bbox_to_anchor((p.x0 + p.width / 2, baseline), transform=fig.transFigure)
+        leg.set_bbox_to_anchor((0.5, (baseline - p.y0) / p.height), transform=ax.transAxes)
     fig.canvas.draw()
     return [leg.get_window_extent().transformed(inv) for _, leg in legends]
 
@@ -123,6 +127,9 @@ def build():
             ax.set_facecolor("#F0F0F0")
             ax.text(0.5, 0.5, f"panel {key}\n(failed)", ha="center", va="center",
                     fontsize=FS["annot"], transform=ax.transAxes)
+    # Called here, not under __main__, so an importer gets the figure this script saves. It is
+    # absolute: each panel's own LEGEND_DROP_IN anchor holds, and re-running changes nothing.
+    _align_legends(fig)
     return fig, axes, failed
 
 

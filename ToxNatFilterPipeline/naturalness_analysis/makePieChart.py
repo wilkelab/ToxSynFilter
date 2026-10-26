@@ -1,3 +1,9 @@
+"""Toxic vs nontoxic share of the BindCraft and metagenomic libraries, drawn two ways.
+
+Writes both `toxicity_by_origin_stacked.png`, which is manuscript Figure 2a, and
+`toxicity_by_origin.png`, a pie pair no figure collects.
+"""
+
 import os
 import sys
 from pathlib import Path
@@ -15,8 +21,16 @@ from data_paths import splits_dir  # noqa: E402
 import numpy as np
 import polars as pl
 import matplotlib.pyplot as plt
+from matplotlib.colors import to_hex, to_rgba
+from matplotlib.lines import Line2D
 
 from figures.figure_style import apply_style, FS, WIDTHS, save_figure, std_size
+from figures.ggplot_theme import ggplot_legend, ggplot_panel
+
+# NONTOXIC carries an alpha byte, so a legend key painted with it raw reads lighter than the
+# bar segment it stands for. Flattening it over the white panel gives the grey the bar shows.
+_r, _g, _b, _a = to_rgba(NONTOXIC)
+NONTOXIC_FLAT = to_hex([c * _a + (1 - _a) for c in (_r, _g, _b)])
 
 apply_style()
 
@@ -117,34 +131,39 @@ xs = np.arange(len(bars))
 pct_toxic = np.array([100.0 * t / (t + nt) for _, t, nt, _ in bars])
 pct_nontoxic = 100.0 - pct_toxic
 
-ax2.bar(xs, pct_toxic, width=0.6, color=TOXIC, edgecolor='white', linewidth=0.8,
-        label='toxic')
-ax2.bar(xs, pct_nontoxic, bottom=pct_toxic, width=0.6, color=NONTOXIC,
-        edgecolor='white', linewidth=0.8, label='nontoxic')
+_BAR_W = 0.6
+ax2.bar(xs, pct_toxic, width=_BAR_W, color=TOXIC, edgecolor='white', linewidth=0.8)
+ax2.bar(xs, pct_nontoxic, bottom=pct_toxic, width=_BAR_W, color=NONTOXIC,
+        edgecolor='white', linewidth=0.8)
 
 for xi, (pt, pnt) in enumerate(zip(pct_toxic, pct_nontoxic)):
     # Only the value goes in the segment; the legend names which class it belongs to.
-    ax2.text(xi, pt / 2, f'{pt:.1f}%', ha='center', va='center', fontsize=PIE_FS['annot'])
-    ax2.text(xi, pt + pnt / 2, f'{pnt:.1f}%', ha='center', va='center',
-             fontsize=PIE_FS['annot'])
+    ax2.text(xi, pt / 2, f'{pt:.1f}%', ha='center', va='center_baseline',
+             fontsize=FS['annot'])
+    ax2.text(xi, pt + pnt / 2, f'{pnt:.1f}%', ha='center', va='center_baseline',
+             fontsize=FS['annot'])
 
 ax2.set_xticks(xs)
-ax2.set_xticklabels([f'{name}\n(n={n:,})' for name, _, _, n in bars],
-                    fontsize=PIE_FS['subtitle'])
-ax2.set_ylabel('Percent of library (%)', fontsize=PIE_FS['tick'])
+ax2.set_xticklabels([f'{name}\n(n={n:,})' for name, _, _, n in bars])
+ax2.set_ylabel('Percent of library (%)', fontsize=FS['axis'])
 ax2.set_yticks([0, 25, 50, 75, 100])
-ax2.tick_params(axis='y', labelsize=PIE_FS['tick'])
 # Bars sit flush on the axis: set_ylim alone is undone by the default 5% y margins.
 ax2.set_ylim(0, 100)
 ax2.margins(y=0)
+ax2.set_xlim(-0.5 - _BAR_W / 4, len(bars) - 0.5 + _BAR_W / 4)
+# Only the horizontal rules; a vertical grid through two categories means nothing.
+ggplot_panel(ax2, grid='y')
+# Open the box on the two sides nothing reaches: the bars stop at the 100% ceiling and no
+# bar extends past the outer category, so those two lines would only close a box.
 for side in ('top', 'right'):
     ax2.spines[side].set_visible(False)
 
-# Toxic is drawn first as the base of the stack, so reverse the handles to lead with nontoxic.
-_h, _l = ax2.get_legend_handles_labels()
-ax2.legend(_h[::-1], _l[::-1], loc='upper center', ncol=2,
-           bbox_to_anchor=(0.5, -(_XLAB_IN + 0.05) / _PLOT_IN),
-           frameon=False, fontsize=PIE_FS['tick'], handlelength=1.2)
+# Nontoxic leads, although the toxic segment is drawn first as the base of the stack. Round
+# keys, several times the plotted ink, label the same two classes as the PCA panel beside it.
+_handles = [Line2D([], [], marker='o', linestyle='none', markersize=3.5, color=c, label=n)
+            for n, c in (('Nontoxic', NONTOXIC_FLAT), ('Toxic', TOXIC))]
+ggplot_legend(ax2, handles=_handles, loc='upper center', ncol=2, columnspacing=1.0,
+              bbox_to_anchor=(0.5, -(_XLAB_IN + 0.05) / _PLOT_IN))
 # Fixed margins rather than tight_layout, which does not reserve room for a legend placed
 # outside the axes and would let it run off the canvas.
 fig2.subplots_adjust(left=max(0.21, _YLAB_IN / _W_BAR), right=0.97, top=1 - _TOP_IN / _HFIG,

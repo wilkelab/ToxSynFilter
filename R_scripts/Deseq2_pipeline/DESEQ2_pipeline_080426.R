@@ -360,11 +360,6 @@ plot_volcano <- function(res_df, comparison_name = "",
     y = 0,
     sig = factor(c("Down", "NS", "Up"), levels = c("Down", "NS", "Up"))
   )
-  cap_legend_df <- data.frame(
-    x = 0,
-    y = 0,
-    off_scale = c(FALSE, TRUE)
-  )
   highlight_legend_df <- data.frame(
     x = 0,
     y = 0,
@@ -396,7 +391,8 @@ plot_volcano <- function(res_df, comparison_name = "",
     scale_fill_manual(
       name = NULL,
       values = c("Sequences tested in monoculture" = "gold"),
-      breaks = "Sequences tested in monoculture"
+      breaks = "Sequences tested in monoculture",
+      labels = "Tested in\nmonoculture"
     )
   } else {
     NULL
@@ -489,31 +485,15 @@ plot_volcano <- function(res_df, comparison_name = "",
       alpha = 0,
       show.legend = c(colour = TRUE, shape = FALSE, fill = FALSE)
     ) +
-    geom_point(
-      data = cap_legend_df,
-      aes(x = x, y = y, shape = off_scale),
-      inherit.aes = FALSE,
-      color = "black",
-      alpha = 0,
-      show.legend = c(shape = TRUE, colour = FALSE, fill = FALSE)
-    ) +
     highlight_key_layer +
 
     scale_color_manual(
       values = c(Down = "#FC434F", NS = "#ADADADAB", Up = "#349470"),
       labels = c(Down = "Depleted", NS = "Not significant", Up = "Enriched"),
-      name   = "Status"
+      name   = NULL
     ) +
     highlight_fill_scale +
-    scale_shape_manual(
-      values = c(`FALSE` = 16, `TRUE` = 17),
-      breaks = c("FALSE", "TRUE"),
-      labels = c(
-        "Within displayed range",
-        paste0("Above cap (> ", format(y_cap, trim = TRUE), ")")
-      ),
-      name = "Y-axis display"
-    ) +
+    scale_shape_manual(values = c(`FALSE` = 16, `TRUE` = 17)) +
     scale_y_continuous(
       limits = if (capped) c(0, y_upper) else NULL,
       breaks = y_breaks,
@@ -524,47 +504,34 @@ plot_volcano <- function(res_df, comparison_name = "",
         order = 1,
         override.aes = list(size = 5, alpha = 1)
       ),
-      shape = guide_legend(
-        order = 2,
-        override.aes = list(size = 4, alpha = 1)
-      )
+      # The circle-vs-triangle key restates what the dotted cap line already shows, so
+      # the off-scale points are left to that line alone.
+      shape = "none"
     ) +
     highlight_fill_guide +
-    theme_minimal(base_size = VOLCANO_BASE_SIZE) +
+    theme_bw(base_size = VOLCANO_BASE_SIZE) +
     theme(
       # Axis titles only -- everything else stays at base_size.
       axis.title = element_text(size = VOLCANO_AXIS_TITLE_SIZE),
 
-      # Draw a solid black frame around the plotting panel.
-      panel.border = element_rect(
-        color = "black",
-        fill = NA,
-        linewidth = 0.8
-      ),
-      
-      # theme_minimal() hides axis ticks, so turn them back on.
-      axis.ticks = element_line(
-        color = "black",
-        linewidth = 0.6
-      ),
-      
-      # A negative tick length makes the ticks point into the panel.
-      axis.ticks.length = grid::unit(-0.18, "cm"),
-      
-      # Add space between the inward ticks and the tick labels.
-      axis.text.x = element_text(
-        color = "black",
-        margin = margin(t = 8)
-      ),
-      axis.text.y = element_text(
-        color = "black",
-        margin = margin(r = 8)
-      )
+      # The panel furniture every other manuscript panel carries, so this volcano is
+      # not the one figure in the set drawn in a different frame.
+      panel.border = element_rect(color = "#7F7F7F", fill = NA, linewidth = 0.83),
+      panel.grid.major = element_line(color = "#EBEBEB", linewidth = 0.83),
+      panel.grid.minor = element_blank(),
+
+      # Ticks point out of the panel. A ggplot linewidth draws 1.2 times its value in
+      # points, so 0.83 gives the 1 pt stroke the other panels use.
+      axis.ticks = element_line(color = "#333333", linewidth = 0.83),
+      axis.ticks.length = grid::unit(2.75, "pt"),
+      axis.text.x = element_text(color = "#4D4D4D", margin = margin(t = 2.3)),
+      axis.text.y = element_text(color = "#4D4D4D", margin = margin(r = 2.3))
     ) +
     labs(
-      x = expression(log[2] ~ "Fold Change"),
-      y = expression(-log[10]("adjusted p-value")),
-      color = "Status"
+      x = expression(log[2] ~ "fold change"),
+      # Plotmath silently drops a leading unary minus, so the sign is a literal
+      # U+2212 glued to the log with *.
+      y = expression("\u2212" * log[10] ~ "adjusted" ~ italic(p))
     )
 }
 ############################################################
@@ -776,20 +743,9 @@ run_comparison_pipeline <- function(count_mat, coldata, comparisons,
                          plot.subtitle = element_text(size = .fp))
       # Legend keys are sized in mm by override.aes, so the font override alone leaves
       # them big enough to squeeze the panel off a small canvas.
-      # The full key text is wider than half a 3 in canvas, so the legend only fits
-      # beside the panel once its longest label is shortened.
-      .vp <- suppressMessages(.vp + scale_fill_manual(
-        name   = NULL,
-        values = c("Sequences tested in monoculture" = "gold"),
-        breaks = "Sequences tested in monoculture",
-        labels = "Tested in monoculture"
-      ))
       .vp <- .vp + guides(
         color = guide_legend(order = 1,
                              override.aes = list(size = 1.3, alpha = 1)),
-        # The circle-vs-triangle key restates what the dotted cap line already shows, and
-        # on this canvas its row costs more than it explains.
-        shape = "none",
         fill  = guide_legend(order = 2,
                              override.aes = list(shape = 21, size = 1.3,
                                                  color = "black", alpha = 1,

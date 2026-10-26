@@ -20,7 +20,7 @@ sys.path.insert(0, str(_repo))
 from colors import NONTOXIC, TOXIC            # noqa: E402
 from data_paths import splits_dir             # noqa: E402
 from figures.figure_style import FS           # noqa: E402
-from figures.ggplot_theme import ggplot_legend, ggplot_panel   # noqa: E402
+from figures.ggplot_theme import below_axes, ggplot_legend, ggplot_panel   # noqa: E402
 
 # Stored split CSVs for one seed; only the two label columns are parsed, never the 960
 # embedding columns. Nothing is refit or re-predicted here.
@@ -43,6 +43,11 @@ NONTOXIC_FLAT = to_hex([c * _A + (1 - _A) for c in (_R, _G, _B)])
 # Legend keys: one class name and one key shape per class across the whole figure.
 CLASSES = [("Nontoxic", NONTOXIC_FLAT), ("Toxic", TOXIC)]
 KEY_MS = 3.5      # legend marker diameter in points; the plotted dots are far smaller
+
+# Inches from the bottom of a plot box to the top of its legend. Shared by both Figure 2
+# panels, and deep enough to clear the furniture either hangs below its box -- the deepest is
+# panel 2b's tick row plus its "PC1 (46.5%)" axis title -- so the legends sit on one line.
+LEGEND_DROP_IN = 0.42
 
 
 def _counts():
@@ -98,7 +103,8 @@ def draw(ax):
 
     # bbox_to_anchor places the legend below the box without resizing the axes.
     ggplot_legend(ax, handles=class_handles(), loc="upper center",
-                  bbox_to_anchor=(0.5, -0.22), ncol=len(CLASSES), columnspacing=1.0)
+                  bbox_to_anchor=(0.5, below_axes(ax, LEGEND_DROP_IN)),
+                  ncol=len(CLASSES), columnspacing=1.0)
 
 
 if __name__ == "__main__":

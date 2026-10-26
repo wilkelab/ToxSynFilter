@@ -56,18 +56,12 @@ TIDY = HERE / "pooled" / "rescue_pooled_tidy.csv"
 OUTDIR = HERE / "pooled"
 TMAX_H = 12.0
 
-# Panel strip / title text per family. DISPLAY ONLY -- `family` in the tidy table stays the
-# parent design ID.
-FAMILY_LABEL = {
-    "T01A1011": "Severe NGS Depletor",
-    "T01A1470": "Moderate NGS Depletor",
-}
-
 # True while the standardization exploration pins every text element to one point size.
 STD = bool(os.environ.get("FIG_STD_FONT_PT"))
 
-# Strip titles used only under that override: the shipped wording needs more width than one
-# facet gets on a 3-inch canvas, so it wraps onto a second line instead of colliding.
+# Panel strip / title text per family. DISPLAY ONLY -- `family` in the tidy table stays the
+# parent design ID. Wrapped onto two lines because one facet is about an inch wide, where
+# the wording on one line runs past its own strip.
 STD_FAMILY_LABEL = {
     "T01A1011": "Severe\nNGS Depletor",
     "T01A1470": "Moderate\nNGS Depletor",
@@ -93,8 +87,7 @@ FIGURES = (
                    font_scale=1.0, aspect=0.75)),
     # Figure 5d.
     dict(kind="trialunit", stem="rescue_pooled_to12h_big",
-         over=dict(error="sem", data_line_size=1.5, xbreaks=[0, 4, 8, 12],
-                   font_scale=1.5, aspect=0.675)),
+         over=dict(error="sem", xbreaks=[0, 4, 8, 12], aspect=0.675)),
 )
 
 
@@ -106,13 +99,13 @@ def settings(**over) -> SimpleNamespace:
 def family_labels(families) -> list[str]:
     """Display labels in family order, one per family.
 
-    A family missing from FAMILY_LABEL falls back to FAMILY_STRIP. A FAMILY_LABEL key that
-    names no family on the plate exits instead.
+    A family missing from STD_FAMILY_LABEL falls back to FAMILY_STRIP. A STD_FAMILY_LABEL
+    key that names no family on the plate exits instead.
     """
-    labels = STD_FAMILY_LABEL if STD else FAMILY_LABEL
+    labels = STD_FAMILY_LABEL
     unknown = sorted(set(labels) - set(families))
     if unknown:
-        sys.exit(f"FAMILY_LABEL names {unknown}, which is not on the plate; families are "
+        sys.exit(f"STD_FAMILY_LABEL names {unknown}, which is not on the plate; families are "
                  f"{sorted(families)}")
     return [labels.get(f, FAMILY_STRIP.format(family=f)) for f in families]
 
@@ -307,7 +300,7 @@ def panel_temperature(constructs, controls, args, ew, ylim, ylab):
         con, p9.aes("time_h", "od", color="temp_key", group="construct_id"),
         size=args.data_line_size,
     )
-    p = G.add_controls(p, ctl, args, ew, legend=True)
+    p = G.add_controls(p, ctl, args, ew, legend=True, name="")
     p += p9.scale_color_manual(
         values=values, limits=levels, name=TEMP_LEGEND_TITLE,
         labels=temperature_legend_labels(levels),

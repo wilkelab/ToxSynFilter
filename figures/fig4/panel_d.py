@@ -95,19 +95,15 @@ def draw(ax):
 if __name__ == "__main__":
     import matplotlib
     matplotlib.use("Agg")
-    from figures.figure_style import apply_style
+    from figures.figure_style import apply_style, save_figure, std_axes, std_size
 
     apply_style()
-    out = _repo / "outputs_std_explore/F4/panel_d.png"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    rect = [0.28, 0.30, 0.40, 0.56]
-    fig = plt.figure(figsize=(3.5, 2.5))
-    ax = fig.add_axes(rect)
+    fig = plt.figure(figsize=std_size() or (3.5, 2.5))
+    ax = std_axes(fig, [0.28, 0.30, 0.40, 0.56])
     before = ax.get_position().bounds
     draw(ax)
-    fig.canvas.draw()
+    out = save_figure(fig, _repo / "outputs_std_explore/F4/panel_d")
     after = ax.get_position().bounds
     print(f"before {before}\nafter  {after}")
     assert np.allclose(before, after), "draw() resized the axes it was given"
-    fig.savefig(out, dpi=600)
-    print(f"wrote {out}")
+    print(f"canvas {out} in")

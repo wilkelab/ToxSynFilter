@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 from figures.figure_style import apply_style, FS, save_figure  # shared manuscript convention
+from figures.ggplot_theme import ggplot_panel  # noqa: E402
 from data_paths import RESCUE_UMAP_CACHE  # noqa: E402
 
 # ---- data locations (the combined cache 07 writes) --------------------------------------
@@ -239,7 +240,7 @@ def render(data, cfg, cmap_name, suffix=""):
             ax.set_yticks(cfg["yticks"])
         if cfg["panel_aspect"] == "equal":
             ax.set_aspect("equal", adjustable="box")
-        ax.tick_params(labelsize=FS["tick"])
+        ggplot_panel(ax)   # grey border and grid, as on every plotnine panel here
 
         mode = cfg["panel_label_mode"]
         if mode == "title":
@@ -263,26 +264,26 @@ def render(data, cfg, cmap_name, suffix=""):
     fig.supylabel("UMAP-2", fontsize=FS["axis"], x=0.02, y=(mB + mT) / 2)
 
     # ---- two legends, stacked in the reserved right margin ----
-    group_handles = [Line2D([0], [0], marker='o', linestyle='', markersize=9,
+    group_handles = [Line2D([0], [0], marker='o', linestyle='', markersize=6,
                             markerfacecolor=grp_base[g],
                             markeredgecolor=cfg["legend_group_edge"],
                             markeredgewidth=cfg["legend_group_edge_width"], label=g)
                      for g, _names in GROUP_MEMBERS]
-    group_handles.append(Line2D([0], [0], marker='*', linestyle='', markersize=12,
+    group_handles.append(Line2D([0], [0], marker='*', linestyle='', markersize=9,
                           markerfacecolor=cfg["parent_color"],
                           markeredgecolor=cfg["parent_edge_color"],
                           markeredgewidth=cfg["parent_edge_width"],
                           label=PARENT_LABEL_ONE if len(parents) == 1 else PARENT_LABEL))
-    temp_handles = [Line2D([0], [0], marker='o', linestyle='', markersize=9,
-                           markerfacecolor=tcol, markeredgecolor='black', markeredgewidth=0.3,
+    temp_handles = [Line2D([0], [0], marker='o', linestyle='', markersize=6,
+                           markerfacecolor=tcol, markeredgecolor='black', markeredgewidth=0.5,
                            label=lab)
                     for (_k, lab, _tk), tcol in zip(BINS, tcolors)]
 
     leg1 = fig.legend(handles=group_handles, loc="center left", bbox_to_anchor=cfg["group_legend_anchor"],
-                      fontsize=FS["legend"], frameon=True, title="Group", title_fontsize=FS["legend"])
+                      fontsize=FS["legend"], frameon=False, title="Group", title_fontsize=FS["legend"])
     fig.add_artist(leg1)  # keep the first legend when adding the second
     fig.legend(handles=temp_handles, loc="center left", bbox_to_anchor=cfg["temp_legend_anchor"],
-               fontsize=FS["legend"], frameon=True, title="Temperature", title_fontsize=FS["legend"])
+               fontsize=FS["legend"], frameon=False, title="Temperature", title_fontsize=FS["legend"])
 
     tag = cfg.get("tag") or ("custom" if cfg.get("temp_colors") else cmap_name)
     out = Path(cfg["out_dir"]) / f"{cfg['out_stem']}_{tag}{suffix}"

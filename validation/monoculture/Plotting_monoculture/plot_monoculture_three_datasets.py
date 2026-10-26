@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from copy import copy
 from math import comb
 from pathlib import Path
 
@@ -46,6 +47,15 @@ CLASS_TOXIC = "Toxic"
 CLASS_SAFE = "Nontoxic and natural"
 CLASS_ORDER = [CLASS_TOXIC, CLASS_SAFE]
 CLASS_LEGEND_TITLE = "Predicted groups"
+# The GROWTH figure keys its two colours and its two control linetypes on four labels that
+# already name what they are, so its legends carry no titles; the AUC figure keeps the
+# colour title above.
+GROWTH_LEGEND_TITLE = ""
+# The construct curves carry the result and the two controls sit behind them, so the
+# controls are drawn at this fraction of --line-size.
+CTRL_LINE_FRAC = 0.6
+# Three y ticks: the curves span roughly 0 to 1 OD and a denser axis crowds three panels.
+GROWTH_YBREAKS = [0.0, 0.5, 1.0]
 CLASS_AXIS_LABEL = {CLASS_TOXIC: "Toxic", CLASS_SAFE: "Nontoxic"}
 
 # Asterisks on the Toxic-vs-Nontoxic bracket, at the conventional thresholds. stars()
@@ -166,18 +176,26 @@ def split_series(g: pd.DataFrame):
 
 def growth_figure(g: pd.DataFrame, args, ew, ylim, ylab) -> p9.ggplot:
     constructs, controls = split_series(g)
+    # add_controls reads the line weight and its error-bar weight off args, so the thinner
+    # control curves are asked for with a copy rather than by changing --line-size.
+    ctrl_args = copy(args)
+    ctrl_args.line_size = args.line_size * CTRL_LINE_FRAC
     p = p9.ggplot()
     p = G.add_uncertainty(p, constructs, args, ew, map_to="cls", group="series")
     p += p9.geom_line(constructs, p9.aes("time_h", "od", color="cls", group="series"),
                       size=args.line_size)
-    p = G.add_controls(p, controls, args, ew, legend=True)
+    p = G.add_controls(p, controls, ctrl_args, ew, legend=True,
+                       name=GROWTH_LEGEND_TITLE)
     p += p9.scale_color_manual(values={CLASS_TOXIC: args.toxic_color,
                                        CLASS_SAFE: args.safe_color},
                                limits=CLASS_ORDER, name=CLASS_LEGEND_TITLE)
     # Display Nontoxic and natural above Toxic without changing class or curve order.
-    p += p9.guides(color=p9.guide_legend(reverse=True))
+    # The title rides on the guide, not the scale: an empty scale name falls back to the
+    # mapped column's name, while an empty guide title draws nothing.
+    p += p9.guides(color=p9.guide_legend(reverse=True, title=GROWTH_LEGEND_TITLE))
     if args.xbreaks:
         p += p9.scale_x_continuous(breaks=list(args.xbreaks))
+    p += p9.scale_y_continuous(breaks=GROWTH_YBREAKS)
     p += p9.facet_wrap("~dataset", nrow=1)
     for layer in G.base_theme(args, ylim, ylab):
         p += layer

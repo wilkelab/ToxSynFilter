@@ -112,19 +112,21 @@ if __name__ == "__main__":
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from figures.figure_style import apply_style
+    from figures.figure_style import (apply_style, save_figure, std_axes, std_size,
+                                      std_stem)
 
     apply_style()
-    out = _repo / "outputs_std_explore/FIGS/panel_1b.png"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    rect = [0.18, 0.22, 0.42, 0.68]
-    fig = plt.figure(figsize=(3.5, 2.5))
-    ax = fig.add_axes(rect)
+    stem = _repo / "outputs_std_explore/FIGS/panel_1b"
+    fig = plt.figure(figsize=std_size() or (3.5, 2.5))
+    # The axes is created on the rectangle it will be saved at, so the legend anchored to
+    # it below lands where this render puts the plot box rather than where a default one
+    # would have.
+    ax = std_axes(fig, [0.18, 0.22, 0.42, 0.68])
     before = ax.get_position().bounds
     draw(ax)
     fig.canvas.draw()
     after = ax.get_position().bounds
     print(f"before {before}\nafter  {after}")
     assert np.allclose(before, after), "draw() resized the axes it was given"
-    fig.savefig(out, dpi=600)
-    print(f"wrote {out}")
+    save_figure(fig, stem, target_w_in=fig.get_size_inches()[0])
+    print(f"wrote {std_stem(stem)}.png")

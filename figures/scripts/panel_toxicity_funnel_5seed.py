@@ -29,6 +29,7 @@ from scipy import stats
 
 sys.path.insert(0, str(_REPO))
 from figures.figure_style import apply_style, FS, save_figure
+from figures.ggplot_theme import ggplot_panel
 
 OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611"
 DEF_OUT = _REPO / "figures/_renders"
@@ -195,12 +196,20 @@ def main():
     draw_bracket(ax, row["all"], row["double"],   x_hi, 0.8, stars(p_all_double))
 
     ax.set_yticks(ypos)
-    ax.set_yticklabels([STAGE_LABEL[s] for s in STAGE_ORDER])
     ax.set_ylim(-0.55, len(STAGE_ORDER) - 0.05)   # headroom for the base-rate label
+    # margins(x=0) as well as the limit: a later autoscale re-pads the bar bases otherwise.
     ax.set_xlim(0, xlim_right)
-    ax.set_xlabel("% toxic\n(labeled BindCraft)")
+    ax.margins(x=0)
+    # Gridlines only at the x breaks, as a horizontal bar chart draws them: a line through
+    # each bar's own row would cut the bar in half.
+    ggplot_panel(ax, grid="x")
+    # Open the box on the two sides no bar or whisker reaches, so the significance brackets
+    # drawn right of the longest bar are not boxed in by a line they overhang.
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
+    # Sized from FS: text left to fall through to the rc defaults renders a point small.
+    ax.set_yticklabels([STAGE_LABEL[s] for s in STAGE_ORDER], fontsize=FS["tick"])
+    ax.set_xlabel("% toxic\n(labeled BindCraft)", fontsize=FS["axis"], labelpad=2.0)
 
     out = Path(args.output_dir) / args.stem
     size = save_figure(fig, str(out), target_w_in=args.target_w_in)

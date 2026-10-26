@@ -59,7 +59,7 @@ outside this repo and have no producer.
 | 1a | Assay / study design | — schematic, external | — |
 | 1b | Volcano T2 M1 vs M2 (7k) | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426.R 7k` → `<stamp>/T2_M1_vs_M2_volcano.png` | `R_scripts/Deseq2_pipeline/` |
 | 1c | Monoculture growth, 3-class | `MONO/plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2` | own |
-| 2a | Toxicity by library origin | `PIPE/naturalness_analysis/makePieChart.py` | any |
+| 2a | Toxic share by library origin, 100% stacked bars | `PIPE/naturalness_analysis/makePieChart.py` → `PIPE/outputs/toxicity_by_origin_stacked.png`; the same run also writes `toxicity_by_origin.png`, a pie pair no figure collects | any |
 | 2b | PCA, toxicity + origin | `PIPE/naturalness_analysis/aux_compute_PCA_embeddings.py` → `Rscript R_scripts/plot_Fig2_PCA.R` | any |
 | 3a | Filter design | — schematic, external | — |
 | 3b | PR overlay, matched tests | `PIPE/train/01b_crosscheck_toxfilter.py` | root |

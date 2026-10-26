@@ -83,17 +83,14 @@ if __name__ == "__main__":
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from figures.figure_style import apply_style
+    from figures.figure_style import apply_style, save_figure, std_axes, std_size
 
     apply_style()
-    fig = plt.figure(figsize=(3.5, 2.5))
-    rect = [0.28, 0.30, 0.40, 0.56]
-    ax = fig.add_axes(rect)
+    fig = plt.figure(figsize=std_size() or (3.5, 2.5))
+    ax = std_axes(fig, [0.28, 0.30, 0.40, 0.56])
     before = ax.get_position()
     draw(ax)
-    fig.canvas.draw()
+    out = save_figure(fig, _repo / "outputs_std_explore/F4/panel_e")
     after = ax.get_position()
-    out = _repo / "outputs_std_explore/F4/panel_e.png"
-    fig.savefig(out, dpi=600)
     assert np.allclose(before.bounds, after.bounds), f"axes moved: {before} -> {after}"
-    print(f"before {before.bounds}\nafter  {after.bounds}\nsaved  {out}")
+    print(f"before {before.bounds}\nafter  {after.bounds}\ncanvas {out} in")

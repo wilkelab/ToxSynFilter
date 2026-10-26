@@ -18,6 +18,7 @@ from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 import numpy as np
 import polars as pl
 import plotnine as pln
+from mizani.breaks import breaks_width
 from umap import UMAP
 
 # ==================== SETUP ====================
@@ -28,6 +29,23 @@ UMAP_COORDS_CACHE = os.path.join(OUT_DIR, "umap_coords_cache.csv")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 seed = 1282026
+
+# Marker ink. plotnine scatters a point at (size + stroke) ** 2 * pi square points, so a
+# zero stroke makes `size` the radius and POINT_AREA_PT2 the drawn area; the legend key is
+# a line marker, whose diameter is (size + stroke) * sqrt(pi) points.
+POINT_AREA_PT2 = 1.65
+POINT_SIZE = (POINT_AREA_PT2 / np.pi) ** 0.5
+POINT_ALPHA = 0.3
+KEY_DIAMETER_PT = 3.0
+KEY_SIZE = KEY_DIAMETER_PT / np.pi ** 0.5
+
+# Frame the point cloud instead of letting the scale pad it: PAD is a fraction of each
+# axis's own extent. A 128-row metagenomic island sits near UMAP2 = -7 and on its own costs
+# a quarter of the panel height, so the frame stops at Y_FLOOR and those rows (0.14% of the
+# cache, no designed sequence among them) are the only ones drawn off-frame.
+PAD = 0.02
+Y_FLOOR = -4.0
+UMAP_TICK_STEP = 5
 
 DATASET_LABELS = {
     "GSAF_metagenomic":           "Metagenomic",
@@ -139,16 +157,32 @@ if umap_raw:
                                     "Metagenomic", "Uniref50"]
                     if lbl in shared_colors]
 
+    x_lo, x_hi = umap_df['UMAP1'].min(), umap_df['UMAP1'].max()
+    y_lo, y_hi = umap_df['UMAP2'].min(), umap_df['UMAP2'].max()
+    xlim = (x_lo - PAD * (x_hi - x_lo), x_hi + PAD * (x_hi - x_lo))
+    ylim = (Y_FLOOR, y_hi + PAD * (y_hi - y_lo))
+
     p = (
         pln.ggplot(umap_df, pln.aes(x='UMAP1', y='UMAP2', color='Dataset'))
-        + pln.geom_point(size=0.2, alpha=0.2)
+        + pln.geom_point(size=POINT_SIZE, stroke=0, alpha=POINT_ALPHA)
         + pln.scale_color_manual(values=shared_colors, limits=legend_order)
+        # expand=(0, 0) because a continuous scale otherwise re-pads the coord_cartesian
+        # window by 5% at each end, which would undo PAD and reopen the Y_FLOOR crop.
+        # coord_cartesian, not scale limits: it hides the off-frame rows without dropping
+        # them, so every dataset keeps the count it is drawn with.
+        + pln.scale_x_continuous(breaks=breaks_width(UMAP_TICK_STEP), expand=(0, 0))
+        + pln.scale_y_continuous(breaks=breaks_width(UMAP_TICK_STEP), expand=(0, 0))
+        + pln.coord_cartesian(xlim=xlim, ylim=ylim)
         + pln.theme_bw()
         # A shared panel rectangle already fixes the panel's proportions, and keeping
         # aspect_ratio as well lets plotnine size the panel instead of the rectangle.
         + pln.theme(**({} if os.environ.get("FIG_STD_PANEL") else {"aspect_ratio": 1}))
         + paper_theme()          # after theme_bw so the manuscript text sizes win
-        + pln.guides(color=pln.guide_legend(override_aes={'size': 4, 'alpha': 1}))
+        # The five keys name the datasets themselves, so the block carries no title. The
+        # title rides on the guide, not the scale: an empty scale name falls back to the
+        # mapped column's name, while an empty guide title draws nothing.
+        + pln.guides(color=pln.guide_legend(
+            title="", override_aes={'size': KEY_SIZE, 'stroke': 0, 'alpha': 1}))
     )
     save_plotnine(p, os.path.join(OUT_DIR, "umap_all"), width_in=5.25, aspect=1.0)
 else:

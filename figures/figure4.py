@@ -28,7 +28,7 @@ apply_style()
 
 OUT_STEM = Path(os.environ["FIG_STD_ROOT"]) / "FIGS/fig4" if (
     os.environ.get("FIG_STD_ROOT")) else _repo / "outputs_std_explore/FIGS/fig4"
-FIG_W, FIG_H = 7.0, 7.5
+FIG_W = 7.0
 
 # Every margin and gap is an explicit size in inches, fitted to the furniture each panel
 # draws outside its plot box (measured with Axes.get_tightbbox, not estimated). The gaps are
@@ -57,7 +57,13 @@ ALIGN_LEFT = ["A", "C", "D"]
 C_RIGHT = 0.94
 
 COL_W = (FIG_W - M_LEFT - M_RIGHT - W_GAP) / 2
-ROW_H = (FIG_H - M_TOP - M_BOTTOM - H_GAP_AC - H_GAP_CD) / 3
+
+# Square plot boxes, so the two confusion matrices draw square cells here and in Figure 3.
+# They fill whatever rectangle the layout hands them -- imshow uses aspect="auto", because an
+# equal aspect rewrites the axes position at draw time and breaks the shared rectangle -- so
+# the cell shape is decided here, not in the panel. The canvas height follows from the row.
+ROW_H = COL_W
+FIG_H = 3 * ROW_H + M_TOP + M_BOTTOM + H_GAP_AC + H_GAP_CD
 
 
 PANELS = [("A", panel_a), ("B", panel_b), ("C", panel_c), ("D", panel_d), ("E", panel_e)]

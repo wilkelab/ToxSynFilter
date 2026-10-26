@@ -19,6 +19,7 @@ if _REPO is None:
 import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib.text import Text
+from matplotlib.transforms import Bbox
 
 # --------------------------------------------------------------------------- #
 # Physical dimensions
@@ -82,34 +83,92 @@ def std_panel():
     return l, b, w, h
 
 
-def place_panel(fig):
-    """Put ``fig``'s single data axes on the FIG_STD_PANEL rectangle, so panels assembled
-    side by side share one internal plot box. No-op, returning False, when FIG_STD_PANEL
-    is unset or the figure has more than one data axes.
+def std_axes(fig, rect=None):
+    """Add an axes to ``fig`` already sitting on the FIG_STD_PANEL rectangle.
 
-    A figure with several data axes (facets, subplot grids) is left alone with a warning.
-    Colourbar axes are excluded from that count and never moved, so a rectangle must leave
-    room for one. A locked aspect (coord_fixed, aspect_ratio) cannot honour an arbitrary
-    rectangle and is dropped. Any layout engine is frozen after one draw, because
-    constrained and plotnine layout both re-solve axes positions and would undo this.
+    Pinning the rectangle before anything is drawn is what lets a panel that measures its
+    own axes -- a legend offset in inches, a facet strip height -- read the geometry it will
+    be saved at. ``rect`` is the figure-fraction fallback when FIG_STD_PANEL is unset.
+    """
+    std = std_panel()
+    if std is None:
+        return fig.add_axes(rect if rect is not None else [0.125, 0.11, 0.775, 0.77])
+    w_in, h_in = fig.get_size_inches()
+    l, b, w, h = std
+    return fig.add_axes([l / w_in, b / h_in, w / w_in, h / h_in])
+
+
+def data_axes(fig):
+    """``fig``'s axes that carry data, in creation order.
+
+    Colourbar axes are excluded: they are furniture that has to keep the size and place the
+    draw gave them, so a pinned rectangle must leave room for one beside it.
+    """
+    return [a for a in fig.axes
+            if a.get_label() != "<colorbar>" and getattr(a, "_colorbar", None) is None]
+
+
+def union_box(fig):
+    """The figure-coordinate rectangle ``fig``'s data axes together occupy.
+
+    A single-axes figure gives that axes' own position; a facet or subplot grid gives the
+    block, which is what has to land on a pinned rectangle rather than one member of it.
+    """
+    return Bbox.union([a.get_position() for a in data_axes(fig)])
+
+
+def place_panel(fig, tol_in=0.002):
+    """Check that ``fig``'s data axes already occupy the FIG_STD_PANEL rectangle, and move
+    them onto it when they do not. No-op, returning False, when FIG_STD_PANEL is unset.
+
+    Create the axes on the rectangle instead -- ``std_axes``, or the figure's own margins for
+    a multi-axes producer. Moving them here is the fallback for a producer that cannot, and
+    it warns: every size a panel measured off its own axes while drawing (a legend anchored
+    an inch below the box, a strip asked for as a fraction of the parent) was measured
+    against the old rectangle and is left describing it.
+
+    A grid of data axes is placed as a block: the union of their boxes becomes the
+    rectangle and each member keeps its relative place and size inside it, so facet widths
+    and the gaps between them scale together. Any layout engine is frozen after one draw,
+    because constrained and plotnine layout both re-solve axes positions and would undo this.
     """
     rect = std_panel()
     if rect is None:
         return False
-    data_axes = [a for a in fig.axes
-                 if a.get_label() != "<colorbar>" and getattr(a, "_colorbar", None) is None]
-    if len(data_axes) != 1:
-        warnings.warn(f"FIG_STD_PANEL ignored: {len(data_axes)} data axes on this figure; "
-                      "only a single-axes panel is repositioned.", stacklevel=2)
+    axs = data_axes(fig)
+    if not axs:
+        warnings.warn("FIG_STD_PANEL ignored: no data axes on this figure.", stacklevel=2)
         return False
-    ax = data_axes[0]
     fig.canvas.draw()                    # let the layout engine place the furniture once
     fig.set_layout_engine("none")
-    ax.set_aspect("auto")
-    ax.set_box_aspect(None)
     w_in, h_in = fig.get_size_inches()
     l, b, w, h = rect
-    ax.set_position([l / w_in, b / h_in, w / w_in, h / h_in])
+    u = union_box(fig)
+    got = (u.x0 * w_in, u.y0 * h_in, u.width * w_in, u.height * h_in)
+    if max(abs(a - b0) for a, b0 in zip(got, rect)) <= tol_in:
+        return True
+    warnings.warn(
+        "FIG_STD_PANEL: data axes drawn at "
+        + ",".join(f"{v:.4f}" for v in got) + " in, moving to "
+        + ",".join(f"{v:.4f}" for v in rect)
+        + " in; anything this panel positioned from its own axes size is now stale. "
+        "Create the axes with figure_style.std_axes to avoid the move.", stacklevel=2)
+    for ax in axs:
+        # Dropped before the union is re-read, not after: get_position() re-applies a locked
+        # aspect, so a measurement taken first describes a box the placement then changes.
+        # A box aspect always rewrites the rectangle and so cannot be honoured; an
+        # adjustable="datalim" aspect rescales the data instead and is left alone, because
+        # dropping it would stretch the data to fill the rectangle.
+        ax.set_box_aspect(None)
+        if ax.get_adjustable() == "box":
+            ax.set_aspect("auto")
+    u = union_box(fig)
+    for ax in axs:
+        q = ax.get_position()
+        ax.set_position([(l + (q.x0 - u.x0) / u.width * w) / w_in,
+                         (b + (q.y0 - u.y0) / u.height * h) / h_in,
+                         q.width / u.width * w / w_in,
+                         q.height / u.height * h / h_in])
     return True
 
 
@@ -293,18 +352,42 @@ if __name__ == "__main__":
     print("saved one_col size (in):", size, "-> expect width ~3.425")
 
     # place_panel: the rectangle must land exactly even against a layout engine that
-    # re-solves positions, and a multi-axes figure must be left alone.
+    # re-solves positions, and a grid of axes must land on it as a block.
     os.environ["FIG_STD_PANEL"] = "1.0,0.75,1.4,1.4"
     f2, a2 = plt.subplots(figsize=(3.5, 2.5), layout="constrained")
     a2.imshow([[1, 2], [3, 4]]); a2.set_aspect("equal")
     assert place_panel(f2)
     w2, h2 = f2.get_size_inches()
-    got = [round(v, 4) for v in (a2.get_position().x0 * w2, a2.get_position().y0 * h2,
-                                 a2.get_position().width * w2, a2.get_position().height * h2)]
+
+    def inches(ax, fig):
+        w, h = fig.get_size_inches()
+        b = ax.get_position()
+        return [round(v, 4) for v in (b.x0 * w, b.y0 * h, b.width * w, b.height * h)]
+
+    got = inches(a2, f2)
     assert got == [1.0, 0.75, 1.4, 1.4], got
-    f3, a3 = plt.subplots(1, 2)
-    before = [a.get_position().bounds for a in a3]
-    assert not place_panel(f3) and [a.get_position().bounds for a in a3] == before
+    # Two columns: the union lands on the rectangle, and the gap between them keeps its
+    # share of the width instead of being absorbed into one of the two boxes.
+    f3, a3 = plt.subplots(1, 2, figsize=(3.5, 2.5))
+    frac = [a.get_position().width for a in a3]
+    assert place_panel(f3)
+    grid = [inches(a, f3) for a in a3]
+    assert grid[0][0] == 1.0 and round(grid[1][0] + grid[1][2], 4) == 2.4, grid
+    assert grid[0][3] == grid[1][3] == 1.4, grid
+    assert abs(grid[0][2] / grid[1][2] - frac[0] / frac[1]) < 1e-9, grid
+    # std_axes creates the axes already on the rectangle, so place_panel finds it there and
+    # moves nothing -- and an adjustable="datalim" aspect survives that check, because only a
+    # box-adjustable one rewrites the axes rectangle.
+    f4 = plt.figure(figsize=(3.5, 2.5))
+    a4 = std_axes(f4, [0.1, 0.1, 0.5, 0.5])
+    a4.plot([0, 1], [0, 2])
+    a4.set_aspect("equal", adjustable="datalim")
+    assert inches(a4, f4) == [1.0, 0.75, 1.4, 1.4], inches(a4, f4)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")       # a move would warn, and there is nothing to move
+        assert place_panel(f4)
+    assert (a4.get_aspect(), a4.get_adjustable()) == (1.0, "datalim"), a4.get_aspect()
     del os.environ["FIG_STD_PANEL"]
     assert not place_panel(f2)
-    print("place_panel self-check OK:", got)
+    assert std_axes(plt.figure(), [0.0, 0.0, 1.0, 1.0]).get_position().bounds == (0, 0, 1, 1)
+    print("place_panel self-check OK:", got, grid)

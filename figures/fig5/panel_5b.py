@@ -153,19 +153,19 @@ if __name__ == "__main__":
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from figures.figure_style import apply_style
+    from figures.figure_style import apply_style, save_figure, std_axes, std_size, std_stem
 
     apply_style()
-    out = _repo / "outputs_std_explore/FIGS/panel_5b.png"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fig = plt.figure(figsize=(7.0, 3.6))
-    rect = [0.09, 0.14, 0.64, 0.82]
-    ax = fig.add_axes(rect)
+    # std_axes puts the axes on FIG_STD_PANEL before anything draws, so a standalone render
+    # lands on the same rectangle the Figure 5 layout hands this panel and the legends are
+    # anchored to that rectangle instead of to one this block picked.
+    fig = plt.figure(figsize=std_size() or (7.0, 3.6))
+    ax = std_axes(fig, [0.09, 0.14, 0.64, 0.82])
     before = ax.get_position().bounds
     draw(ax)
     fig.canvas.draw()
     after = ax.get_position().bounds
-    print("before", before, "\nafter ", after)
     assert np.allclose(before, after), "draw() resized the axes it was given"
-    fig.savefig(out, dpi=600)
-    print("wrote", out)
+    out = _repo / "outputs_std_explore/FIGS/panel_5b"
+    w, h = save_figure(fig, out, target_w_in=fig.get_size_inches()[0])
+    print(f"wrote {std_stem(out)}.png  canvas {w} x {h} in")

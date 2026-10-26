@@ -26,7 +26,7 @@ from figures.ggplot_theme import GG                                     # noqa: 
 apply_style()
 
 OUT_STEM = _repo / "outputs_std_explore/FIGS/fig1"
-FIG_W, FIG_H = 7.0, 2.50
+FIG_W = 7.0
 
 # Margins and gaps in inches; GridSpec takes them as fractions, computed in build(). Each one
 # pays for a named piece of furniture, so a future change knows what it trades away.
@@ -38,13 +38,18 @@ M_BOTTOM = 0.38   # both x tick label rows plus the axis titles under them
 # panel C's rotated "OD600" title and its tick labels.
 W_GAP = 1.071 + GG["panel_gap_in"] + 0.49
 
+# Square plot boxes: the column width is set by the two legends in the gutter, and the
+# canvas height follows from it rather than being chosen separately.
+COL_W = (FIG_W - M_LEFT - M_RIGHT - W_GAP) / 2
+FIG_H = M_TOP + COL_W + M_BOTTOM
+
 PANELS = [("B", panel_1b), ("C", panel_1c)]
 
 
 def build():
     """Return (figure, {letter: axes}, failed_panels)."""
     fig = plt.figure(figsize=(FIG_W, FIG_H))
-    col_w = (FIG_W - M_LEFT - M_RIGHT - W_GAP) / 2
+    col_w = COL_W
     gs = GridSpec(1, 2, figure=fig,
                   left=M_LEFT / FIG_W, right=1 - M_RIGHT / FIG_W,
                   bottom=M_BOTTOM / FIG_H, top=1 - M_TOP / FIG_H,

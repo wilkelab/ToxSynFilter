@@ -47,7 +47,9 @@ W_GAP_CD = 0.495 + GG["panel_gap_in"]
 # Panel B is a 2x3 grid of UMAP sub-panels and the two UMAP axes span nearly equal data
 # ranges, so its box is given twice the height a near-square sub-panel needs. Setting an
 # equal aspect instead would shrink the box at draw time and break the alignment.
-ROW_H_B = 2.80
+# Twice a SQUARE sub-panel: panel B is a 2x3 grid with no inner gaps, so its box height is
+# two sub-panel heights and a square sub-panel means height = width.
+ROW_H_B = 2 * ((7.0 - 0.62 - 1.42) / 3)
 # One box height shared by C and D, which is the alignment this figure exists to get: the
 # survival bars and the growth curves are read off the same vertical extent.
 ROW_H_CD = 1.76

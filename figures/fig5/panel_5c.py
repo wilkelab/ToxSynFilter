@@ -109,18 +109,18 @@ if __name__ == "__main__":
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from figures.figure_style import apply_style
+    from figures.figure_style import apply_style, save_figure, std_axes, std_size, std_stem
 
     apply_style()
-    fig = plt.figure(figsize=(3.5, 2.5))
-    ax = fig.add_axes([0.28, 0.30, 0.40, 0.56])
+    # std_axes puts the axes on FIG_STD_PANEL before anything draws, so a standalone render
+    # lands on the same rectangle the Figure 5 layout hands this panel.
+    fig = plt.figure(figsize=std_size() or (3.5, 2.5))
+    ax = std_axes(fig, [0.28, 0.30, 0.40, 0.56])
     before = ax.get_position().bounds
     draw(ax)
     fig.canvas.draw()
     after = ax.get_position().bounds
-    print("before", before, "\nafter ", after)
     assert before == after, "draw() resized the axes it was given"
-    out = _repo / "outputs_std_explore/FIGS/panel_5c.png"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=600)
-    print("wrote", out)
+    out = _repo / "outputs_std_explore/FIGS/panel_5c"
+    w, h = save_figure(fig, out, target_w_in=fig.get_size_inches()[0])
+    print(f"wrote {std_stem(out)}.png  canvas {w} x {h} in")

@@ -167,19 +167,19 @@ if __name__ == "__main__":
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from figures.figure_style import apply_style
+    from figures.figure_style import apply_style, save_figure, std_axes, std_size, std_stem
 
     apply_style()
-    fig = plt.figure(figsize=(6.5, 2.6))
-    rect = [0.10, 0.22, 0.55, 0.62]
-    ax = fig.add_axes(rect)
+    # std_axes puts the axes on FIG_STD_PANEL before anything draws. This panel measures its
+    # own box twice -- for the facet strips and for the legend stack -- so a rectangle pinned
+    # after the draw would leave both sized for a box that no longer exists.
+    fig = plt.figure(figsize=std_size() or (6.5, 2.6))
+    ax = std_axes(fig, [0.10, 0.22, 0.55, 0.62])
     before = ax.get_position().bounds
     draw(ax)
     fig.canvas.draw()
     after = ax.get_position().bounds
-    out = _repo / "outputs_std_explore/FIGS/panel_5d.png"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=600)
-    print(f"before {before}\nafter  {after}")
     assert np.allclose(before, after), "draw() resized the axes it was given"
-    print(f"wrote {out}")
+    out = _repo / "outputs_std_explore/FIGS/panel_5d"
+    w, h = save_figure(fig, out, target_w_in=fig.get_size_inches()[0])
+    print(f"wrote {std_stem(out)}.png  canvas {w} x {h} in")

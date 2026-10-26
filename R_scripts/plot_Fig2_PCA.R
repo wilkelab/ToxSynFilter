@@ -43,14 +43,16 @@ meta   <- read_csv(meta_path,   show_col_types = FALSE)
 pc1_lab <- sprintf("PC1 (%.1f%%)", meta$pc1_var_pct[1])
 pc2_lab <- sprintf("PC2 (%.1f%%)", meta$pc2_var_pct[1])
 
-tox_colors <- c("Nontoxic" = "#ADADAD", "Toxic" = "#FC434F")
+# Nontoxic is colors.py NONTOXIC flattened over white -- that hex carries an alpha byte,
+# and this is the grey it renders as, so the class matches the stacked-bar panel beside it.
+tox_colors <- c("Nontoxic" = "#C8C8C8", "Toxic" = "#FC434F")
 lib_colors <- c("Metagenomic" = "#A0D6AD", "BindCraft" = "#9a4cb2")
 
 # Draw order: the LAST level is plotted on top, matching the original figure.
 TOX_ORDER <- c("Nontoxic", "Toxic")
 LIB_ORDER <- c("Metagenomic", "BindCraft")
 
-PT_SIZE  <- 1.15   
+PT_SIZE  <- 1.00   
 FONT_PT  <- 10     
 
 # Standardization exploration: FIG_STD_FONT_PT sets every text element to one size.
@@ -61,7 +63,7 @@ if (nzchar(Sys.getenv("FIG_STD_FONT_PT"))) {
 base_theme <- theme_minimal(base_size = FONT_PT) +
   theme(
     aspect.ratio     = 1,                                    # square panel
-    panel.border     = element_rect(colour = "#333333", fill = NA, linewidth = 0.4),
+    panel.border     = element_rect(colour = "#7F7F7F", fill = NA, linewidth = 0.469),
     panel.grid.minor = element_blank(),
     axis.title       = element_text(size = FONT_PT),
     axis.text        = element_text(size = FONT_PT),
@@ -91,7 +93,7 @@ panel <- function(col, order, colors, alpha) {
     geom_point(size = PT_SIZE, alpha = alpha, stroke = 0) +
     scale_colour_manual(values = colors, limits = order) +
     labs(x = pc1_lab, y = pc2_lab) +
-    guides(colour = guide_legend(override.aes = list(size = 2.5, alpha = 1))) +
+    guides(colour = guide_legend(override.aes = list(size = 2.2, alpha = 1))) +
     base_theme
 }
 
