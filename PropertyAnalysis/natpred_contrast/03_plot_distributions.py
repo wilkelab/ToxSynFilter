@@ -1,0 +1,110 @@
+"""Draw the leading metrics as group densities, one observation per design.
+
+One panel per metric with the two consensus groups overlaid, so the result reads as a shift
+between distributions rather than as a pair of summary numbers. Which metrics appear is
+taken from 02_compare_groups.py's ranking, not fixed here.
+
+    python 03_plot_distributions.py            # the argmax rule
+    python 03_plot_distributions.py --rule canonical
+"""
+import argparse
+import sys
+from pathlib import Path
+
+import pandas as pd
+import plotnine as p9
+
+_REPO = next((p for p in Path(__file__).resolve().parents
+              if (p / "data_paths.py").exists() and (p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
+sys.path.insert(0, str(_REPO))
+import colors  # noqa: E402
+from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
+
+IO_DIR = Path(__file__).resolve().parent.parent / "outputs_natpred_contrast"
+N_PANELS = 6
+
+RULE_GROUP = {"stringent": "group_stringent", "canonical": "group_canonical"}
+
+# Axis wording for the metrics that reach the top of the ranking; anything else falls back
+# to its column name with the underscores opened up.
+PRETTY = {
+    "ratio_KE": "Lys + Glu fraction",
+    "ratio_E": "Glu fraction",
+    "ratio_K": "Lys fraction",
+    "ratio_G": "Gly fraction",
+    "ratio_positive": "Positive-residue fraction",
+    "ratio_polar": "Polar-residue fraction",
+    "ratio_hydrophobic": "Hydrophobic-residue fraction",
+    "turn_fraction": "Turn fraction",
+    "helix_fraction": "Helix fraction",
+    "sheet_fraction": "Sheet fraction",
+    "gravy_score": "GRAVY (mean hydropathy)",
+    "hydrophobic_moment": "Hydrophobic moment",
+    "instability_index": "Instability index",
+    "num_E_repeats_aa": "Glu repeats",
+    "aa_sequence_entropy": "Residue entropy",
+    "aromaticity": "Aromaticity",
+    "aliphatic_index": "Aliphatic index",
+    "seq_length": "Length (residues)",
+}
+
+
+def label(metric):
+    return PRETTY.get(metric, metric.replace("_", " "))
+
+
+def leading_metrics(rule, n):
+    """The n metrics that separate the groups most under this rule, best first."""
+    top = pd.read_csv(IO_DIR / "top_metrics.csv")
+    top = top[(top["rule"] == rule) & (top["scope"] == "pooled")]
+    return top.sort_values("separation", ascending=False)["metric"].head(n).tolist()
+
+
+def plot_distributions(df, rule, metrics, out_stem):
+    group_col = RULE_GROUP[rule]
+    sub = df[df[group_col].isin(["natural", "nonnatural"])]
+    counts = sub[group_col].value_counts()
+    names = {"natural": f"Natural-predicted (n={counts['natural']:,})",
+             "nonnatural": f"BindCraft-like (n={counts['nonnatural']:,})"}
+
+    long = sub.melt(id_vars=[group_col], value_vars=metrics,
+                    var_name="metric", value_name="value").dropna(subset=["value"])
+    long["metric"] = pd.Categorical(long["metric"].map(label),
+                                    categories=[label(m) for m in metrics], ordered=True)
+    long["Group"] = pd.Categorical(long[group_col].map(names),
+                                   categories=list(names.values()), ordered=True)
+
+    plot = (
+        p9.ggplot(long, p9.aes("value", fill="Group"))
+        + p9.geom_density(alpha=0.55, size=0.3)
+        + p9.facet_wrap("~metric", scales="free", nrow=2)
+        + p9.scale_fill_manual(values={names["natural"]: colors.NATURAL,
+                                       names["nonnatural"]: colors.GENERATED})
+        + p9.scale_y_continuous(expand=(0, 0, 0.05, 0))
+        + p9.labs(x="Metric value", y="Density")
+        + paper_theme()
+        + p9.theme(legend_position="top", legend_title=p9.element_blank(),
+                   panel_spacing=0.06)
+    )
+    return save_plotnine(plot, str(out_stem), width_class="two_col", aspect=0.55)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--rule", choices=sorted(RULE_GROUP), default="stringent",
+                    help="which naturalness rule defines the groups (default: argmax)")
+    ap.add_argument("--n-panels", type=int, default=N_PANELS)
+    args = ap.parse_args()
+
+    df = pd.read_csv(IO_DIR / "natpred_metrics.csv")
+    metrics = leading_metrics(args.rule, args.n_panels)
+    print(f"{args.rule}: {', '.join(metrics)}")
+    stem = IO_DIR / f"natpred_distributions_{args.rule}"
+    print(f"  -> {stem}.png  {plot_distributions(df, args.rule, metrics, stem)}")
+
+
+if __name__ == "__main__":
+    main()
