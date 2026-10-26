@@ -13,6 +13,7 @@ if _REPO is None:
 sys.path.insert(0, str(_REPO))
 from colors import UMAP_DATASET_COLORS
 from data_paths import EMBEDDINGS_PCA_UMAP  # noqa: E402
+from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
 import numpy as np
 import polars as pl
@@ -29,12 +30,12 @@ os.makedirs(OUT_DIR, exist_ok=True)
 seed = 1282026
 
 DATASET_LABELS = {
-    "GSAF_metagenomic":           "Metagenomically mined",
+    "GSAF_metagenomic":           "Metagenomic",
     "GSAF_bindcraft":             "BindCraft",
     "bindcraft_joint_embeddings":  "BindCraft (untested)",
     "rfdiffusion3_joint_embeddings":      "RFDiffusion3",
     "boltzgen_joint_embeddings":          "Boltzgen",
-    "uniref50_sample_embeddings": "Uniref50 (control)",
+    "uniref50_sample_embeddings": "Uniref50",
 }
 
 np.random.seed(seed)
@@ -112,7 +113,7 @@ if umap_raw:
 
     # Draw order: first row drawn first = bottom layer. Uniref at the bottom,
     # BindCraft on top. Datasets not listed here fall to the bottom (rank -1).
-    draw_order = ["Uniref50 (control)", "Metagenomically mined",
+    draw_order = ["Uniref50", "Metagenomic",
                 "RFDiffusion3", "Boltzgen", "BindCraft"]
     umap_df = (
         umap_df
@@ -126,23 +127,30 @@ if umap_raw:
     )
 
 
-    shared_colors = dict(UMAP_DATASET_COLORS)
+    # The shared palette is keyed by the long dataset names the rescue UMAP scripts use;
+    # rekey it to this panel's short legend labels so every entry keeps its colour.
+    _PALETTE_RENAME = {"Metagenomically mined": "Metagenomic", "Uniref50 (control)": "Uniref50"}
+    shared_colors = {_PALETTE_RENAME.get(k, k): v for k, v in UMAP_DATASET_COLORS.items()}
 
 
     # Legend row order, set independently of the palette dict. A label with no color in
     # shared_colors is filtered out here and never appears in the legend.
     legend_order = [lbl for lbl in ["BindCraft", "Boltzgen", "RFDiffusion3",
-                                    "Metagenomically mined", "Uniref50 (control)"]
+                                    "Metagenomic", "Uniref50"]
                     if lbl in shared_colors]
 
-    (
+    p = (
         pln.ggplot(umap_df, pln.aes(x='UMAP1', y='UMAP2', color='Dataset'))
         + pln.geom_point(size=0.2, alpha=0.2)
         + pln.scale_color_manual(values=shared_colors, limits=legend_order)
         + pln.theme_bw()
-        + pln.theme(figure_size=(5.25, 5.25), aspect_ratio=1)
+        # A shared panel rectangle already fixes the panel's proportions, and keeping
+        # aspect_ratio as well lets plotnine size the panel instead of the rectangle.
+        + pln.theme(**({} if os.environ.get("FIG_STD_PANEL") else {"aspect_ratio": 1}))
+        + paper_theme()          # after theme_bw so the manuscript text sizes win
         + pln.guides(color=pln.guide_legend(override_aes={'size': 4, 'alpha': 1}))
-    ).save(os.path.join(OUT_DIR, "umap_all.png"), dpi=300, bbox_inches="tight")
+    )
+    save_plotnine(p, os.path.join(OUT_DIR, "umap_all"), width_in=5.25, aspect=1.0)
 else:
     print("No CSV files found for UMAP.")
 

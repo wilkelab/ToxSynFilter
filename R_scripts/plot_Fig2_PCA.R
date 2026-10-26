@@ -22,6 +22,14 @@ REPO  <- normalizePath(file.path(.here, ".."))
 in_dir  <- file.path(REPO, "ToxNatFilterPipeline/outputs/Fig2_PCA_embeddings")
 out_dir <- in_dir
 
+# Standardization exploration: FIG_STD_ROOT sends the render to a separate tree, mirroring
+# the repo-relative path, so a standardized run never overwrites this script's own output.
+if (nzchar(Sys.getenv("FIG_STD_ROOT"))) {
+  out_dir <- file.path(Sys.getenv("FIG_STD_ROOT"),
+                       sub(paste0(REPO, "/"), "", out_dir, fixed = TRUE))
+  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+}
+
 coords_path <- file.path(in_dir, "pca_coords.csv")
 meta_path   <- file.path(in_dir, "pca_meta.csv")
 if (!file.exists(coords_path)) {
@@ -45,6 +53,11 @@ LIB_ORDER <- c("Metagenomic", "BindCraft")
 PT_SIZE  <- 1.15   
 FONT_PT  <- 10     
 
+# Standardization exploration: FIG_STD_FONT_PT sets every text element to one size.
+if (nzchar(Sys.getenv("FIG_STD_FONT_PT"))) {
+  FONT_PT <- as.numeric(Sys.getenv("FIG_STD_FONT_PT"))
+}
+
 base_theme <- theme_minimal(base_size = FONT_PT) +
   theme(
     aspect.ratio     = 1,                                    # square panel
@@ -58,6 +71,17 @@ base_theme <- theme_minimal(base_size = FONT_PT) +
     legend.margin    = margin(t = -4),
     plot.margin      = margin(t = 2, r = 2, b = 2, l = 2)
   )
+
+# Standardization exploration: the default legend key is sized from the device font, not from
+# FONT_PT, so on a narrow canvas the wide right-hand legend runs "BindCraft" off the edge.
+if (nzchar(Sys.getenv("FIG_STD_FONT_PT"))) {
+  base_theme <- base_theme +
+    theme(
+      legend.key.size      = unit(1.2 * FONT_PT, "pt"),
+      legend.key.spacing.x = unit(2, "pt"),
+      legend.location      = "plot"   # centre under the whole subpanel, not its data rectangle
+    )
+}
 
 panel <- function(col, order, colors, alpha) {
   d <- coords
@@ -78,6 +102,12 @@ combined <- p_tox | p_lib
 
 W_IN <- 17.8 / 2.54
 H_IN <- 3.8
+# Standardization exploration: FIG_STD_SIZE="WxH" gives the saved size in inches.
+if (nzchar(Sys.getenv("FIG_STD_SIZE"))) {
+  .wh <- as.numeric(strsplit(tolower(Sys.getenv("FIG_STD_SIZE")), "x")[[1]])
+  W_IN <- .wh[1]
+  H_IN <- .wh[2]
+}
 
 ggsave(file.path(out_dir, "pca_combined.png"), combined,
        width = W_IN, height = H_IN, dpi = 600, bg = "white")

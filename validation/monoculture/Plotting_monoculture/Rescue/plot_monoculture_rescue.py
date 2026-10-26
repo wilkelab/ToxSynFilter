@@ -9,6 +9,7 @@ SEM across those means -- at n=2, half the gap between them).
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -62,6 +63,16 @@ FAMILY_LABEL = {
     "T01A1470": "Moderate NGS Depletor",
 }
 
+# True while the standardization exploration pins every text element to one point size.
+STD = bool(os.environ.get("FIG_STD_FONT_PT"))
+
+# Strip titles used only under that override: the shipped wording needs more width than one
+# facet gets on a 3-inch canvas, so it wraps onto a second line instead of colliding.
+STD_FAMILY_LABEL = {
+    "T01A1011": "Severe\nNGS Depletor",
+    "T01A1470": "Moderate\nNGS Depletor",
+}
+
 # Settings shared by both figures. The per-figure differences live in FIGURES.
 _BASE = dict(
     value="OD600", error="sd",
@@ -98,11 +109,12 @@ def family_labels(families) -> list[str]:
     A family missing from FAMILY_LABEL falls back to FAMILY_STRIP. A FAMILY_LABEL key that
     names no family on the plate exits instead.
     """
-    unknown = sorted(set(FAMILY_LABEL) - set(families))
+    labels = STD_FAMILY_LABEL if STD else FAMILY_LABEL
+    unknown = sorted(set(labels) - set(families))
     if unknown:
         sys.exit(f"FAMILY_LABEL names {unknown}, which is not on the plate; families are "
                  f"{sorted(families)}")
-    return [FAMILY_LABEL.get(f, FAMILY_STRIP.format(family=f)) for f in families]
+    return [labels.get(f, FAMILY_STRIP.format(family=f)) for f in families]
 
 
 def x_scale(args, label_room: bool):
@@ -132,6 +144,24 @@ def font_override(scale: float) -> p9.theme:
         legend_title=p9.element_text(size=r("legend")),
         legend_text=p9.element_text(size=r("legend")),
         strip_text=p9.element_text(size=r("tick")),
+    )
+
+
+def std_compact() -> p9.theme:
+    """Legend beside the panels with tightened keys, for the standardization override.
+
+    The keys are squeezed hard because a right-hand legend costs the same width whatever
+    the canvas is, and the two facets have to share whatever is left of three inches.
+    """
+    return p9.theme(
+        legend_position="right", legend_box="vertical",
+        legend_direction="vertical", legend_title_position="top",
+        legend_key_width=10, legend_key_height=7,
+        legend_key_spacing_y=1, legend_spacing=3,
+        legend_box_spacing=0.02, legend_margin=0,
+        # Without a gap the last tick of one facet and the first of the next read as one
+        # number, so "12" beside "0" becomes "120".
+        panel_spacing_x=0.07,
     )
 
 
@@ -452,7 +482,10 @@ def main() -> None:
         for name, p in plots:
             if p is None:      # no rescued variant carries an MPNN temperature
                 continue
-            if args.font_scale != 1.0:
+            if STD:
+                # One size for every element, so the per-figure font_scale is dropped here.
+                p = p + std_compact()
+            elif args.font_scale != 1.0:
                 p = p + font_override(args.font_scale)
             w, h = save_plotnine(p, OUTDIR / name,
                                  width_class=args.width_class, aspect=args.aspect)

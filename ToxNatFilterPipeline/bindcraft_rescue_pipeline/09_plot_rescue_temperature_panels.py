@@ -441,7 +441,7 @@ def plot_panel3(agg, with_tier2=False):
 
     stem, width = (("panel3_survival_bars_tier2", 5.2) if with_tier2
                    else ("panel3_survival_bars", 4.05))
-    save_plotnine(p, OUTDIR / stem, width_in=width, aspect=2.475 / 4.05, bbox_inches="tight")
+    save_plotnine(p, OUTDIR / stem, width_in=width, aspect=2.475 / 4.05)
 
     # ---- stats: pooled counts across parents, per stage ----
     count_col = {"ToxFilter": "n_toxfilter_pass", "Tox+Nat": "n_doublefilter_pass",

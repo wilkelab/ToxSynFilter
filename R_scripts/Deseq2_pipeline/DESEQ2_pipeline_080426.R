@@ -748,16 +748,69 @@ run_comparison_pipeline <- function(count_mat, coldata, comparisons,
     
     dev.off()
     
+    # Standardization exploration: FIG_STD_SIZE / FIG_STD_FONT_PT resize and resize-text
+    # this volcano only, so the scatter written above keeps its shipped dimensions.
+    .vw <- 8; .vh <- 5; .vres <- 300
+    if (nzchar(Sys.getenv("FIG_STD_SIZE"))) {
+      .wh <- as.numeric(strsplit(tolower(Sys.getenv("FIG_STD_SIZE")), "x")[[1]])
+      .vw <- .wh[1]; .vh <- .wh[2]; .vres <- 600
+    }
     png(file.path(output_dir, paste0(name, "_volcano.png")),
-        width = 8, height = 5, units = "in", res = 300)
-    print(plot_volcano(
+        width = .vw, height = .vh, units = "in", res = .vres)
+    .vp <- plot_volcano(
       if (!is.null(deseq_out$res_shrink)) deseq_out$res_shrink else deseq_out$res,
       comparison_name = name,
       lfc_threshold   = volcano_lfc_threshold,
       padj_threshold  = volcano_padj_threshold,
       highlight_ids   = volcano_highlight_ids,
       y_cap           = volcano_y_cap
-    ))
+    )
+    if (nzchar(Sys.getenv("FIG_STD_FONT_PT"))) {
+      .fp <- as.numeric(Sys.getenv("FIG_STD_FONT_PT"))
+      .vp <- .vp + theme(text = element_text(size = .fp),
+                         axis.title = element_text(size = .fp),
+                         axis.text = element_text(size = .fp),
+                         legend.text = element_text(size = .fp),
+                         legend.title = element_text(size = .fp),
+                         plot.title = element_text(size = .fp),
+                         plot.subtitle = element_text(size = .fp))
+      # Legend keys are sized in mm by override.aes, so the font override alone leaves
+      # them big enough to squeeze the panel off a small canvas.
+      # The full key text is wider than half a 3 in canvas, so the legend only fits
+      # beside the panel once its longest label is shortened.
+      .vp <- suppressMessages(.vp + scale_fill_manual(
+        name   = NULL,
+        values = c("Sequences tested in monoculture" = "gold"),
+        breaks = "Sequences tested in monoculture",
+        labels = "Tested in monoculture"
+      ))
+      .vp <- .vp + guides(
+        color = guide_legend(order = 1,
+                             override.aes = list(size = 1.3, alpha = 1)),
+        # The circle-vs-triangle key restates what the dotted cap line already shows, and
+        # on this canvas its row costs more than it explains.
+        shape = "none",
+        fill  = guide_legend(order = 2,
+                             override.aes = list(shape = 21, size = 1.3,
+                                                 color = "black", alpha = 1,
+                                                 stroke = 0.4))
+      ) + theme(
+        legend.position    = "bottom",
+        legend.box         = "vertical",
+        legend.key.size    = unit(0.10, "in"),
+        legend.key.spacing = unit(1, "pt"),
+        legend.spacing.y   = unit(1, "pt"),
+        legend.margin      = margin(0, 0, 0, 0),
+        legend.box.spacing = unit(3, "pt")
+      )
+      # Marker sizes are fixed millimetres set per layer, so on a small canvas the gold
+      # highlights merge into each other and spill past the panel border.
+      for (.i in seq_along(.vp$layers)) {
+        .s <- .vp$layers[[.i]]$aes_params$size
+        if (!is.null(.s)) .vp$layers[[.i]]$aes_params$size <- .s * 0.35
+      }
+    }
+    print(.vp)
     dev.off()
     
     results_list[[name]] <- deseq_out

@@ -54,6 +54,65 @@ FS = {
 FONT_MIN, FONT_MAX = 6, 12  # allowed absolute visible-text range at final size
 MAX_SPREAD_PT = 2           # max within-figure spread among body text (excl. panel letters)
 
+# Standardization-exploration overrides, driven by tools/render_std_explore.sh. Both are
+# unset in a normal render, so the shipped figures are unaffected.
+_STD_FONT_PT = float(os.environ["FIG_STD_FONT_PT"]) if os.environ.get("FIG_STD_FONT_PT") else None
+if _STD_FONT_PT is not None:
+    # Mutated in place, never rebound: cm_plotnine reads FS["cell"] and FS["annot"] at import
+    # time, so a replacement dict would leave confusion-matrix cell text at the old size.
+    FS.update(dict.fromkeys(FS, _STD_FONT_PT))
+
+
+def std_size():
+    """Parse FIG_STD_SIZE="WxH" (inches) into a (width, height) pair, or None when unset."""
+    spec = os.environ.get("FIG_STD_SIZE")
+    if not spec:
+        return None
+    w, _, h = spec.lower().partition("x")
+    return float(w), float(h)
+
+
+def std_panel():
+    """Parse FIG_STD_PANEL="l,b,w,h" into a data-axes rectangle in inches measured from the
+    bottom-left of the canvas, or None when unset."""
+    spec = os.environ.get("FIG_STD_PANEL")
+    if not spec:
+        return None
+    l, b, w, h = (float(v) for v in spec.split(","))
+    return l, b, w, h
+
+
+def place_panel(fig):
+    """Put ``fig``'s single data axes on the FIG_STD_PANEL rectangle, so panels assembled
+    side by side share one internal plot box. No-op, returning False, when FIG_STD_PANEL
+    is unset or the figure has more than one data axes.
+
+    A figure with several data axes (facets, subplot grids) is left alone with a warning.
+    Colourbar axes are excluded from that count and never moved, so a rectangle must leave
+    room for one. A locked aspect (coord_fixed, aspect_ratio) cannot honour an arbitrary
+    rectangle and is dropped. Any layout engine is frozen after one draw, because
+    constrained and plotnine layout both re-solve axes positions and would undo this.
+    """
+    rect = std_panel()
+    if rect is None:
+        return False
+    data_axes = [a for a in fig.axes
+                 if a.get_label() != "<colorbar>" and getattr(a, "_colorbar", None) is None]
+    if len(data_axes) != 1:
+        warnings.warn(f"FIG_STD_PANEL ignored: {len(data_axes)} data axes on this figure; "
+                      "only a single-axes panel is repositioned.", stacklevel=2)
+        return False
+    ax = data_axes[0]
+    fig.canvas.draw()                    # let the layout engine place the furniture once
+    fig.set_layout_engine("none")
+    ax.set_aspect("auto")
+    ax.set_box_aspect(None)
+    w_in, h_in = fig.get_size_inches()
+    l, b, w, h = rect
+    ax.set_position([l / w_in, b / h_in, w / w_in, h / h_in])
+    return True
+
+
 _STYLE_PATH = Path(__file__).with_name("paper.mplstyle")
 _REPO_ROOT = _REPO
 
@@ -78,6 +137,13 @@ def std_stem(path_stem):
 def apply_style() -> None:
     """Load the shared matplotlib rcParams. Call once at the top of a plotting script."""
     plt.style.use(str(_STYLE_PATH))
+    if _STD_FONT_PT is not None:
+        # paper.mplstyle carries its own sizes, so text that falls through to an rc default
+        # would keep the shipped size while text sized from FS moved.
+        plt.rcParams.update(dict.fromkeys(
+            ("font.size", "axes.titlesize", "axes.labelsize", "xtick.labelsize",
+             "ytick.labelsize", "legend.fontsize", "legend.title_fontsize",
+             "figure.titlesize"), _STD_FONT_PT))
 
 
 # --------------------------------------------------------------------------- #
@@ -174,15 +240,22 @@ def save_figure(fig, path_stem, width_class=None, target_w_in=None,
     600-dpi PNG unless `formats` asks for more; `tight=True` crops to content and may change
     the saved dimensions. Returns the canvas (width_in, height_in), not the measured image.
     """
-    if target_w_in is None and width_class is not None:
-        target_w_in = WIDTHS[width_class]
-    if target_w_in is not None:
-        w0, h0 = fig.get_size_inches()
-        scale = target_w_in / w0
-        fig.set_size_inches(target_w_in, h0 * scale)
+    std = std_size()
+    if std is not None:
+        # An exact width and height, rather than the width-driven proportional scale below.
+        target_w_in = std[0]
+        fig.set_size_inches(*std)
+    else:
+        if target_w_in is None and width_class is not None:
+            target_w_in = WIDTHS[width_class]
+        if target_w_in is not None:
+            w0, h0 = fig.get_size_inches()
+            scale = target_w_in / w0
+            fig.set_size_inches(target_w_in, h0 * scale)
 
     path_stem = std_stem(path_stem)  # non-destructive redirect if FIG_STD_ROOT is set
     path_stem.parent.mkdir(parents=True, exist_ok=True)
+    place_panel(fig)  # no-op unless FIG_STD_PANEL pins the data rectangle
     emit_audit(fig, path_stem)  # env-gated self-check of Text sizes at final physical size
     save_kw = {}
     if tight:
@@ -218,3 +291,20 @@ if __name__ == "__main__":
     stem = os.path.join(tempfile.gettempdir(), "figstyle_selftest")
     size = save_figure(fig, stem, width_class="one_col")
     print("saved one_col size (in):", size, "-> expect width ~3.425")
+
+    # place_panel: the rectangle must land exactly even against a layout engine that
+    # re-solves positions, and a multi-axes figure must be left alone.
+    os.environ["FIG_STD_PANEL"] = "1.0,0.75,1.4,1.4"
+    f2, a2 = plt.subplots(figsize=(3.5, 2.5), layout="constrained")
+    a2.imshow([[1, 2], [3, 4]]); a2.set_aspect("equal")
+    assert place_panel(f2)
+    w2, h2 = f2.get_size_inches()
+    got = [round(v, 4) for v in (a2.get_position().x0 * w2, a2.get_position().y0 * h2,
+                                 a2.get_position().width * w2, a2.get_position().height * h2)]
+    assert got == [1.0, 0.75, 1.4, 1.4], got
+    f3, a3 = plt.subplots(1, 2)
+    before = [a.get_position().bounds for a in a3]
+    assert not place_panel(f3) and [a.get_position().bounds for a in a3] == before
+    del os.environ["FIG_STD_PANEL"]
+    assert not place_panel(f2)
+    print("place_panel self-check OK:", got)

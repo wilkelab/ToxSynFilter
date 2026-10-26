@@ -50,6 +50,7 @@ LEAH_FILL_LIMITS = (0, 100)      # fixed 0-100% scale, like the ToxFilter panel
 # =========================  END CONFIG  ==============================
 # ======================================================================
 
+import os
 import sys
 from pathlib import Path
 
@@ -68,6 +69,54 @@ RENDERS.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(REPO))
 from figures.cm_plotnine import cm_style  # noqa: E402
 from figures.plotnine_style import save_plotnine                # noqa: E402
+from figures.figure_style import FS  # noqa: E402
+
+
+def _sz(default):
+    """Point size for text: the panel's own value, or the one size FIG_STD_FONT_PT asks for.
+
+    These panels predate the shared typography and carry their own sizes, so without this
+    an override would move every other figure and leave the matrices behind.
+    """
+    return FS["tick"] if os.environ.get("FIG_STD_FONT_PT") else default
+
+
+def _expand():
+    """Discrete-axis padding: none when a shared panel rectangle is in force, untouched
+    otherwise. plotnine pads a discrete scale by 0.6 of a category at each end, which
+    insets the drawn matrix inside its axes by a larger share for a 2x2 than for a 3x3,
+    so two matrices on one rectangle still disagree on the size of the box you can see.
+    An explicit expansion is measured from the tiles' own edges rather than from the
+    category centres, so zero is what makes the matrix meet the axes exactly.
+    """
+    if not os.environ.get("FIG_STD_PANEL"):
+        return {}
+    return {"expand": (0, 0)}
+
+
+def _coord():
+    """Square-cell coordinates, or plain cartesian when a shared panel rectangle is in
+    force. A fixed ratio re-solves the panel size behind the rectangle's back and draws
+    the matrix shrunk and centred inside it; with the padding above removed the cells come
+    out square on a square rectangle anyway.
+    """
+    if os.environ.get("FIG_STD_PANEL"):
+        return pln.coord_cartesian()
+    return pln.coord_fixed(ratio=1)
+
+
+def _cbar(fill_lab):
+    """Colourbar title and geometry: slim under FIG_STD_FONT_PT, untouched otherwise.
+
+    plotnine grows a colourbar it has to size itself to several times the base font, and a
+    legend is as wide as its title, so on a small canvas the two crowd out the matrix.
+    Returns the title and theme keywords, the latter empty in a default render.
+    """
+    if not os.environ.get("FIG_STD_FONT_PT"):
+        return fill_lab, {}
+    return (fill_lab.replace("% of predicted", "% of\npredicted"),
+            dict(legend_key_width=6, legend_key_height=54, legend_box_spacing=0.01))
+
 
 PIPE = REPO / "ToxNatFilterPipeline"
 TOX_CSV     = PIPE / "outputs_model_training_0611/seed_5132030/outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv"
@@ -132,21 +181,23 @@ def build_tox(spec, fill_limits):
     })
     df["count_label"] = df["count"].astype(str)
     df["pct_label"] = "(" + df["percentage"].round(1).astype(str) + "%)"
+    fill_lab, cbar = _cbar("% of predicted")
     p = (
         pln.ggplot(df, pln.aes(x="predicted", y="actual", fill="percentage"))
         + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.15)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=_sz(15))
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=_sz(13), nudge_y=-0.15)
         + pln.scale_color_identity()
         + fill_scale(cmap, fill_limits)
-        + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
-        + pln.scale_y_discrete(limits=["nontoxic", "toxic"])
-        + pln.coord_equal()
-        + pln.labs(x="Predicted", y="Actual", fill="% of predicted")
+        + pln.scale_x_discrete(limits=["toxic", "nontoxic"], **_expand())
+        + pln.scale_y_discrete(limits=["nontoxic", "toxic"], **_expand())
+        + _coord()
+        + pln.labs(x="Predicted", y="Actual", fill=fill_lab)
         + pln.theme_minimal()
         + cm_style("one_col")
-        + pln.theme(axis_title=pln.element_text(size=15), axis_text=pln.element_text(size=13),
-                    legend_title=pln.element_text(size=12), legend_text=pln.element_text(size=11))
+        + pln.theme(axis_title=pln.element_text(size=_sz(15)), axis_text=pln.element_text(size=_sz(13)),
+                    legend_title=pln.element_text(size=_sz(12)), legend_text=pln.element_text(size=_sz(11)),
+                    **cbar)
     )
     return p, dict(width_in=6.0, aspect=0.82)
 
@@ -174,30 +225,34 @@ def build_leah(spec, fill_limits):
     })
     df["count_label"] = df["count"].astype(str)
     df["pct_label"] = "(" + df["percentage"].round(1).astype(str) + "%)"
+    fill_lab, cbar = _cbar("% of predicted")
     p = (
         pln.ggplot(df, pln.aes(x="predicted", y="actual", fill="percentage"))
         + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.15)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=_sz(15))
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=_sz(13), nudge_y=-0.15)
         + pln.scale_color_identity()
         + fill_scale(cmap, fill_limits)
-        + pln.scale_x_discrete(limits=["toxic", "nontoxic"])
-        + pln.scale_y_discrete(limits=["recovered", "not recovered"])
-        + pln.coord_fixed(ratio=1)
+        + pln.scale_x_discrete(limits=["toxic", "nontoxic"], **_expand())
+        + pln.scale_y_discrete(limits=["recovered", "not recovered"], **_expand())
+        + _coord()
         + pln.labs(x="Predicted $\\it{E.\\,coli}$ toxicity", y="Actual CAR-T recovery",
-                   fill="% of predicted")
+                   fill=fill_lab)
         + pln.theme_minimal()
         + cm_style("one_col")
-        + pln.theme(axis_title=pln.element_text(size=15), axis_text=pln.element_text(size=13),
-                    legend_title=pln.element_text(size=12), legend_text=pln.element_text(size=11))
+        + pln.theme(axis_title=pln.element_text(size=_sz(15)), axis_text=pln.element_text(size=_sz(13)),
+                    legend_title=pln.element_text(size=_sz(12)), legend_text=pln.element_text(size=_sz(11)),
+                    **cbar)
     )
     return p, dict(width_in=6.0, aspect=0.82)
 
 
 # ------------------------------------------------- shared 3x3 nat renderer
 def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
-               fill_col, pct_labels, y_lab, fill_lab, width_in=5.625):
+               fill_col, pct_labels, y_lab, fill_lab, width_in=5.625,
+               count_nudge=0.0, pct_nudge=-0.18):
     cmap = make_cmap(spec)
+    fill_lab, cbar = _cbar(fill_lab)
     pct = col_normalize(cm_counts)              # % of each predicted class = precision
     n_r, n_c = cm_counts.shape
     vals = [float(pct[i, j]) for i in range(n_r) for j in range(n_c)]
@@ -217,19 +272,22 @@ def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
     p = (
         pln.ggplot(df, pln.aes(x="predicted", y="actual", fill=fill_col))
         + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=13, nudge_y=-0.18)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=_sz(15),
+                        nudge_y=count_nudge)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=_sz(13),
+                        nudge_y=pct_nudge)
         + pln.scale_color_identity()
         + fill_scale(cmap, fill_limits)
-        + pln.scale_x_discrete(limits=pred_order)
-        + pln.scale_y_discrete(limits=list(reversed(actual_order)))
+        + pln.scale_x_discrete(limits=pred_order, **_expand())
+        + pln.scale_y_discrete(limits=list(reversed(actual_order)), **_expand())
         + pln.labs(x="Predicted", y=y_lab, fill=fill_lab)
-        + pln.coord_fixed(ratio=1)
+        + _coord()
         + pln.theme_minimal()
         + cm_style("one_col")
-        + pln.theme(axis_title=pln.element_text(size=15), axis_text=pln.element_text(size=13),
-                    axis_text_x=pln.element_text(angle=35, hjust=1, size=13),
-                    legend_title=pln.element_text(size=12), legend_text=pln.element_text(size=11))
+        + pln.theme(axis_title=pln.element_text(size=_sz(15)), axis_text=pln.element_text(size=_sz(13)),
+                    axis_text_x=pln.element_text(angle=35, hjust=1, size=_sz(13)),
+                    legend_title=pln.element_text(size=_sz(12)), legend_text=pln.element_text(size=_sz(11)),
+                    **cbar)
     )
     return p, dict(width_in=width_in, aspect=0.95)
 
@@ -255,7 +313,8 @@ def build_nattest(spec, fill_limits):
     pct = col_normalize(counts)
     pct_labels = {(i, j): f"({pct[i, j]:.1f}%)" for i in range(3) for j in range(3)}
     return build_nat3(spec, fill_limits, counts, labels, labels,
-                      "precision", pct_labels, "Actual", "Precision\n(%)")
+                      "precision", pct_labels, "Actual", "Precision\n(%)",
+                      count_nudge=0.06, pct_nudge=-0.24)
 
 
 # ---------------- natgen : NatFilter on generated designs (Recall %) -----
@@ -272,10 +331,11 @@ def build_natgen(spec, fill_limits):
             r = summ[(summ["actual"] == a) & (summ["predicted"] == pr)].iloc[0]
             counts[i, j] = int(round(float(r["mean_count"])))
             recall[i, j] = float(r["mean_recall_pct"])
-            pct_labels[(i, j)] = f"{recall[i, j]:.1f}% ± {float(r['std_recall_pct']):.1f}"
+            pct_labels[(i, j)] = f"{recall[i, j]:.1f}%"
     # Fill is recall -- the share of each TRUE class -- so this panel builds its own frame
     # rather than calling build_nat3, which fills by share of the predicted class.
     cmap = make_cmap(spec)
+    fill_lab, cbar = _cbar("Recall\n(%)")
     vals = [recall[i, j] for i in range(3) for j in range(3)]
     lo, hi = limits_for(vals, fill_limits)
     tcol = text_picker(cmap, lo, hi)
@@ -289,20 +349,20 @@ def build_natgen(spec, fill_limits):
     p = (
         pln.ggplot(df, pln.aes(x="predicted", y="actual", fill="recall"))
         + pln.geom_tile(color="#888888", size=1.0)
-        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=15, nudge_y=0.15)
-        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=10, nudge_y=-0.18)
+        + pln.geom_text(pln.aes(label="count_label", color="text_color"), size=_sz(15), nudge_y=0.15)
+        + pln.geom_text(pln.aes(label="pct_label", color="text_color"), size=_sz(10), nudge_y=-0.18)
         + pln.scale_color_identity()
         + fill_scale(cmap, fill_limits)
-        + pln.scale_x_discrete(limits=pred_order)
-        + pln.scale_y_discrete(limits=list(reversed(actual_order)))
-        + pln.labs(x="Predicted naturalness class", y="Actual (generation method)", fill="Recall\n(%)")
-        + pln.coord_fixed(ratio=1)
+        + pln.scale_x_discrete(limits=pred_order, **_expand())
+        + pln.scale_y_discrete(limits=list(reversed(actual_order)), **_expand())
+        + pln.labs(x="Predicted naturalness class", y="Actual (generation method)", fill=fill_lab)
+        + _coord()
         + pln.theme_minimal()
         + cm_style("one_col")
-        + pln.theme(axis_title=pln.element_text(size=15), axis_text=pln.element_text(size=13),
-                    axis_text_x=pln.element_text(angle=35, hjust=1, size=13),
-                    legend_title=pln.element_text(size=12), legend_text=pln.element_text(size=11),
-                    legend_background=pln.element_blank())
+        + pln.theme(axis_title=pln.element_text(size=_sz(15)), axis_text=pln.element_text(size=_sz(13)),
+                    axis_text_x=pln.element_text(angle=35, hjust=1, size=_sz(13)),
+                    legend_title=pln.element_text(size=_sz(12)), legend_text=pln.element_text(size=_sz(11)),
+                    legend_background=pln.element_blank(), **cbar)
     )
     return p, dict(width_in=5.625, aspect=0.95)
 
