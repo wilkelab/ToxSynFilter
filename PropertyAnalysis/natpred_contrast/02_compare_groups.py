@@ -144,9 +144,18 @@ def compare_binary(df, metric, scope, rule):
     mw = stats.mannwhitneyu(pos, neg, alternative="two-sided")
     rho_len, _ = partial_spearman(x, y, sub["seq_length"].to_numpy(float))
 
+    # Standardised mean difference, reported beside the rank-based AUROC because the two
+    # disagree exactly where a metric is skewed or zero-inflated, which is worth seeing.
+    n1, n2 = len(pos), len(neg)
+    pooled_sd = np.sqrt(((n1 - 1) * pos.var(ddof=1) + (n2 - 1) * neg.var(ddof=1)) / (n1 + n2 - 2))
+    d = ((pos.mean() - neg.mean()) / pooled_sd * (1 - 3 / (4 * (n1 + n2) - 9))
+         if pooled_sd > 0 else np.nan)
+
     return dict(
         rule=rule, scope=scope, metric=metric,
         n_natural=len(pos), n_nonnatural=len(neg),
+        mean_natural=float(pos.mean()), mean_nonnatural=float(neg.mean()),
+        cohens_d=float(d), abs_d=abs(float(d)),
         median_natural=float(np.median(pos)), median_nonnatural=float(np.median(neg)),
         median_diff=float(np.median(pos) - np.median(neg)),
         auroc=float(observed), auroc_lo=lo, auroc_hi=hi,

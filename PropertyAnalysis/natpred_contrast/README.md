@@ -8,9 +8,12 @@ then ranks the `_metrics_lib` physicochemical metrics by how far apart the two g
 cd PropertyAnalysis/natpred_contrast
 python 01_build_metrics.py      # ~1 min, writes natpred_metrics.csv
 python 02_compare_groups.py     # ~8 min, writes the three result tables
+python 03_plot_distributions.py # density panel; --rule canonical, --rank-by d
 ```
 
-Both write to `PropertyAnalysis/outputs_natpred_contrast/`. CPU only; no model is loaded
+The two effect sizes rank the 47 metrics almost identically (Spearman 0.97) and disagree
+only where a metric is skewed or zero-inflated, which `cohens_d` overstates and `separation`
+does not. All three write to `PropertyAnalysis/outputs_natpred_contrast/`. CPU only; no model is loaded
 and no embedding is read, because the per-seed NatFilter calls already exist on disk.
 
 ## Inputs
@@ -47,7 +50,8 @@ Columns worth knowing:
 | column | meaning |
 |---|---|
 | `auroc` | above 0.5 means the metric runs higher in the natural group |
-| `separation` | `abs(auroc - 0.5) * 2`, the ranking statistic; unit-free, so metrics on different scales compare |
+| `separation` | `abs(auroc - 0.5) * 2`, rank-based, unaffected by skew |
+| `cohens_d`, `abs_d` | standardised mean difference; `--rank-by d` orders the panels by it |
 | `auroc_lo`, `auroc_hi`, `auroc_excludes_half` | interval from resampling design targets |
 | `auroc_length_adjusted` | the same separation after removing sequence length from both sides |
 | `mw_p`, `p_fdr`, `significant` | Mann-Whitney, Benjamini-Hochberg corrected across the metrics tested in that rule and scope |

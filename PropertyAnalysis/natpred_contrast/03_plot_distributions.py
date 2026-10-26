@@ -51,15 +51,29 @@ PRETTY = {
 }
 
 
+AA3 = dict(zip("ACDEFGHIKLMNPQRSTVWY",
+               ["Ala", "Cys", "Asp", "Glu", "Phe", "Gly", "His", "Ile", "Lys", "Leu",
+                "Met", "Asn", "Pro", "Gln", "Arg", "Ser", "Thr", "Val", "Trp", "Tyr"]))
+
+
 def label(metric):
-    return PRETTY.get(metric, metric.replace("_", " "))
+    """Axis wording for a metric; any single-residue ratio is named from its amino acid."""
+    if metric in PRETTY:
+        return PRETTY[metric]
+    aa = metric[len("ratio_"):] if metric.startswith("ratio_") else ""
+    return f"{AA3[aa]} fraction" if aa in AA3 else metric.replace("_", " ")
 
 
-def leading_metrics(rule, n):
+# Which effect size orders the panels. "separation" is rank-based and survives skew;
+# "d" is the standardised mean difference, which rewards a metric with a narrow spread.
+RANK_COL = {"separation": "separation", "d": "abs_d"}
+
+
+def leading_metrics(rule, n, rank_by):
     """The n metrics that separate the groups most under this rule, best first."""
     top = pd.read_csv(IO_DIR / "top_metrics.csv")
     top = top[(top["rule"] == rule) & (top["scope"] == "pooled")]
-    return top.sort_values("separation", ascending=False)["metric"].head(n).tolist()
+    return top.sort_values(RANK_COL[rank_by], ascending=False)["metric"].head(n).tolist()
 
 
 def plot_distributions(df, rule, metrics, out_stem):
@@ -97,12 +111,15 @@ def main():
     ap.add_argument("--rule", choices=sorted(RULE_GROUP), default="stringent",
                     help="which naturalness rule defines the groups (default: argmax)")
     ap.add_argument("--n-panels", type=int, default=N_PANELS)
+    ap.add_argument("--rank-by", choices=sorted(RANK_COL), default="separation",
+                    help="effect size that picks and orders the panels (default: separation)")
     args = ap.parse_args()
 
     df = pd.read_csv(IO_DIR / "natpred_metrics.csv")
-    metrics = leading_metrics(args.rule, args.n_panels)
-    print(f"{args.rule}: {', '.join(metrics)}")
-    stem = IO_DIR / f"natpred_distributions_{args.rule}"
+    metrics = leading_metrics(args.rule, args.n_panels, args.rank_by)
+    print(f"{args.rule} ranked by {args.rank_by}: {', '.join(metrics)}")
+    suffix = "" if args.rank_by == "separation" else f"_by{args.rank_by}"
+    stem = IO_DIR / f"natpred_distributions_{args.rule}{suffix}"
     print(f"  -> {stem}.png  {plot_distributions(df, args.rule, metrics, stem)}")
 
 
