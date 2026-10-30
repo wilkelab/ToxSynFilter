@@ -7,6 +7,21 @@ The inventory below was produced read-only. **A follow-up fix pass then landed o
 2026-10-19**, so the sections marked ✅ describe defects that are now repaired in the
 working tree (uncommitted). Everything else still stands.
 
+> ### Retired after this snapshot — 2026-10-30
+>
+> `tests/test_nat_ratio.py`, `tests/test_cart_teams.py` and `tests/test_embed_cache.py` were
+> removed at the author's request; the last of the three post-dated this inventory and never
+> had a row. Their `KEEP` dispositions below are the 2026-10-19 reading and were not
+> revisited, so the properties they pinned — `apply_nat_ratio` monotonicity, the Fig 4e team
+> join, the embedding cache's stale-vector refusal — are now unasserted while the functions
+> themselves are unchanged. Recover any of them from `git show 078bc07:<path>`.
+>
+> `tests/test_predict.py` absorbed the encode step the same day: its default case runs
+> `predict.py --fasta`, so ESM-C is now on the test path. Every "no ESM-C weights needed"
+> statement below describes only its second case, which still replays the stored embeddings.
+> See [`../docs/DEVELOPMENT_NOTES.md`](../docs/DEVELOPMENT_NOTES.md) for why that case compares
+> probabilities and not votes.
+
 > ### ✅ Fixed on 2026-10-19 (16 files, +105/−47, uncommitted)
 >
 > - **§1.1 orchestrator stage-03/04b sentinels.** Stage 03's sentinel watches
@@ -162,7 +177,8 @@ This retires the concern that prompted the provisional upgrade.
 `models/mfix0611/` loaded through `toxsynfilter.resolve_seed_paths` → 5-seed unanimity vote →
 `inference/output/predictions.csv`.
 Verified by `python -m unittest discover tests` — scores 12 stored embeddings against a
-committed table, no ESM-C weights needed. All 16 model bundles are tracked (81 MB).
+committed table, no ESM-C weights needed. Since 2026-10-30 the suite also runs the encode
+step itself, which does need the weights; see the note at the top. All 16 model bundles are tracked (81 MB).
 
 ### W2 — Labels · NGS → toxicity calls
 Outside repo: FASTQ → cutadapt/minimap2/samtools → per-sample count CSVs.
@@ -292,7 +308,7 @@ Not code defects, but they will mislead a reproducer. All are one-line fixes.
 | `README.md:11-19` | relaxed is the default of *every* inference entry point | not `predict.py` (§1.2) |
 | `eval_natfilter_3class_on_generated.py:3-6` | "plain per-seed rule … byte-identical to every previously shipped run" | argparse default is the relaxed 0.2 override (`:67-68`) |
 | `04b_predict_leah_double_filter.py:1` | "argmax NatFilter" | default is relaxed 0.2 (`:70-71`, applied `:135-137`) |
-| `tests/test_nat_ratio.py:11-16` | callers without `--nat-threshold` are byte-identical to shipped runs | every caller now defaults to relaxed |
+| `tests/test_nat_ratio.py:11-16` (file retired 2026-10-30) | callers without `--nat-threshold` are byte-identical to shipped runs | every caller now defaults to relaxed |
 | rescue `README.md:26,46-47` | "ratio-0.2 override … is **not** applied here" | stage 04's default is `NAT_RATIO_DEFAULT = 0.2` |
 | rescue `README.md:82-83` | stage 08 selects `pass_all_filters == True` | `08:74-77` also requires `toxfilter_pass` AND `naturalness_pass` |
 | `08_export_rescue_candidates.py:72-73` | gates are "majority-vote across seeds" | stage 04 ships 5/5 unanimity |

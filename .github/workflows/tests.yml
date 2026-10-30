@@ -1,7 +1,9 @@
 name: tests
 
-# Scores the 12 stored embeddings in tests/ with the bundled classifiers and compares
-# against the committed prediction table. No ESM-C weights, no GPU, no data bundle.
+# Embeds the 12 example sequences with ESM-C on CPU, scores them, then replays the bundled
+# classifiers on the stored embeddings in tests/ for an exact comparison against the
+# committed prediction table. Pulls the public esmc_300m weights (1.33 GB) on every run,
+# since the runner starts with an empty HuggingFace cache. No GPU, no data bundle.
 on:
   push:
     branches: [main]

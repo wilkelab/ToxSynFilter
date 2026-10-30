@@ -152,7 +152,7 @@ Until **2026-10-19** the NatFilter decision rule and the CPU model-bundle helper
 `ToxNatFilterPipeline/bindcraft_rescue_pipeline/rescue_lib.py`, and nine things upstream of
 that pipeline imported them from there: `predict.py` (the public entry point), stages 03, 05,
 06, 04b and `eval_natfilter_3class_on_generated`, `tools/natfilter_cm_tables.py`, the
-NatFilter trainer, and `tests/test_nat_ratio.py`. Each did it by inserting the rescue
+NatFilter trainer, and `tests/test_nat_ratio.py` (since retired). Each did it by inserting the rescue
 directory onto `sys.path`.
 
 They now import `toxsynfilter.py` at the repo root, which depends on nothing else in the repo
@@ -165,8 +165,9 @@ What moved: `MODELS_ROOT_DEFAULT`, `N_EMBED_DIMS`, `NAT_CLASSES`, `BC_IDX`/`META
 `load_bundle`, `predict_class`, `predict_scores`, `predict_proba_class`,
 `threshold_from_bundle`, `resolve_seed_paths`, `_glob_single`, `apply_nat_ratio`,
 `nat_out_suffix`. What stayed: `AA3TO1`, `parse_seq_id`, `safe_design_name`,
-`resolve_parent_pdb`, `parse_pdb_chains`. Verified behaviour-identical — all 18 tests pass and
-`predict.py` reproduces `tests/expected_predictions.csv` byte for byte.
+`resolve_parent_pdb`, `parse_pdb_chains`. Verified behaviour-identical — the whole suite, 18
+tests at the time, passed and `predict.py` reproduced `tests/expected_predictions.csv` byte
+for byte.
 
 One semantic change came with it. The NatFilter trainer's own copy of the rule had **no
 zero-guard**, so `--threshold 0` made `ratio >= 0` trivially true and promoted *every*
@@ -284,3 +285,25 @@ seeds: `Train_bindcraft` 5,359–5,407 and `Train_metagenomic` 22,436–22,573, 
 refreshed: it was the held-out fold size under the old total, not the ~4.3k rows an estimator
 actually fits on per fold, so it understated the training data roughly fourfold and the
 overfitting argument it supported rested on the wrong quantity.
+
+## The unit-test suite narrowed to predict.py
+
+Removed **2026-10-30**: `tests/test_nat_ratio.py`, `tests/test_cart_teams.py` and
+`tests/test_embed_cache.py`. The code they pinned is all still live — `apply_nat_ratio` in
+`toxsynfilter.py`, `resolve_teams` in `figures/cart_teams.py`, `load_cache_dir` in
+`ToxNatFilterPipeline/data_prep/embed_sequences.py` — and the asserts are recoverable with
+`git show 078bc07:tests/test_nat_ratio.py`. The `resolve_teams` cases are the ones worth
+knowing went away: merging `team` into a table that already carries it collides into
+`team_x`/`team_y`, every sequence then forms its own cluster, and the Fig 4e bootstrap CI
+collapses while the plotted recovery rate does not move, so the panel renders *more*
+confident than the data with nothing visibly wrong.
+
+`tests/test_predict.py` took on the encode step in exchange. Its default case runs
+`predict.py --fasta inference/input/example_seqs.fasta`, which puts ESM-C on the test path;
+the first run anywhere downloads the esmc_300m weights (1.33 GB, public HuggingFace repo, no
+account or token). That case compares probabilities at `atol=0.02` and deliberately ignores
+`toxic`, `n_seeds_toxic`, `tox_confidence` and `passes_double_filter`, because a CPU re-embed
+sits ~3e-3 relative L2 from the stored GPU embeddings and that is enough to carry one of the
+12 sequences across a seed's toxicity threshold. The exact `rtol=1e-6` comparison against
+`tests/expected_predictions.csv` stays, reading `tests/example_embeddings.csv`, where the
+embedding is fixed and there is no drift to tolerate.

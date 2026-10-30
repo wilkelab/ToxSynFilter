@@ -50,10 +50,11 @@ Results default to `inference/output/predictions.csv`, sorted by decreasing toxi
 
 Per-seed probabilities and naturalness classes are also included. `--seeds` changes the ensemble.
 
-To confirm the install, run `python -m unittest discover tests` from the repository root:
-a few seconds on CPU, runs on the 12 stored embeddings in `tests/` to verify reproducibility. 
-GitHub Actions runs the same command on every
-push to `main` and every pull request.
+To confirm the install, run `python -m unittest discover tests` from the repository root. It
+embeds the 12 example sequences with ESM-C on CPU and scores them, then replays the
+classifiers on the 12 stored embeddings in `tests/` to verify reproducibility exactly. The
+first run downloads the esmc_300m weights (1.33 GB); no HuggingFace account is needed.
+GitHub Actions runs the same command on every push to `main` and every pull request.
 
 ## Reproduce analyses and figures
 
