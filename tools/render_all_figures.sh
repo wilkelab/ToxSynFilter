@@ -45,13 +45,9 @@ VENN_ALL="${VENN} --input-csv ${UNTESTED}_BindCraft/predictions_per_seed.csv --o
 # name|tier|cwd (relative to repo root)|command|note
 TARGETS=(
 "1c|always|${MONO}|python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2|also writes the both-arms supplemental"
-"2a|always|.|python ${PIPE}/naturalness_analysis/makePieChart.py|"
-"2b|always|.|python ${PIPE}/naturalness_analysis/aux_compute_PCA_embeddings.py && Rscript R_scripts/plot_Fig2_PCA.R|Python then R; reads the external split CSVs"
+"2b_coords|always|.|python ${PIPE}/naturalness_analysis/aux_compute_PCA_embeddings.py|writes pca_coords.csv for figures/fig2/panel_2b.py; reads the external split CSVs"
 "cm|always|.|python figures/scripts/render_confusion_matrices.py|no arguments; emits 3c, 3d, 4b, 4d and the 5-class supplemental in one run"
-"3e|always|.|python figures/scripts/panel_toxicity_funnel_5seed.py|reads stored per-seed predictions"
-"4a|always|.|python ${PIPE}/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py|reuses umap_coords_cache.csv; only a first-ever run fits a UMAP"
-"4c|always|${MONO}|python plot_monoculture_three_datasets.py --only growth|"
-"4e|always|.|python figures/scripts/cart_doublefilter_recovery.py|"
+"4a_cache|always|.|python ${PIPE}/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py|maintains umap_coords_cache.csv for figures/fig4/panel_a.py. Only a first-ever run fits a UMAP, and those fits are unseeded, so running this without the cache MOVES the published coordinates"
 "5b|always|${RESCUE}|python 07b_plot_temp_panels_umap_grouped.py --palette damped --parent all|draws from the stored umap_cache.npz"
 "5c|always|${RESCUE}|python 09_plot_rescue_temperature_panels.py --panel bars|renders stored counts; no inference, no AF2"
 "5d|always|${MONO}/Rescue|python tidy_monoculture_od.py && python plot_monoculture_rescue.py|no arguments; also writes both rescue replicate supplementals"

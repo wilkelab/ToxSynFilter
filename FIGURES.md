@@ -7,8 +7,8 @@ Upstream of the figures: [`PROVENANCE.md`](PROVENANCE.md).
 ```bash
 bash tools/render_all_figures.sh --list    # targets, tiers, working dirs
 bash tools/render_all_figures.sh           # dry run of the quick set — touches nothing
-bash tools/render_all_figures.sh --run     # quick set (35 targets), then collect + --check
-bash tools/render_all_figures.sh --run --full      # everything (42), hours
+bash tools/render_all_figures.sh --run     # quick set (31 targets), then collect + --check
+bash tools/render_all_figures.sh --run --full      # everything (38), hours
 bash tools/render_all_figures.sh --run ablation    # one slow target by name
 bash tools/render_all_figures.sh --run fig3        # one whole manuscript figure
 ```
@@ -37,7 +37,7 @@ What the slow steps cost, and what stands in for them on a quick run:
 | `suppnomp` | the no-MPNN CAR-T arm — only ~1 min, but needs the external embeddings | none |
 | `1b`, `deseq30k` | DESeq2 (~1 min each) — but `1b` rewrites the toxicity-label directory | none |
 
-`4a`, `5b`, `5c`, `curves01`, `natauroc` and `umapclust` are already cache- or
+`4a_cache`, `5b`, `5c`, `curves01`, `natauroc` and `umapclust` are already cache- or
 stored-table-backed, so they sit in the quick set and never refit anything.
 
 Collecting on its own (the collector copies, it does not render):
