@@ -600,3 +600,10 @@ PropertyAnalysis/outputs_shap_pc_property_0611/seed_*/*/*
 !PropertyAnalysis/outputs_shap_pc_property_0611/seed_*/*/_shap_slices/
 PropertyAnalysis/outputs_shap_pc_property_0611/seed_*/*/_shap_slices/*
 !PropertyAnalysis/outputs_shap_pc_property_0611/seed_*/*/_shap_slices/shap_*.npy
+
+# ---- Working notes, not part of the release --------------------------------
+# Audit scratch and a running development log. Both are written for whoever is
+# mid-task in this repo, not for someone cloning it, so they stay on disk and
+# out of the published tree.
+docs/DEVELOPMENT_NOTES.md
+release_review/
