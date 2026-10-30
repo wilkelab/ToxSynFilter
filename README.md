@@ -1,16 +1,20 @@
 # ToxSynFilter
 
-ToxSynFilter screens designed protein sequences with two ensembled classifiers:
+ToxSynFilter screens designed protein sequences with two classifiers.
 
-- **ToxFilter** predicts induction-dependent host-fitness burden of designed proteins in *E. coli*.
-- **NatFilter** an optional layer that classifies sequences as designed (represented by BindCraft sequences, which the classifier was trained on) or natural-like (represented as metagenomic- or UniRef-like sequences).
+- **ToxFilter** predicts induction-dependent host-fitness burden in *E. coli* — whether
+  expressing the protein makes the cells grow worse.
+- **NatFilter** is an optional second layer. It sorts a sequence into designed
+  (BindCraft-like, the class it was trained on) or natural (metagenomic- or UniRef-like).
 
 **NatFilter runs relaxed by default.** A sequence counts as natural when
-`P(bindcraft) <= 0.8`. Every shipped figure and table uses this rule, because the stringent, un-relaxed version can lead to too few designed sequences passing the naturalness requirement. 
+`P(bindcraft) <= 0.8`. Every published figure and table uses this rule. The strict version
+rejects so many designs that almost nothing gets through. To use it anyway, pass
+`--nat-threshold 0`.
 
-If you wish to run NatFilter at its stringent condition, `--nat-threshold 0` should be passed. 
-
-Toxicity labels come from a pooled growth-depletion assay. A nontoxic prediction does not establish expression, solubility, folding, binding, or function! Those need to be separately screened for using other conventional methods.
+Toxicity labels come from a pooled growth-depletion assay, so a nontoxic prediction means
+only that the protein did not slow growth. It says nothing about whether the protein is
+expressed, folds, stays soluble, or binds anything. Test those separately.
 
 ## Run inference
 
@@ -23,7 +27,8 @@ pip install -r requirements.txt
 python predict.py --fasta inference/input/example_seqs.fasta
 ```
 
-Encoding requires ESM-C weights, which may need downloading on first use. ESM-C encoding is defaulted to CPU, unless cuda is specified.
+Encoding needs the ESM-C weights, which download on first use. It runs on CPU unless you
+ask for a GPU with `--device`.
 
 Example run commands:
 
@@ -32,9 +37,11 @@ python predict.py --csv designs.csv --id design_id --seq sequence --out predicti
 python predict.py --fasta designs.fasta --device cuda:0 --out predictions_gpu.csv
 python predict.py --embeddings-csv embeddings.csv --out predictions_cached.csv
 ```
-Inference pre-pends an N-terminal methionine only when absent, by default. Run `python predict.py --help` for all options; `--force` replaces an existing output.
+By default, inference adds an N-terminal methionine only to sequences that lack one. Run
+`python predict.py --help` for every option; `--force` overwrites an existing output file.
 
-Both ToxFilter and NatFilter were trained on five random-seeded splits, so each is a 5-classifier ensemble filter that ranks toxicity and naturalness based on majority-vote (out of five). The classifiers are in `models/mfix0611/`. 
+Both filters were trained on five randomly seeded splits, so each one is an ensemble of
+five classifiers that vote. The classifiers live in `models/mfix0611/`.
 
 Results default to `inference/output/predictions.csv`, sorted by decreasing toxic-vote count. With the default five seeds:
 
@@ -121,10 +128,10 @@ python ToxNatFilterPipeline/data_prep/00_cluster_and_split.py \
   --input "$TOXFILTER_DATA_ROOT/MMseqs2_output/df_rebuilt.csv"
 ```
 
-Splitting requires MMseqs2 on `PATH`. Use the stored splits and embeddings for
-published-result replay: fresh clustering can change partitions, and embedding
-precision can differ by device. Dependencies are not fully locked, so a fresh
-installation is not guaranteed to reproduce model fits or image bytes exactly.
+Splitting needs MMseqs2 on your `PATH`. To replay the published results, use the stored
+splits and embeddings: a fresh clustering run can land on different partitions, and
+embedding precision varies by device. The dependencies are not fully pinned either, so a
+fresh install is not guaranteed to reproduce the model fits or the exact image bytes.
 
 **Regenerate figures.** One script draws one whole manuscript figure, from the repo root,
 with no arguments:
@@ -163,30 +170,55 @@ Dashed boxes are external data; the red arrow is the one manual step, where DESe
 
 ## Scope and limitations
 
-ToxFilter's two heads are fit separately, from 6,751 labeled BindCraft designs and
-28,183 labeled metagenomic sequences; NatFilter adds 50,000 UniRef50 sequences, which
-carry no toxicity label. Toxic means DESeq2 `padj < 0.05` and `log2FC < -1`, which holds
-for 30.1% of those BindCraft and 7.7% of those metagenomic sequences. Both counts are
-smaller than the row counts of the shipped DESeq2 tables, mainly because labeling first
-drops rows with `baseMean < 5`. Training sequences run 67 to 150 aa; other lengths, and
-hosts other than *E. coli*, are untested.
-MMseqs2 clusters every sequence at 30% identity and 80% coverage, and both the 80/20
-train/test split and the 5-fold cross-validation keep whole clusters together.
-`predict.py` runs the BindCraft head at a 75%-precision operating point read from each
-seed bundle, and calls a sequence natural when the NatFilter result is metagenomic or
-uniref under the relaxed rule described above.
+ToxFilter's two heads are fit separately: one on 6,751 labeled BindCraft designs, the
+other on 28,183 labeled metagenomic sequences. NatFilter adds 50,000 UniRef50 sequences,
+which carry no toxicity label.
+
+A sequence is labeled toxic when DESeq2 reports `padj < 0.05` and `log2FC < -1`. That
+holds for 30.1% of the BindCraft set and 7.7% of the metagenomic set. Both totals are
+smaller than the DESeq2 tables they come from, mostly because labeling first drops rows
+with `baseMean < 5`.
+
+Training sequences run 67 to 150 amino acids. Other lengths are untested, and so is every
+host other than *E. coli*. MMseqs2 clusters all sequences at 30% identity and 80%
+coverage, and whole clusters stay together in both the 80/20 train/test split and the
+5-fold cross-validation, so no cluster appears on both sides.
+
+`predict.py` runs the BindCraft head at a 75%-precision operating point, read from each
+seed's own bundle. It calls a sequence natural when NatFilter returns metagenomic or
+uniref under the relaxed rule above.
 
 ## Repository layout
 
+Most people want one of two things, and both are small.
+
+**To screen your own sequences**, you need four things:
+
 | Path | Contents |
 |---|---|
-| `predict.py`, `toxsynfilter.py`, `models/` | Public inference entry point, the shared bundle loader and NatFilter relaxation rule, and the trained classifiers. |
-| `ToxNatFilterPipeline/` | Data preparation, training, inference, QC, naturalness, and rescue workflows. |
-| `PropertyAnalysis/` | SHAP, sequence properties, and ESM-C pseudo-likelihood. |
-| `validation/`, `R_scripts/` | Monoculture, IVTT, DESeq2, and assay plots. |
-| `figures/` | Shared style package, one composite script per manuscript figure with its panel modules, the supplemental panel renderers, and the published galleries. |
-| `tools/` | Figure runner, figure-table exporter, data utilities, embedding manifest, codon optimization, and release packaging. |
-| `tests/` | Install smoke test: embeds the 12 example sequences with ESM-C, then replays the classifiers on the stored embeddings. |
+| `predict.py` | the command you run |
+| `toxsynfilter.py` | bundle loader and the NatFilter relaxation rule |
+| `ToxNatFilterPipeline/data_prep/embed_runner.py` | ESM-C embedding |
+| `models/mfix0611/` | the five trained seeds |
+| `tests/` | install smoke test: embeds the 12 example sequences, then replays the classifiers on the stored embeddings |
+
+**To rebuild the figures**, you need `figures/` and the stored tables its panels read.
+`figures/` holds the shared style package, one composite script per manuscript figure with
+its panel modules, the supplemental renderers, and the published galleries.
+[FIGURES.md](FIGURES.md) says what each panel reads.
+
+**Everything else records how the models and data were made.** None of it is needed for
+either task above, and some of it needs software this repository does not install:
+
+| Path | What it is | Also needs |
+|---|---|---|
+| `ToxNatFilterPipeline/data_prep/`, `train/`, `orchestrate_seed_sensitivity.py` | rebuild the splits and retrain the five seeds | the external data bundle, MMseqs2 |
+| `ToxNatFilterPipeline/inference/`, `qc/` | the pipeline's own batch inference and QC stages | the external data bundle |
+| `ToxNatFilterPipeline/bindcraft_rescue_pipeline/` | the MPNN rescue workflow behind Figure 5 | LigandMPNN and BindCraft, installed separately |
+| `R_scripts/` | the DESeq2 pipeline that turns read counts into the toxicity labels | R and DESeq2 |
+| `validation/` | monoculture and IVTT analysis of the wet-lab plates | — |
+| `PropertyAnalysis/` | SHAP and ESM-C pseudo-likelihood side analyses | — |
+| `tools/` | figure runner, figure-table exporter, embedding manifest, codon optimization, release packaging | — |
 
 Embeddings are 960-dimensional ESM-C mean pools. Toxicity labels are `0` = nontoxic
 and `1` = toxic; use the `label` column, not `log2FoldChange`, as the class label.
