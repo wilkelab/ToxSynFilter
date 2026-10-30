@@ -1,8 +1,9 @@
 #!/usr/bin/env python
-"""Supplemental log2 fold-change density, BindCraft library, drawn to Figure 1's panel spec.
+"""Supplemental log2 fold-change densities, one panel per library, drawn to Figure 1's spec.
 
-Same data and same toxic/nontoxic rule as R_scripts/log2fold-toxic-nontoxic.R, but the plot
-box, typography and theme match the panels of Figure 1 so the supplemental sits with them.
+Same toxic/nontoxic rule and the same two DESeq2 tables the older R producer used, but the
+plot box, typography and theme match the panels of Figure 1 so the supplementals sit with
+them. Running this writes both panels.
 """
 
 from __future__ import annotations
@@ -26,8 +27,10 @@ from matplotlib.patches import Patch                                 # noqa: E40
 from figures.figure_style import FS, apply_style, save_figure        # noqa: E402
 from figures.ggplot_theme import GG, ggplot_legend, ggplot_panel     # noqa: E402
 
-DESEQ2 = _repo / "data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
-OUT_STEM = _repo / "figures/_renders/dist_log2FC_BC"
+# One panel per library: the BindCraft 7k table and the metagenomic 30k table. The stems
+# are the names the figure collector copies into figures/supplemental/.
+PANELS = [("T2_M1_vs_M2_DESeq2_shrunken_7k.csv", "dist_log2FC_BC"),
+          ("T2_M1_vs_M2_DESeq2_shrunken_30k.csv", "dist_log2FC_meta")]
 
 # The labelling rule the assay uses: depleted after induction, at significance.
 PADJ, LFC = 0.05, -1.0
@@ -50,16 +53,16 @@ GRID = 512          # points the density is evaluated on
 PAD = 0.02          # x headroom beyond the data, as a fraction of its span
 
 
-def _series():
-    """Each class's log2 fold changes, in the R producer's legend order."""
-    d = pd.read_csv(DESEQ2, usecols=["log2FoldChange", "padj"]).dropna()
+def _series(csv_name):
+    """Each class's log2 fold changes for one library, in the legend order of SERIES."""
+    d = pd.read_csv(_repo / "data" / csv_name, usecols=["log2FoldChange", "padj"]).dropna()
     toxic = (d["padj"] < PADJ) & (d["log2FoldChange"] < LFC)
     return {"toxic": d.loc[toxic, "log2FoldChange"].to_numpy(),
             "nontoxic": d.loc[~toxic, "log2FoldChange"].to_numpy()}
 
 
-def draw(ax):
-    data = _series()
+def draw(ax, csv_name=PANELS[0][0]):
+    data = _series(csv_name)
     lo = min(v.min() for v in data.values())
     hi = max(v.max() for v in data.values())
     pad = PAD * (hi - lo)
@@ -86,19 +89,22 @@ def draw(ax):
     ggplot_legend(ax, handles=handles, loc="upper left", borderaxespad=0.4)
 
 
-def build():
+def build(csv_name=PANELS[0][0]):
     apply_style()
     fig = plt.figure(figsize=(FIG_W, FIG_H))
     ax = fig.add_axes([M_LEFT / FIG_W, M_BOTTOM / FIG_H, BOX_W / FIG_W, BOX_H / FIG_H])
-    draw(ax)
+    draw(ax, csv_name)
     return fig, ax
 
 
 if __name__ == "__main__":
-    fig, ax = build()
-    p = ax.get_position()
-    w, h = p.width * FIG_W, p.height * FIG_H
-    assert abs(w - BOX_W) < 1e-9 and abs(h - BOX_H) < 1e-9, (w, h)
-    OUT_STEM.parent.mkdir(parents=True, exist_ok=True)
-    print(f"box {w:.3f} x {h:.3f} in (Figure 1 width, 0.75x its height)")
-    print("saved", save_figure(fig, OUT_STEM, target_w_in=FIG_W), "in ->", OUT_STEM)
+    for csv_name, stem in PANELS:
+        fig, ax = build(csv_name)
+        p = ax.get_position()
+        w, h = p.width * FIG_W, p.height * FIG_H
+        assert abs(w - BOX_W) < 1e-9 and abs(h - BOX_H) < 1e-9, (w, h)
+        out = _repo / "figures/_renders" / stem
+        out.parent.mkdir(parents=True, exist_ok=True)
+        print(f"box {w:.3f} x {h:.3f} in (Figure 1 width, 0.75x its height)")
+        print("saved", save_figure(fig, out, target_w_in=FIG_W), "in ->", out)
+        plt.close(fig)

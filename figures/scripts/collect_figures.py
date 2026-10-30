@@ -60,13 +60,15 @@ SUPPLEMENTAL = [
 
     # EXTERNAL: listed, never copied or checked -- the stored render IS the panel.
     ("fig1a_log2fold-toxic-nontoxic_BC_GSAF", EXTERNAL,
-     "kept render, part of Fig 1a; data reproducible via R_scripts/log2fold-toxic-nontoxic.R, "
-     "bytes are not"),
+     "kept render, part of Fig 1a; figures/fig1/supp_dist_log2fc.py draws the same data to "
+     "Figure 1's panel spec, so it reproduces the plot but not these bytes"),
 
     # Read-count and log2FC distributions
     ("dist_read_counts",                "R_scripts/plot_read_count_distribution.png", ""),
-    ("dist_log2FC_BC",                  "R_scripts/log2fold-toxic-nontoxic_BC_GSAF.png", ""),
-    ("dist_log2FC_meta",                "R_scripts/log2fold-toxic-nontoxic_meta_GSAF.png", ""),
+    # Both written by one run of figures/fig1/supp_dist_log2fc.py, which loops over the
+    # 7k BindCraft and 30k metagenomic DESeq2 tables.
+    ("dist_log2FC_BC",                  "figures/_renders/dist_log2FC_BC.png", ""),
+    ("dist_log2FC_meta",                "figures/_renders/dist_log2FC_meta.png", ""),
     ("lookalike_toxicity_panels",
      f"{PIPE}/outputs/neighbors_sweep/lookalike_toxicity_panels.png",
      "produced by naturalness_analysis/analyze_lookalike_toxicity.py "
