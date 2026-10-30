@@ -9,7 +9,8 @@ KernelSHAP explains each row against a background of k-means centers of the test
 (default k=50).
 
 Writes per head: a top-PC SHAP beeswarm, a PC importance table, Spearman rho between
-each top PC and every property in METRIC_COLS, and an unsigned |rho| heatmap.
+each top PC and every property in METRIC_COLS, and an UN-SIGNED, absolute, |rho| heatmap. 
+Heatmaps were regenerated with signage in the 09c_ script. 
 
 Published supplemental panels: seed 5132030, BC with --shap-nsamples 700, NAT with
 --svm-decision-function.
@@ -56,10 +57,10 @@ FILTER_CONFIG = {
         "decision_label": "P(toxic)",
         "decision_label_df": "decision_function (toxic margin)",
     },
-    "META": {
+    "META": { #this is irrelevant to the ToxSynFilter paper figures!
         "bundle":  "AP-based_META/toxfilter_meta_pca*_oof.pkl",
         "src_class_subset": ["metagenomic"],
-        "decision": "binary",
+        "decision": "binary", 
         "decision_label": "P(toxic)",
         "decision_label_df": "decision_function (toxic margin)",
     },
