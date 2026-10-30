@@ -85,6 +85,14 @@ TARGETS=(
 "ablation|slow|.|python ${PIPE}/qc/aux_matched_hyperparam_comparison.py --seed 5132030 --splits-dir \${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}/splits_mfix0611_seed5132030 --output-dir ${SEED}/outputs_dataset_ablation_QC|the ONLY target that actually refits models; seed 5132030 only, repeat per seed for the full supplemental"
 "shap_full|slow|.|python PropertyAnalysis/09_shap_pc_property_analysis.py && python PropertyAnalysis/09_shap_pc_property_analysis.py --filters NAT --svm-decision-function|recomputes SHAP from scratch. KernelSHAP is unseeded, so this does NOT reproduce the shipped beeswarms -- --from-slices does. Second run writes NAT_dscore/"
 "umapsweep_full|slow|.|python ${PIPE}/naturalness_analysis/umap_neighbors_sweep.py --recompute|refits every UMAP in the sweep; fits are unseeded, so this MOVES the published coordinates"
+
+# One composite per manuscript figure, assembled from the panel modules in figures/figN/.
+# Last in the array so a full run draws them from the inputs this run just produced.
+"fig1|always|.|python figures/figure1.py|panels B-C on one grid; schematic 1a is added in the deck"
+"fig2|always|.|python figures/figure2.py|panels A-B, the whole figure"
+"fig3|always|.|python figures/figure3.py|panels B-E on one grid; schematic 3a is added in the deck"
+"fig4|always|.|python figures/figure4.py|panels A-E, the whole figure"
+"fig5|always|.|python figures/figure5.py|panels B-D on one grid; schematic 5a is added in the deck"
 )
 
 # Panels this script deliberately does not run.

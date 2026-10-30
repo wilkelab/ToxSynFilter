@@ -1,9 +1,10 @@
 #!/usr/bin/env python
-"""Copy manuscript panels into figures/main/ and figures/supplemental/.
+"""Copy finished figures into figures/main/ and single panels into figures/supplemental/.
 
-Each entry names the producer output it is copied from; schematics drawn outside the
-repo are listed and skipped. --check reports missing or stale copies without writing.
-See FIGURES.md for producer commands and working directories.
+A main entry is one whole manuscript figure; a supplemental entry is one panel. Each names
+the producer output it is copied from; schematics drawn outside the repo are listed and
+skipped. --check reports missing or stale copies without writing. See FIGURES.md for
+producer commands and working directories.
 """
 from pathlib import Path
 
@@ -22,54 +23,21 @@ SEED = "outputs_model_training_0611/seed_5132030" # representative seed for the 
 RESCUE = f"{PIPE}/bindcraft_rescue_pipeline/outputs_rescue_figure" # rescue-pipeline figure outputs
 MONO = "validation/monoculture/Plotting_monoculture"
 
-# panel -> (destination stem, source path relative to the repo root, note)
-# A source containing "*" is globbed and the NEWEST match wins -- that is how the
-# DESeq2 panels work, since every run writes into its own timestamped directory.
+# figure -> (destination stem, source path relative to the repo root, note)
+# One composite script per manuscript figure draws all of that figure's data panels onto
+# a single grid, so a reader placing the figure never has to align panels by hand. Run
+# `python figures/figureN.py` to write the source, or one panel on its own with
+# `python figures/figN/panel_<id>.py`.
 EXTERNAL = "EXTERNAL"
 PANELS = [
     ("1a", None,                          EXTERNAL, "schematic - assay / study design"),
-    ("1b", "fig1b_volcano_T2_M1_vs_M2",
-     "R_scripts/Deseq2_pipeline/deseq2_results_GSAF_7k/*/T2_M1_vs_M2_volcano.png",
-     "capped + gold-highlighted volcano, NOT volcano_panel_3"),
-    # Figure 1c: induced-only trial 2, SD across three wells. Produce with:
-    # plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv
-    #     --trials 2 --stem trial2 --outdir results_trial2
-    # The same run produces the supplemental both-arm control panel.
-    ("1c", "fig1c_monoculture_growth",
-     f"{MONO}/results_trial2/trial2_toxicity3_errorbar.png",
-     "3-class, INDUCED arm only, single panel; SD over 3 wells (replicate 2 only)"),
-    ("2a", "fig2a_toxicity_by_origin",
-     f"{PIPE}/outputs/toxicity_by_origin_stacked.png",
-     "100% stacked bars, NOT the toxicity_by_origin.png pie pair from the same run"),
-    ("2b", "fig2b_pca_toxicity_origin",
-     f"{PIPE}/outputs/Fig2_PCA_embeddings/pca_combined.png", "written by plot_Fig2_PCA.R"),
+    ("1",  "fig1", "figures/_renders/fig1.png", "panels B-C, from figures/figure1.py"),
+    ("2",  "fig2", "figures/_renders/fig2.png", "panels A-B, from figures/figure2.py"),
     ("3a", None,                          EXTERNAL, "schematic - filter design"),
-    ("3b", "fig3b_pr_overlay_matched",
-     f"{PIPE}/{SEED}/outputs_01b_crosscheck_toxfilters/pr_overlay_matched_tests.png", ""),
-    ("3c", "fig3c_toxfilter_cm",          "figures/_renders/cm_playground_tox.png", ""),
-    ("3d", "fig3d_natfilter_cm",          "figures/_renders/cm_playground_nattest.png", ""),
-    ("3e", "fig3e_toxicity_funnel",
-     "figures/_renders/panel_toxicity_funnel_5seed.png", ""),
-    ("4a", "fig4a_umap_all5",             f"{PIPE}/outputs/PCA_UMAP/umap_all.png", ""),
-    ("4b", "fig4b_natfilter_generated",   "figures/_renders/cm_playground_natgen.png", ""),
-    # 4c: three design methods on one growth panel, TRIAL 1 ONLY (--growth-trial, default 1),
-    #   producer: plot_monoculture_three_datasets.py
-    ("4c", "fig4c_three_datasets_growth",
-     f"{MONO}/combined/three_datasets_growth_trial1.png",
-     "SD over 2 wells (replicate 1 only)"),
-    ("4d", "fig4d_leah_cm",               "figures/_renders/cm_playground_leah.png", ""),
-    ("4e", "fig4e_doublefilter_recovery",
-     "figures/_renders/cart_doublefilter_recovery.png", ""),
+    ("3",  "fig3", "figures/_renders/fig3.png", "panels B-E, from figures/figure3.py"),
+    ("4",  "fig4", "figures/_renders/fig4.png", "panels A-E, from figures/figure4.py"),
     ("5a", None,                          EXTERNAL, "schematic - rescue workflow"),
-    # Producer: 07b_plot_temp_panels_umap_grouped.py --palette damped.
-    ("5b", "fig5b_rescue_umap_grouped",
-     f"{RESCUE}/temp_panels_grouped/viridis/umap_temp_grid_grouped_viridis_damped.png", ""),
-    ("5c", "fig5c_rescue_survival",       f"{RESCUE}/panel3_survival_bars.png", ""),
-    # Figure 5d: both retained rescue runs. In Plotting_monoculture/Rescue,
-    # run tidy_monoculture_od.py, then plot_monoculture_rescue.py (no arguments).
-    ("5d", "fig5d_rescue_monoculture",
-     f"{MONO}/Rescue/pooled/rescue_pooled_to12h_big_rescue_temperature_trialunit_sem_errorbar.png",
-     "mean of 2 per-replicate means; SEM ACROSS replicates (n=2, 1 d.f.)"),
+    ("5",  "fig5", "figures/_renders/fig5.png", "panels B-D, from figures/figure5.py"),
 ]
 
 

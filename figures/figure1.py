@@ -25,7 +25,7 @@ from figures.ggplot_theme import GG                                     # noqa: 
 
 apply_style()
 
-OUT_STEM = _repo / "outputs_std_explore/FIGS/fig1"
+OUT_STEM = _repo / "figures/_renders/fig1"
 FIG_W = 7.0
 
 # Margins and gaps in inches; GridSpec takes them as fractions, computed in build(). Each one
