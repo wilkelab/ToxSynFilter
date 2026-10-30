@@ -1,20 +1,16 @@
 # ToxSynFilter
 
-ToxSynFilter screens designed protein sequences with two classifiers.
+ToxSynFilter screens designed protein sequences with two ensembled classifiers:
 
-- **ToxFilter** predicts induction-dependent host-fitness burden in *E. coli* — whether
-  expressing the protein makes the cells grow worse.
-- **NatFilter** is an optional second layer. It sorts a sequence into designed
-  (BindCraft-like, the class it was trained on) or natural (metagenomic- or UniRef-like).
+- **ToxFilter** predicts induction-dependent host-fitness burden of designed proteins in *E. coli*.
+- **NatFilter** an optional layer that classifies sequences as designed (represented by BindCraft sequences, which the classifier was trained on) or natural-like (represented as metagenomic- or UniRef-like sequences).
 
 **NatFilter runs relaxed by default.** A sequence counts as natural when
-`P(bindcraft) <= 0.8`. Every published figure and table uses this rule. The strict version
-rejects so many designs that almost nothing gets through. To use it anyway, pass
-`--nat-threshold 0`.
+`P(bindcraft) <= 0.8`. Every shipped figure and table uses this rule, because the stringent, un-relaxed version can lead to too few designed sequences passing the naturalness requirement. 
 
-Toxicity labels come from a pooled growth-depletion assay, so a nontoxic prediction means
-only that the protein did not slow growth. It says nothing about whether the protein is
-expressed, folds, stays soluble, or binds anything. Test those separately.
+If you wish to run NatFilter at its stringent condition, `--nat-threshold 0` should be passed. 
+
+Toxicity labels come from a pooled growth-depletion assay. A nontoxic prediction does not establish expression, solubility, folding, binding, or function! Those need to be separately screened for using other conventional methods.
 
 ## Run inference
 
@@ -27,8 +23,7 @@ pip install -r requirements.txt
 python predict.py --fasta inference/input/example_seqs.fasta
 ```
 
-Encoding needs the ESM-C weights, which download on first use. It runs on CPU unless you
-ask for a GPU with `--device`.
+Encoding requires ESM-C weights, which may need downloading on first use. ESM-C encoding is defaulted to CPU, unless cuda is specified.
 
 Example run commands:
 
@@ -37,11 +32,9 @@ python predict.py --csv designs.csv --id design_id --seq sequence --out predicti
 python predict.py --fasta designs.fasta --device cuda:0 --out predictions_gpu.csv
 python predict.py --embeddings-csv embeddings.csv --out predictions_cached.csv
 ```
-By default, inference adds an N-terminal methionine only to sequences that lack one. Run
-`python predict.py --help` for every option; `--force` overwrites an existing output file.
+Inference pre-pends an N-terminal methionine only when absent, by default. Run `python predict.py --help` for all options; `--force` replaces an existing output.
 
-Both filters were trained on five randomly seeded splits, so each one is an ensemble of
-five classifiers that vote. The classifiers live in `models/mfix0611/`.
+Both ToxFilter and NatFilter were trained on five random-seeded splits, so each is a 5-classifier ensemble filter that ranks toxicity and naturalness based on majority-vote (out of five). The classifiers are in `models/mfix0611/`. 
 
 Results default to `inference/output/predictions.csv`, sorted by decreasing toxic-vote count. With the default five seeds:
 
