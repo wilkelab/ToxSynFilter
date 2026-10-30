@@ -1,23 +1,28 @@
-"""Smoke tests for predict.py: the full encode-and-score path, then an exact replay.
+"""Smoke tests for predict.py: the full encode-and-score path, then a fixed-embedding replay.
 
 Run from the repo root:
 
     python -m unittest discover tests
 
-test_embeds_and_scores_fasta runs everything, ESM-C included, on
-inference/input/example_seqs.fasta. The first run downloads the esmc_300m weights (1.33 GB)
-from the public EvolutionaryScale/esmc-300m-2024-12 HuggingFace repo, which needs no account
-and no token. It compares probabilities only, never the vote columns: the stored embeddings
-came from a GPU with bf16-rounded weights and a CPU re-embed lands ~3e-3 relative L2 away,
-which is enough to push one of these 12 sequences across a seed's toxicity threshold and
-change its toxic, n_seeds_toxic, tox_confidence and passes_double_filter.
+The eight sequences in inference/input/Example_sequences.csv cover all three NatFilter
+classes, and two are newer BindCraft designs in no dataset here -- one called natural by all
+five seeds, one at a 3-of-5 toxic consensus, both near an edge a real model change would
+move. Six of the eight are in the toxicity head's training data, so this fixture tests
+determinism, never accuracy.
 
-test_matches_stored_predictions holds the embedding fixed by reading example_embeddings.csv,
-so it can demand an exact match. expected_predictions.csv came from the command below under
-scikit-learn 1.9.0; regenerate it deliberately, and say so in the commit, if the models or
-the decision rule change:
+test_embeds_and_scores_csv encodes with ESM-C (first run downloads esmc_300m, 1.33 GB,
+public, no token) and gates the fresh embeddings on relative L2 before reading any
+probability: wrong weight precision moves an embedding ~3e-3 but a probability only ~0.01.
+test_matches_stored_predictions skips encoding, so only the stored CSV's decimal round-trip
+separates the two sides, hence its tighter tolerance.
 
-    python predict.py --embeddings-csv tests/example_embeddings.csv \
+Regenerate both fixtures deliberately, and say so in the commit, if the models, the decision
+rule, or the embedding precision change:
+
+    python ToxNatFilterPipeline/data_prep/embed_sequences.py \
+        --input inference/input/Example_sequences.csv --output tests/example_embeddings.csv \
+        --input-type csv --id ID --seq Sequence --prepend-m m_conditional --device cpu
+    python predict.py --embeddings-csv tests/example_embeddings.csv --seq Sequence \
         --out tests/expected_predictions.csv --force
 """
 import subprocess
@@ -26,18 +31,25 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 TESTS = Path(__file__).resolve().parent
 REPO = TESTS.parent
 EXPECTED = TESTS / "expected_predictions.csv"
-FASTA = REPO / "inference" / "input" / "example_seqs.fasta"
+STORED_EMB = TESTS / "example_embeddings.csv"
+INPUT = REPO / "inference" / "input" / "Example_sequences.csv"
+SEQ_COL = "Sequence"
 N_EMBED_DIMS = 960
 
-# Generous enough for the CPU-vs-GPU embedding drift, which moves these probabilities by a
-# few thousandths; tight enough that a swapped model or encoder still fails. A changed
-# decision rule moves the vote columns instead, and test_matches_stored_predictions sees it.
-PROB_TOL = 0.02
+# Relative L2, never cosine: cosine reads ~1.0 even when the vectors differ enough to change
+# a call. Full float32 weights land ~3e-3 away, while re-encoding at the same precision stays
+# under 2e-6 whether the host embeds on CPU or GPU.
+EMB_REL_L2_TOL = 1e-4
+
+# Absolute, and only on the encode path. Weights at the wrong precision shift a probability
+# by about 0.01, so this catches them; a tolerance of 0.02 lets them through.
+PROB_TOL = 1e-3
 
 try:
     import esm  # noqa: F401
@@ -61,19 +73,32 @@ def by_seq_id(df):
     return df.set_index("seq_id").sort_index()
 
 
+def embedding_matrix(df):
+    """Return the 960 embedding columns as float64, ordered by sequence id."""
+    cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]
+    return df.set_index("ID").sort_index()[cols].to_numpy(dtype=np.float64)
+
+
 class PredictSmokeTest(unittest.TestCase):
 
     @unittest.skipIf(esm is None, "esm not installed, so the encode step cannot run")
-    def test_embeds_and_scores_fasta(self):
+    def test_embeds_and_scores_csv(self):
         with tempfile.TemporaryDirectory() as tmp:
             emb = Path(tmp) / "fresh_embeddings.csv"
             got = run_predict(Path(tmp) / "predictions.csv",
-                              "--fasta", str(FASTA), "--embeddings-csv", str(emb))
+                              "--csv", str(INPUT), "--seq", SEQ_COL,
+                              "--embeddings-csv", str(emb))
             fresh = pd.read_csv(emb)
 
         expected = pd.read_csv(EXPECTED)
         self.assertEqual(len(fresh), len(expected), "one embedding row per input sequence")
         self.assertEqual(sum(c.startswith("column_") for c in fresh.columns), N_EMBED_DIMS)
+
+        a, b = embedding_matrix(fresh), embedding_matrix(pd.read_csv(STORED_EMB))
+        rel_l2 = np.linalg.norm(a - b) / np.linalg.norm(b)
+        self.assertLess(rel_l2, EMB_REL_L2_TOL,
+                        f"fresh embeddings sit {rel_l2:.2e} from the stored ones, so the "
+                        f"weight precision or the esm version has moved")
 
         got, expected = by_seq_id(got), by_seq_id(expected)
         self.assertEqual(list(got.index), list(expected.index))
@@ -85,8 +110,10 @@ class PredictSmokeTest(unittest.TestCase):
     def test_matches_stored_predictions(self):
         with tempfile.TemporaryDirectory() as tmp:
             got = run_predict(Path(tmp) / "predictions.csv",
-                              "--embeddings-csv", str(TESTS / "example_embeddings.csv"))
+                              "--embeddings-csv", str(STORED_EMB), "--seq", SEQ_COL)
         expected = pd.read_csv(EXPECTED)
+        # A failure in a vote column on untested hardware is more likely numerical than
+        # broken: read the embedding check in the other case before suspecting the install.
         pd.testing.assert_frame_equal(got, expected, check_exact=False, rtol=1e-6)
 
 

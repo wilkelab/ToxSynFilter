@@ -15,6 +15,8 @@ See README.md for more details.
 """
 import argparse
 import sys
+import tempfile
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -57,6 +59,16 @@ def parse_args():
     return p.parse_args()
 
 
+def _report_reuse(path):
+    """Say which embedding file is being reused and when it was written.
+
+    Without the date, a stale file silently scores yesterday's sequences.
+    """
+    ts = datetime.fromtimestamp(path.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+    print(f"Reusing embeddings written {ts}: {path}")
+    print("  ESMC did not run. Delete that file to re-encode.", flush=True)
+
+
 def get_embeddings(args):
     """Return (ids, X[n,960] float64, sequences or None)."""
     if args.embeddings_csv and args.embeddings_csv.exists():
@@ -75,21 +87,16 @@ def get_embeddings(args):
 
     out_csv = args.embeddings_csv or (args.out.parent / (src.stem + "_embeddings.csv"))
     out_csv.parent.mkdir(parents=True, exist_ok=True)
-    print(f"Encoding {src.name} with ESMC (device={args.device}, "
-          f"--prepend-m {INFERENCE_PREPEND_M}) -> {out_csv}", flush=True)
-    ER.embed_to_csv(src, out_csv, prepend_m=INFERENCE_PREPEND_M,
-                    device=args.device, input_type=itype, **kw)
+    if out_csv.exists():
+        _report_reuse(out_csv)
+    else:
+        print(f"Encoding {src.name} with ESMC (device={args.device}, "
+              f"--prepend-m {INFERENCE_PREPEND_M}) -> {out_csv}", flush=True)
+        ER.embed_to_csv(src, out_csv, prepend_m=INFERENCE_PREPEND_M,
+                        device=args.device, input_type=itype, **kw)
     ids, X, meta = ER.load_embeddings_csv(out_csv)
     seq_col = next((c for c in ("Protein", args.seq_col) if c in meta.columns), None)
     return ids, X, (meta[seq_col].astype(str).tolist() if seq_col else None)
-
-
-def predict_nat_proba(nat_bundle, X):
-    """Return the 3-class probability matrix; callers validate the bundle class ordering."""
-    clf = nat_bundle["clf"]
-    pca = nat_bundle.get("pca")
-    Xt = pca.transform(X) if pca is not None else X
-    return clf.predict_proba(Xt)
 
 
 def confidence_label(n_toxic, n_seeds):
@@ -102,22 +109,17 @@ def confidence_label(n_toxic, n_seeds):
     return "MAJORITY_NONTOXIC"
 
 
-def main():
-    args = parse_args()
-    if sum(bool(x) for x in (args.fasta, args.csv)) != 1 and not (
-            args.embeddings_csv and args.embeddings_csv.exists()):
-        sys.exit("ERROR: give exactly one of --fasta / --csv (or an existing --embeddings-csv).")
-    if args.out.exists() and not args.force:
-        sys.exit(f"ERROR: {args.out} exists. Use --force to overwrite.")
+def score_embeddings(X, ids, seqs=None, seeds=TSF.ALL_SEEDS,
+                     models_root=TSF.MODELS_ROOT_DEFAULT,
+                     bc_precision_target=TSF.BC_PRECISION_TARGET_DEFAULT,
+                     nat_threshold=TSF.NAT_RATIO_DEFAULT):
+    """Score ESMC embeddings with the seed ensemble and return the prediction table.
 
-    ids, X, seqs = get_embeddings(args)
-    n, n_seeds = len(ids), len(args.seeds)
-    nat_rule = (f"relaxed @ ratio {args.nat_threshold:g}" if args.nat_threshold
-                else "plain argmax")
-    print(f"\nScoring {n:,} sequences with {n_seeds} seed models "
-          f"@ precision target {args.bc_precision_target:.0%} (CPU)")
-    print(f"NatFilter rule: {nat_rule}")
-
+    Each seed carries its own score threshold, so the per-seed calls are summed into
+    votes rather than averaged into one probability. Rows come back sorted by toxic-vote
+    count, which is the order predict.py writes to CSV.
+    """
+    n, n_seeds = len(ids), len(seeds)
     out = pd.DataFrame({"seq_id": ids})
     if seqs is not None:
         out["sequence"] = seqs
@@ -126,17 +128,17 @@ def main():
     natural_votes = np.zeros(n, dtype=int)
     tox_prob_cols, nat_prob_cols = [], []
 
-    for seed in args.seeds:
-        bc_path, nat_path = TSF.resolve_seed_paths(seed, args.models_root)
+    for seed in seeds:
+        bc_path, nat_path = TSF.resolve_seed_paths(seed, models_root)
         bc_bundle, nat_bundle = TSF.load_bundle(bc_path), TSF.load_bundle(nat_path)
         if list(nat_bundle["clf"].classes_) != [0, 1, 2]:
-            sys.exit(f"ERROR: NatFilter seed {seed} classes_ != [0,1,2].")
-        thr = TSF.threshold_from_bundle(bc_bundle, args.bc_precision_target)
+            raise ValueError(f"NatFilter seed {seed} classes_ != [0,1,2].")
+        thr = TSF.threshold_from_bundle(bc_bundle, bc_precision_target)
         prob = TSF.predict_scores(bc_bundle, X)
 
-        nat_idx = TSF.predict_class(nat_bundle, X)
-        nat_proba = predict_nat_proba(nat_bundle, X)
-        nat_idx = TSF.apply_nat_ratio(nat_proba, nat_idx, args.nat_threshold)
+        nat_proba = TSF.predict_proba_class(nat_bundle, X)
+        nat_idx = TSF.apply_nat_ratio(nat_proba, TSF.predict_class(nat_bundle, X),
+                                      nat_threshold)
         nat_prob = nat_proba[:, [TSF.META_IDX, TSF.UNIREF_IDX]].sum(axis=1)
 
         is_toxic = prob >= thr
@@ -170,7 +172,66 @@ def main():
             "nat_prob_mean", "nat_prob_std", "passes_double_filter"]
     lead = [c for c in lead if c in out.columns]
     out = out[lead + [c for c in out.columns if c not in lead]]
-    out = out.sort_values(["n_seeds_toxic", "tox_prob_mean"], ascending=[False, False])
+    return out.sort_values(["n_seeds_toxic", "tox_prob_mean"], ascending=[False, False])
+
+
+def predict(df, id_col="ID", seq_col="sequence", device="cpu", embeddings_csv=None, **kw):
+    """Embed the sequences in a dataframe and score them.
+
+    Accepts a polars or pandas dataframe holding an id column and a sequence column.
+    Returns (predictions, embeddings): the same table predict.py writes to CSV, and the
+    960-dimensional ESMC embeddings it was scored from. Without embeddings_csv the
+    embeddings are computed in a temporary directory every call; pass a path to cache
+    them, and that file is reused on the next call instead of re-encoding.
+
+    Remaining keyword arguments go to score_embeddings (seeds, bc_precision_target,
+    nat_threshold, models_root).
+    """
+    if hasattr(df, "to_pandas"):          # polars in, pandas out
+        df = df.to_pandas()
+    missing = [c for c in (id_col, seq_col) if c not in df.columns]
+    if missing:
+        raise ValueError(f"dataframe has no column {missing}; it has {list(df.columns)}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        in_csv = Path(tmp) / "sequences.csv"
+        df[[id_col, seq_col]].to_csv(in_csv, index=False)
+        out_csv = Path(embeddings_csv) if embeddings_csv else Path(tmp) / "embeddings.csv"
+        out_csv.parent.mkdir(parents=True, exist_ok=True)
+        if out_csv.exists():
+            _report_reuse(out_csv)
+        else:
+            print(f"Encoding {len(df):,} sequences with ESMC (device={device}, "
+                  f"--prepend-m {INFERENCE_PREPEND_M})", flush=True)
+            ER.embed_to_csv(in_csv, out_csv, prepend_m=INFERENCE_PREPEND_M, device=device,
+                            input_type="csv", id_col=id_col, seq_col=seq_col)
+        ids, X, meta = ER.load_embeddings_csv(out_csv, id_col=id_col)
+        embeddings = pd.read_csv(out_csv)
+
+    seqs = meta[seq_col].astype(str).tolist() if seq_col in meta.columns else None
+    print(f"\nScoring {len(ids):,} sequences with {len(kw.get('seeds', TSF.ALL_SEEDS))} "
+          f"seed models (CPU)")
+    return score_embeddings(X, ids, seqs, **kw), embeddings
+
+
+def main():
+    args = parse_args()
+    if sum(bool(x) for x in (args.fasta, args.csv)) != 1 and not (
+            args.embeddings_csv and args.embeddings_csv.exists()):
+        sys.exit("ERROR: give exactly one of --fasta / --csv (or an existing --embeddings-csv).")
+    if args.out.exists() and not args.force:
+        sys.exit(f"ERROR: {args.out} exists. Use --force to overwrite.")
+
+    ids, X, seqs = get_embeddings(args)
+    n, n_seeds = len(ids), len(args.seeds)
+    nat_rule = (f"relaxed @ ratio {args.nat_threshold:g}" if args.nat_threshold
+                else "plain argmax")
+    print(f"\nScoring {n:,} sequences with {n_seeds} seed models "
+          f"@ precision target {args.bc_precision_target:.0%} (CPU)")
+    print(f"NatFilter rule: {nat_rule}")
+
+    out = score_embeddings(X, ids, seqs, args.seeds, args.models_root,
+                           args.bc_precision_target, args.nat_threshold)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(args.out, index=False)

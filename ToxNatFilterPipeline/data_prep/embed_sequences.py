@@ -166,7 +166,10 @@ def embed_sequences(id_seq_pairs, model_name, device, cache=None):
 
     print(f"Loading {model_name} on {device} ...")
     tokenizer = get_esmc_model_tokenizers()
-    model = ESMC.from_pretrained(model_name).to(torch.float32).to(device)
+    # Load on CPU so esm cannot pick the weight precision for us, then round to bfloat16
+    # here: every stored embedding came from bf16 weights, so a host with no GPU must match.
+    model = (ESMC.from_pretrained(model_name, device=torch.device("cpu"))
+             .to(torch.bfloat16).to(torch.float32).to(device))
     model.eval()
 
     with torch.no_grad():

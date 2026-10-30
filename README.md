@@ -51,8 +51,9 @@ Results default to `inference/output/predictions.csv`, sorted by decreasing toxi
 Per-seed probabilities and naturalness classes are also included. `--seeds` changes the ensemble.
 
 To confirm the install, run `python -m unittest discover tests` from the repository root. It
-embeds the 12 example sequences with ESM-C on CPU and scores them, then replays the
-classifiers on the 12 stored embeddings in `tests/` to verify reproducibility exactly. The
+embeds the eight example sequences with ESM-C on CPU, checks those embeddings against the
+stored ones on relative L2, and scores them; it then replays the classifiers on the stored
+embeddings in `tests/` to verify reproducibility exactly. The
 first run downloads the esmc_300m weights (1.33 GB); no HuggingFace account is needed.
 GitHub Actions runs the same command on every push to `main` and every pull request.
 
@@ -181,6 +182,12 @@ coverage, and whole clusters stay together in both the 80/20 train/test split an
 seed's own bundle. It calls a sequence natural when NatFilter returns metagenomic or
 uniref under the relaxed rule above.
 
+Every embedding here comes from ESM-C weights rounded to bfloat16, which is what the
+models were trained on, so `embed_sequences.py` pins that precision explicitly rather than
+letting it depend on whether the host has a GPU. Compare embeddings with relative L2 error
+rather than cosine similarity, which stays near 1.0 even for differences large enough to
+change a call; under 1e-4 means a match, while roughly 5e-3 means full float32 weights.
+
 ## Repository layout
 
 Most people want one of two things, and both are small.
@@ -193,7 +200,7 @@ Most people want one of two things, and both are small.
 | `toxsynfilter.py` | bundle loader and the NatFilter relaxation rule |
 | `ToxNatFilterPipeline/data_prep/embed_runner.py` | ESM-C embedding |
 | `models/mfix0611/` | the five trained seeds |
-| `tests/` | install smoke test: embeds the 12 example sequences, then replays the classifiers on the stored embeddings |
+| `tests/` | install smoke test: embeds the eight example sequences, then replays the classifiers on the stored embeddings |
 
 **To rebuild the figures**, you need `figures/` and the stored tables its panels read.
 `figures/` holds the shared style package, one composite script per manuscript figure with
