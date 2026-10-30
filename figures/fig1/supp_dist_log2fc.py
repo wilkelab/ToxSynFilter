@@ -27,7 +27,7 @@ from figures.figure_style import FS, apply_style, save_figure        # noqa: E40
 from figures.ggplot_theme import GG, ggplot_legend, ggplot_panel     # noqa: E402
 
 DESEQ2 = _repo / "data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
-OUT_STEM = _repo / "outputs_std_explore/FIGS/dist_log2FC_BC"
+OUT_STEM = _repo / "figures/_renders/dist_log2FC_BC"
 
 # The labelling rule the assay uses: depleted after induction, at significance.
 PADJ, LFC = 0.05, -1.0
