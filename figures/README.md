@@ -1,14 +1,25 @@
 # Manuscript figures
 
-[FIGURES.md](../FIGURES.md) maps panels to producer scripts, inputs, commands, and
-working directories. Published PNGs are tracked in `main/` and `supplemental/`;
-temporary renders go to `_renders/`.
+[FIGURES.md](../FIGURES.md) lists what every panel reads, with its command and working
+directory. Published PNGs are tracked in `main/` and `supplemental/`; temporary renders go
+to `_renders/`. `main/` holds one image per manuscript figure, `supplemental/` holds single
+panels.
 
-## Regenerate panels
+## Regenerate figures
 
-Use [tools/render_all_figures.sh](../tools/render_all_figures.sh). It is a dry run by
-default; `--list` prints every target with its tier and the working directory it must run
-from, which differs per producer. `--run` renders and then collects.
+`figureN.py` draws every data panel of manuscript figure N onto one grid, so the panels of
+a figure share a coordinate system and need no realignment. Each runs from the repo root
+with no arguments. The panel modules in `figN/` can also run alone, and the composite calls
+the same `draw()` they do, so the two cannot disagree:
+
+```bash
+python figures/figure3.py          # the whole figure
+python figures/fig3/panel_3d.py    # one panel
+```
+
+For everything at once, use [tools/render_all_figures.sh](../tools/render_all_figures.sh).
+It is a dry run by default; `--list` prints every target with its tier and the working
+directory it must run from, which differs per producer. `--run` renders and then collects.
 
 `--run` on its own renders only the cheap set -- targets that re-render from stored
 predictions, tables, embeddings and coordinate caches. Refitting a model, re-running

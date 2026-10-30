@@ -7,13 +7,15 @@ Upstream of the figures: [`PROVENANCE.md`](PROVENANCE.md).
 ```bash
 bash tools/render_all_figures.sh --list    # targets, tiers, working dirs
 bash tools/render_all_figures.sh           # dry run of the quick set — touches nothing
-bash tools/render_all_figures.sh --run     # quick set (27 targets), then collect + --check
-bash tools/render_all_figures.sh --run --full      # everything (34), hours
+bash tools/render_all_figures.sh --run     # quick set (35 targets), then collect + --check
+bash tools/render_all_figures.sh --run --full      # everything (42), hours
 bash tools/render_all_figures.sh --run ablation    # one slow target by name
+bash tools/render_all_figures.sh --run fig3        # one whole manuscript figure
 ```
 
 It runs each script below in its required working directory, then copies the results into
-`figures/main/` and `figures/supplemental/`.
+`figures/main/` and `figures/supplemental/`. A main figure arrives as one image; the
+supplementals arrive as single panels.
 
 **The default is a quick run**: every panel rebuildable from a stored table or a coordinate
 cache. It skips the slow-tier targets — the ones that retrain, re-run inference, recompute
@@ -30,7 +32,7 @@ What the slow steps cost, and what stands in for them on a quick run:
 | `umapsweep_full` | refits every UMAP; unseeded, so it moves published coordinates | `umapsweep` → `--replot`, draws from `umap_sweep_cache` and fits nothing |
 | `untested_full` | 5-seed inference over three design sets | `suppscore` → `panel_untested_score_dist.py`, from the tracked `figure_tables/` slim copies |
 | `ablation` | the only target that genuinely refits models (`pipe.fit`) | none |
-| `3b` | full inference over the external splits | none — `01b_crosscheck_toxfilter.py` is the only producer of the shipped panel |
+| `3b` | full inference over the external splits | none — `01b_crosscheck_toxfilter.py` is the only producer of `crosscheck_predictions.csv`, which panels 3b and 3c both read |
 | `suppke` | 12k CAR-T inference | none |
 | `suppnomp` | the no-MPNN CAR-T arm — only ~1 min, but needs the external embeddings | none |
 | `1b`, `deseq30k` | DESeq2 (~1 min each) — but `1b` rewrites the toxicity-label directory | none |
@@ -54,27 +56,49 @@ outside this repo and have no producer.
 
 ## Main
 
-| Panel | Shows | Script | cwd |
-|---|---|---|---|
-| 1a | Assay / study design | — schematic, external | — |
-| 1b | Volcano T2 M1 vs M2 (7k) | `Rscript R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426.R 7k` → `<stamp>/T2_M1_vs_M2_volcano.png` | `R_scripts/Deseq2_pipeline/` |
-| 1c | Monoculture growth, 3-class | `MONO/plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2` | own |
-| 2a | Toxic share by library origin, 100% stacked bars | `PIPE/naturalness_analysis/makePieChart.py` → `PIPE/outputs/toxicity_by_origin_stacked.png`; the same run also writes `toxicity_by_origin.png`, a pie pair no figure collects | any |
-| 2b | PCA, toxicity + origin | `PIPE/naturalness_analysis/aux_compute_PCA_embeddings.py` → `Rscript R_scripts/plot_Fig2_PCA.R` | any |
-| 3a | Filter design | — schematic, external | — |
-| 3b | PR overlay, matched tests | `PIPE/train/01b_crosscheck_toxfilter.py` | root |
-| 3c | ToxFilter CM, BC head | `figures/scripts/render_confusion_matrices.py` → key `tox` | root |
-| 3d | NatFilter CM, held-out test | `figures/scripts/render_confusion_matrices.py` → key `nattest`; counts come from `PIPE/outputs/natfilter_test_cm/`, a crosstab of stage 03's own canonical predictions published by `tools/export_figure_tables.py --panel 3d` | root |
-| 3e | % toxic funnel, 5 seeds | `figures/scripts/panel_toxicity_funnel_5seed.py` (canonical `outputs_03_threshnat_p75` tree; `--tree` selects another) | root |
-| 4a | UMAP, all 5 datasets | `PIPE/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py` | any |
-| 4b | NatFilter CM on generated | `figures/scripts/render_confusion_matrices.py` → key `natgen`; source table written by `inference/eval_natfilter_3class_on_generated.py`, published by `tools/export_figure_tables.py --panel 4b` | root |
-| 4c | Growth, BC / RFd3 / BoltzGen | `MONO/plot_monoculture_three_datasets.py --only growth` | own |
-| 4d | ToxFilter CM, Leah CAR-T | `figures/scripts/render_confusion_matrices.py` → key `leah` | root |
-| 4e | Double-filter recovery, CAR-T | `figures/scripts/cart_doublefilter_recovery.py` | root |
-| 5a | Rescue workflow | — schematic, external | — |
-| 5b | Rescue temp-panel UMAP | `PIPE/bindcraft_rescue_pipeline/07b_plot_temp_panels_umap_grouped.py --palette damped --parent all` | own |
-| 5c | Rescue survival bars, 5/5 | `PIPE/bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel bars`; reads the tracked canonical funnel in `PIPE/outputs/rescue_funnel/` (`--funnels` selects `_base` / `_relaxed_meta`) | own |
-| 5d | Rescue monoculture | `MONO/Rescue/tidy_monoculture_od.py` then `MONO/Rescue/plot_monoculture_rescue.py` (no arguments) | own |
+One script draws one whole figure. All five run from the repo root and need no arguments.
+
+| Figure | Panels | Script |
+|---|---|---|
+| 1 | B–C | `figures/figure1.py` |
+| 2 | A–B | `figures/figure2.py` |
+| 3 | B–E | `figures/figure3.py` |
+| 4 | A–E | `figures/figure4.py` |
+| 5 | B–D | `figures/figure5.py` |
+
+Panels 1a, 3a and 5a are schematics drawn outside this repo. Nothing here produces them;
+they are placed beside the composite when the page is laid out, along with panel letters.
+
+To render a single panel instead of a whole figure, run its module directly — for example
+`python figures/fig3/panel_3d.py`. The panel writes a standalone PNG into
+`figures/_renders/` and uses the same `draw()` the composite calls, so the two cannot
+disagree.
+
+### What each panel reads
+
+Nothing here trains, predicts or embeds; every panel replays a stored table or cache.
+
+| Panel | Module | Reads |
+|---|---|---|
+| 1b | `fig1/panel_1b.py` | `data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv` |
+| 1c | `fig1/panel_1c.py` | `MONO/monoculture_od_combined_tidy.csv`, trial 2, induced arm only |
+| 2a | `fig2/panel_2a.py` | the five seed-5132026 split CSVs, train and test pooled |
+| 2b | `fig2/panel_2b.py` | `PIPE/outputs/Fig2_PCA_embeddings/pca_coords.csv`, written by `aux_compute_PCA_embeddings.py` |
+| 3b | `fig3/panel_3b.py` | `crosscheck_predictions.csv`, written by `train/01b_crosscheck_toxfilter.py` |
+| 3c | `fig3/panel_3c.py` | the same file, BC head on the Bindcraft split |
+| 3d | `fig3/panel_3d.py` | `PIPE/outputs/natfilter_test_cm/`, published by `tools/export_figure_tables.py --panel 3d` |
+| 3e | `fig3/panel_3e.py` | `PIPE/outputs/figure_tables/funnel_seed_*.csv` — the canonical `outputs_03_threshnat_p75` tree |
+| 4a | `fig4/panel_a.py` | `PIPE/outputs/PCA_UMAP/umap_coords_cache.csv`. Cached on purpose: UMAP fits are unseeded, so a refit moves the published coordinates |
+| 4b | `fig4/panel_b.py` | `PIPE/outputs/eval_natfilter_3class_on_generated/`, published by `--panel 4b` |
+| 4c | `fig4/panel_c.py` | the three `*_od_tidy.csv` under `MONO/`, trial 1, induced arm only |
+| 4d | `fig4/panel_d.py` | `PIPE/outputs/figure_tables/leah_canonical/predictions.csv` |
+| 4e | `fig4/panel_e.py` | the same file; a sequence passes when it is nontoxic and called metagenomic or uniref |
+| 5b | `fig5/panel_5b.py` | the stored `umap_cache.npz`; never refits |
+| 5c | `fig5/panel_5c.py` | `PIPE/outputs/rescue_funnel/funnel_per_temperature_canonical.csv`. Draws T=0.3 through T=10 and leaves out the T=100 rows the table also holds, so this panel shows one fewer temperature than panel 5b |
+| 5d | `fig5/panel_5d.py` | `MONO/Rescue/pooled/rescue_pooled_tidy.csv`, written by `tidy_monoculture_od.py` |
+
+The old per-panel producers still exist and still make the supplemental panels listed
+below. They no longer feed `figures/main/`.
 
 ## Supplemental
 

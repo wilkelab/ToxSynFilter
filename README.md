@@ -126,8 +126,16 @@ published-result replay: fresh clustering can change partitions, and embedding
 precision can differ by device. Dependencies are not fully locked, so a fresh
 installation is not guaranteed to reproduce model fits or image bytes exactly.
 
-**Regenerate figures** with the runner, which renders each panel in its required working
-directory and then refreshes the galleries:
+**Regenerate figures.** One script draws one whole manuscript figure, from the repo root,
+with no arguments:
+
+```bash
+python figures/figure3.py            # the whole of Figure 3
+python figures/fig3/panel_3d.py      # or just one panel of it
+```
+
+The runner does all five, plus every supplemental panel, and copies the results into the
+galleries:
 
 ```bash
 bash tools/render_all_figures.sh --list   # targets, tiers, working directories
@@ -137,13 +145,17 @@ bash tools/render_all_figures.sh --run --full   # also retrain, re-infer, recomp
 ```
 
 The default is a quick run. It skips the targets that retrain models, re-run inference,
-recompute SHAP or rewrite the DESeq2 label directory; those panels are tracked in
+recompute SHAP or rewrite the DESeq2 label directory. Those panels are already tracked in
 `figures/supplemental/`, so the gallery stays complete either way. Naming a target runs it
-regardless of tier. [FIGURES.md](FIGURES.md) maps each panel to its producing script and
-records which slow steps have a cached stand-in. Two notebook-backed supplements and the
-schematic panels are not run by the runner; `--list` names them. `--collect-only` copies
-existing outputs without rendering. [PROVENANCE.md](PROVENANCE.md) records input
-lineage, verification evidence, and remaining reproduction gaps.
+whatever its tier. [FIGURES.md](FIGURES.md) lists what every panel reads and which slow
+steps have a cached stand-in. Two notebook-backed supplements and the three schematics are
+not run by the runner; `--list` names them. `--collect-only` copies existing output without
+rendering. [PROVENANCE.md](PROVENANCE.md) records input lineage, verification evidence,
+and the gaps that remain.
+
+Figures 1, 3 and 5 open with a schematic panel drawn outside this repo. The composite
+supplies every data panel of its figure; the schematic and the panel letters are added
+when the page is laid out.
 
 ![ToxSynFilter pipeline: raw FASTQ through NGS trimming and alignment, DESeq2, toxicity labels, ESM-C embedding, MMseqs2 splits, model training, inference and figures](docs/pipeline_flow.svg)
 
@@ -172,9 +184,9 @@ uniref under the relaxed rule described above.
 | `ToxNatFilterPipeline/` | Data preparation, training, inference, QC, naturalness, and rescue workflows. |
 | `PropertyAnalysis/` | SHAP, sequence properties, and ESM-C pseudo-likelihood. |
 | `validation/`, `R_scripts/` | Monoculture, IVTT, DESeq2, and assay plots. |
-| `figures/` | Shared styles, panel renderers, and published galleries. |
+| `figures/` | Shared style package, one composite script per manuscript figure with its panel modules, the supplemental panel renderers, and the published galleries. |
 | `tools/` | Figure runner, figure-table exporter, data utilities, embedding manifest, codon optimization, and release packaging. |
-| `tests/` | Install smoke test, plus unit tests for the NatFilter relaxation rule, the embedding cache, and the CAR-T team join. |
+| `tests/` | Install smoke test: embeds the 12 example sequences with ESM-C, then replays the classifiers on the stored embeddings. |
 
 Embeddings are 960-dimensional ESM-C mean pools. Toxicity labels are `0` = nontoxic
 and `1` = toxic; use the `label` column, not `log2FoldChange`, as the class label.

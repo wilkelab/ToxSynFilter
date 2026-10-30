@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from .figure_style import FS
 
-# plotnine theme_bw() + paper_theme(), as measured off figures/main/fig4c_three_datasets_growth.png
-# at 600 dpi (1 pt = 8.333 px). Line widths are points.
+# plotnine theme_bw() + paper_theme(), measured off a 600-dpi plotnine render
+# (1 pt = 8.333 px). Line widths are points.
 GG = {
     "panel_bg":     "white",        # theme_bw, not the grey of theme_grey
     "grid":         "#EBEBEB",      # one step lighter than theme_bw, as the matplotlib
