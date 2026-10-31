@@ -3,7 +3,7 @@
 ToxSynFilter screens designed protein sequences with two ensembled classifiers:
 
 - **ToxFilter** predicts induction-dependent host-fitness burden of designed proteins in *E. coli*.
-- **NatFilter** an optional layer that classifies sequences as designed (represented by BindCraft sequences, which the classifier was trained on) or natural-like (represented as metagenomic- or UniRef-like sequences).
+- **NatFilter** is an optional layer that classifies sequences as designed (represented by BindCraft sequences, which the classifier was trained on) or natural-like (represented as metagenomic- or UniRef-like sequences).
 
 **NatFilter runs relaxed by default.** A sequence counts as natural when
 `P(bindcraft) <= 0.8`. Every shipped figure and table uses this rule, because the stringent, un-relaxed version can lead to too few designed sequences passing the naturalness requirement. 
@@ -51,11 +51,18 @@ Results default to `inference/output/predictions.csv`, sorted by decreasing toxi
 Per-seed probabilities and naturalness classes are also included. `--seeds` changes the ensemble.
 
 To confirm the install, run `python -m unittest discover tests` from the repository root. It
-embeds the eight example sequences with ESM-C on CPU, checks those embeddings against the
-stored ones on relative L2, and scores them; it then replays the classifiers on the stored
-embeddings in `tests/` to verify reproducibility exactly. The
-first run downloads the esmc_300m weights (1.33 GB); no HuggingFace account is needed.
-GitHub Actions runs the same command on every push to `main` and every pull request.
+embeds the eight example sequences with ESM-C, checks those embeddings against the stored
+ones on relative L2, and scores them; it then replays the classifiers on the stored
+embeddings in `tests/` to verify reproducibility exactly. The first run downloads the
+esmc_300m weights (1.33 GB); no HuggingFace account is needed. GitHub Actions runs the same
+command on every push to `main` and every pull request.
+
+Embeddings come from ESM-C weights rounded to bfloat16, which is what the models were
+trained on, so `embed_sequences.py` pins that precision explicitly rather than letting it
+depend on whether the host has a GPU. Compare embeddings with relative L2 error, never
+cosine similarity, which stays near 1.0 even for differences large enough to change a call:
+under 1e-4 is a match, while roughly 5e-3 means the weights loaded at full float32. GPU
+encoding is bit-identical run to run, while multi-threaded CPU encoding varies by up to 2e-6.
 
 ## Reproduce analyses and figures
 
@@ -161,32 +168,6 @@ when the page is laid out.
 ![ToxSynFilter pipeline: raw FASTQ through NGS trimming and alignment, DESeq2, toxicity labels, ESM-C embedding, MMseqs2 splits, model training, inference and figures](docs/pipeline_flow.svg)
 
 Dashed boxes are external data; the red arrow is the one manual step, where DESeq2 output is lifted out of its timestamped run directory and renamed.
-
-## Scope and limitations
-
-ToxFilter's two heads are fit separately: one on 6,751 labeled BindCraft designs, the
-other on 28,183 labeled metagenomic sequences. NatFilter adds 50,000 UniRef50 sequences,
-which carry no toxicity label.
-
-A sequence is labeled toxic when DESeq2 reports `padj < 0.05` and `log2FC < -1`. That
-holds for 30.1% of the BindCraft set and 7.7% of the metagenomic set. Both totals are
-smaller than the DESeq2 tables they come from, mostly because labeling first drops rows
-with `baseMean < 5`.
-
-Training sequences run 67 to 150 amino acids. Other lengths are untested, and so is every
-host other than *E. coli*. MMseqs2 clusters all sequences at 30% identity and 80%
-coverage, and whole clusters stay together in both the 80/20 train/test split and the
-5-fold cross-validation, so no cluster appears on both sides.
-
-`predict.py` runs the BindCraft head at a 75%-precision operating point, read from each
-seed's own bundle. It calls a sequence natural when NatFilter returns metagenomic or
-uniref under the relaxed rule above.
-
-Every embedding here comes from ESM-C weights rounded to bfloat16, which is what the
-models were trained on, so `embed_sequences.py` pins that precision explicitly rather than
-letting it depend on whether the host has a GPU. Compare embeddings with relative L2 error
-rather than cosine similarity, which stays near 1.0 even for differences large enough to
-change a call; under 1e-4 means a match, while roughly 5e-3 means full float32 weights.
 
 ## Repository layout
 
