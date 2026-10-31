@@ -35,7 +35,10 @@ a = ap.parse_args()
 src = dp.splits_dir(5132030) / "Test_metagenomic.csv"
 d = pd.read_csv(src, usecols=["ID", "sequence"]).head(a.n)
 tok = get_esmc_model_tokenizers()
-model = ESMC.from_pretrained(MODEL_NAME).to(torch.float32).to(DEV).eval()
+# Load on CPU so esm cannot pick the weight precision from the host, then round to bfloat16
+# here: the stored scores came from bf16 weights, and float32 shifts them ~8e-4.
+model = (ESMC.from_pretrained(MODEL_NAME, device=torch.device("cpu"))
+         .to(torch.bfloat16).to(torch.float32).to(DEV).eval())
 rng = random.Random(a.seed)
 
 rows = []

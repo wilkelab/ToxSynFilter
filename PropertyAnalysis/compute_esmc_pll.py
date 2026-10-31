@@ -100,7 +100,10 @@ def main():
     dev = RESOLVED_DEVICE
     print(f"Loading {MODEL_NAME} on {dev} ...")
     tokenizer = get_esmc_model_tokenizers()
-    model = ESMC.from_pretrained(MODEL_NAME).to(torch.float32).to(dev).eval()
+    # Load on CPU so esm cannot pick the weight precision from the host, then round to
+    # bfloat16 here: the stored scores came from bf16 weights, and float32 shifts them ~8e-4.
+    model = (ESMC.from_pretrained(MODEL_NAME, device=torch.device("cpu"))
+             .to(torch.bfloat16).to(torch.float32).to(dev).eval())
     mask_id = tokenizer.mask_token_id
 
     out_path = Path(args.output)
