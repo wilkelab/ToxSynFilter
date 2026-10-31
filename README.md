@@ -20,7 +20,7 @@ From a clone of this repository:
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python predict.py --fasta inference/input/example_seqs.fasta
+python predict.py --csv tests/Example_sequences.csv --seq Sequence
 ```
 
 Encoding requires ESM-C weights, which may need downloading on first use. ESM-C encoding is defaulted to CPU, unless cuda is specified.

@@ -20,7 +20,7 @@ Regenerate both fixtures deliberately, and say so in the commit, if the models, 
 rule, or the embedding precision change:
 
     python ToxNatFilterPipeline/data_prep/embed_sequences.py \
-        --input inference/input/Example_sequences.csv --output tests/example_embeddings.csv \
+        --input tests/Example_sequences.csv --output tests/example_embeddings.csv \
         --input-type csv --id ID --seq Sequence --prepend-m m_conditional --device cpu
     python predict.py --embeddings-csv tests/example_embeddings.csv --seq Sequence \
         --out tests/expected_predictions.csv --force
@@ -38,7 +38,7 @@ TESTS = Path(__file__).resolve().parent
 REPO = TESTS.parent
 EXPECTED = TESTS / "expected_predictions.csv"
 STORED_EMB = TESTS / "example_embeddings.csv"
-INPUT = REPO / "inference" / "input" / "Example_sequences.csv"
+INPUT = TESTS / "Example_sequences.csv"
 SEQ_COL = "Sequence"
 N_EMBED_DIMS = 960
 
