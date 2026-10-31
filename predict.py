@@ -2,11 +2,12 @@
 """Score protein sequences with the five-seed ToxFilter and NatFilter ensemble.
 
     python predict.py --csv tests/Example_sequences.csv --seq Sequence
-    python predict.py --fasta designs.fasta --device cuda:0
+    python predict.py --fasta designs.fasta --device cpu
     python predict.py --embeddings-csv precomputed.csv
 
-Embeds with ESMC after adding a start methionine (M) if it doesn't already have one; Runs on CPU unless --device cuda:N is
-given. Writes inference/output/predictions.csv, sorted by decreasing toxic-vote count.
+Embeds with ESMC after adding a start methionine (M) if it doesn't already have one; encodes
+on GPU when one is present and falls back to CPU when it is not. Writes
+inference/output/predictions.csv, sorted by decreasing toxic-vote count.
 
 NatFilter runs relaxed by default: a sequence counts as natural when P(bindcraft) <= 0.8. 
 Pass --nat-threshold 0 for the most stringent condition.
@@ -46,7 +47,10 @@ def parse_args():
     p.add_argument("--seq", default="sequence", dest="seq_col",
                    help="Sequence column name; a column called Protein is preferred when present")
     p.add_argument("--out", type=Path, default=DEFAULT_OUT)
-    p.add_argument("--device", default="cpu", help="cpu (default) or cuda:N for the encode step")
+    # embed_sequences.py resolves this to cuda when one is visible and cpu when none is, so
+    # the default is a preference rather than a requirement. cuda:N pins that physical GPU.
+    p.add_argument("--device", default="cuda",
+                   help="encode step device: cuda (default), cuda:N, or cpu")
     p.add_argument("--models-root", type=Path, default=TSF.MODELS_ROOT_DEFAULT)
     p.add_argument("--seeds", nargs="+", default=TSF.ALL_SEEDS)
     p.add_argument("--bc-precision-target", type=float, default=TSF.BC_PRECISION_TARGET_DEFAULT,
@@ -175,7 +179,7 @@ def score_embeddings(X, ids, seqs=None, seeds=TSF.ALL_SEEDS,
     return out.sort_values(["n_seeds_toxic", "tox_prob_mean"], ascending=[False, False])
 
 
-def predict(df, id_col="ID", seq_col="sequence", device="cpu", embeddings_csv=None, **kw):
+def predict(df, id_col="ID", seq_col="sequence", device="cuda", embeddings_csv=None, **kw):
     """Embed the sequences in a dataframe and score them.
 
     Accepts a polars or pandas dataframe holding an id column and a sequence column.
