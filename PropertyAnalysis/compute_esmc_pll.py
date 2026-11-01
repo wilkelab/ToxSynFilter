@@ -2,8 +2,7 @@
 """Compute ESM-C masked-marginal pseudo-log-likelihood, masking one residue at a time.
 
 Writes pll_mean (per-residue mean, comparable across lengths) and pll_sum
-(length-dependent total). Uses esmc_300m in float32, sequence cleaning, and
-conditional start-Met prepending to match the NatFilter sequence convention.
+(length-dependent total). 
 
     python PropertyAnalysis/compute_esmc_pll.py --input seqs.csv --id-col ID \
         --seq-col sequence --output pll.csv --device cpu
@@ -100,8 +99,9 @@ def main():
     dev = RESOLVED_DEVICE
     print(f"Loading {MODEL_NAME} on {dev} ...")
     tokenizer = get_esmc_model_tokenizers()
-    # Load on CPU so esm cannot pick the weight precision from the host, then round to
-    # bfloat16 here: the stored scores came from bf16 weights, and float32 shifts them ~8e-4.
+    # esm picks weight precision from the host: with a GPU present it rounds the weights to
+    # bfloat16, on a CPU-only machine it leaves them float32, which shifts every score by ~8e-4.
+    # Rounding here instead means a sequence scores the same whichever kind of machine runs it.
     model = (ESMC.from_pretrained(MODEL_NAME, device=torch.device("cpu"))
              .to(torch.bfloat16).to(torch.float32).to(dev).eval())
     mask_id = tokenizer.mask_token_id
