@@ -38,7 +38,7 @@ Inference pre-pends an N-terminal methionine only when absent, by default. Run `
 
 Both ToxFilter and NatFilter were trained on five random-seeded splits, so each is a 5-classifier ensemble filter that ranks toxicity and naturalness based on majority-vote (out of five). The classifiers are in `models/mfix0611/`. 
 
-Results default to `inference/output/predictions.csv`, sorted by decreasing toxic-vote count. With the default five seeds:
+Results default to `predictions.csv` in the working directory, sorted by decreasing toxic-vote count. With the default five seeds:
 
 | Column | Meaning |
 |---|---|

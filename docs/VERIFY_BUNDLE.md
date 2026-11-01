@@ -27,7 +27,7 @@ makes any gap point at your own copy. Test 1 does not need it, or any of the exp
 
 Tests 2, 4, 5 and 6 are Python; tests 1 and 3 are shell one-liners. Test 7 additionally needs
 `cutadapt`, `minimap2` and `samtools`. The DESeq2 section below needs `Rscript` plus the
-packages listed in `requirements-R.txt`.
+packages listed in `R_scripts/requirements-R.txt`.
 
 A fresh `git clone` names that folder `ToxSynFilter/`, while the commands below write
 `ToxicityFilter/` — substitute whatever your clone is called. The name is not load-bearing:

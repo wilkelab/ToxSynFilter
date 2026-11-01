@@ -19,7 +19,7 @@
 #
 # Each target runs in its own required working directory. Uses whatever python is active
 # (.venv: sklearn/plotnine); R targets need Rscript on PATH plus the packages listed in
-# requirements-R.txt.
+# R_scripts/requirements-R.txt.
 
 set -uo pipefail
 

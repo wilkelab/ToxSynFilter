@@ -51,7 +51,7 @@ MMseqs2 must be on your PATH for every script that clusters sequences:
 itself, so a missing binary fails at run time rather than at import.
 
 The DESeq2 step and the other Rscript panels need `Rscript` and the packages in
-`requirements-R.txt`; nothing else in the pipeline does.
+`R_scripts/requirements-R.txt`; nothing else in the pipeline does.
 
 Those two variables are the whole configuration. `data_paths.py` reads them and finds
 everything else, so you don't edit any files. There's a third, `TOXFILTER_EXTERNAL_DATA`, if

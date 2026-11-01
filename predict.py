@@ -7,7 +7,7 @@
 
 Embeds with ESMC after adding a start methionine (M) if it doesn't already have one; encodes
 on GPU when one is present and falls back to CPU when it is not. Writes
-inference/output/predictions.csv, sorted by decreasing toxic-vote count.
+predictions.csv in the working directory, sorted by decreasing toxic-vote count.
 
 NatFilter runs relaxed by default: a sequence counts as natural when P(bindcraft) <= 0.8. 
 Pass --nat-threshold 0 for the most stringent condition.
@@ -29,7 +29,7 @@ sys.path.insert(0, str(_REPO))
 import embed_runner as ER          # noqa: E402
 import toxsynfilter as TSF         # noqa: E402
 
-DEFAULT_OUT = _REPO / "inference" / "output" / "predictions.csv"
+DEFAULT_OUT = Path("predictions.csv")   # beside wherever you run it
 INFERENCE_PREPEND_M = "m_conditional" #this setting adds M wherever M doesn't exist as the starting amino acid, since ToxSynFilter was trained on M-containing sequences. 
 
 
