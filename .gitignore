@@ -1,238 +1,36 @@
-# Byte-compiled / optimized / DLL files
+# Project rules only. Editor and OS junk belongs in a global gitignore, not here.
+
+# Python, virtualenv and tool caches
 __pycache__/
 *.py[codz]
-*$py.class
-
-# C extensions
-*.so
-
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-
-# PyInstaller
-#  Usually these files are written by a python script from a template
-#  before PyInstaller builds the exe, so as to inject date/other infos into it.
-*.manifest
-*.spec
-
-# Installer logs
-pip-log.txt
-pip-delete-this-directory.txt
-
-# Unit test / coverage reports
-htmlcov/
-.tox/
-.nox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.py.cover
-.hypothesis/
-.pytest_cache/
-cover/
-
-# Translations
-*.mo
-*.pot
-
-# Django stuff:
 *.log
-local_settings.py
-db.sqlite3
-db.sqlite3-journal
-
-# Flask stuff:
-instance/
-.webassets-cache
-
-# Scrapy stuff:
-.scrapy
-
-# Sphinx documentation
-docs/_build/
-
-# PyBuilder
-.pybuilder/
-target/
-
-# Jupyter Notebook
-.ipynb_checkpoints
-
-# IPython
-profile_default/
-ipython_config.py
-
-# pyenv
-#   For a library or package, you might want to ignore these files since the code is
-#   intended to run in multiple environments; otherwise, check them in:
-# .python-version
-
-# pipenv
-#   According to pypa/pipenv#598, it is recommended to include Pipfile.lock in version control.
-#   However, in case of collaboration, if having platform-specific dependencies or dependencies
-#   having no cross-platform support, pipenv may install dependencies that don't work, or not
-#   install all needed dependencies.
-#Pipfile.lock
-
-# UV
-#   Similar to Pipfile.lock, it is generally recommended to include uv.lock in version control.
-#   This is especially recommended for binary packages to ensure reproducibility, and is more
-#   commonly ignored for libraries.
-#uv.lock
-
-# poetry
-#   Similar to Pipfile.lock, it is generally recommended to include poetry.lock in version control.
-#   This is especially recommended for binary packages to ensure reproducibility, and is more
-#   commonly ignored for libraries.
-#   https://python-poetry.org/docs/basic-usage/#commit-your-poetrylock-file-to-version-control
-#poetry.lock
-#poetry.toml
-
-# pdm
-#   Similar to Pipfile.lock, it is generally recommended to include pdm.lock in version control.
-#   pdm recommends including project-wide configuration in pdm.toml, but excluding .pdm-python.
-#   https://pdm-project.org/en/latest/usage/project/#working-with-version-control
-#pdm.lock
-#pdm.toml
-.pdm-python
-.pdm-build/
-
-# pixi
-#   Similar to Pipfile.lock, it is generally recommended to include pixi.lock in version control.
-#pixi.lock
-#   Pixi creates a virtual environment in the .pixi directory, just like venv module creates one
-#   in the .venv directory. It is recommended not to include this directory in version control.
-.pixi
-
-# PEP 582; used by e.g. github.com/David-OConnor/pyflow and github.com/pdm-project/pdm
-__pypackages__/
-
-# Celery stuff
-celerybeat-schedule
-celerybeat.pid
-
-# SageMath parsed files
-*.sage.py
-
-# Environments
-.env
-.envrc
 .venv
-env/
-venv/
-ENV/
-env.bak/
-venv.bak/
-#cuda-compatible venv
-.venv_cuda 
-
-# Spyder project settings
-.spyderproject
-.spyproject
-
-# Rope project settings
-.ropeproject
-
-# mkdocs documentation
-/site
-
-# mypy
-.mypy_cache/
-.dmypy.json
-dmypy.json
-
-# Pyre type checker
-.pyre/
-
-# pytype static type analyzer
-.pytype/
-
-# Cython debug symbols
-cython_debug/
-
-# PyCharm
-#  JetBrains specific template is maintained in a separate JetBrains.gitignore that can
-#  be found at https://github.com/github/gitignore/blob/main/Global/JetBrains.gitignore
-#  and can be added to the global gitignore or merged into this file.  For a more nuclear
-#  option (not recommended) you can uncomment the following to ignore the entire idea folder.
-#.idea/
-
-# Abstra
-# Abstra is an AI-powered process automation framework.
-# Ignore directories containing user credentials, local state, and settings.
-# Learn more at https://abstra.io/docs
-.abstra/
-
-# Visual Studio Code
-#  Visual Studio Code specific template is maintained in a separate VisualStudioCode.gitignore 
-#  that can be found at https://github.com/github/gitignore/blob/main/Global/VisualStudioCode.gitignore
-#  and can be added to the global gitignore or merged into this file. However, if you prefer, 
-#  you could uncomment the following to ignore the entire vscode folder
-# .vscode/
-# launch.json was tracked and carried absolute paths into one developer's home directory.
-# Untracked 2026-10-19 before the public release; it has no reproduction value.
-.vscode/launch.json
-
-# Ruff stuff:
 .ruff_cache/
 
-# PyPI configuration file
-.pypirc
+# Carried absolute paths into a developer home directory.
+.vscode/launch.json
 
-# Cursor
-#  Cursor is an AI-powered code editor. `.cursorignore` specifies files/directories to
-#  exclude from AI features like autocomplete and code analysis. Recommended for sensitive data
-#  refer to https://docs.cursor.com/context/ignore-files
-.cursorignore
-.cursorindexingignore
-
-# Marimo
-marimo/_static/
-marimo/_lsp/
-__marimo__/
-
-#workspace
+# Editor workspace
 ToxicityFilterWorkspace.code-workspace
 
-# Generated outputs (plots, CSVs, predictions) — too large and noisy for version control
+# Generated outputs. Figure INPUTS that live under these trees are re-included at the
+# bottom of this file, which is where they have to be: git is last-match-wins.
 **/outputs_*/
 KE_classifier_toxfilter/
 **/deseq2_results_GSAF_*/
 
-# (The two figure-INPUT exceptions live near the bottom of this file, after `**/outputs/`.
-#  Git is last-match-wins, so they MUST come after every rule that could re-ignore them.)
-
-# Per-seed model bundles from seed-sensitivity sweep (regenerable from script + seed)
+# Regenerable from the training script plus its seed
 models/0513_run/seed_*/
 
-# Archived files — kept on disk for reference, not tracked in git
+# Kept on disk for reference
 _archive/
 
-#scraps 
+# Local scratch, agent instructions and personal drafts
 .claude
 /Dowook_colab
 /Leah_classifier
 **/NOTES.md
+
 # Agent instruction files — root and any subdirectory (e.g. figures/CLAUDE.md).
 # Local-only by design: they are guidance for Claude, not part of the paper repo.
 **/CLAUDE.md
@@ -247,22 +45,31 @@ CODEBASE_QUESTIONNAIRE.md
 CODEBASE_VALIDITY_AUDIT.md
 MFIX_RETRAIN_README.md
 
-# Generated manuscript-figure outputs. Track figure CODE (scripts, style package,
-# README); ignore rendered artifacts -- EXCEPT figures/main/, the published panel
-# gallery, which IS tracked (see the block at the end of this file).
+# Scratch render trees. The published galleries are figures/main/ and
+# figures/supplemental/, re-included below.
 figures/standardized_heavy/
+
 # figures/_renders/ -- every scratch render a panel script emits (cm_playground_*,
 # funnel/CAR-T panels). The tracked galleries are main/ and supplemental/; this is
 # the working tree behind them and is regenerated on demand.
 figures/_renders/
+
 # Same, for side-by-side rule comparisons (tools/run_relaxed_natfilter.sh).
 figures/_renders_*/
 
-# FIG_AUDIT=1 sidecars. Advisory self-check output, regenerated on demand and
-# never read by anything -- see figures/README.md.
+# FIG_AUDIT=1 sidecars. Advisory; nothing reads them.
 **/*.audit.json
 
-# Plot/analysis outputs under bare outputs/ dirs (outputs_* already ignored above)
+# ---------------------------------------------------------------------------
+# FIGURE INPUTS. Everything below re-includes a file that a rule above ignores.
+#
+# Two rules govern every block here, and breaking either one silently drops a
+# figure input from the repo:
+#   1. Git never descends into an ignored directory, so a parent must be
+#      re-included and its contents re-ignored before a child negation can work.
+#   2. Last match wins, so these blocks must stay below every rule that could
+#      re-match their paths.
+# ---------------------------------------------------------------------------
 **/outputs/
 
 # ============================================================================
@@ -285,144 +92,99 @@ figures/_renders_*/
 #      Placed above `**/outputs/`, these negations are silently cancelled and the
 #      figure inputs quietly leave the repo on the next commit.
 # ============================================================================
-
 # Step 1 — re-include the parent so git will descend into it, then re-ignore
 # everything in it. Without this pair the two negations below are inert.
 !ToxSynFilterPipeline/outputs/
 ToxSynFilterPipeline/outputs/*
 
-# Figure 4b — NatFilter 3-class CM on generated designs
-#   producer: from ToxSynFilterPipeline, python inference/eval_natfilter_3class_on_generated.py
-#   consumer: figures/render_confusion_matrices.py:80  (key `natgen`)
+# Figure 4b. producer: inference/eval_natfilter_3class_on_generated.py
 !ToxSynFilterPipeline/outputs/eval_natfilter_3class_on_generated/
 ToxSynFilterPipeline/outputs/eval_natfilter_3class_on_generated/*.png
 ToxSynFilterPipeline/outputs/eval_natfilter_3class_on_generated/*.pdf
 
-# Figure 6 — rescue parents. removed_unanimous_toxic.csv IS the hardcoded DEFAULT_TOXIC
-#   of bindcraft_rescue_pipeline/02_select_parent_designs.py (automatic pair T01A1279/T01A1470).
-#   Published Figure6 uses a separately recorded T01A1011 run in place of T01A1279.
-#   producer: ToxSynFilterPipeline/06_filter_unanimous_toxic_bindcraft.py
+# Figure 5 rescue parents. producer: inference/06_filter_unanimous_toxic_bindcraft.py
 !ToxSynFilterPipeline/outputs/unanimous_tox_BC_GSAF/
 ToxSynFilterPipeline/outputs/unanimous_tox_BC_GSAF/predictions_all_bindcraft.csv
 ToxSynFilterPipeline/outputs/unanimous_tox_BC_GSAF/remaining_bindcraft.csv
 
-# Figure 3d — NatFilter test-set confusion matrix. These counts were a literal array inside
-#   render_confusion_matrices.py until 2026-10-14, which made 3d the one panel that could not
-#   respond to a rule change; its UniRef50 column was frozen under every threshold. Now a
-#   table, so it is a figure INPUT like the two above and must stay tracked.
-#   The suffix records the rule -- nothing inside the file does.
-#   producer: python tools/export_figure_tables.py --panel 3d
+# Figure 3d. producer: tools/export_figure_tables.py --panel 3d
 !ToxSynFilterPipeline/outputs/natfilter_test_cm/
 
-
-# Rendered monoculture / validation figure outputs (regenerate from the scripts in
-# validation/monoculture/Plotting_monoculture/ -- see FIGURES.md)
+# Rendered validation figures, regenerable from the monoculture scripts
 validation/**/*.png
 validation/**/*.pdf
 validation/**/*.audit.json
-# Pre-release monoculture PNGs retired 2026-09-03 when the 11 canonical panels
-# were promoted into figures/. Archive only -- nothing reads it.
+
+# Archives. Nothing reads them.
 validation/monoculture/_attic_prerelease.tar.gz
+
 # Pre-fix inference outputs snapshotted 2026-09-03 before the naturalness-cut
 # correction (natfilter_pass_strict -> natfilter_pass). Archive only.
 ToxSynFilterPipeline/outputs_model_training_0611_pre_natfix_*.tar.gz
+
 # Pre-fix unanimous_* CSVs snapshotted 2026-09-03 before 05b's dataset-suffix fix.
 ToxSynFilterPipeline/outputs_untested_pre_05bfix_*.tar.gz
 
-# ESMC layer-sweep model artifacts (58 MB). Their training code is not on this
-# branch -- see the esmc-layer-sweep branch. Untracked here, as before the cleanup.
+# Layer-sweep artifacts; training code lives on the esmc-layer-sweep branch
 models/layer_sweep/
 
-# Unused variant of the IVTT embeddings; 04c reads Kaci_ivtt_tox_embeddings.csv
+# Unused variant; 04c reads Kaci_ivtt_tox_embeddings.csv
 validation/kaci_ivtt/Kaci_ivtt_tox_clean_embeddings.csv
 validation/kaci_ivtt/*.orig
 
-# ggsave output of R_scripts/plot_tox_score_dist.R (regenerated, not an input)
+# ggsave output of plot_tox_score_dist.R
 R_scripts/tox_score_dist_comparison.png
 
-# ============================================================================
-# figures/main/ and figures/supplemental/ -- the published galleries.
-# TRACKED ON PURPOSE. Supplementals are unnumbered: they move between drafts,
-# so the filename describes the content and nothing depends on ordering.
-#
-# Written by figures/collect_figures.py, which copies each main-figure panel out of
-# its producer's own output tree and gives it a paper-facing name (fig3c_*.png).
-# This is the one place a reader can browse the paper's figures, so unlike every
-# other render tree it is version-controlled. ~7 MB for 16 panels.
-#
-# Nothing above matches figures/main/ today, so the negations are belt-and-braces --
-# they exist so that stays true. If a broad rule is ever added (another
-# **/outputs*/ pattern, or figures/*/panels/ widened), re-check with:
-#   git check-ignore -v figures/main/fig3c_toxfilter_cm.png
-#     -> must print NOTHING (exit 1). Any output means the gallery is being ignored.
-# Both lines are needed: git never descends into an excluded DIRECTORY, so negating
-# only the files would not help if the parent were ever excluded.
-#
-# figures/standardized/ is deliberately NOT tracked. FIG_STD_ROOT stays available as
-# an audit mirror of everything a run emits, but it cannot be the gallery: it misses
-# the four panels drawn by R or by a local save helper, and it reproduces deep
-# repo-relative paths. See the docstring of figures/collect_figures.py.
-# ============================================================================
+# The published galleries are tracked on purpose: they are the one place a reader can
+# browse the figures without running anything. Both the directory and its contents need
+# negating. Check with: git check-ignore -v figures/main/fig1.png  (must print nothing)
 figures/standardized/
 !figures/main/
 !figures/main/**
 !figures/supplemental/
 !figures/supplemental/**
 
-# predict.py working directories. inference/input/ keeps only its .gitignore and the
-# bundled example (see inference/input/.gitignore); everything a user drops in, and
-# every prediction/embedding cache predict.py writes, stays local.
+# predict.py working directory
 inference/output/
 
-# One-off Twist order worked up at the repo root: a hand-written (id, protein) input and
-# the nt table optimize_csv_dnachisel.py derives from it. Not pipeline data, and the
-# output is regenerable from the script plus its input.
+# One-off Twist order; regenerable from the script plus its input
 inference/911_codon_twist_toxFilter.csv
 inference/911_codon_twist_toxFilter_dnachisel_nt.csv
-
 depleted_vs_enriched/
 
-# Figure-code audit brief (2026-09-06). Working notes for an external review pass, not
-# pipeline code and not a figure input — kept local rather than versioned.
+# Audit and planning notes. Written for someone mid-task here, not for a clone.
 docs/FIGURE_CODE_AUDIT.md
 docs/figure_audit/
+
 # Same for the 2026-09-07 pass: an internal status tracker plus a 336 KB evidence report.
 # Their resolutions are written into FIGURES.md / PROVENANCE.md, which is what a clone needs.
 # The .ipynb is the report's text minus its pointer banner, so it adds nothing.
 docs/FIGURE_CODE_AUDIT_STATUS.md
 docs/FIGURE_CODE_AUDIT_REPORT.md
 docs/audit report figures 090726.ipynb
+
 # Same for the 2026-09-24 over-engineering pass: a ranked cut-list with re-runnable scans.
 # A work list for this checkout, not something a clone needs.
 docs/PONYTAIL_AUDIT.md
+
 # Same for the 2026-10-20 script-risk pass: a ranked per-script risk list plus its CSV and
 # evidence JSON. Two patterns because the report is upper-case and its data files are not.
 docs/SCRIPT_RISK_AUDIT_*.md
 docs/script_risk_audit_*
 
-# Scratch renders from one-off panel re-cuts. Not a published gallery.
+# Scratch renders
 figures/temp/
 
-# Internal working notes — not part of the published repo.
+# Internal working notes
 TODO.md
 ToxSynFilterPipeline/bindcraft_rescue_pipeline/AGENTS.md
 
-# Working analysis write-ups for the NatFilter rule comparison. Kept on disk, deliberately
-# NOT tracked (author's call 2026-10-15). docs/BUNDLE.md and docs/VERIFY_BUNDLE.md stay tracked.
-# NATFILTER_RELAXED_SENSITIVITY.md was tracked until then; recover the last tracked copy with
-#   git show 240992f:docs/NATFILTER_RELAXED_SENSITIVITY.md
+# Working write-ups for the NatFilter rule comparison
 docs/NATFILTER_*.md
 docs/sentinel_withhold_followup_*.md
 
-# ESM-C pLL score tables — figure INPUTS, tracked on purpose (author's call 2026-10-15).
-# `**/outputs_*/` above would ignore the whole directory, so re-include the directory
-# first and then re-ignore its contents; without that pair the negations below are inert.
-# Only the scored tables the notebook READS are tracked (~16 MB). Recomputing them means
-# one masked forward pass per residue over 75k sequences, which needs a GPU, so a clone
-# that only wants the figures must not have to. Everything else there stays ignored:
-# the _input_* CSVs are rebuilt by PropertyAnalysis/build_pll_inputs.py, the summary
-# tables and PNGs are rewritten on every notebook run, and pll_all_classes.csv (7 MB)
-# is an orphan that no current cell reads or writes.
+# ESM-C pseudo-likelihood tables the notebook reads. Tracked because recomputing them
+# needs one masked forward pass per residue over 75k sequences, and therefore a GPU.
 !PropertyAnalysis/outputs_esmc_pll/
 PropertyAnalysis/outputs_esmc_pll/*
 !PropertyAnalysis/outputs_esmc_pll/pll_natural_gpu*.csv
@@ -432,61 +194,28 @@ PropertyAnalysis/outputs_esmc_pll/*
 !PropertyAnalysis/outputs_esmc_pll/pll_shuffle_control.csv
 !PropertyAnalysis/outputs_esmc_pll/_natural_manifest.csv
 
-# Figure 5c INPUT. The canonical funnel lived only in ToxFilter_data/ (outside the repo), and
-# 09's --funnels default pointed at the Aug-2026 summary_unan5 dirs, which predate both the
-# 2026-09-03 naturalness fix and the 2026-10-15 canonical switch -- so the documented command
-# regenerated a figure that matched nothing shipped. Tracked here like the 3d/4b tables.
-#   producer: the stage 04 -> 06 funnel build (06 --tier2-csv fills the Tier-2 column)
+# Figure 5c. producer: the stage 04 -> 06 funnel build
 !ToxSynFilterPipeline/outputs/rescue_funnel/
 
-# Fig 3e / supp untested_score_dist / 4e INPUTS. Those panels read stage 03/04b/05 outputs, which `**/outputs_*/`
-# excludes, so a clean clone could not reproduce them even though the figures were correct.
-# These are the SLIM copies -- only the columns each panel reads, `sequence` dropped, 5.1 MB
-# instead of ~25 MB. Same pattern as the 3d/4b/5c tables above.
-#   producer: python tools/export_figure_tables.py --panel all
-# The four rescue_* tables here feed the rescue violin and AA-composition supplementals and
-# have a different producer: 09_plot_rescue_temperature_panels.py --export-slim. Their source
-# 960-d embedding matrices (190 MiB) are not in the bundle, so the probability tables are the
-# ONLY off-machine route to those two panels.
+# Slim per-panel tables for Figures 3e, 4e and the untested-score supplemental: only the
+# columns each panel reads. producer: tools/export_figure_tables.py --panel all
 !ToxSynFilterPipeline/outputs/figure_tables/
 
-# ============================================================================
-# FIGURE INPUTS IN THE TRAINING / ANALYSIS TREES (added 2026-10-18).
-#
-# Audited every producer in FIGURES.md against a fresh clone. These files are the
-# remaining inputs that `**/outputs_*/` (:215) and `ToxSynFilterPipeline/outputs/*`
-# (:289) hide while a shipped panel depends on them, and the release bundle ships
-# NONE of them: tools/package_for_release.py covers only DATA_ROOT, rescue_inputs/,
-# BaseSpace/ and bits_to_binders_data/. Regenerating them means re-running training
-# (an 18 GB tree) or an unseeded refit, so they are INPUTS, not build products.
-#
-# Same two ordering rules as the outputs/ block above, and this block must stay LAST:
-# every negation here is cancelled if anything below it re-matches these paths.
-# Each group re-includes its parent, re-ignores the contents, then names the wanted
-# files -- the bulky siblings (gridsearch dumps, rendered PNGs, interactive HTML,
-# per-sequence embeddings) stay ignored.
-# ============================================================================
-
-# ---- Stage 01/01b/02/04 training tables ------------------------------------
-# Panels: 3c, and the supplementals toxfilter_{BC,META}_{pr,auroc}_curves,
-#   natfilter_bc_vs_natural_auroc, seed_sensitivity_pr_curves, leah_no_mpnn_*.
-# 3c is the sharp one: render_confusion_matrices.py:13 renders `tox` FIRST and
-# :119 reads this file with no guard, so on a clone its FileNotFoundError used to
-# abort 3d, 4b, 4d and nat5 as well -- four main panels lost to one missing file.
-#   producers: train/01_train_toxfilter.py, train/01b_crosscheck_toxfilter.py,
-#              train/02_train_natfilter.py, inference/04_predict_leah.py
+# ---- Training and inference tables behind the curve panels ------------------
+# producers: train/01_train_toxfilter.py, train/01b_crosscheck_toxfilter.py,
+#            train/02_train_natfilter.py, inference/04_predict_leah.py
 !ToxSynFilterPipeline/outputs_model_training_0611/
 ToxSynFilterPipeline/outputs_model_training_0611/*
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_*/
 ToxSynFilterPipeline/outputs_model_training_0611/seed_*/*
 
-# 3c + the step-01 test overlay + the per-seed META crosscheck. All 5 seeds.
+# Panel 3c, the step-01 test overlay and the per-seed META crosscheck. All 5 seeds.
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01b_crosscheck_toxfilters/
 ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01b_crosscheck_toxfilters/*
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv
 
-# BC OOF curves. pr_curves_bc.csv is per-seed on purpose: the seed-sensitivity
-# panel is a 5-seed overlay (aux_seed_sensitivity_report.py:62,331).
+# BC out-of-fold curves. pr_curves_bc.csv is per-seed because the seed-sensitivity
+# panel overlays all five.
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/
 ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/*
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/
@@ -495,13 +224,14 @@ ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Trainin
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/Precision_75pct/
 ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/Precision_75pct/*
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/Precision_75pct/metrics_bc.csv
+
 # Representative seed only -- the single-seed curve panels.
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_BC_Training_OOF/OOF_CV/auroc_curves_bc.csv
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_BC_Training_OOF/OOF_CV/auroc_summary_bc.csv
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_BC_Training_OOF/OOF_CV/thresholds_summary_bc.csv
 
-# META OOF curves, representative seed. thresholds_summary + mcc_summary carry the
-# deployed operating point replot_01_curves.py:60-74 matches on exact equality.
+# META out-of-fold curves, representative seed. The summary tables carry the deployed
+# operating point, which replot_01_curves.py matches on exact equality.
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/
 ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/*
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/
@@ -512,37 +242,29 @@ ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/thresholds_summary_meta.csv
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/mcc_summary_meta.json
 
-# NatFilter BC-vs-natural ROC table, representative seed.
+# NatFilter BC-vs-natural ROC table, representative seed
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_02_natfilter_OOF/
 ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_02_natfilter_OOF/*
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_02_natfilter_OOF/natfilter_bc_vs_natural_auroc.csv
 
-# CAR-T no-MPNN arm. NOTE: tracking this does NOT by itself rebuild
-# leah_no_mpnn_cm_BC / leah_no_mpnn_roc -- no documented command writes this
-# directory (04_predict_leah.py:67-70 covers the mpnn arm only). Kept because it is
-# the only copy of the arm's predictions outside the untracked 18 GB tree.
+# CAR-T no-MPNN arm. The only copy of these predictions outside the untracked 18 GB tree;
+# no documented command rewrites it.
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_no_mpnn/
 ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_no_mpnn/*
 !ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_no_mpnn/predictions.csv
 
-# ---- 5-class NatFilter CM --------------------------------------------------
-# Not regenerable even with the bundle: 02_train_natfilter_5class.py:168-178 calls
-# `mmseqs easy-cluster`, which picks representatives unseeded. The 245 B table IS
-# the figure. Paired with the collector repoint to figures/_renders/.
+# ---- 5-class NatFilter confusion matrix -------------------------------------
+# NOT REGENERABLE: the trainer calls mmseqs easy-cluster, which picks representatives
+# unseeded. This table is the figure.
 !ToxSynFilterPipeline/outputs/5class/
 ToxSynFilterPipeline/outputs/5class/*
 !ToxSynFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix/
 ToxSynFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix/*
 !ToxSynFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix/confusion_matrix.csv
 
-# ---- UMAP lookalikes + neighbours sweep ------------------------------------
-# Panels: lookalike_toxicity_panels, umap_neighbors_sweep_mindist0p1.
-#   dist_log2FC_BC_lookalikes was retired 2026-10-18 and its R producer deleted, but
-#   analyze_lookalike_toxicity.py still reads these CSVs, so they stay tracked.
-# The sweep fits pass no random_state
-# (umap_neighbors_sweep.py:370), so a refit cannot reproduce the published panel --
-# the cache IS the figure. Only min_dist=0.1 is collected; 0.01 and 0.5 stay out,
-# as do the ten 6.8 MB overlap reports and the legacy unsuffixed nn=10 CSVs.
+# ---- UMAP lookalikes and neighbours sweep -----------------------------------
+# NOT REGENERABLE: the sweep fits pass no random_state, so the cache is the figure.
+# Only min_dist=0.1 is collected.
 !ToxSynFilterPipeline/outputs/neighbors_sweep/
 ToxSynFilterPipeline/outputs/neighbors_sweep/*
 !ToxSynFilterPipeline/outputs/neighbors_sweep/synthetic_natural_lookalikes_nn15_rs*.csv
@@ -552,44 +274,22 @@ ToxSynFilterPipeline/outputs/neighbors_sweep/umap_sweep_cache/*
 !ToxSynFilterPipeline/outputs/neighbors_sweep/umap_sweep_cache/coords_mindist0p1_nn*.npy
 !ToxSynFilterPipeline/outputs/neighbors_sweep/umap_sweep_cache/meta.csv
 
-# ---- UMAP before/after clustering ------------------------------------------
-# Tracked: the "after" panel comes from `mmseqs easy-cluster`
-# (umap_before_after_clustering.py:116-131), which takes no seed and runs --threads, so
-# the representative set cannot be reproduced. The UMAP and PCA themselves ARE seeded
-# (:149, :156). This file is the only record of the published coordinates.
-#
-# Its 6,759 BindCraft rows are CORRECT, not stale: :33 reads DF_ORIGINAL, the pre-split
-# consolidated table (34,942 rows = 6,759 bindcraft + 28,183 metagenomic), which includes
-# the 8 sentinels by design. Sentinels are withheld later, at the split stage. Do not
-# "fix" this to 6,751 by analogy with the splits -- different stage, different universe.
+# ---- UMAP before/after clustering -------------------------------------------
+# NOT REGENERABLE: the "after" panel comes from unseeded mmseqs easy-cluster.
+# Its 6,759 BindCraft rows are correct — this reads the pre-split table, which includes
+# the 8 sentinels by design. Do not "fix" it to 6,751 by analogy with the splits.
 !ToxSynFilterPipeline/outputs/PCA_UMAP/
 ToxSynFilterPipeline/outputs/PCA_UMAP/*
 !ToxSynFilterPipeline/outputs/PCA_UMAP/umap_coords_before_after_clustering.csv
 
-# Fig 4a's cache, same directory. TRACKED, and this one needs explaining.
-#
-# It holds 6,759 BindCraft rows -- the 6,751 split members PLUS the 8 sentinels
-# (T03A0593/4, T08A0152/3, T08A0263/4, T08A0444/5 = <splits>/sentinel.csv). That is the
-# INTENDED content: like Fig 2a, this panel describes the libraries, not the training
-# set, so the withheld sentinels belong in it.
-#
-# It cannot be regenerated. The cache was fit 2026-07-20 from
-# embeddings_PCA_UMAP_mfix/GSAF_bindcraft.csv while that file still held 6,759 rows; the
-# file was rebuilt sentinel-less to 6,751 on 2026-08-08, the day AFTER Fig 4a was
-# rendered. The loader prefers the cache with no staleness check
-# (PlotEmbeddingsPCA_UMAP.py:87-89), which is the only reason the published panel
-# survived. Delete this cache and the next run silently refits at 6,751 and drops the
-# sentinels from the figure. So: track it, and do NOT "regenerate to match the input".
-# Restoring the 8 rows to GSAF_bindcraft.csv is the real fix, and it lives in the
-# external data tree, not here.
+# Figure 4a's coordinates. NOT REGENERABLE, and deleting this file does not fail loudly:
+# the loader prefers the cache with no staleness check, so a refit silently drops the 8
+# sentinels and moves every published point. Track it; do not regenerate it.
 !ToxSynFilterPipeline/outputs/PCA_UMAP/umap_coords_cache.csv
 
-# ---- SHAP PC-property inputs -----------------------------------------------
-# 09c_regenerate_heatmaps.py:43 reads only pc_property_correlations.csv; the
-# beeswarms rebuild from _shap_slices/ via 09_shap_pc_property_analysis.py
-# --from-slices (:277-284) instead of re-running KernelSHAP, which is unseeded.
-# This retires the "Beeswarms cannot be rebuilt -- no SHAP values are stored" note.
-# pc_importance.csv and every rendered PNG stay ignored.
+# ---- SHAP PC-property inputs ------------------------------------------------
+# The beeswarms rebuild from _shap_slices/ via 09_shap_pc_property_analysis.py
+# --from-slices, which skips KernelSHAP — unseeded, so a fresh run would not match.
 !PropertyAnalysis/outputs_shap_pc_property_0611/
 PropertyAnalysis/outputs_shap_pc_property_0611/*
 !PropertyAnalysis/outputs_shap_pc_property_0611/seed_*/
@@ -601,9 +301,6 @@ PropertyAnalysis/outputs_shap_pc_property_0611/seed_*/*/*
 PropertyAnalysis/outputs_shap_pc_property_0611/seed_*/*/_shap_slices/*
 !PropertyAnalysis/outputs_shap_pc_property_0611/seed_*/*/_shap_slices/shap_*.npy
 
-# ---- Working notes, not part of the release --------------------------------
-# Audit scratch and a running development log. Both are written for whoever is
-# mid-task in this repo, not for someone cloning it, so they stay on disk and
-# out of the published tree.
+# ---- Working notes, not part of the release ---------------------------------
 docs/DEVELOPMENT_NOTES.md
 release_review/

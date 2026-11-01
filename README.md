@@ -1,31 +1,33 @@
 # ToxSynFilter
 
-ToxSynFilter screens designed protein sequences with two ensembled classifiers:
+![tests](https://github.com/Doug-Chang/ToxSynFilter/actions/workflows/tests.yml/badge.svg)
+
+ToxSynFilter uses ESMC transfer-learning to screen designed protein sequences with two ensembled classifiers:
 
 - **ToxFilter** predicts induction-dependent host-fitness burden of designed proteins in *E. coli*.
 - **NatFilter** is an optional layer that classifies sequences as designed (represented by BindCraft sequences, which the classifier was trained on) or natural-like (represented as metagenomic- or UniRef-like sequences).
 
-**NatFilter runs relaxed by default.** A sequence counts as natural when
-`P(bindcraft) <= 0.8`. Every shipped figure and table uses this rule, because the stringent, un-relaxed version can lead to too few designed sequences passing the naturalness requirement. 
 
-If you wish to run NatFilter at its stringent condition, `--nat-threshold 0` should be passed. 
 
-Toxicity labels come from a pooled growth-depletion assay. A nontoxic prediction does not establish expression, solubility, folding, binding, or function! Those need to be separately screened for using other conventional methods.
 
 ## Run inference
 
-From a clone of this repository:
-
 ```bash
+git clone --depth 1 https://github.com/Doug-Chang/ToxSynFilter.git
+cd ToxSynFilter
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python predict.py --csv tests/Example_sequences.csv --seq Sequence
 ```
 
-Encoding requires ESM-C weights, which may need downloading on first use. ESM-C encoding is defaulted to CPU, unless cuda is specified.
+`--depth 1` is recommended to reduce download size, due to the long repository history.
 
-Example run commands:
+Encoding requires ESM-C weights, which may need downloading on first use. The encode step uses a GPU when one is visible and falls back to CPU when none is; pass `--device cpu` to force CPU.
+
+**Example sequence prediction notebook:** [`Example_Prediction.ipynb`](Example_Prediction.ipynb) covers sequence embedding to toxicity and naturalness prediction. The input sequences can be changed within the notebook to try your own predictions.
+
+**Example CLI run commands:**
 
 ```bash
 python predict.py --csv designs.csv --id design_id --seq sequence --out predictions.csv
@@ -49,6 +51,15 @@ Results default to `inference/output/predictions.csv`, sorted by decreasing toxi
 | `passes_double_filter` | `YES` only with zero toxic votes and five natural votes. |
 
 Per-seed probabilities and naturalness classes are also included. `--seeds` changes the ensemble.
+
+**NatFilter runs relaxed by default.** A sequence counts as natural when
+`P(bindcraft) <= 0.8`. Every shipped figure and table uses this rule, because the stringent, un-relaxed version can lead to too few designed sequences passing the naturalness requirement.
+
+If you wish to run NatFilter at its stringent condition, `--nat-threshold 0` should be passed.
+
+## What a prediction does not tell you
+
+Toxicity labels come from a pooled growth-depletion assay. A nontoxic prediction does not establish expression, solubility, folding, binding, or function. Those need to be separately screened for using other conventional methods.
 
 To confirm the install, run `python -m unittest discover tests` from the repository root. It
 embeds the eight example sequences with ESM-C, checks those embeddings against the stored
