@@ -1,6 +1,6 @@
 name: tests
 
-# Embeds the 12 example sequences with ESM-C on CPU, scores them, then replays the bundled
+# Embeds the 8 example sequences with ESM-C on CPU, scores them, then replays the bundled
 # classifiers on the stored embeddings in tests/ for an exact comparison against the
 # committed prediction table. Pulls the public esmc_300m weights (1.33 GB) on every run,
 # since the runner starts with an empty HuggingFace cache. No GPU, no data bundle.
@@ -17,6 +17,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      # A tracked file that .gitignore also matches is the failure the negation rules in
+      # .gitignore exist to prevent. This catches it in seconds, before the weight download.
+      - name: no tracked file is gitignored
+        run: test "$(git ls-files | git check-ignore --stdin --no-index | wc -l)" -eq 0
       # The default PyPI torch wheel drags in ~5 GB of CUDA libraries the runner has no
       # disk for and no GPU to use; the CPU wheel satisfies the unpinned torch below.
       # torchvision comes from the same index because esm requires it and it pins torch

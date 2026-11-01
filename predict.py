@@ -30,7 +30,7 @@ import embed_runner as ER          # noqa: E402
 import toxsynfilter as TSF         # noqa: E402
 
 DEFAULT_OUT = _REPO / "inference" / "output" / "predictions.csv"
-INFERENCE_PREPEND_M = "m_conditional" #this setting adds M wherever M doesn't exist as the starting amino acid, since ToxSynFilter was rained on M-containing sequences. 
+INFERENCE_PREPEND_M = "m_conditional" #this setting adds M wherever M doesn't exist as the starting amino acid, since ToxSynFilter was trained on M-containing sequences. 
 
 
 def parse_args():

@@ -4,7 +4,7 @@ Run from the repo root:
 
     python -m unittest discover tests
 
-The eight sequences in inference/input/Example_sequences.csv cover all three NatFilter
+The eight sequences in tests/Example_sequences.csv cover all three NatFilter
 classes, and two are newer BindCraft designs in no dataset here -- one called natural by all
 five seeds, one at a 3-of-5 toxic consensus, both near an edge a real model change would
 move. Six of the eight are in the toxicity head's training data, so this fixture tests
