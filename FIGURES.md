@@ -199,8 +199,9 @@ of 78,183 with no error, dropping the held-out uniref sequences from every poole
    | `outputs_esmc_pll/_input_bindcraft_labelled.csv` | `ID` / `sequence` | `pll_labelled_bindcraft.csv` |
    | `PIPE/outputs/untested_{BindCraft,BoltzGen,RFdiffusion3}/predictions_per_seed.csv` | `design_id` / `sequence` | `pll_untested_{bindcraft,boltzgen,rfd3}.csv` |
 
-   `validate_esmc_pll_shuffle.py` takes no input path — it reads `Test_metagenomic.csv` for
-   seed 5132030 itself and writes `pll_shuffle_control.csv`, which cell 3 refuses to run without.
+   `validate_esmc_pll_shuffle.py` takes no input path — it reads `Test_combined.csv` for
+   seed 5132030 itself, keeps `--n` metagenomic and `--n` uniref rows, and writes
+   `pll_shuffle_control.csv`, which cell 3 refuses to run without.
 3. Run the notebook top to bottom, then
    `python figures/scripts/collect_figures.py --only supplemental`.
 
