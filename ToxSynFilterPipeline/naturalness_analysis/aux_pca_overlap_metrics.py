@@ -11,10 +11,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import gaussian_kde
 
-_REPO = next((_p for _p in Path(__file__).resolve().parents
-              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
-if _REPO is None:
-    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
+from data_paths import REPO as _REPO
 
 IN_DIR = _REPO / "ToxSynFilterPipeline" / "outputs" / "Fig2_PCA_embeddings"
 GRID = 200    # kernel evaluations per axis, so GRID**2 points carry the density integral

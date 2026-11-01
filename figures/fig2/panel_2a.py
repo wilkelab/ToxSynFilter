@@ -5,7 +5,6 @@ Draws into an axes the Figure 2 layout supplies and never moves or resizes it, s
 box stays where the layout put it and lines up with the other panels.
 """
 
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -13,9 +12,7 @@ import polars as pl
 from matplotlib.colors import to_hex, to_rgba
 from matplotlib.lines import Line2D
 
-_repo = next(p for p in Path(__file__).resolve().parents
-             if (p / "data_paths.py").exists() and (p / "colors.py").exists())
-sys.path.insert(0, str(_repo))
+from data_paths import REPO as _repo
 
 from colors import NONTOXIC, TOXIC            # noqa: E402
 from data_paths import splits_dir             # noqa: E402

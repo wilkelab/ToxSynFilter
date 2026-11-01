@@ -10,8 +10,7 @@ imported from the standalone producer rather than copied, so the two cannot drif
 import sys
 from pathlib import Path
 
-_repo = next(p for p in Path(__file__).resolve().parents
-             if (p / "data_paths.py").exists() and (p / "colors.py").exists())
+from data_paths import REPO as _repo
 _mono = _repo / "validation/monoculture/Plotting_monoculture"
 sys.path[:0] = [str(_repo), str(_mono)]
 

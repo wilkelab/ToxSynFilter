@@ -26,5 +26,5 @@ jobs:
       # torchvision comes from the same index because esm requires it and it pins torch
       # to an exact version, which would otherwise pull the CUDA build back in.
       - run: pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install --no-cache-dir -r requirements.txt
+      - run: pip install --no-cache-dir -e .
       - run: python -m unittest discover tests -v

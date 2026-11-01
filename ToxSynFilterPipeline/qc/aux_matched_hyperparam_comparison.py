@@ -13,10 +13,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-_REPO = next((_p for _p in Path(__file__).resolve().parents
-              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
-if _REPO is None:
-    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
+from data_paths import REPO as _REPO
 
 
 import numpy as np

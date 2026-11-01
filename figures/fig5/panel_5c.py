@@ -5,12 +5,9 @@ stays where the figure layout put it and lines up with the other panels.
 """
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
-_repo = next(p for p in Path(__file__).resolve().parents
-             if (p / "data_paths.py").exists() and (p / "colors.py").exists())
-sys.path.insert(0, str(_repo))
+from data_paths import REPO as _repo
 
 import pandas as pd                                    # noqa: E402
 from matplotlib.patches import Patch                   # noqa: E402

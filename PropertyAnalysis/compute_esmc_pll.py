@@ -31,16 +31,9 @@ import torch
 from tqdm import tqdm
 
 
-def find_repo_root(start=None):
-    here = (start or Path(__file__)).resolve()
-    for p in here.parents:
-        if (p / "data_paths.py").exists() and (p / "colors.py").exists():
-            return p
-    raise RuntimeError("repo root not found")
 
 
-REPO = find_repo_root()
-sys.path.insert(0, str(REPO))
+from data_paths import REPO as REPO
 sys.path.insert(0, str(REPO / "ToxSynFilterPipeline" / "data_prep"))
 
 from embed_sequences import (            # noqa: E402  identical treatment, not a copy

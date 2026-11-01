@@ -4,12 +4,9 @@ Same data and statistics as figures/scripts/cart_doublefilter_recovery.py -- tha
 imported rather than copied -- but drawn into an axes supplied by the caller, so the composite
 figure owns the layout. Nothing here resizes the axes it is given.
 """
-import sys
 from pathlib import Path
 
-_repo = next(p for p in Path(__file__).resolve().parents
-             if (p / "data_paths.py").exists() and (p / "colors.py").exists())
-sys.path.insert(0, str(_repo))
+from data_paths import REPO as _repo
 
 import numpy as np
 import pandas as pd

@@ -5,12 +5,9 @@ Fill is recall -- the share of each TRUE generation method -- read from the stor
 seed-averaged summary table; nothing is refitted here.
 """
 
-import sys
 from pathlib import Path
 
-_repo = next(p for p in Path(__file__).resolve().parents
-             if (p / "data_paths.py").exists() and (p / "colors.py").exists())
-sys.path.insert(0, str(_repo))
+from data_paths import REPO as _repo
 
 import numpy as np                                                   # noqa: E402
 import pandas as pd                                                  # noqa: E402

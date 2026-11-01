@@ -1,0 +1,31 @@
+# Makes the shared modules importable from anywhere in the tree, so no script has to
+# search upward for the repo root before it can `import colors`. Install once with:
+#
+#     pip install -e .                 # fresh environment: also installs requirements.txt
+#     pip install -e . --no-deps       # existing environment: adds nothing but this package
+#
+# Nothing moves: the modules stay where they are and are declared in place.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "toxsynfilter"
+version = "0.1.0"
+description = "Toxicity and naturalness filters for designed protein sequences"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+# Top-level modules at the repo root, plus the figure package. `figures` stays top-level
+# because 61 files import it as `from figures.figure_style import ...`; declaring it here
+# is what keeps those lines working once the path bootstraps are gone.
+[tool.setuptools]
+py-modules = ["colors", "data_paths", "toxsynfilter"]
+
+[tool.setuptools.packages.find]
+include = ["figures*"]

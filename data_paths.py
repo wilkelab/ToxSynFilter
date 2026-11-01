@@ -8,6 +8,12 @@ resolve through _bundle_or_lab() below. See docs/BUNDLE.md for the expected cont
 import os
 from pathlib import Path
 
+# ── The checkout itself ──────────────────────────────────────────────────────
+# This file sits at the repo root, so its own directory is the root. Scripts anywhere in
+# the tree get it with `from data_paths import REPO`, which replaces the upward search for
+# a directory holding both data_paths.py and colors.py.
+REPO = Path(__file__).resolve().parent
+
 # ── Roots (override with env vars) ───────────────────────────────────────────
 DATA_ROOT = Path(os.environ.get(
     "TOXFILTER_DATA_ROOT", "/stor/home/dhc837/ToxFilter_data"))

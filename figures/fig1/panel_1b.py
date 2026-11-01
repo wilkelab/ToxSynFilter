@@ -5,15 +5,12 @@ box stays where the layout put it and lines up with the other panels.
 """
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-_repo = next(p for p in Path(__file__).resolve().parents
-             if (p / "data_paths.py").exists() and (p / "colors.py").exists())
-sys.path.insert(0, str(_repo))
+from data_paths import REPO as _repo
 
 from matplotlib.lines import Line2D                 # noqa: E402
 from colors import ENRICHED, NONTOXIC, TOXIC        # noqa: E402

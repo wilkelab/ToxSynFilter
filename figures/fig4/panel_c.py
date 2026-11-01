@@ -5,12 +5,9 @@ rectangle, subdivided into one inset sub-axes per design method.
 """
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
-_repo = next(p for p in Path(__file__).resolve().parents
-             if (p / "data_paths.py").exists() and (p / "colors.py").exists())
-sys.path.insert(0, str(_repo))
+from data_paths import REPO as _repo
 
 import numpy as np
 import pandas as pd

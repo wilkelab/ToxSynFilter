@@ -15,16 +15,11 @@ the tracked copies with no flags.
 import argparse
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 import pandas as pd
 
-_REPO = next((_p for _p in Path(__file__).resolve().parents
-              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
-if _REPO is None:
-    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
-sys.path.insert(0, str(_REPO))
+from data_paths import REPO as _REPO
 from data_paths import LEAH_RESULTS  # noqa: E402
 from toxsynfilter import NAT_RATIO_DEFAULT  # noqa: E402
 

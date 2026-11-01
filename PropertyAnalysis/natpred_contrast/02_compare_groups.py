@@ -18,7 +18,6 @@ Two controls decide how any association may be read:
 
     python 02_compare_groups.py
 """
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -31,16 +30,9 @@ from sklearn.preprocessing import StandardScaler
 from statsmodels.stats.multitest import multipletests
 
 
-def _find_repo_root():
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError("repo root not found: no parent holds both data_paths.py and colors.py")
 
 
-_REPO = _find_repo_root()
-sys.path.insert(0, str(_REPO))
+from data_paths import REPO as _REPO
 from PropertyAnalysis._metrics_lib import METRIC_COLS  # noqa: E402
 
 IO_DIR = Path(__file__).resolve().parent.parent / "outputs_natpred_contrast"

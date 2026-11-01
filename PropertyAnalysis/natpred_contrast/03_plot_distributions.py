@@ -8,17 +8,11 @@ taken from 02_compare_groups.py's ranking, not fixed here.
     python 03_plot_distributions.py --rule canonical
 """
 import argparse
-import sys
 from pathlib import Path
 
 import pandas as pd
 import plotnine as p9
 
-_REPO = next((p for p in Path(__file__).resolve().parents
-              if (p / "data_paths.py").exists() and (p / "colors.py").exists()), None)
-if _REPO is None:
-    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
-sys.path.insert(0, str(_REPO))
 import colors  # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 

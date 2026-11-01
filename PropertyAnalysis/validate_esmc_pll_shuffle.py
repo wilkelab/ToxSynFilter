@@ -18,8 +18,6 @@ import pandas as pd, torch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-REPO = next(p for p in HERE.parents if (p / "data_paths.py").exists() and (p / "colors.py").exists())
-sys.path.insert(0, str(REPO))
 from compute_esmc_pll import pll_for_batchable, MODEL_NAME
 import data_paths as dp
 from esm.models.esmc import ESMC

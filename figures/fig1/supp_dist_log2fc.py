@@ -8,16 +8,13 @@ them. Running this writes both panels.
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from scipy.stats import gaussian_kde
 
-_repo = next(p for p in Path(__file__).resolve().parents
-             if (p / "data_paths.py").exists() and (p / "colors.py").exists())
-sys.path.insert(0, str(_repo))
+from data_paths import REPO as _repo
 
 import matplotlib                                                    # noqa: E402
 matplotlib.use("Agg")                                                # noqa: E402

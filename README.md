@@ -17,7 +17,7 @@ git clone --depth 1 https://github.com/Doug-Chang/ToxSynFilter.git
 cd ToxSynFilter
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -e .
 python predict.py --csv tests/Example_sequences.csv --seq Sequence
 ```
 

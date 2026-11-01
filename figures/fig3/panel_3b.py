@@ -4,12 +4,9 @@ Drawn into an axes supplied by the caller and never resized, so the composite fi
 layout. The curves are recomputed from stored per-sequence scores -- arithmetic on a table, no
 inference -- and reproduce the shipped pr_overlay_matched_tests panel to float precision.
 """
-import sys
 from pathlib import Path
 
-_repo = next(p for p in Path(__file__).resolve().parents
-             if (p / "data_paths.py").exists() and (p / "colors.py").exists())
-sys.path.insert(0, str(_repo))
+from data_paths import REPO as _repo
 
 import numpy as np                                      # noqa: E402
 import pandas as pd                                     # noqa: E402

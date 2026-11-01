@@ -6,23 +6,15 @@ metrics that 02_compare_groups.py ranks.
 
     python 01_build_metrics.py
 """
-import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 
-def _find_repo_root():
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "data_paths.py").exists() and (parent / "colors.py").exists():
-            return parent
-    raise RuntimeError("repo root not found: no parent holds both data_paths.py and colors.py")
 
 
-_REPO = _find_repo_root()
-sys.path.insert(0, str(_REPO))
+from data_paths import REPO as _REPO
 from PropertyAnalysis._metrics_lib import compute_metrics  # noqa: E402
 
 SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]

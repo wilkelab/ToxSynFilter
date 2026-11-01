@@ -5,15 +5,12 @@ Draws into an axes the Figure 3 layout supplies and never moves or resizes it, s
 box stays exactly where the layout put it and lines up with the other panels.
 """
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-_repo = next(p for p in Path(__file__).resolve().parents
-             if (p / "data_paths.py").exists() and (p / "colors.py").exists())
-sys.path.insert(0, str(_repo))
+from data_paths import REPO as _repo
 
 import matplotlib.pyplot as plt                       # noqa: E402
 from colors import TOX_CM_CMAP                         # noqa: E402

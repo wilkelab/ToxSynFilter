@@ -5,14 +5,11 @@ Only needed if you want to recompute the pLL scores from scratch.
 
     python PropertyAnalysis/build_pll_inputs.py
 """
-import sys
 from pathlib import Path
 
 import pandas as pd
 
-REPO = next(p for p in Path(__file__).resolve().parents
-            if (p / "data_paths.py").exists() and (p / "colors.py").exists())
-sys.path.insert(0, str(REPO))
+from data_paths import REPO as REPO
 import data_paths as dp  # noqa: E402
 
 SEED = 5132030          # must match SEED in esmc_pll_vs_natfilter.ipynb
