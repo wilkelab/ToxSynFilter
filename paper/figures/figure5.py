@@ -25,7 +25,7 @@ from figures.ggplot_theme import GG                                     # noqa: 
 apply_style()
 
 OUT_STEM = Path(os.environ["FIG_STD_ROOT"]) / "FIGS/fig5" if (
-    os.environ.get("FIG_STD_ROOT")) else _repo / "figures/_renders/fig5"
+    os.environ.get("FIG_STD_ROOT")) else _repo / "paper/figures/_renders/fig5"
 
 FIG_W = 7.0
 

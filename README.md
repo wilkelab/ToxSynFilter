@@ -74,7 +74,10 @@ encoding is bit-identical run to run, while multi-threaded CPU encoding varies b
 
 ## Reproduce analyses and figures
 
-The repository includes trained models, DESeq2 count tables, and rendered figure
+Every panel in the paper is browsable here without running anything:
+[main figures](paper/figures/main/) and [supplemental figures](paper/figures/supplemental/).
+
+The repository includes trained models, DESeq2 count tables, and those rendered figure
 galleries. Rebuilding analyses requires external splits, embeddings, and assay inputs.
 The raw sequencing reads and all NGS intermediates are deposited as
 `NGS_raw_toxicity.tar.gz` (18.2 GB). The analysis data bundle is not yet uploaded and has no
@@ -146,8 +149,8 @@ fresh install is not guaranteed to reproduce the model fits or the exact image b
 with no arguments:
 
 ```bash
-python figures/figure3.py            # the whole of Figure 3
-python figures/fig3/panel_3d.py      # or just one panel of it
+python paper/figures/figure3.py            # the whole of Figure 3
+python paper/figures/fig3/panel_3d.py      # or just one panel of it
 ```
 
 The runner does all five, plus every supplemental panel, and copies the results into the
@@ -162,7 +165,7 @@ bash paper/tools/render_all_figures.sh --run --full   # also retrain, re-infer, 
 
 The default is a quick run. It skips the targets that retrain models, re-run inference,
 recompute SHAP or rewrite the DESeq2 label directory. Those panels are already tracked in
-`figures/supplemental/`, so the gallery stays complete either way. Naming a target runs it
+`paper/figures/supplemental/`, so the gallery stays complete either way. Naming a target runs it
 whatever its tier. [FIGURES.md](paper/docs/FIGURES.md) lists what every panel reads and which slow
 steps have a cached stand-in. Two notebook-backed supplements and the three schematics are
 not run by the runner; `--list` names them. `--collect-only` copies existing output without
@@ -191,9 +194,10 @@ Most people want one of two things, and both are small.
 | `models/mfix0611/` | the five trained seeds |
 | `tests/` | install smoke test: embeds the eight example sequences, then replays the classifiers on the stored embeddings |
 
-**To rebuild the figures**, you need `figures/` and the stored tables its panels read.
-`figures/` holds the shared style package, one composite script per manuscript figure with
-its panel modules, the supplemental renderers, and the published galleries.
+**To rebuild the figures**, you need `paper/figures/` and the stored tables its panels read.
+`paper/figures/` holds the shared style package, one composite script per manuscript figure with
+its panel modules, the supplemental renderers, and the published galleries —
+[main](paper/figures/main/) and [supplemental](paper/figures/supplemental/).
 [FIGURES.md](paper/docs/FIGURES.md) says what each panel reads.
 
 **Everything else records how the models and data were made.** None of it is needed for

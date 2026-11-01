@@ -14,13 +14,13 @@ bash paper/tools/render_all_figures.sh --run fig3        # one whole manuscript 
 ```
 
 It runs each script below in its required working directory, then copies the results into
-`figures/main/` and `figures/supplemental/`. A main figure arrives as one image; the
+`paper/figures/main/` and `paper/figures/supplemental/`. A main figure arrives as one image; the
 supplementals arrive as single panels.
 
 **The default is a quick run**: every panel rebuildable from a stored table or a coordinate
 cache. It skips the slow-tier targets — the ones that retrain, re-run inference, recompute
 SHAP, refit UMAPs or rewrite the DESeq2 label directory; `--list` prints each target's tier.
-Those panels are already tracked in `figures/supplemental/`, so
+Those panels are already tracked in `paper/figures/supplemental/`, so
 a quick run still leaves the gallery complete — the collector will list them as
 stale/absent, which is expected. Naming a target runs it regardless of tier.
 
@@ -44,7 +44,7 @@ Collecting on its own (the collector copies, it does not render):
 
 ```bash
 bash paper/tools/render_all_figures.sh --collect-only
-python figures/scripts/collect_figures.py --check   # staleness only
+python paper/figures/scripts/collect_figures.py --check   # staleness only
 ```
 
 **`cwd` is important** — several scripts write to relative paths. `root` = repo root,
@@ -60,18 +60,18 @@ One script draws one whole figure. All five run from the repo root and need no a
 
 | Figure | Panels | Script |
 |---|---|---|
-| 1 | B–C | `figures/figure1.py` |
-| 2 | A–B | `figures/figure2.py` |
-| 3 | B–E | `figures/figure3.py` |
-| 4 | A–E | `figures/figure4.py` |
-| 5 | B–D | `figures/figure5.py` |
+| 1 | B–C | `paper/figures/figure1.py` |
+| 2 | A–B | `paper/figures/figure2.py` |
+| 3 | B–E | `paper/figures/figure3.py` |
+| 4 | A–E | `paper/figures/figure4.py` |
+| 5 | B–D | `paper/figures/figure5.py` |
 
 Panels 1a, 3a and 5a are schematics drawn outside this repo. Nothing here produces them;
 they are placed beside the composite when the page is laid out, along with panel letters.
 
 To render a single panel instead of a whole figure, run its module directly — for example
-`python figures/fig3/panel_3d.py`. The panel writes a standalone PNG into
-`figures/_renders/` and uses the same `draw()` the composite calls, so the two cannot
+`python paper/figures/fig3/panel_3d.py`. The panel writes a standalone PNG into
+`paper/figures/_renders/` and uses the same `draw()` the composite calls, so the two cannot
 disagree.
 
 ### What each panel reads
@@ -98,31 +98,31 @@ Nothing here trains, predicts or embeds; every panel replays a stored table or c
 | 5d | `fig5/panel_5d.py` | `MONO/Rescue/pooled/rescue_pooled_tidy.csv`, written by `tidy_monoculture_od.py` |
 
 The old per-panel producers still exist and still make the supplemental panels listed
-below. They no longer feed `figures/main/`.
+below. They no longer feed `paper/figures/main/`.
 
 ## Supplemental
 
 | Output | Script | cwd |
 |---|---|---|
 | Per-seed PR curves, seed-sensitivity report | `PIPE/qc/aux_seed_sensitivity_report.py` | root |
-| Step-01 PR / AUROC curves | `figures/scripts/replot_01_curves.py` (re-render only) | root |
+| Step-01 PR / AUROC curves | `paper/figures/scripts/replot_01_curves.py` (re-render only) | root |
 | Dataset-ablation QC | `PIPE/qc/aux_matched_hyperparam_comparison.py --seed <S> --splits-dir <data-root>/splits_mfix0611_seed<S> --output-dir PIPE/outputs_model_training_0611/seed_<S>/outputs_dataset_ablation_QC` | root |
 | 5-seed test-set overlap Venn | `PIPE/inference/05c_venn_testset_overlap.py` | root |
 | Untested-design predictions (BC / BoltzGen / RFd3) | `PIPE/inference/05_predict_general_DF_inference_multiseed.py` → `05b_venn_unanimous_per_seed.py` (Venns + unanimous CSVs). **05 requires `--embeddings` and `--output-dir`** — once per arm, over `<data-root>/joint_untested_csvs_BC_BG_RF3/{bindcraft,boltzgen,rfdiffusion3}_joint_embeddings.csv` into `PIPE/outputs/untested_{BindCraft,BoltzGen,RFdiffusion3}`. Run `bash paper/tools/render_all_figures.sh --run untested_full` rather than assembling it by hand. The target passes **`--nat-threshold 0`**, which makes `double_pass__<seed>` the base-rule group; the panel adds the relaxed group from the stored `bc_nat_prob__<seed>`, so one base-rule run supplies both. Follow it with `paper/tools/export_figure_tables.py --panel untested` to refresh the tracked copies | root |
-| `untested_score_dist` — mean BC score dist, all 3 untested sets | `figures/scripts/panel_untested_score_dist.py` | root |
-| 5-class NatFilter CM | `figures/scripts/render_confusion_matrices.py` → key `nat5` (re-render only) | root |
+| `untested_score_dist` — mean BC score dist, all 3 untested sets | `paper/figures/scripts/panel_untested_score_dist.py` | root |
+| 5-class NatFilter CM | `paper/figures/scripts/render_confusion_matrices.py` → key `nat5` (re-render only) | root |
 | 3-class NatFilter on generated designs | `PIPE/inference/eval_natfilter_3class_on_generated.py` | `PIPE/` |
 | SHAP PC↔property analysis | `paper/PropertyAnalysis/09_shap_pc_property_analysis.py` (NatFilter: `--filters NAT --svm-decision-function`); re-render `09c_regenerate_heatmaps.py` | root |
 | `shap_BC_beeswarm_top10_PCs` + `shap_NAT_beeswarm_top10_PCs` | `09_shap_pc_property_analysis.py --from-slices`, then again with `--from-slices --filters NAT --svm-decision-function`. Target `shapbees` (always tier). `--from-slices` reads the tracked `_shap_slices/shap_*.npy`, so it needs no GPU and no KernelSHAP — which is why it reproduces the shipped beeswarms and `shap_full` does **not** (KernelSHAP is unseeded) | root |
 | `rescue_umap_T01A1011` + `rescue_umap_T01A1470` — per-parent temp-grid UMAPs | `PIPE/bindcraft_rescue_pipeline/07b_plot_temp_panels_umap_grouped.py --palette damped --parent each`. Target `rescueumap_each`. Same cached `umap_cache.npz` and damped palette as 5b, one grid per parent instead of pooled | own |
 | `rescue_prob_shift_violin` + `rescue_aa_composition_grouped` | `PIPE/bindcraft_rescue_pipeline/09_plot_rescue_temperature_panels.py --panel violin`, then `--panel aa_grouped`. Target `rescuepanels`. Renders stored counts; no inference | own |
-| NatFilter BC-vs-natural ROC | `figures/scripts/replot_natfilter_auroc.py` (re-render only) | root |
+| NatFilter BC-vs-natural ROC | `paper/figures/scripts/replot_natfilter_auroc.py` (re-render only) | root |
 | UMAP neighbours sweep | `PIPE/naturalness_analysis/umap_neighbors_sweep.py` | any |
 | UMAP lookalikes | `umap_neighbors_sweep.py --report-only` → `summarize_overlap_report.py --report-csv ... --out-suffix _nn15_rs{S}` (per seed) → `analyze_lookalike_toxicity.py` | any |
 | ESM-C pLL baseline — `pll_auroc_and_roc` + `pll_auroc_by_generator` | `paper/PropertyAnalysis/esmc_pll_vs_natfilter.ipynb`, run top to bottom — both panels, one run. Scores from `compute_esmc_pll.py`, control from `validate_esmc_pll_shuffle.py`; see "ESM-C pLL run order" below | any |
 | UMAP before/after clustering | `PIPE/naturalness_analysis/umap_before_after_clustering.py` | any |
-| `fig1a_log2fold-toxic-nontoxic_BC_GSAF` — the copy used in main Fig 1a | kept render, no producer run. `figures/fig1/supp_dist_log2fc.py` draws the same data to Figure 1's panel spec, so it reproduces the plot but not these bytes; the entry is registered EXTERNAL in the collector and `--check` never reports it stale | — |
-| log2FC densities (`dist_log2FC_BC` + `dist_log2FC_meta`) | `figures/fig1/supp_dist_log2fc.py` (no arguments — writes **both** panels, 7k and 30k) | root |
+| `fig1a_log2fold-toxic-nontoxic_BC_GSAF` — the copy used in main Fig 1a | kept render, no producer run. `paper/figures/fig1/supp_dist_log2fc.py` draws the same data to Figure 1's panel spec, so it reproduces the plot but not these bytes; the entry is registered EXTERNAL in the collector and `--check` never reports it stale | — |
+| log2FC densities (`dist_log2FC_BC` + `dist_log2FC_meta`) | `paper/figures/fig1/supp_dist_log2fc.py` (no arguments — writes **both** panels, 7k and 30k) | root |
 | Read-count distributions | `Rscript paper/R_scripts/PlotDistribution.R` | `paper/R_scripts/` |
 | Replicate scatter + 3-panel volcano, both libs | `Rscript paper/R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426.R {7k,30k}` | `paper/R_scripts/Deseq2_pipeline/` |
 | IVTT toxicity vs NGS log2FC | `paper/validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py` (no model, no prediction) | root |
@@ -130,7 +130,7 @@ below. They no longer feed `figures/main/`.
 | `ke_toxic_vs_nontoxic` — K+E, predicted toxic vs not | `PIPE/inference/04_predict_leah.py` (same run as the row above) | root |
 | `leah_no_mpnn_cm_BC`, `leah_no_mpnn_roc` — CAR-T no-MPNN control arm | `PIPE/inference/04_predict_leah.py --embeddings $TOXFILTER_DATA_ROOT/12k_esmc_embeddings_no_mpnn.csv --output-dir PIPE/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_no_mpnn` — every other flag stays default (Twist filter on, label `leah_12k_detected`, META threshold from the bundle). The output directory **must** contain `no_mpnn` — `04_predict_leah.py` reads the directory name to place the ROC legend. n=2835, ~1 min | root |
 | `leah_monoculture` — Leah monoculture, 0–12 h | `MONO/RFD3/plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv --outdir ../LEAH --stem leah_monoculture_to12h_purple --tmax 12 --only single --toxic-color '#650762' --safe-color '#92A3CD' --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'` | `MONO/RFD3/` |
-| NatFilter-alone CAR-T enrichment | `figures/scripts/natfilter_alone_enrichment.py` | root |
+| NatFilter-alone CAR-T enrichment | `paper/figures/scripts/natfilter_alone_enrichment.py` | root |
 | RFd3 / BC / BoltzGen / Leah monoculture by replicate | `MONO/RFD3/plot_monoculture_rfd3.py --only bytrial_both` — once with `--outdir .`, then `--tidy ../BC/bc_monoculture_od_tidy.csv --stem bc_monoculture --outdir ../BC`, then the BoltzGen and LEAH equivalents (LEAH keeps `leah_monoculture`'s colour/label flags) | `MONO/RFD3/` |
 | Sentinel monoculture, both arms | `MONO/plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --stem sentinel --outdir sentinel_panel --exclude T02A0195 T02A1985 T04A0949 T04A0962 T06A0377 T06A1103 T08A0122` | `MONO/` |
 | Rescue monoculture by replicate | `MONO/Rescue/plot_monoculture_rescue.py` — same no-argument run as 5d | own |
@@ -168,7 +168,7 @@ One notebook run writes both panels: `pll_auroc_and_roc.png` (cell 18) and
 
 **Steps 1–2 can be skipped.** The scored tables they produce are tracked — `.gitignore`
 re-includes them, ~16 MB — so the notebook runs on CPU in a few minutes and reproduces
-`pll_auroc_by_generator.png` byte-identically against the copy in `figures/supplemental/`.
+`pll_auroc_by_generator.png` byte-identically against the copy in `paper/figures/supplemental/`.
 Steps 1–2 recompute those tables from scratch and want a GPU: the score is one masked
 forward pass per residue, ~6 s per sequence on one CPU core, over 85k sequences.
 
@@ -203,7 +203,7 @@ of 78,183 with no error, dropping the held-out uniref sequences from every poole
    seed 5132030 itself, keeps `--n` metagenomic and `--n` uniref rows, and writes
    `pll_shuffle_control.csv`, which cell 3 refuses to run without.
 3. Run the notebook top to bottom, then
-   `python figures/scripts/collect_figures.py --only supplemental`.
+   `python paper/figures/scripts/collect_figures.py --only supplemental`.
 
 Inputs from outside that directory: `models/mfix0611/seed_5132030/natfilter_pca20.pkl`,
 `paper/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv`, the seed-5132030 splits (external

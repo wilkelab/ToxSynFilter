@@ -100,7 +100,7 @@ if __name__ == "__main__":
         p = ax.get_position()
         w, h = p.width * FIG_W, p.height * FIG_H
         assert abs(w - BOX_W) < 1e-9 and abs(h - BOX_H) < 1e-9, (w, h)
-        out = _repo / "figures/_renders" / stem
+        out = _repo / "paper/figures/_renders" / stem
         out.parent.mkdir(parents=True, exist_ok=True)
         print(f"box {w:.3f} x {h:.3f} in (Figure 1 width, 0.75x its height)")
         print("saved", save_figure(fig, out, target_w_in=FIG_W), "in ->", out)

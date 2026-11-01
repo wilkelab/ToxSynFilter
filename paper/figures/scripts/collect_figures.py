@@ -28,13 +28,13 @@ MONO = "paper/validation/monoculture/Plotting_monoculture"
 EXTERNAL = "EXTERNAL"
 PANELS = [
     ("1a", None,                          EXTERNAL, "schematic - assay / study design"),
-    ("1",  "fig1", "figures/_renders/fig1.png", "panels B-C, from figures/figure1.py"),
-    ("2",  "fig2", "figures/_renders/fig2.png", "panels A-B, from figures/figure2.py"),
+    ("1",  "fig1", "paper/figures/_renders/fig1.png", "panels B-C, from paper/figures/figure1.py"),
+    ("2",  "fig2", "paper/figures/_renders/fig2.png", "panels A-B, from paper/figures/figure2.py"),
     ("3a", None,                          EXTERNAL, "schematic - filter design"),
-    ("3",  "fig3", "figures/_renders/fig3.png", "panels B-E, from figures/figure3.py"),
-    ("4",  "fig4", "figures/_renders/fig4.png", "panels A-E, from figures/figure4.py"),
+    ("3",  "fig3", "paper/figures/_renders/fig3.png", "panels B-E, from paper/figures/figure3.py"),
+    ("4",  "fig4", "paper/figures/_renders/fig4.png", "panels A-E, from paper/figures/figure4.py"),
     ("5a", None,                          EXTERNAL, "schematic - rescue workflow"),
-    ("5",  "fig5", "figures/_renders/fig5.png", "panels B-D, from figures/figure5.py"),
+    ("5",  "fig5", "paper/figures/_renders/fig5.png", "panels B-D, from paper/figures/figure5.py"),
 ]
 
 
@@ -64,8 +64,8 @@ SUPPLEMENTAL = [
     ("dist_read_counts",                "paper/R_scripts/plot_read_count_distribution.png", ""),
     # Both written by one run of figures/fig1/supp_dist_log2fc.py, which loops over the
     # 7k BindCraft and 30k metagenomic DESeq2 tables.
-    ("dist_log2FC_BC",                  "figures/_renders/dist_log2FC_BC.png", ""),
-    ("dist_log2FC_meta",                "figures/_renders/dist_log2FC_meta.png", ""),
+    ("dist_log2FC_BC",                  "paper/figures/_renders/dist_log2FC_BC.png", ""),
+    ("dist_log2FC_meta",                "paper/figures/_renders/dist_log2FC_meta.png", ""),
     ("lookalike_toxicity_panels",
      f"{PIPE}/outputs/neighbors_sweep/lookalike_toxicity_panels.png",
      "produced by naturalness_analysis/analyze_lookalike_toxicity.py "
@@ -109,7 +109,7 @@ SUPPLEMENTAL = [
     ("leah_mpnn_pr",         f"{SUPP_SEED}/outputs_04_LEAH_mpnn/pr_overlay_leah.png", ""),
     ("leah_mpnn_roc",        f"{SUPP_SEED}/outputs_04_LEAH_mpnn/roc_overlay_leah.png", ""),
     ("natfilter_alone_enrichment",
-     "figures/_renders/natfilter_alone_enrichment.png", ""),
+     "paper/figures/_renders/natfilter_alone_enrichment.png", ""),
     ("ke_toxic_vs_nontoxic",
      f"{SUPP_SEED}/outputs_04_LEAH_mpnn/ke_predicted_toxic_vs_nontoxic_BC.png",
      "K+E content, predicted toxic vs nontoxic; Mann-Whitney over individual sequences"),
@@ -127,14 +127,14 @@ SUPPLEMENTAL = [
      f"{PIPE}/outputs_model_training_0611/seed_sensitivity_report/pr_curves_bc_seeds.png", ""),
     # All five cm_playground_*.png confusion matrices come from render_confusion_matrices.py.
     ("natfilter_5class_cm",
-     "figures/_renders/cm_playground_nat5.png", ""),
+     "paper/figures/_renders/cm_playground_nat5.png", ""),
     ("venn_testset_overlap_5seeds",
      f"{PIPE}/outputs/testset_overlap/venn_testset_overlap.png", ""),
 
     # Untested generated designs: all three libraries on one panel, split by unanimous
     # 5-seed verdict. Producer figures/scripts/panel_untested_score_dist.py.
     ("untested_score_dist",
-     "figures/_renders/untested_score_dist.png",
+     "paper/figures/_renders/untested_score_dist.png",
      "BindCraft + BoltzGen + RFdiffusion3 in one 3-panel figure"),
 
     #UMAP plots
@@ -272,8 +272,8 @@ def _process(rows, out_dir, check):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out-dir", type=Path, default=_REPO / "figures/main")
-    ap.add_argument("--supp-dir", type=Path, default=_REPO / "figures/supplemental")
+    ap.add_argument("--out-dir", type=Path, default=_REPO / "paper/figures/main")
+    ap.add_argument("--supp-dir", type=Path, default=_REPO / "paper/figures/supplemental")
     ap.add_argument("--only", choices=["main", "supplemental"],
                     help="Collect just one section.")
     ap.add_argument("--check", action="store_true",

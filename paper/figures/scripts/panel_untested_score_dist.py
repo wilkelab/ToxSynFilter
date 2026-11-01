@@ -45,7 +45,7 @@ _TRACKED = _REPO / "ToxSynFilterPipeline/outputs/figure_tables"
 PRED = (str(_TRACKED / "untested_preds_{name}.csv")
         if (_TRACKED / "untested_preds_BoltzGen.csv").exists()
         else str(_REPO / "ToxSynFilterPipeline/outputs/untested_{name}/predictions_per_seed.csv"))
-OUT_DIR = _REPO / "figures/_renders"
+OUT_DIR = _REPO / "paper/figures/_renders"
 STEM = "untested_score_dist"
 SETS = ["BindCraft", "BoltzGen", "RFdiffusion3"]
 NAT_T = NAT_RATIO_DEFAULT

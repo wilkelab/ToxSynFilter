@@ -25,7 +25,7 @@ from figures.ggplot_theme import GG                                     # noqa: 
 
 apply_style()
 
-OUT_STEM = _repo / "figures/_renders/fig3"
+OUT_STEM = _repo / "paper/figures/_renders/fig3"
 
 # The four plot boxes are one identical square and that square is the fixed point. Every
 # other number is derived from the ink a panel draws outside its box and from the clear white

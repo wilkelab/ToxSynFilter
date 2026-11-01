@@ -23,7 +23,7 @@ from figures.figure_style import FS, apply_style, save_figure           # noqa: 
 
 apply_style()
 
-OUT_STEM = _repo / "figures/_renders/fig2"
+OUT_STEM = _repo / "paper/figures/_renders/fig2"
 FIG_W = 7.0
 
 # Margins in inches, fitted to the furniture each panel draws outside its plot box

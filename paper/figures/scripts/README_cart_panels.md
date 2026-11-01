@@ -4,11 +4,11 @@ Both panels render saved stage-04b predictions using the shared figure style.
 Run from the repository root:
 
 ```bash
-python figures/scripts/cart_doublefilter_recovery.py
-python figures/scripts/natfilter_alone_enrichment.py
+python paper/figures/scripts/cart_doublefilter_recovery.py
+python paper/figures/scripts/natfilter_alone_enrichment.py
 ```
 
-Outputs go to `figures/_renders/`. The default input is the tracked slim table
+Outputs go to `paper/figures/_renders/`. The default input is the tracked slim table
 `ToxSynFilterPipeline/outputs/figure_tables/leah_canonical/`, regenerated with
 `paper/tools/export_figure_tables.py --panel 4e` from the seed-5132030 full tree
 `outputs_04b_LEAH_canonical_natrelaxed`; `--input-dir` selects another run.
@@ -16,7 +16,7 @@ Only the slim table carries the `team` column. For a full stage-04b tree the pan
 teams from `--results-csv`, which defaults to a CAR-T results file outside the repo. If
 that file is missing the scripts warn and fall back to one team per sequence: the error
 bars become sequence-level while the plotted rates stay the same.Stage 04b uses `LEAH_MPNN_EMBEDDINGS`. The regeneration recipe uses `--prepend-m never`
-for internal CAR-T fusion domains; see [PROVENANCE.md](../../paper/docs/PROVENANCE.md) for the
+for internal CAR-T fusion domains; see [PROVENANCE.md](../../docs/PROVENANCE.md) for the
 historical embedding inputs.
 
 ## Groups and error bars

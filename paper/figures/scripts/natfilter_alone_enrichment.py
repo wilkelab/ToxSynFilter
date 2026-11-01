@@ -35,7 +35,7 @@ _TRACKED_IN = _REPO / "ToxSynFilterPipeline/outputs/figure_tables/leah_canonical
 _FULL_IN = _REPO / "ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_canonical_natrelaxed"
 DEF_IN = _TRACKED_IN if (_TRACKED_IN / "predictions.csv").exists() else _FULL_IN
 DEF_RESULTS = str(LEAH_RESULTS)
-DEF_OUT = _REPO / "figures/_renders"
+DEF_OUT = _REPO / "paper/figures/_renders"
 
 # uniref + metagenomic (both natural sources) are merged into one "natural" group,
 # contrasted against the synthetic "bindcraft" group.

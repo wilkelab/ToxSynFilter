@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Render the manuscript panels in FIGURES.md, then collect into figures/main/ + supplemental/.
+# Render the manuscript panels in FIGURES.md, then collect into paper/figures/main/ + supplemental/.
 # Dry-run by default; --run executes. Same convention as paper/tools/embed_all.sh.
 #
 # QUICK by default: every panel that can be rebuilt from a stored table or a coordinate
 # cache. It skips the targets that retrain a model, re-run 5-seed inference, recompute SHAP
 # or rewrite the DESeq2 label directory. Those panels are already tracked in
-# figures/supplemental/, so a quick run still leaves the gallery complete.
+# paper/figures/supplemental/, so a quick run still leaves the gallery complete.
 #
 # Usage: bash paper/tools/render_all_figures.sh --list          # targets, tiers, working dirs
 #        bash paper/tools/render_all_figures.sh                 # dry run of the quick set
@@ -45,28 +45,28 @@ VENN_ALL="${VENN} --input-csv ${UNTESTED}_BindCraft/predictions_per_seed.csv --o
 # name|tier|cwd (relative to repo root)|command|note
 TARGETS=(
 "1c|always|${MONO}|python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2|also writes the both-arms supplemental"
-"2b_coords|always|.|python ${PIPE}/naturalness_analysis/aux_compute_PCA_embeddings.py|writes pca_coords.csv for figures/fig2/panel_2b.py; reads the external split CSVs"
-"cm|always|.|python figures/scripts/render_confusion_matrices.py|no arguments; emits 3c, 3d, 4b, 4d and the 5-class supplemental in one run"
-"4a_cache|always|.|python ${PIPE}/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py|maintains umap_coords_cache.csv for figures/fig4/panel_a.py. Only a first-ever run fits a UMAP, and those fits are unseeded, so running this without the cache MOVES the published coordinates"
+"2b_coords|always|.|python ${PIPE}/naturalness_analysis/aux_compute_PCA_embeddings.py|writes pca_coords.csv for paper/figures/fig2/panel_2b.py; reads the external split CSVs"
+"cm|always|.|python paper/figures/scripts/render_confusion_matrices.py|no arguments; emits 3c, 3d, 4b, 4d and the 5-class supplemental in one run"
+"4a_cache|always|.|python ${PIPE}/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py|maintains umap_coords_cache.csv for paper/figures/fig4/panel_a.py. Only a first-ever run fits a UMAP, and those fits are unseeded, so running this without the cache MOVES the published coordinates"
 "5b|always|${RESCUE}|python 07b_plot_temp_panels_umap_grouped.py --palette damped --parent all|draws from the stored umap_cache.npz"
 "5c|always|${RESCUE}|python 09_plot_rescue_temperature_panels.py --panel bars|renders stored counts; no inference, no AF2"
 "5d|always|${MONO}/Rescue|python tidy_monoculture_od.py && python plot_monoculture_rescue.py|no arguments; also writes both rescue replicate supplementals"
-"suppscore|always|.|python figures/scripts/panel_untested_score_dist.py|untested_score_dist; reads the tracked figure_tables slim copies, no inference"
+"suppscore|always|.|python paper/figures/scripts/panel_untested_score_dist.py|untested_score_dist; reads the tracked figure_tables slim copies, no inference"
 "suppmono|always|${MONO}/RFD3|python plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv --outdir ../LEAH --stem leah_monoculture_to12h_purple --tmax 12 --only single --toxic-color '#650762' --safe-color '#92A3CD' --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'|leah_monoculture"
 "vennunan|always|.|${VENN_ALL}|05b unanimous CSVs + Venns from the stored predictions_per_seed.csv; feeds no collected panel"
 "rescueumap_each|always|${RESCUE}|python 07b_plot_temp_panels_umap_grouped.py --palette damped --parent each|rescue_umap_T01A1011 + rescue_umap_T01A1470; same cached umap_cache.npz and damped palette as 5b, one grid per parent"
 "rescuepanels|always|${RESCUE}|python 09_plot_rescue_temperature_panels.py --panel violin && python 09_plot_rescue_temperature_panels.py --panel aa_grouped|rescue_prob_shift_violin + rescue_aa_composition_grouped; renders stored counts, no inference"
 "shapbees|always|.|python paper/PropertyAnalysis/09_shap_pc_property_analysis.py --from-slices && python paper/PropertyAnalysis/09_shap_pc_property_analysis.py --from-slices --filters NAT --svm-decision-function|the two shipped beeswarms, rebuilt from the tracked seed-5132030 _shap_slices/*.npy. --from-slices skips KernelSHAP entirely, which is why this reproduces them and shap_full does NOT (KernelSHAP is unseeded)"
 "seedsens|always|.|python ${PIPE}/qc/aux_seed_sensitivity_report.py|"
-"curves01|always|.|python figures/scripts/replot_01_curves.py|re-render from the stored OOF_CV CSVs; never retrains"
-"natauroc|always|.|python figures/scripts/replot_natfilter_auroc.py|re-render from the stored AUROC CSV"
+"curves01|always|.|python paper/figures/scripts/replot_01_curves.py|re-render from the stored OOF_CV CSVs; never retrains"
+"natauroc|always|.|python paper/figures/scripts/replot_natfilter_auroc.py|re-render from the stored AUROC CSV"
 "vennoverlap|always|.|python ${PIPE}/inference/05c_venn_testset_overlap.py|"
 "natgen|always|${PIPE}|python inference/eval_natfilter_3class_on_generated.py|cwd MUST be ${PIPE} — its OUTPUT_DIR is cwd-relative"
 "umapclust|always|.|python ${PIPE}/naturalness_analysis/umap_before_after_clustering.py|reuses stored coordinates unless --recompute"
-"log2fc|always|.|python figures/fig1/supp_dist_log2fc.py|both log2FC density panels in one run, 7k and 30k"
+"log2fc|always|.|python paper/figures/fig1/supp_dist_log2fc.py|both log2FC density panels in one run, 7k and 30k"
 "readcounts|always|paper/R_scripts|Rscript PlotDistribution.R|read-count distribution panels"
 "ivtt|always|.|python paper/validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py|no model, no prediction"
-"natalone|always|.|python figures/scripts/natfilter_alone_enrichment.py|"
+"natalone|always|.|python paper/figures/scripts/natfilter_alone_enrichment.py|"
 "monobytrial|always|${MONO}/RFD3|python plot_monoculture_rfd3.py --only bytrial_both --outdir . && python plot_monoculture_rfd3.py --tidy ../BC/bc_monoculture_od_tidy.csv --stem bc_monoculture --outdir ../BC --only bytrial_both && python plot_monoculture_rfd3.py --tidy ../BoltzGen/boltzgen_monoculture_od_tidy.csv --stem boltzgen_monoculture --outdir ../BoltzGen --only bytrial_both && python plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv --stem leah_monoculture_purple_colony --outdir ../LEAH --only bytrial_both --toxic-color '#650762' --safe-color '#92A3CD' --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'|four plates"
 "sentinel|always|${MONO}|python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --stem sentinel --outdir sentinel_panel --exclude T02A0195 T02A1985 T04A0949 T04A0962 T06A0377 T06A1103 T08A0122|"
 
@@ -83,13 +83,13 @@ TARGETS=(
 "shap_full|slow|.|python paper/PropertyAnalysis/09_shap_pc_property_analysis.py && python paper/PropertyAnalysis/09_shap_pc_property_analysis.py --filters NAT --svm-decision-function|recomputes SHAP from scratch. KernelSHAP is unseeded, so this does NOT reproduce the shipped beeswarms -- --from-slices does. Second run writes NAT_dscore/"
 "umapsweep_full|slow|.|python ${PIPE}/naturalness_analysis/umap_neighbors_sweep.py --recompute|refits every UMAP in the sweep; fits are unseeded, so this MOVES the published coordinates"
 
-# One composite per manuscript figure, assembled from the panel modules in figures/figN/.
+# One composite per manuscript figure, assembled from the panel modules in paper/figures/figN/.
 # Last in the array so a full run draws them from the inputs this run just produced.
-"fig1|always|.|python figures/figure1.py|panels B-C on one grid; schematic 1a is added in the deck"
-"fig2|always|.|python figures/figure2.py|panels A-B, the whole figure"
-"fig3|always|.|python figures/figure3.py|panels B-E on one grid; schematic 3a is added in the deck"
-"fig4|always|.|python figures/figure4.py|panels A-E, the whole figure"
-"fig5|always|.|python figures/figure5.py|panels B-D on one grid; schematic 5a is added in the deck"
+"fig1|always|.|python paper/figures/figure1.py|panels B-C on one grid; schematic 1a is added in the deck"
+"fig2|always|.|python paper/figures/figure2.py|panels A-B, the whole figure"
+"fig3|always|.|python paper/figures/figure3.py|panels B-E on one grid; schematic 3a is added in the deck"
+"fig4|always|.|python paper/figures/figure4.py|panels A-E, the whole figure"
+"fig5|always|.|python paper/figures/figure5.py|panels B-D on one grid; schematic 5a is added in the deck"
 )
 
 # Panels this script deliberately does not run.
@@ -163,7 +163,7 @@ if [[ $COLLECT_ONLY -eq 0 ]]; then
         echo "SET : FULL — retrains, re-runs inference and recomputes SHAP. Hours."
     else
         echo "SET : QUICK — stored tables and caches only. Slow panels stay as the"
-        echo "      versions tracked in figures/supplemental/; --full rebuilds them."
+        echo "      versions tracked in paper/figures/supplemental/; --full rebuilds them."
     fi
     echo "repo: ${REPO}"
     echo "============================================================"
@@ -204,10 +204,10 @@ fi
 if [[ $COLLECT -eq 1 && $DRY_RUN -eq 0 ]]; then
     echo ""
     echo "── collect ─────────────────────────────────────────────"
-    python "${REPO}/figures/scripts/collect_figures.py"         || FAILED+=("collect")
-    python "${REPO}/figures/scripts/collect_figures.py" --check || FAILED+=("collect --check")
+    python "${REPO}/paper/figures/scripts/collect_figures.py"         || FAILED+=("collect")
+    python "${REPO}/paper/figures/scripts/collect_figures.py" --check || FAILED+=("collect --check")
     [[ $FULL -eq 0 ]] && echo "  (quick run: panels listed stale/absent above are the slow ones — they stay"
-    [[ $FULL -eq 0 ]] && echo "   as the tracked figures/supplemental/ copies. Rebuild with --full.)"
+    [[ $FULL -eq 0 ]] && echo "   as the tracked paper/figures/supplemental/ copies. Rebuild with --full.)"
 fi
 
 echo ""

@@ -41,7 +41,7 @@ _archive/
 /Leah_classifier
 **/NOTES.md
 
-# Agent instruction files — root and any subdirectory (e.g. figures/CLAUDE.md).
+# Agent instruction files — root and any subdirectory (e.g. paper/figures/CLAUDE.md).
 # Local-only by design: they are guidance for Claude, not part of the paper repo.
 **/CLAUDE.md
 
@@ -55,17 +55,17 @@ CODEBASE_QUESTIONNAIRE.md
 CODEBASE_VALIDITY_AUDIT.md
 MFIX_RETRAIN_README.md
 
-# Scratch render trees. The published galleries are figures/main/ and
-# figures/supplemental/, re-included below.
-figures/standardized_heavy/
+# Scratch render trees. The published galleries are paper/figures/main/ and
+# paper/figures/supplemental/, re-included below.
+paper/figures/standardized_heavy/
 
-# figures/_renders/ -- every scratch render a panel script emits (cm_playground_*,
+# paper/figures/_renders/ -- every scratch render a panel script emits (cm_playground_*,
 # funnel/CAR-T panels). The tracked galleries are main/ and supplemental/; this is
 # the working tree behind them and is regenerated on demand.
-figures/_renders/
+paper/figures/_renders/
 
 # Same, for side-by-side rule comparisons (tools/run_relaxed_natfilter.sh).
-figures/_renders_*/
+paper/figures/_renders_*/
 
 # FIG_AUDIT=1 sidecars. Advisory; nothing reads them.
 **/*.audit.json
@@ -147,12 +147,12 @@ paper/R_scripts/tox_score_dist_comparison.png
 
 # The published galleries are tracked on purpose: they are the one place a reader can
 # browse the figures without running anything. Both the directory and its contents need
-# negating. Check with: git check-ignore -v figures/main/fig1.png  (must print nothing)
-figures/standardized/
-!figures/main/
-!figures/main/**
-!figures/supplemental/
-!figures/supplemental/**
+# negating. Check with: git check-ignore -v paper/figures/main/fig1.png  (must print nothing)
+paper/figures/standardized/
+!paper/figures/main/
+!paper/figures/main/**
+!paper/figures/supplemental/
+!paper/figures/supplemental/**
 
 # predict.py working directory
 inference/output/
@@ -183,7 +183,7 @@ paper/docs/SCRIPT_RISK_AUDIT_*.md
 paper/docs/script_risk_audit_*
 
 # Scratch renders
-figures/temp/
+paper/figures/temp/
 
 # Internal working notes
 TODO.md

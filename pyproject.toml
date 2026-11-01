@@ -26,14 +26,15 @@ dependencies = { file = ["requirements.txt"] }
 [tool.setuptools]
 py-modules = ["colors", "data_paths", "toxsynfilter"]
 
-# One entry per root: "" covers the py-modules above, "figures" keeps the figure package
-# at the top of the tree so panels import it as `from figures.figure_style import ...`.
+# One entry per root: "" covers the py-modules above, "figures" maps the figure package out
+# of paper/ while keeping its import name bare, so panels still say
+# `from figures.figure_style import ...` wherever the directory sits.
 [tool.setuptools.package-dir]
 "" = "src"
-"figures" = "figures"
+"figures" = "paper/figures"
 
-# where = ["."] is required: without it the package-dir above would send this search into
-# src/, which holds no packages, and `figures` would drop out of the install.
+# where must name the directory holding the package, or package-dir above sends this search
+# into src/, which holds no packages, and `figures` drops out of the install.
 [tool.setuptools.packages.find]
-where = ["."]
+where = ["paper"]
 include = ["figures*"]

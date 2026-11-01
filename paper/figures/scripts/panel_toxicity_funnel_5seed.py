@@ -29,7 +29,7 @@ from figures.figure_style import apply_style, FS, save_figure
 from figures.ggplot_theme import ggplot_panel
 
 OUTPUTS_ROOT = _REPO / "ToxSynFilterPipeline/outputs_model_training_0611"
-DEF_OUT = _REPO / "figures/_renders"
+DEF_OUT = _REPO / "paper/figures/_renders"
 DEF_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 
 STAGE_ORDER = ["all", "tox_pass", "double"]

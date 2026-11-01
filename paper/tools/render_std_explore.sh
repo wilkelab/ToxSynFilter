@@ -6,8 +6,8 @@
 #   bash paper/tools/render_std_explore.sh 2a 4c      # just these
 #   bash paper/tools/render_std_explore.sh --list     # targets, sizes and working dirs
 #
-# FIG_STD_ROOT redirects every save routed through figures/ into OUT_ROOT, so nothing
-# overwrites a script's own outputs or figures/main/. FIG_STD_FONT_PT sets every text
+# FIG_STD_ROOT redirects every save routed through paper/figures/ into OUT_ROOT, so nothing
+# overwrites a script's own outputs or paper/figures/main/. FIG_STD_FONT_PT sets every text
 # element to one size; FIG_STD_SIZE gives the canvas as "WxH" in inches.
 #
 # 3b is omitted from a bare run and only renders when named: it re-runs inference over the
@@ -31,11 +31,11 @@ TARGETS=(
   "2a|2x3|.|$PY $PIPE/naturalness_analysis/makePieChart.py"
   "2b|4x3|.|Rscript paper/R_scripts/plot_Fig2_PCA.R"
   "3b|3x3|.|$PY $PIPE/train/01b_crosscheck_toxfilter.py"
-  "3cd4bd|3x3|.|$PY figures/scripts/render_confusion_matrices.py"
-  "3e|3x3|.|$PY figures/scripts/panel_toxicity_funnel_5seed.py"
+  "3cd4bd|3x3|.|$PY paper/figures/scripts/render_confusion_matrices.py"
+  "3e|3x3|.|$PY paper/figures/scripts/panel_toxicity_funnel_5seed.py"
   "4a|3x3|.|$PY $PIPE/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py"
   "4c|6x3|$MONO|$PY plot_monoculture_three_datasets.py --only growth"
-  "4e|3x3|.|$PY figures/scripts/cart_doublefilter_recovery.py"
+  "4e|3x3|.|$PY paper/figures/scripts/cart_doublefilter_recovery.py"
   "5b|6x3|$PIPE/bindcraft_rescue_pipeline|$PY 07b_plot_temp_panels_umap_grouped.py --palette damped --parent all"
   "5c|3x3|$PIPE/bindcraft_rescue_pipeline|$PY 09_plot_rescue_temperature_panels.py --panel bars"
   "5d|3x3|$MONO/Rescue|$PY plot_monoculture_rescue.py"

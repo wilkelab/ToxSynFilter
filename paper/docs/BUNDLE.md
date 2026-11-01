@@ -5,7 +5,7 @@ train/test splits, the ESM-C embeddings, or the sequencing reads. Those are too 
 and download separately.
 
 You don't need any of it to score new sequences. The models ship in `models/mfix0611/` and
-the finished figures in `figures/`. The downloads below are for retraining, or for rebuilding
+the finished figures in `paper/figures/`. The downloads below are for retraining, or for rebuilding
 a figure from scratch.
 
 ## Two downloads

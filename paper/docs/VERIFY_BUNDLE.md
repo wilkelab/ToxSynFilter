@@ -171,10 +171,10 @@ Figure 4b is the cheapest one. Its input lives in the repo, so it needs no downl
 
 ```bash
 cd ..           # repo root
-python figures/scripts/render_confusion_matrices.py
+python paper/figures/scripts/render_confusion_matrices.py
 ```
 
-**Expect** `figures/_renders/cm_playground_natgen.png`, top row reading **2888 / 108 / 12** and
+**Expect** `paper/figures/_renders/cm_playground_natgen.png`, top row reading **2888 / 108 / 12** and
 **96.0% ± 0.2 / 3.6% ± 0.1 / 0.4% ± 0.1**.
 
 Those are the relaxed-NatFilter numbers: natural = metagenomic or UniRef50 once the

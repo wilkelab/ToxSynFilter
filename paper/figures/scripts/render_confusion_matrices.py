@@ -61,7 +61,7 @@ from sklearn.metrics import confusion_matrix
 HERE = Path(__file__).resolve().parent
 REPO = _REPO
 # Scratch renders live in figures/_renders/, not beside the script.
-RENDERS = REPO / "figures/_renders"
+RENDERS = REPO / "paper/figures/_renders"
 RENDERS.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(REPO))
 from figures.cm_plotnine import cm_style  # noqa: E402
