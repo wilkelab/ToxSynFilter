@@ -31,7 +31,7 @@ SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
 # Equivalent to apply_nat_ratio's 0.2 ratio, because the three class probabilities sum to 1.
 BC_PROB_CEILING = 0.80
 
-PRED_ROOT = _REPO / "ToxNatFilterPipeline" / "outputs"
+PRED_ROOT = _REPO / "ToxSynFilterPipeline" / "outputs"
 META_ROOT = Path("/stor/home/dhc837/ToxFilter_data/joint_untested_csvs_BC_BG_RF3")
 
 # cohort -> (per-seed prediction dir, metadata table carrying the design's target)

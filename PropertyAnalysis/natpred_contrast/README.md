@@ -18,7 +18,7 @@ and no embedding is read, because the per-seed NatFilter calls already exist on 
 
 ## Inputs
 
-`ToxNatFilterPipeline/outputs/untested_{BindCraft,BoltzGen,RFdiffusion3}/predictions_per_seed.csv`,
+`ToxSynFilterPipeline/outputs/untested_{BindCraft,BoltzGen,RFdiffusion3}/predictions_per_seed.csv`,
 produced by `inference/05_predict_general_DF_inference_multiseed.py`. Each row carries a
 design's sequence plus, for all five seeds, the predicted naturalness class and P(bindcraft).
 Design targets come from the `*_joint.csv` metadata beside the embeddings in `ToxFilter_data`.

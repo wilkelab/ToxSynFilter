@@ -85,13 +85,13 @@ export BITS_TO_BINDERS_DATA="$TOXFILTER_EXTERNAL_DATA/bits_to_binders_data"
 [data_paths.py](data_paths.py) then finds the reference FASTAs, rescue inputs and UMAP
 cache in whichever layout is present, so no edit is needed.
 Rescue generation requires separate LigandMPNN and BindCraft environments;
-see its [workflow](ToxNatFilterPipeline/bindcraft_rescue_pipeline/README.md).
+see its [workflow](ToxSynFilterPipeline/bindcraft_rescue_pipeline/README.md).
 
 **Evaluate the bundled models** on the stored test and CAR-T embeddings:
 
 ```bash
-python ToxNatFilterPipeline/inference/03_combined_inference.py
-python ToxNatFilterPipeline/inference/04_predict_leah.py
+python ToxSynFilterPipeline/inference/03_combined_inference.py
+python ToxSynFilterPipeline/inference/04_predict_leah.py
 ```
 
 **Retrain from stored splits.** Inspect the commands first; the orchestrator skips
@@ -100,8 +100,8 @@ its output files exist, which is not a freshness check: after changing inputs or
 settings, pass `--force` or delete the affected outputs, or the stale run is kept.
 
 ```bash
-python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dry-run
-python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py
+python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dry-run
+python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py
 ```
 
 **Rebuild labels from read counts.** Install the R dependencies listed in the DESeq2
@@ -121,11 +121,11 @@ to replace changed labels and record provenance. To continue through embedding a
 splitting, with reference paths configured in `data_paths.py`:
 
 ```bash
-python ToxNatFilterPipeline/data_prep/00_consolidate_data.py \
+python ToxSynFilterPipeline/data_prep/00_consolidate_data.py \
   --bindcraft-deseq data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv \
   --metagenomic-deseq data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv \
   --device cpu --output "$TOXFILTER_DATA_ROOT/MMseqs2_output/df_rebuilt.csv"
-python ToxNatFilterPipeline/data_prep/00_cluster_and_split.py \
+python ToxSynFilterPipeline/data_prep/00_cluster_and_split.py \
   --input "$TOXFILTER_DATA_ROOT/MMseqs2_output/df_rebuilt.csv"
 ```
 
@@ -179,7 +179,7 @@ Most people want one of two things, and both are small.
 |---|---|
 | `predict.py` | the command you run |
 | `toxsynfilter.py` | bundle loader and the NatFilter relaxation rule |
-| `ToxNatFilterPipeline/data_prep/embed_runner.py` | ESM-C embedding |
+| `ToxSynFilterPipeline/data_prep/embed_runner.py` | ESM-C embedding |
 | `models/mfix0611/` | the five trained seeds |
 | `tests/` | install smoke test: embeds the eight example sequences, then replays the classifiers on the stored embeddings |
 
@@ -193,9 +193,9 @@ either task above, and some of it needs software this repository does not instal
 
 | Path | What it is | Also needs |
 |---|---|---|
-| `ToxNatFilterPipeline/data_prep/`, `train/`, `orchestrate_seed_sensitivity.py` | rebuild the splits and retrain the five seeds | the external data bundle, MMseqs2 |
-| `ToxNatFilterPipeline/inference/`, `qc/` | the pipeline's own batch inference and QC stages | the external data bundle |
-| `ToxNatFilterPipeline/bindcraft_rescue_pipeline/` | the MPNN rescue workflow behind Figure 5 | LigandMPNN and BindCraft, installed separately |
+| `ToxSynFilterPipeline/data_prep/`, `train/`, `orchestrate_seed_sensitivity.py` | rebuild the splits and retrain the five seeds | the external data bundle, MMseqs2 |
+| `ToxSynFilterPipeline/inference/`, `qc/` | the pipeline's own batch inference and QC stages | the external data bundle |
+| `ToxSynFilterPipeline/bindcraft_rescue_pipeline/` | the MPNN rescue workflow behind Figure 5 | LigandMPNN and BindCraft, installed separately |
 | `R_scripts/` | the DESeq2 pipeline that turns read counts into the toxicity labels | R and DESeq2 |
 | `validation/` | monoculture and IVTT analysis of the wet-lab plates | — |
 | `PropertyAnalysis/` | SHAP and ESM-C pseudo-likelihood side analyses | — |

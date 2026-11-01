@@ -20,7 +20,7 @@ from colors import NATURALNESS_CM_PALETTE                            # noqa: E40
 from figures.figure_style import FS, format_colorbar                 # noqa: E402
 from figures.ggplot_theme import GG, ggplot_panel                    # noqa: E402
 
-CSV = (_repo / "ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated"
+CSV = (_repo / "ToxSynFilterPipeline/outputs/eval_natfilter_3class_on_generated"
                "/confusion_matrix_summary_canonical.csv")
 ACTUAL = ["BindCraft", "RFdiffusion3", "BoltzGen"]
 PRED = ["BindCraft", "Metagenomic", "UniRef50"]

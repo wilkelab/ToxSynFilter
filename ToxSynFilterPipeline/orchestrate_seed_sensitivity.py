@@ -1,0 +1,448 @@
+"""Run splitting, model selection, training, and evaluation for each requested seed.
+
+Defaults to all five canonical seeds; a full run takes ~1.5 hours on 48 cores (each
+parallel fit holds a ~2 GB cache). --dry-run prints the commands instead of running
+them. --force rebuilds the splits and clears the affected model directories first.
+
+    python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dry-run
+
+Model bundles are written under models/mfix0611/seed_<S>/; analysis outputs use
+ToxSynFilterPipeline/outputs_model_training_0611/seed_<S>/.
+See README.md for data setup and reproduction limits.
+"""
+
+from __future__ import annotations
+from pathlib import Path
+
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
+
+
+import argparse
+import glob
+import importlib
+import shutil
+import subprocess
+import sys
+import time
+
+# ── Defaults ─────────────────────────────────────────────────────────────────
+sys.path.insert(0, str(_REPO))
+from data_paths import (                                    # noqa: E402
+    DATA_ROOT,
+    SEEDS,
+    DF_ORIGINAL,
+    UNIREF_EMBEDDINGS,
+    LEAH_MPNN_EMBEDDINGS,
+    LEAH_RESULTS,
+)
+
+DEFAULT_SEEDS = SEEDS
+SPLITS_ROOT   = DATA_ROOT
+MODELS_ROOT   = Path(str(_REPO / "models/mfix0611"))
+OUTPUTS_ROOT  = Path(str(_REPO / "ToxSynFilterPipeline/outputs_model_training_0611"))
+SCRIPT_DIR    = Path(__file__).resolve().parent
+N_JOBS_01     = 48
+# Stages take their external inputs from data_paths.py, so every seed reads the same
+# tables. The LEAH embeddings were built with no Met prepended (--prepend-m never).
+
+REQUIRED_MODULES = ["polars", "sklearn", "plotnine", "matplotlib_venn", "pandas", "numpy"]
+
+_parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+_parser.add_argument("--seeds", nargs="+", type=int, default=DEFAULT_SEEDS)
+_parser.add_argument("--n-jobs", type=int, default=N_JOBS_01,
+                     help="n_jobs passed to 01_train_toxfilter.py (default: %(default)s). "
+                          "Each fit uses ~2 GB cache, so peak RSS is roughly n_jobs × 2 GB.")
+_parser.add_argument("--dry-run", action="store_true",
+                     help="Print commands without executing them.")
+_parser.add_argument("--force", action="store_true",
+                     help="Re-run every step. Forwards --force to 00 (re-cluster) "
+                          "and clears stale model dirs before re-training.")
+_parser.add_argument("--force-downstream", action="store_true",
+                     help="Re-run only the post-training steps: "
+                          "01b_crosscheck, 02_train_natfilter, 03_combined_inference, "
+                          "04_predict_leah, 04b_predict_leah_double_filter. "
+                          "Leaves expensive training steps (00, 01) untouched.")
+_parser.add_argument("--skip-step", nargs="+", default=[],
+                     help="Step names to skip, spelled exactly as the run prints them "
+                          "(e.g. 04_predict_leah 04b_predict_leah_double_filter). "
+                          "Abbreviations match nothing and are ignored silently.")
+_parser.add_argument("--skip-env-check", action="store_true",
+                     help="Skip the startup import-check for required modules.")
+ARGS = _parser.parse_args()
+
+
+def banner(msg: str) -> None:
+    print(f"\n{'='*72}\n  {msg}\n{'='*72}", flush=True)
+
+
+def check_env() -> None:
+    """Verify required modules are importable in the current python env."""
+    missing = []
+    for mod in REQUIRED_MODULES:
+        try:
+            importlib.import_module(mod)
+        except ImportError:
+            missing.append(mod)
+    if missing:
+        print(f"WARNING: missing modules in {sys.executable}: {missing}", flush=True)
+        print(f"  Activate the right env (e.g. .venv) before launching the sweep, "
+              f"or use --skip-env-check to suppress this warning.", flush=True)
+        if not ARGS.dry_run:
+            sys.exit(2)
+
+
+def all_exist(sentinels: list) -> bool:
+    """True iff every sentinel exists. Glob patterns (containing '*') must match >=1."""
+    for s in sentinels:
+        s_str = str(s)
+        if "*" in s_str:
+            if not glob.glob(s_str):
+                return False
+        else:
+            if not Path(s_str).exists():
+                return False
+    return True
+
+
+# Steps that --force-downstream forces to re-run (everything after 01 training).
+_DOWNSTREAM_STEPS = {
+    "01b_crosscheck",
+    "02_train_natfilter",
+    "03_combined_inference",
+    "04_predict_leah",
+    "04b_predict_leah_double_filter",
+}
+
+
+def already_done(sentinels: list, step_name: str = "") -> bool:
+    if ARGS.force:
+        return False
+    if ARGS.force_downstream and step_name in _DOWNSTREAM_STEPS:
+        return False
+    return all_exist(sentinels)
+
+
+def glob_one(pattern: str) -> Path:
+    matches = sorted(glob.glob(pattern))
+    if len(matches) == 0:
+        raise FileNotFoundError(f"No file matches pattern: {pattern}")
+    if len(matches) > 1:
+        raise RuntimeError(f"Expected exactly 1 match for {pattern}, got {len(matches)}: {matches}")
+    return Path(matches[0])
+
+
+def read_meta_threshold_from_bundle(bundle_path) -> float:
+    """Read meta_mcc_threshold baked into the META training bundle by 01_train_toxfilter."""
+    import pickle
+    with open(bundle_path, "rb") as f:
+        bundle = pickle.load(f)
+    # The threshold is normally baked into the bundle; fall back to mcc_summary_meta.json.
+    thr = bundle.get("meta_mcc_threshold")
+    if thr is not None:
+        return float(thr)
+    import json
+    bundle_dir = Path(bundle_path).parent
+    json_path = bundle_dir / "OOF_CV" / "mcc_summary_meta.json"
+    if json_path.exists():
+        with open(json_path) as f:
+            summary = json.load(f)
+        thr = summary.get("best_oof_threshold")
+        if thr is not None:
+            return float(thr)
+    raise KeyError(
+        f"meta_mcc_threshold not found in bundle {bundle_path} "
+        f"and no mcc_summary_meta.json at {json_path}"
+    )
+
+
+def clear_dir(path: Path, label: str) -> None:
+    """Remove a directory tree if it exists. Used only under --force."""
+    if path.exists():
+        print(f"  [clear] {label}: removing {path}", flush=True)
+        if not ARGS.dry_run:
+            shutil.rmtree(path)
+
+
+def run(step_name: str, script: str, args: list, log_path: Path, sentinels: list) -> None:
+    """Run one pipeline step, sending all of its output to log_path, not the console.
+
+    Sentinels are the files the step must produce: all present already -> skip the step;
+    any missing after it runs -> fail even though the step exited 0.
+    """
+    if step_name in ARGS.skip_step:
+        print(f"  [skip] {step_name} (requested via --skip-step)", flush=True)
+        return
+    if already_done(sentinels, step_name):
+        print(f"  [skip] {step_name} — sentinels present (use --force or --force-downstream to override)", flush=True)
+        return
+
+    cmd = [sys.executable, str(SCRIPT_DIR / script), *[str(a) for a in args]]
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    print(f"\n  → {step_name}: {script}", flush=True)
+    print(f"    log: {log_path}", flush=True)
+    if ARGS.dry_run:
+        print("    " + " ".join(cmd), flush=True)
+        return
+
+    t0 = time.time()
+    with open(log_path, "w") as log_f:
+        log_f.write("CMD: " + " ".join(cmd) + "\n\n")
+        log_f.flush()
+        rc = subprocess.run(cmd, stdout=log_f, stderr=subprocess.STDOUT).returncode
+    dt = time.time() - t0
+    if rc != 0:
+        print(f"  ✗ {step_name} FAILED (exit {rc}) after {dt:.1f}s — see log: {log_path}", flush=True)
+        sys.exit(1)
+    # Post-run sentinel check: did the step actually produce its expected outputs?
+    if not all_exist(sentinels):
+        missing = [s for s in sentinels if not (glob.glob(str(s)) if "*" in str(s) else Path(str(s)).exists())]
+        print(f"  ✗ {step_name} appeared to succeed (exit 0, {dt:.1f}s) BUT missing sentinels: {missing}", flush=True)
+        print(f"    log: {log_path}", flush=True)
+        sys.exit(1)
+    print(f"  ✓ {step_name} done in {dt:.1f}s", flush=True)
+
+
+def run_seed(seed: int) -> None:
+    banner(f"SEED {seed}")
+    splits_dir  = SPLITS_ROOT / f"splits_mfix0611_seed{seed}"
+    models_dir  = MODELS_ROOT / f"seed_{seed}"
+    out_root    = OUTPUTS_ROOT / f"seed_{seed}"
+    log_dir     = out_root / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+
+    bc_models   = models_dir / "AP-based_BC"
+    meta_models = models_dir / "AP-based_META"
+
+    # Step 00's only sentinels are the split CSVs it writes. It asserts that no sequence
+    # cluster lands in both train and test, but nothing verifies which input table it read.
+    step_00_force_arg = ["--force"] if ARGS.force else []
+    run("00_cluster_and_split", "data_prep/00_cluster_and_split.py",
+        ["--seed", seed, "--input", DF_ORIGINAL, "--uniref", UNIREF_EMBEDDINGS,
+         "--output-dir", splits_dir, *step_00_force_arg],
+        log_dir / "00_cluster_and_split.log",
+        sentinels=[
+            splits_dir / "Test_combined.csv",
+            splits_dir / "Train_bindcraft.csv",
+            splits_dir / "Train_metagenomic.csv",
+            splits_dir / "Train_uniref.csv",
+        ])
+
+    # Dataset-ablation QC. run_manifest.json is written last, so it proves the run finished.
+    qc_dir = out_root / "outputs_dataset_ablation_QC"
+    run("aux_matched_hyperparam", "qc/aux_matched_hyperparam_comparison.py",
+        ["--seed", seed, "--splits-dir", splits_dir, "--output-dir", qc_dir],
+        log_dir / "aux_matched_hyperparam.log",
+        sentinels=[
+            qc_dir / "run_manifest.json",
+            qc_dir / "metrics_summary.csv",
+        ])
+
+    # Step 01 BC — sentinel is the trained pkl (last write)
+    bc_out = out_root / "outputs_01_AP_BC_Training_OOF"
+    if ARGS.force and "01_train_toxfilter_bc" not in ARGS.skip_step:
+        clear_dir(bc_models, "BC models dir")  # a stale bundle would make glob_one abort on two matches
+    run("01_train_toxfilter_bc", "train/01_train_toxfilter.py",
+        [
+            "--head", "bc", "--seed", seed,
+            "--splits-dir", splits_dir,
+            "--output-dir", bc_out,
+            "--models-dir", bc_models,
+            "--pca-components", 20, 50, 100, 125, 200, 300,
+            "--precision-targets",
+                0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45,
+                0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95,
+            "--refit-metric", "ap",
+            "--min-support", 20,
+            "--n-jobs", ARGS.n_jobs,
+        ],
+        log_dir / "01_train_toxfilter_bc.log",
+        sentinels=[
+            str(bc_models / "toxfilter_bc_pca*_oof.pkl"),
+            bc_out / "OOF_CV" / "thresholds_summary_bc.csv",
+        ])
+
+    # Step 01 meta
+    meta_out = out_root / "outputs_01_AP_META_Training_OOF"
+    if ARGS.force and "01_train_toxfilter_meta" not in ARGS.skip_step:
+        clear_dir(meta_models, "META models dir")
+    run("01_train_toxfilter_meta", "train/01_train_toxfilter.py",
+        [
+            "--head", "meta", "--seed", seed,
+            "--splits-dir", splits_dir,
+            "--output-dir", meta_out,
+            "--models-dir", meta_models,
+            "--pca-components", 20, 50, 100, 125, 200, 300,
+            "--precision-targets",
+                0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45,
+                0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95,
+            "--refit-metric", "ap",
+            "--min-support", 20,
+            "--n-jobs", ARGS.n_jobs,
+        ],
+        log_dir / "01_train_toxfilter_meta.log",
+        sentinels=[
+            str(meta_models / "toxfilter_meta_pca*_oof.pkl"),
+            meta_out / "OOF_CV" / "thresholds_summary_meta.csv",
+        ])
+
+    # Find the bundles that were actually written: the winning PCA count varies by seed.
+    # If META training was skipped and no bundle exists, leave META unresolved rather than
+    # aborting here -- the guard below fails only if a META consumer still runs.
+    meta_glob = str(meta_models / "toxfilter_meta_pca*_oof.pkl")
+    meta_deferred = "01_train_toxfilter_meta" in ARGS.skip_step and not glob.glob(meta_glob)
+    if ARGS.dry_run:
+        bc_tox_pkl   = bc_models / "toxfilter_bc_pca<N>_oof.pkl"
+        meta_tox_pkl = None if meta_deferred else meta_models / "toxfilter_meta_pca<N>_oof.pkl"
+    else:
+        bc_tox_pkl   = glob_one(str(bc_models / "toxfilter_bc_pca*_oof.pkl"))
+        meta_tox_pkl = None if meta_deferred else glob_one(meta_glob)
+    natfilter_pkl = models_dir / "natfilter_pca20.pkl"
+
+    # Guard: if META is deferred but a META-consuming step is NOT skipped, fail clearly
+    # rather than passing a None bundle/threshold downstream.
+    if meta_deferred:
+        unskipped_consumers = {"01b_crosscheck", "04_predict_leah"} - set(ARGS.skip_step)
+        if unskipped_consumers:
+            sys.exit(f"  ✗ META deferred (no bundle + --skip-step 01_train_toxfilter_meta) but "
+                     f"META-consuming step(s) not skipped: {sorted(unskipped_consumers)}. "
+                     f"Add them to --skip-step.")
+
+    # Platt recalibration and the META MCC threshold scan both happen inside training, so
+    # the BC and META bundles are already what the downstream steps consume.
+    bc_tox_pkl_effective   = bc_tox_pkl
+    meta_tox_pkl_effective = meta_tox_pkl
+
+    # Resolve META MCC threshold from the baked-in bundle key (None when META deferred).
+    if meta_tox_pkl_effective is None:
+        meta_threshold_effective = None
+        print(f"  [meta-threshold] META deferred — 01b/04 skipped this run", flush=True)
+    elif ARGS.dry_run:
+        meta_threshold_effective = "<meta_mcc_threshold from bundle>"
+    else:
+        meta_threshold_effective = read_meta_threshold_from_bundle(meta_tox_pkl_effective)
+        print(f"  [meta-threshold] {meta_threshold_effective:.6g}  (from bundle meta_mcc_threshold)",
+              flush=True)
+
+    # Step 01b — crosscheck
+    cc_out = out_root / "outputs_01b_crosscheck_toxfilters"
+    run("01b_crosscheck", "train/01b_crosscheck_toxfilter.py",
+        [
+            "--bc-bundle",      bc_tox_pkl_effective,
+            "--meta-bundle",    meta_tox_pkl_effective,
+            "--splits-dir",     splits_dir,
+            "--output-dir",     cc_out,
+            "--meta-threshold", meta_threshold_effective,
+        ],
+        log_dir / "01b_crosscheck.log",
+        sentinels=[
+            cc_out / "bundle_summary.csv",  # 01b's last write
+        ])
+
+    # Step 02 trains NatFilter and evaluates it twice: plain argmax into nat_out, and
+    # the relaxed probability-ratio rule into nat_out_thresh.
+    nat_out        = out_root / "outputs_02_natfilter_OOF"
+    nat_out_thresh = out_root / "outputs_02_natfilter_threshnat"
+    run("02_train_natfilter", "train/02_train_natfilter.py",
+        [
+            "--seed", seed,
+            "--splits-dir",        splits_dir,
+            "--output-dir",        nat_out,
+            "--output-dir-thresh", nat_out_thresh,
+            "--models-dir",        models_dir,
+        ],
+        log_dir / "02_train_natfilter.log",
+        sentinels=[
+            natfilter_pkl,
+        ])
+
+    # 03 rewrites the "outputs_03_thresh_" prefix of --output-dir-thresh to
+    # "outputs_03_threshnat_", so the sentinel below checks the name it actually writes.
+    inf_out        = out_root / "outputs_03_DoubleFilter_inference_p75"
+    inf_out_thresh = out_root / "outputs_03_thresh_p75"
+    inf_out_thresh_eff = out_root / "outputs_03_threshnat_p75"
+    run("03_combined_inference", "inference/03_combined_inference.py",
+        [
+            "--splits-dir",        splits_dir,
+            "--bc-tox-model",      bc_tox_pkl_effective,
+            "--nat-model",         natfilter_pkl,
+            "--output-dir",        inf_out,
+            "--output-dir-thresh", inf_out_thresh,
+        ],
+        log_dir / "03_combined_inference.log",
+        sentinels=[
+            inf_out / "summary_counts.csv",
+            inf_out / "toxfilter_performance.csv",
+            inf_out_thresh_eff / "summary_counts.csv",
+        ])
+
+    # Step 04 — Leah MPNN tox-comparison (uses effective bundles)
+    leah_out = out_root / "outputs_04_LEAH_mpnn"
+    run("04_predict_leah", "inference/04_predict_leah.py",
+        [
+            "--bc-bundle",      bc_tox_pkl_effective,
+            "--meta-bundle",    meta_tox_pkl_effective,
+            "--embeddings",     LEAH_MPNN_EMBEDDINGS,
+            "--results-csv",    LEAH_RESULTS,
+            "--output-dir",     leah_out,
+            "--meta-threshold", meta_threshold_effective,
+        ],
+        log_dir / "04_predict_leah.log",
+        sentinels=[
+            leah_out / "pr_curves_leah.csv",
+            leah_out / "roc_curves_leah.csv",
+        ])
+
+    # Step 04b — Leah double filter (uses effective BC bundle)
+    leah_df_out = out_root / "outputs_04b_LEAH_mpnn_DoubleFilter"
+    run("04b_predict_leah_double_filter", "inference/04b_predict_leah_double_filter.py",
+        [
+            "--bc-bundle",   bc_tox_pkl_effective,
+            "--nat-bundle",  natfilter_pkl,
+            "--embeddings",  LEAH_MPNN_EMBEDDINGS,
+            "--results-csv", LEAH_RESULTS,
+            "--output-dir",  leah_df_out,
+        ],
+        log_dir / "04b_predict_leah_double_filter.log",
+        sentinels=[
+            # 04b appends toxsynfilter.nat_out_suffix() ("_natrelaxed") whenever
+            # --nat-threshold is nonzero, which it is by default. Glob so the sentinel
+            # tracks the dir 04b actually wrote rather than the name passed in.
+            Path(str(leah_df_out) + "*") / "bundle_summary.csv",  # 04b's last write
+        ])
+
+    # bc-vs-meta AUROC is computed inside 02_train_natfilter.py; no separate step.
+
+    banner(f"SEED {seed} COMPLETE — outputs in {out_root}")
+
+
+def main() -> None:
+    mode = "DRY RUN" if ARGS.dry_run else "EXECUTION"
+    print(f"=== Seed sensitivity {mode} ===")
+    print(f"Python:       {sys.executable}")
+    print(f"Seeds:        {ARGS.seeds}")
+    print(f"n_jobs (01):  {ARGS.n_jobs}")
+    print(f"Skip steps:       {ARGS.skip_step or '(none)'}")
+    print(f"Force:            {ARGS.force}")
+    print(f"Force-downstream: {ARGS.force_downstream}")
+    print(f"Splits root:  {SPLITS_ROOT}")
+    print(f"Models root:  {MODELS_ROOT}")
+    print(f"Outputs root: {OUTPUTS_ROOT}")
+
+    if not ARGS.skip_env_check:
+        check_env()
+
+    t0 = time.time()
+    for seed in ARGS.seeds:
+        run_seed(seed)
+    dt = time.time() - t0
+
+    if not ARGS.dry_run:
+        banner(f"ALL SEEDS COMPLETE in {dt/3600:.2f} hours")
+
+
+if __name__ == "__main__":
+    main()

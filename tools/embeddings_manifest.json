@@ -124,7 +124,7 @@
       "description": "The consolidated labelled+embedded table — every GSAF sequence with its DESeq2 label",
       "runnable": false,
       "runnable_reason": "Embedding is the LAST step of 00_consolidate_data.py, which first merges the DESeq2 CSVs, joins the reference FASTAs and runs find_and_translate. embed_all.sh cannot produce it standalone; run the producer instead.",
-      "producer": "python ToxNatFilterPipeline/data_prep/00_consolidate_data.py --device cuda:1",
+      "producer": "python ToxSynFilterPipeline/data_prep/00_consolidate_data.py --device cuda:1",
       "output": "${TOXFILTER_DATA_ROOT}/MMseqs2_output/df_original_mfix0603.csv",
       "prepend_m": "never",
       "prepend_m_evidence": "00_consolidate_data.py:151-153 — find_and_translate has already applied the correct M-prepend (BindCraft force_prepend_m=True, metagenomic False) before the labels CSV is written, so re-prepending would double it.",
@@ -135,7 +135,7 @@
       "description": "The 5-class NatFilter / UMAP class directory (embeddings_PCA_UMAP_mfix/)",
       "runnable": false,
       "runnable_reason": "Contains NO independently embedded file. GSAF_bindcraft.csv and GSAF_metagenomic.csv are Train_*+Test_* concatenations lifted from a splits dir; the three joint files are symlinks to the joint_* targets above; uniref50_sample_embeddings.csv is a copy of the uniref target. Nothing here needs the GPU.",
-      "producer": "python ToxNatFilterPipeline/data_prep/aux_build_5class_embeddings_mfix.py",
+      "producer": "python ToxSynFilterPipeline/data_prep/aux_build_5class_embeddings_mfix.py",
       "output": "${TOXFILTER_DATA_ROOT}/embeddings_PCA_UMAP_mfix/",
       "warning": "4 of the 6 entries are symlinks. A loader globbing this directory before setup_links.sh has run silently trains on 2 classes instead of 5."
     },

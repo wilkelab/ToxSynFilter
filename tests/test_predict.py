@@ -19,7 +19,7 @@ separates the two sides, hence its tighter tolerance.
 Regenerate both fixtures deliberately, and say so in the commit, if the models, the decision
 rule, or the embedding precision change:
 
-    python ToxNatFilterPipeline/data_prep/embed_sequences.py \
+    python ToxSynFilterPipeline/data_prep/embed_sequences.py \
         --input tests/Example_sequences.csv --output tests/example_embeddings.csv \
         --input-type csv --id ID --seq Sequence --prepend-m m_conditional --device cpu
     python predict.py --embeddings-csv tests/example_embeddings.csv --seq Sequence \

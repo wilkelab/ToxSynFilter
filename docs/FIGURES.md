@@ -50,7 +50,7 @@ python figures/scripts/collect_figures.py --check   # staleness only
 **`cwd` is important** — several scripts write to relative paths. `root` = repo root,
 `own` = the script's own directory, `any` = repo-anchored, cwd-independent.
 
-Path shorthand: `PIPE/` = `ToxNatFilterPipeline/`, `MONO/` = `validation/monoculture/Plotting_monoculture/`.
+Path shorthand: `PIPE/` = `ToxSynFilterPipeline/`, `MONO/` = `validation/monoculture/Plotting_monoculture/`.
 Representative seed for single-seed panels: **5132030**. The three `*a` schematics are drawn
 outside this repo and have no producer.
 

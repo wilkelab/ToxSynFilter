@@ -102,7 +102,7 @@ You should get 7,330 rows with 2,032 toxic for 7k, and 29,957 with 2,200 for 30k
 To retrain from the splits:
 
 ```bash
-python ToxNatFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dry-run
+python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dry-run
 ```
 
 ## Reproducibility

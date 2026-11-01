@@ -22,7 +22,7 @@ from figures.ggplot_theme import GG, ggplot_panel      # noqa: E402
 
 # Stored predictions of the BindCraft-trained ToxFilter head on the CAR-T (Leah) set,
 # joined to that set's measured recovery. Read only -- nothing is refit here.
-LEAH_CSV = _repo / "ToxNatFilterPipeline/outputs/figure_tables/leah_canonical/predictions.csv"
+LEAH_CSV = _repo / "ToxSynFilterPipeline/outputs/figure_tables/leah_canonical/predictions.csv"
 
 # Cell colour is the percentage of its predicted column on a fixed 0-100 scale, so a shade
 # means the same thing here as in the E. coli ToxFilter matrix.

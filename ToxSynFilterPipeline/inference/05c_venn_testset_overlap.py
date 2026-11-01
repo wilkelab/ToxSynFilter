@@ -1,0 +1,70 @@
+"""Plot the overlap of BindCraft test IDs across the five canonical seed splits.
+
+Reads Test_bindcraft.csv from each splits_mfix0611_seed<SEED> directory.
+Writes outputs/testset_overlap/venn_testset_overlap.png.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+_REPO = next((_p for _p in Path(__file__).resolve().parents
+              if (_p / "data_paths.py").exists() and (_p / "colors.py").exists()), None)
+if _REPO is None:
+    raise RuntimeError(f"repo root not found above {Path(__file__).resolve()}")
+
+
+import matplotlib.pyplot as plt
+import pandas as pd
+from venn import venn
+
+REPO_ROOT = _REPO
+sys.path.insert(0, str(REPO_ROOT))
+
+from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
+from data_paths import DATA_ROOT  # noqa: E402
+
+apply_style()
+
+SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
+SPLITS_BASE = DATA_ROOT
+OUT_DIR = _REPO / "ToxSynFilterPipeline" / "outputs/testset_overlap"
+
+
+def main():
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    sets: dict[str, set] = {}
+    for seed in SEEDS:
+        csv = SPLITS_BASE / f"splits_mfix0611_seed{seed}" / "Test_bindcraft.csv"
+        df = pd.read_csv(csv, usecols=["ID"])
+        sets[f"Seed {seed}"] = set(df["ID"])
+        print(f"Seed {seed}: {len(sets[f'Seed {seed}'])} sequences")
+
+    sizes = [len(s) for s in sets.values()]
+    print(f"\nMin: {min(sizes)}  Max: {max(sizes)}  Intersection: {len(set.intersection(*sets.values()))}")
+
+    fig, ax = plt.subplots(figsize=(8, 7.6))
+    venn(sets, ax=ax, cmap="plasma")
+    # the venn library sets its own text sizes and ignores rcParams, so restyle after drawing.
+    for t in ax.texts:
+        t.set_fontsize(FS["annot"])
+    # the library draws its legend inside the axes; rebuild it underneath the diagram.
+    _leg = ax.get_legend()
+    if _leg is not None:
+        handles = _leg.legend_handles
+        labels = [t.get_text() for t in _leg.get_texts()]
+        _leg.remove()
+        ax.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, -0.01),
+                  ncol=3, frameon=False, fontsize=FS["legend"],
+                  handlelength=1.4, handleheight=0.9, columnspacing=1.4,
+                  borderaxespad=0.0)
+    fig.subplots_adjust(left=0.01, right=0.99, top=0.94, bottom=0.10)
+    out_stem = OUT_DIR / "venn_testset_overlap"
+    save_figure(fig, out_stem, width_class="intermediate")
+    plt.close(fig)
+    print(f"\nSaved: {out_stem}.png")
+
+
+if __name__ == "__main__":
+    main()

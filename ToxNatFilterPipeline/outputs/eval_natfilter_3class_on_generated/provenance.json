@@ -1,9 +1,0 @@
-{
-  "derivation": "verbatim copy under the tracked name",
-  "nat_rule": "relaxed: natural = metagenomic OR uniref",
-  "nat_threshold": 0.2,
-  "producer": "inference/eval_natfilter_3class_on_generated.py",
-  "repo_commit": "41d2906",
-  "source": "ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated_natrelaxed/confusion_matrix_summary.csv",
-  "table": "confusion_matrix_summary_canonical.csv"
-}

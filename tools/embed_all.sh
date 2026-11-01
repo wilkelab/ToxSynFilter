@@ -14,7 +14,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST="${REPO}/tools/embeddings_manifest.json"
-EMBED_PY="${REPO}/ToxNatFilterPipeline/data_prep/embed_sequences.py"
+EMBED_PY="${REPO}/ToxSynFilterPipeline/data_prep/embed_sequences.py"
 
 : "${TOXFILTER_DATA_ROOT:=/stor/home/dhc837/ToxFilter_data}"
 : "${BITS_TO_BINDERS_DATA:=/home/dhc837/bits-to-binders/data}"

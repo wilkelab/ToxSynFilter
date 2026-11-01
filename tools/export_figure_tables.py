@@ -28,8 +28,8 @@ sys.path.insert(0, str(_REPO))
 from data_paths import LEAH_RESULTS  # noqa: E402
 from toxsynfilter import NAT_RATIO_DEFAULT  # noqa: E402
 
-OUT = _REPO / "ToxNatFilterPipeline/outputs/figure_tables"
-PIPE = _REPO / "ToxNatFilterPipeline"
+OUT = _REPO / "ToxSynFilterPipeline/outputs/figure_tables"
+PIPE = _REPO / "ToxSynFilterPipeline"
 TRAIN = PIPE / "outputs_model_training_0611"
 UNTESTED = PIPE / "outputs/untested_{name}/predictions_per_seed.csv"
 SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
@@ -94,7 +94,7 @@ def export_3e(dest):
         d.to_csv(p, index=False)
         _say(p, src.stat().st_size)
     _provenance(dest / f"untested_preds_{SETS[0]}.csv",
-                "ToxNatFilterPipeline/inference/05_predict_general_DF_inference_multiseed.py",
+                "ToxSynFilterPipeline/inference/05_predict_general_DF_inference_multiseed.py",
                 Path(str(UNTESTED).format(name=SETS[0])),
                 derivation="double_pass__ is base rule (--nat-threshold 0); "
                            "relaxed group derived by the panel from bc_nat_prob__")
@@ -129,7 +129,7 @@ def export_4b(dest):
     """
     if not NATGEN_SRC.exists():
         raise SystemExit(
-            f"missing {NATGEN_SRC}\nRun, from ToxNatFilterPipeline/, "
+            f"missing {NATGEN_SRC}\nRun, from ToxSynFilterPipeline/, "
             "python inference/eval_natfilter_3class_on_generated.py")
     NATGEN_OUT.parent.mkdir(parents=True, exist_ok=True)
     NATGEN_OUT.write_bytes(NATGEN_SRC.read_bytes())
@@ -157,7 +157,7 @@ def export_untested(dest):
         d.to_csv(p, index=False)
         _say(p, src.stat().st_size)
     _provenance(dest / f"untested_preds_{SETS[0]}.csv",
-                "ToxNatFilterPipeline/inference/05_predict_general_DF_inference_multiseed.py",
+                "ToxSynFilterPipeline/inference/05_predict_general_DF_inference_multiseed.py",
                 Path(str(UNTESTED).format(name=SETS[0])),
                 derivation="double_pass__ is base rule (--nat-threshold 0); "
                            "relaxed group derived by the panel from bc_nat_prob__")

@@ -24,7 +24,7 @@
 set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PIPE="ToxNatFilterPipeline"
+PIPE="ToxSynFilterPipeline"
 MONO="validation/monoculture/Plotting_monoculture"
 RESCUE="${PIPE}/bindcraft_rescue_pipeline"
 SEED="${PIPE}/outputs_model_training_0611/seed_5132030"

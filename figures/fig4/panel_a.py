@@ -20,7 +20,7 @@ from colors import UMAP_DATASET_COLORS
 from figures.figure_style import FS
 from figures.ggplot_theme import ggplot_legend, ggplot_panel
 
-COORDS = _repo / "ToxNatFilterPipeline/outputs/PCA_UMAP/umap_coords_cache.csv"
+COORDS = _repo / "ToxSynFilterPipeline/outputs/PCA_UMAP/umap_coords_cache.csv"
 
 # Dataset values stored in the cache -> legend label, keyed by the embedding CSV each
 # block of rows came from.

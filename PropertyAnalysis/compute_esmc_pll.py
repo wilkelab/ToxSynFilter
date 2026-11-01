@@ -41,7 +41,7 @@ def find_repo_root(start=None):
 
 REPO = find_repo_root()
 sys.path.insert(0, str(REPO))
-sys.path.insert(0, str(REPO / "ToxNatFilterPipeline" / "data_prep"))
+sys.path.insert(0, str(REPO / "ToxSynFilterPipeline" / "data_prep"))
 
 from embed_sequences import (            # noqa: E402  identical treatment, not a copy
     clean_protein_seqs, resolve_prepend_flags, apply_prepend,

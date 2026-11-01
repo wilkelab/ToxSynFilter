@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 _REPO = Path(__file__).resolve().parent
-sys.path.insert(0, str(_REPO / "ToxNatFilterPipeline" / "data_prep"))
+sys.path.insert(0, str(_REPO / "ToxSynFilterPipeline" / "data_prep"))
 sys.path.insert(0, str(_REPO))
 import embed_runner as ER          # noqa: E402
 import toxsynfilter as TSF         # noqa: E402

@@ -137,7 +137,7 @@ similar straddles the split. Anything above zero and the scores are inflated.
 The most useful test here. If it passes, the data side of the pipeline is sound.
 
 ```bash
-cd ToxNatFilterPipeline
+cd ToxSynFilterPipeline
 CUDA_VISIBLE_DEVICES="" python inference/03_combined_inference.py \
   --bc-tox-model ../models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl \
   --nat-model    ../models/mfix0611/seed_5132030/natfilter_pca20.pkl \
@@ -185,7 +185,7 @@ counts, so check which file you opened before comparing.
 To rebuild its input instead of trusting the copy in the repo:
 
 ```bash
-cd ToxNatFilterPipeline && python inference/eval_natfilter_3class_on_generated.py && cd ..
+cd ToxSynFilterPipeline && python inference/eval_natfilter_3class_on_generated.py && cd ..
 python tools/export_figure_tables.py --panel 4b
 ```
 
@@ -262,6 +262,6 @@ None of these are failures.
 |---|---|
 | **Rerunning `00_cluster_and_split.py`** | The clustering step has no fixed random seed, so you get a different split (about 4.6% of sequences move) and slightly different retrained models. Use the bundled splits to match the paper. |
 | **Retraining the models** | Follows from the above. The shipped models go with the shipped splits. |
-| **The rescue pipeline** | It samples sequences at random. You should get the same funnel shape and the same temperature trend as the stored run tabulated in `ToxNatFilterPipeline/bindcraft_rescue_pipeline/README.md`, but not the same sequences. |
+| **The rescue pipeline** | It samples sequences at random. You should get the same funnel shape and the same temperature trend as the stored run tabulated in `ToxSynFilterPipeline/bindcraft_rescue_pipeline/README.md`, but not the same sequences. |
 | **SHAP rankings** | No fixed seed. The top entries hold steady while the tail reorders between identical runs. |
 | **Byte-for-byte CSV equality after rerunning DESeq2** | Decimals drift around 1e-7. Compare the toxic calls, not the bytes. |

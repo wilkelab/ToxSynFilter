@@ -1,7 +1,7 @@
 # Figure 2b — PCA of ESMC embeddings, two panels (toxicity | library origin)
 #
 # Step 2 of 2. Coordinates are computed in Python; this script only renders them:
-#   python ToxNatFilterPipeline/naturalness_analysis/aux_compute_PCA_embeddings.py   -> pca_coords.csv
+#   python ToxSynFilterPipeline/naturalness_analysis/aux_compute_PCA_embeddings.py   -> pca_coords.csv
 #   Rscript R_scripts/plot_Fig2_PCA.R                           -> pca_combined.png
 
 suppressPackageStartupMessages({
@@ -19,7 +19,7 @@ REPO  <- normalizePath(file.path(.here, ".."))
 
 # Repo-root anchored, matching OUTPUT_DIR in aux_compute_PCA_embeddings.py. Neither step
 # depends on the working directory it is launched from.
-in_dir  <- file.path(REPO, "ToxNatFilterPipeline/outputs/Fig2_PCA_embeddings")
+in_dir  <- file.path(REPO, "ToxSynFilterPipeline/outputs/Fig2_PCA_embeddings")
 out_dir <- in_dir
 
 # Standardization exploration: FIG_STD_ROOT sends the render to a separate tree, mirroring
@@ -34,7 +34,7 @@ coords_path <- file.path(in_dir, "pca_coords.csv")
 meta_path   <- file.path(in_dir, "pca_meta.csv")
 if (!file.exists(coords_path)) {
   stop("Missing ", coords_path,
-       "\nRun first:  python ToxNatFilterPipeline/naturalness_analysis/aux_compute_PCA_embeddings.py")
+       "\nRun first:  python ToxSynFilterPipeline/naturalness_analysis/aux_compute_PCA_embeddings.py")
 }
 
 coords <- read_csv(coords_path, show_col_types = FALSE)

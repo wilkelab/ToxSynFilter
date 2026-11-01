@@ -29,7 +29,7 @@ flowchart TD
 
     MG --> PD["R_scripts/PlotDistribution.R<br/>(read-count distribution panels)"]
 
-    LAB --> C0["ToxNatFilterPipeline/data_prep/00_consolidate_data.py<br/>+ reference FASTAs → translate → label"]
+    LAB --> C0["ToxSynFilterPipeline/data_prep/00_consolidate_data.py<br/>+ reference FASTAs → translate → label"]
     C0 --> EMB["embed_sequences.py (ESMC, GPU)"]
     EMB --> DFO["ToxFilter_data/MMseqs2_output/<br/>df_original_mfix0603.csv (437 MB)<br/>ID, Protein_Sequence, label, column_0..959"]
 
@@ -44,13 +44,13 @@ flowchart TD
 
     M1 --> INF["03_combined_inference.py · 01b_crosscheck · 04/04b (CAR-T) · 05 (untested)"]
     M2 --> INF
-    INF --> OUT["ToxNatFilterPipeline/outputs_model_training_0611/ (18 GB)<br/>outputs/untested_* · outputs/unanimous_tox_BC_GSAF"]
+    INF --> OUT["ToxSynFilterPipeline/outputs_model_training_0611/ (18 GB)<br/>outputs/untested_* · outputs/unanimous_tox_BC_GSAF"]
 
     SPL --> P2C["aux_compute_PCA_embeddings.py<br/>(compute only → pca_coords.csv)"]
     P2C --> P2B["figures/fig2/panel_2b.py<br/>(the published Figure 2 panel B)"]
     P2C --> P2R["R_scripts/plot_Fig2_PCA.R<br/>(ggplot2 + patchwork → pca_combined.png;<br/>same coordinates, no longer collected)"]
 
-    OUT --> F["figures/figure1.py … figure5.py<br/>one composite per manuscript figure, drawn from the<br/>panel modules in figures/fig1…fig5/<br/>supplemental panels from ToxNatFilterPipeline/ · PropertyAnalysis/"]
+    OUT --> F["figures/figure1.py … figure5.py<br/>one composite per manuscript figure, drawn from the<br/>panel modules in figures/fig1…fig5/<br/>supplemental panels from ToxSynFilterPipeline/ · PropertyAnalysis/"]
     OUT --> R6["06_filter_unanimous_toxic_bindcraft.py<br/>→ removed_unanimous_toxic.csv"]
     R6 --> SEL["automatic parents T01A1279 / T01A1470"]
     SEL --> EXP["published experiment: T01A1011 / T01A1470<br/>both automatic parents were run; only T01A1470 yielded anything testable in monoculture<br/>T01A1011 was then added from a separate run: higher-magnitude DESeq2 log2FC depletion,<br/>toxic in 4 of 5 ToxFilter seeds"]
@@ -69,7 +69,7 @@ flowchart TD
     style PLLO fill:#dfd,stroke:#0a0
 ```
 
-**Driver for the middle of the chain:** `ToxNatFilterPipeline/orchestrate_seed_sensitivity.py`
+**Driver for the middle of the chain:** `ToxSynFilterPipeline/orchestrate_seed_sensitivity.py`
 runs these steps per seed, in order: `00_cluster_and_split`, `aux_matched_hyperparam`
 (dataset-ablation QC), `01_train_toxfilter_bc`, `01_train_toxfilter_meta`, `01b_crosscheck`,
 `02_train_natfilter`, `03_combined_inference`, `04_predict_leah` and

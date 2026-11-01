@@ -26,7 +26,7 @@ from colors import GENERATED, NATURAL                                    # noqa:
 from figures.figure_style import FS                                      # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # noqa: E402
 
-OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611"
+OUTPUTS_ROOT = _REPO / "ToxSynFilterPipeline/outputs_model_training_0611"
 HEAD_DIR = {"bc": "outputs_01_AP_BC_Training_OOF", "meta": "outputs_01_AP_META_Training_OOF"}
 HEAD_COLOR = {"bc": GENERATED, "meta": NATURAL}
 # BC is marked at the lowest OOF threshold reaching this precision, META at its

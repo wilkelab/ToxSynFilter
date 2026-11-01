@@ -105,7 +105,7 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
     # These two carry the sequences and the per-seed stored calls (17 MiB together); their
     # sibling 960-d embedding matrices (166 + 24 MiB) are deliberately NOT shipped -- their
     # only use is one model pass, and 09 --export-slim bakes that pass into the ~2 MiB of
-    # tracked tables under ToxNatFilterPipeline/outputs/figure_tables/.
+    # tracked tables under ToxSynFilterPipeline/outputs/figure_tables/.
     add(DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/doublefilter_predictions.csv",
         "rescue_inputs/T10_combined_final/doublefilter_predictions.csv")
     add(DATA_ROOT / "bindcraft_rescue_mfix_T100_nofix/mpnn_variants/mpnn_variants_metadata.csv",

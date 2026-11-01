@@ -279,7 +279,7 @@ figures/_renders_*/
 #      descends into one. `**/outputs/` excludes the PARENT, so the parent has to
 #      be re-included first, its contents re-ignored, and only then can the two
 #      wanted subdirectories be re-included. Negating the subdirectory alone does
-#      nothing while `ToxNatFilterPipeline/outputs/` itself is excluded.
+#      nothing while `ToxSynFilterPipeline/outputs/` itself is excluded.
 #   2. Git is LAST-MATCH-WINS, so this whole block must sit after EVERY rule that
 #      could match these paths — `**/outputs_*/` and `**/outputs/` both do.
 #      Placed above `**/outputs/`, these negations are silently cancelled and the
@@ -288,23 +288,23 @@ figures/_renders_*/
 
 # Step 1 — re-include the parent so git will descend into it, then re-ignore
 # everything in it. Without this pair the two negations below are inert.
-!ToxNatFilterPipeline/outputs/
-ToxNatFilterPipeline/outputs/*
+!ToxSynFilterPipeline/outputs/
+ToxSynFilterPipeline/outputs/*
 
 # Figure 4b — NatFilter 3-class CM on generated designs
-#   producer: from ToxNatFilterPipeline, python inference/eval_natfilter_3class_on_generated.py
+#   producer: from ToxSynFilterPipeline, python inference/eval_natfilter_3class_on_generated.py
 #   consumer: figures/render_confusion_matrices.py:80  (key `natgen`)
-!ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated/
-ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated/*.png
-ToxNatFilterPipeline/outputs/eval_natfilter_3class_on_generated/*.pdf
+!ToxSynFilterPipeline/outputs/eval_natfilter_3class_on_generated/
+ToxSynFilterPipeline/outputs/eval_natfilter_3class_on_generated/*.png
+ToxSynFilterPipeline/outputs/eval_natfilter_3class_on_generated/*.pdf
 
 # Figure 6 — rescue parents. removed_unanimous_toxic.csv IS the hardcoded DEFAULT_TOXIC
 #   of bindcraft_rescue_pipeline/02_select_parent_designs.py (automatic pair T01A1279/T01A1470).
 #   Published Figure6 uses a separately recorded T01A1011 run in place of T01A1279.
-#   producer: ToxNatFilterPipeline/06_filter_unanimous_toxic_bindcraft.py
-!ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/
-ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/predictions_all_bindcraft.csv
-ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/remaining_bindcraft.csv
+#   producer: ToxSynFilterPipeline/06_filter_unanimous_toxic_bindcraft.py
+!ToxSynFilterPipeline/outputs/unanimous_tox_BC_GSAF/
+ToxSynFilterPipeline/outputs/unanimous_tox_BC_GSAF/predictions_all_bindcraft.csv
+ToxSynFilterPipeline/outputs/unanimous_tox_BC_GSAF/remaining_bindcraft.csv
 
 # Figure 3d — NatFilter test-set confusion matrix. These counts were a literal array inside
 #   render_confusion_matrices.py until 2026-10-14, which made 3d the one panel that could not
@@ -312,7 +312,7 @@ ToxNatFilterPipeline/outputs/unanimous_tox_BC_GSAF/remaining_bindcraft.csv
 #   table, so it is a figure INPUT like the two above and must stay tracked.
 #   The suffix records the rule -- nothing inside the file does.
 #   producer: python tools/export_figure_tables.py --panel 3d
-!ToxNatFilterPipeline/outputs/natfilter_test_cm/
+!ToxSynFilterPipeline/outputs/natfilter_test_cm/
 
 
 # Rendered monoculture / validation figure outputs (regenerate from the scripts in
@@ -325,9 +325,9 @@ validation/**/*.audit.json
 validation/monoculture/_attic_prerelease.tar.gz
 # Pre-fix inference outputs snapshotted 2026-09-03 before the naturalness-cut
 # correction (natfilter_pass_strict -> natfilter_pass). Archive only.
-ToxNatFilterPipeline/outputs_model_training_0611_pre_natfix_*.tar.gz
+ToxSynFilterPipeline/outputs_model_training_0611_pre_natfix_*.tar.gz
 # Pre-fix unanimous_* CSVs snapshotted 2026-09-03 before 05b's dataset-suffix fix.
-ToxNatFilterPipeline/outputs_untested_pre_05bfix_*.tar.gz
+ToxSynFilterPipeline/outputs_untested_pre_05bfix_*.tar.gz
 
 # ESMC layer-sweep model artifacts (58 MB). Their training code is not on this
 # branch -- see the esmc-layer-sweep branch. Untracked here, as before the cleanup.
@@ -405,7 +405,7 @@ figures/temp/
 
 # Internal working notes — not part of the published repo.
 TODO.md
-ToxNatFilterPipeline/bindcraft_rescue_pipeline/AGENTS.md
+ToxSynFilterPipeline/bindcraft_rescue_pipeline/AGENTS.md
 
 # Working analysis write-ups for the NatFilter rule comparison. Kept on disk, deliberately
 # NOT tracked (author's call 2026-10-15). docs/BUNDLE.md and docs/VERIFY_BUNDLE.md stay tracked.
@@ -437,7 +437,7 @@ PropertyAnalysis/outputs_esmc_pll/*
 # 2026-09-03 naturalness fix and the 2026-10-15 canonical switch -- so the documented command
 # regenerated a figure that matched nothing shipped. Tracked here like the 3d/4b tables.
 #   producer: the stage 04 -> 06 funnel build (06 --tier2-csv fills the Tier-2 column)
-!ToxNatFilterPipeline/outputs/rescue_funnel/
+!ToxSynFilterPipeline/outputs/rescue_funnel/
 
 # Fig 3e / supp untested_score_dist / 4e INPUTS. Those panels read stage 03/04b/05 outputs, which `**/outputs_*/`
 # excludes, so a clean clone could not reproduce them even though the figures were correct.
@@ -448,13 +448,13 @@ PropertyAnalysis/outputs_esmc_pll/*
 # have a different producer: 09_plot_rescue_temperature_panels.py --export-slim. Their source
 # 960-d embedding matrices (190 MiB) are not in the bundle, so the probability tables are the
 # ONLY off-machine route to those two panels.
-!ToxNatFilterPipeline/outputs/figure_tables/
+!ToxSynFilterPipeline/outputs/figure_tables/
 
 # ============================================================================
 # FIGURE INPUTS IN THE TRAINING / ANALYSIS TREES (added 2026-10-18).
 #
 # Audited every producer in FIGURES.md against a fresh clone. These files are the
-# remaining inputs that `**/outputs_*/` (:215) and `ToxNatFilterPipeline/outputs/*`
+# remaining inputs that `**/outputs_*/` (:215) and `ToxSynFilterPipeline/outputs/*`
 # (:289) hide while a shipped panel depends on them, and the release bundle ships
 # NONE of them: tools/package_for_release.py covers only DATA_ROOT, rescue_inputs/,
 # BaseSpace/ and bits_to_binders_data/. Regenerating them means re-running training
@@ -475,65 +475,65 @@ PropertyAnalysis/outputs_esmc_pll/*
 # abort 3d, 4b, 4d and nat5 as well -- four main panels lost to one missing file.
 #   producers: train/01_train_toxfilter.py, train/01b_crosscheck_toxfilter.py,
 #              train/02_train_natfilter.py, inference/04_predict_leah.py
-!ToxNatFilterPipeline/outputs_model_training_0611/
-ToxNatFilterPipeline/outputs_model_training_0611/*
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_*/
-ToxNatFilterPipeline/outputs_model_training_0611/seed_*/*
+!ToxSynFilterPipeline/outputs_model_training_0611/
+ToxSynFilterPipeline/outputs_model_training_0611/*
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_*/
+ToxSynFilterPipeline/outputs_model_training_0611/seed_*/*
 
 # 3c + the step-01 test overlay + the per-seed META crosscheck. All 5 seeds.
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_*/outputs_01b_crosscheck_toxfilters/
-ToxNatFilterPipeline/outputs_model_training_0611/seed_*/outputs_01b_crosscheck_toxfilters/*
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_*/outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01b_crosscheck_toxfilters/
+ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01b_crosscheck_toxfilters/*
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv
 
 # BC OOF curves. pr_curves_bc.csv is per-seed on purpose: the seed-sensitivity
 # panel is a 5-seed overlay (aux_seed_sensitivity_report.py:62,331).
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/
-ToxNatFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/*
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/
-ToxNatFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/*
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/pr_curves_bc.csv
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/Precision_75pct/
-ToxNatFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/Precision_75pct/*
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/Precision_75pct/metrics_bc.csv
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/
+ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/*
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/
+ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/*
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/pr_curves_bc.csv
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/Precision_75pct/
+ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/Precision_75pct/*
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_*/outputs_01_AP_BC_Training_OOF/OOF_CV/Precision_75pct/metrics_bc.csv
 # Representative seed only -- the single-seed curve panels.
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_BC_Training_OOF/OOF_CV/auroc_curves_bc.csv
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_BC_Training_OOF/OOF_CV/auroc_summary_bc.csv
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_BC_Training_OOF/OOF_CV/thresholds_summary_bc.csv
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_BC_Training_OOF/OOF_CV/auroc_curves_bc.csv
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_BC_Training_OOF/OOF_CV/auroc_summary_bc.csv
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_BC_Training_OOF/OOF_CV/thresholds_summary_bc.csv
 
 # META OOF curves, representative seed. thresholds_summary + mcc_summary carry the
 # deployed operating point replot_01_curves.py:60-74 matches on exact equality.
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/
-ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/*
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/
-ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/*
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/pr_curves_meta.csv
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/auroc_curves_meta.csv
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/auroc_summary_meta.csv
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/thresholds_summary_meta.csv
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/mcc_summary_meta.json
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/
+ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/*
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/
+ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/*
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/pr_curves_meta.csv
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/auroc_curves_meta.csv
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/auroc_summary_meta.csv
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/thresholds_summary_meta.csv
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01_AP_META_Training_OOF/OOF_CV/mcc_summary_meta.json
 
 # NatFilter BC-vs-natural ROC table, representative seed.
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_02_natfilter_OOF/
-ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_02_natfilter_OOF/*
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_02_natfilter_OOF/natfilter_bc_vs_natural_auroc.csv
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_02_natfilter_OOF/
+ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_02_natfilter_OOF/*
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_02_natfilter_OOF/natfilter_bc_vs_natural_auroc.csv
 
 # CAR-T no-MPNN arm. NOTE: tracking this does NOT by itself rebuild
 # leah_no_mpnn_cm_BC / leah_no_mpnn_roc -- no documented command writes this
 # directory (04_predict_leah.py:67-70 covers the mpnn arm only). Kept because it is
 # the only copy of the arm's predictions outside the untracked 18 GB tree.
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_no_mpnn/
-ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_no_mpnn/*
-!ToxNatFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_no_mpnn/predictions.csv
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_no_mpnn/
+ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_no_mpnn/*
+!ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_no_mpnn/predictions.csv
 
 # ---- 5-class NatFilter CM --------------------------------------------------
 # Not regenerable even with the bundle: 02_train_natfilter_5class.py:168-178 calls
 # `mmseqs easy-cluster`, which picks representatives unseeded. The 245 B table IS
 # the figure. Paired with the collector repoint to figures/_renders/.
-!ToxNatFilterPipeline/outputs/5class/
-ToxNatFilterPipeline/outputs/5class/*
-!ToxNatFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix/
-ToxNatFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix/*
-!ToxNatFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix/confusion_matrix.csv
+!ToxSynFilterPipeline/outputs/5class/
+ToxSynFilterPipeline/outputs/5class/*
+!ToxSynFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix/
+ToxSynFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix/*
+!ToxSynFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix/confusion_matrix.csv
 
 # ---- UMAP lookalikes + neighbours sweep ------------------------------------
 # Panels: lookalike_toxicity_panels, umap_neighbors_sweep_mindist0p1.
@@ -543,14 +543,14 @@ ToxNatFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix/*
 # (umap_neighbors_sweep.py:370), so a refit cannot reproduce the published panel --
 # the cache IS the figure. Only min_dist=0.1 is collected; 0.01 and 0.5 stay out,
 # as do the ten 6.8 MB overlap reports and the legacy unsuffixed nn=10 CSVs.
-!ToxNatFilterPipeline/outputs/neighbors_sweep/
-ToxNatFilterPipeline/outputs/neighbors_sweep/*
-!ToxNatFilterPipeline/outputs/neighbors_sweep/synthetic_natural_lookalikes_nn15_rs*.csv
-!ToxNatFilterPipeline/outputs/neighbors_sweep/natural_synthetic_lookalikes_nn15_rs*.csv
-!ToxNatFilterPipeline/outputs/neighbors_sweep/umap_sweep_cache/
-ToxNatFilterPipeline/outputs/neighbors_sweep/umap_sweep_cache/*
-!ToxNatFilterPipeline/outputs/neighbors_sweep/umap_sweep_cache/coords_mindist0p1_nn*.npy
-!ToxNatFilterPipeline/outputs/neighbors_sweep/umap_sweep_cache/meta.csv
+!ToxSynFilterPipeline/outputs/neighbors_sweep/
+ToxSynFilterPipeline/outputs/neighbors_sweep/*
+!ToxSynFilterPipeline/outputs/neighbors_sweep/synthetic_natural_lookalikes_nn15_rs*.csv
+!ToxSynFilterPipeline/outputs/neighbors_sweep/natural_synthetic_lookalikes_nn15_rs*.csv
+!ToxSynFilterPipeline/outputs/neighbors_sweep/umap_sweep_cache/
+ToxSynFilterPipeline/outputs/neighbors_sweep/umap_sweep_cache/*
+!ToxSynFilterPipeline/outputs/neighbors_sweep/umap_sweep_cache/coords_mindist0p1_nn*.npy
+!ToxSynFilterPipeline/outputs/neighbors_sweep/umap_sweep_cache/meta.csv
 
 # ---- UMAP before/after clustering ------------------------------------------
 # Tracked: the "after" panel comes from `mmseqs easy-cluster`
@@ -562,9 +562,9 @@ ToxNatFilterPipeline/outputs/neighbors_sweep/umap_sweep_cache/*
 # consolidated table (34,942 rows = 6,759 bindcraft + 28,183 metagenomic), which includes
 # the 8 sentinels by design. Sentinels are withheld later, at the split stage. Do not
 # "fix" this to 6,751 by analogy with the splits -- different stage, different universe.
-!ToxNatFilterPipeline/outputs/PCA_UMAP/
-ToxNatFilterPipeline/outputs/PCA_UMAP/*
-!ToxNatFilterPipeline/outputs/PCA_UMAP/umap_coords_before_after_clustering.csv
+!ToxSynFilterPipeline/outputs/PCA_UMAP/
+ToxSynFilterPipeline/outputs/PCA_UMAP/*
+!ToxSynFilterPipeline/outputs/PCA_UMAP/umap_coords_before_after_clustering.csv
 
 # Fig 4a's cache, same directory. TRACKED, and this one needs explaining.
 #
@@ -582,7 +582,7 @@ ToxNatFilterPipeline/outputs/PCA_UMAP/*
 # sentinels from the figure. So: track it, and do NOT "regenerate to match the input".
 # Restoring the 8 rows to GSAF_bindcraft.csv is the real fix, and it lives in the
 # external data tree, not here.
-!ToxNatFilterPipeline/outputs/PCA_UMAP/umap_coords_cache.csv
+!ToxSynFilterPipeline/outputs/PCA_UMAP/umap_coords_cache.csv
 
 # ---- SHAP PC-property inputs -----------------------------------------------
 # 09c_regenerate_heatmaps.py:43 reads only pc_property_correlations.csv; the

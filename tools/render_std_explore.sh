@@ -19,7 +19,7 @@ set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MONO="validation/monoculture/Plotting_monoculture"
-PIPE="ToxNatFilterPipeline"
+PIPE="ToxSynFilterPipeline"
 OUT_ROOT="${FIG_STD_ROOT:-$REPO/outputs_std_explore}"
 FONT_PT="${FIG_STD_FONT_PT:-10}"
 PY="$REPO/.venv/bin/python"; [ -x "$PY" ] || PY=python3

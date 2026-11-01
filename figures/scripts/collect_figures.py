@@ -18,7 +18,7 @@ import argparse
 import shutil
 import sys
 
-PIPE = "ToxNatFilterPipeline"
+PIPE = "ToxSynFilterPipeline"
 SEED = "outputs_model_training_0611/seed_5132030" # representative seed for the single-seed panels
 RESCUE = f"{PIPE}/bindcraft_rescue_pipeline/outputs_rescue_figure" # rescue-pipeline figure outputs
 MONO = "validation/monoculture/Plotting_monoculture"

@@ -32,7 +32,7 @@ DESEQ_BC = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv")
 DESEQ_META = str(_REPO / "data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv")
 FASTA_BC = str(GSAF_REF_7K)
 FASTA_META = str(GSAF_REF_30K)
-OUTPUT_DIR = str(_REPO / "ToxNatFilterPipeline/outputs/KACI_IVTT_vs_NGS")
+OUTPUT_DIR = str(_REPO / "ToxSynFilterPipeline/outputs/KACI_IVTT_vs_NGS")
 
 # label thresholds — keep in sync with 00_consolidate_data.py
 BASEMEAN_MIN = 5

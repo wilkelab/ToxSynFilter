@@ -31,7 +31,7 @@ sys.path.insert(0, str(_REPO))
 from figures.figure_style import apply_style, FS, save_figure
 from figures.ggplot_theme import ggplot_panel
 
-OUTPUTS_ROOT = _REPO / "ToxNatFilterPipeline/outputs_model_training_0611"
+OUTPUTS_ROOT = _REPO / "ToxSynFilterPipeline/outputs_model_training_0611"
 DEF_OUT = _REPO / "figures/_renders"
 DEF_SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 
@@ -52,7 +52,7 @@ TREE = "outputs_03_threshnat_p75"   # canonical: ratio override over BOTH natura
 
 # Per-seed tables carrying only the four columns this panel reads.
 # Regenerate with tools/export_figure_tables.py --panel 3e.
-TRACKED = _REPO / "ToxNatFilterPipeline/outputs/figure_tables"
+TRACKED = _REPO / "ToxSynFilterPipeline/outputs/figure_tables"
 
 
 def predictions_path(seed: int) -> Path:
