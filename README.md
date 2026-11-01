@@ -93,7 +93,7 @@ export TOXFILTER_DATA_ROOT="$TOXFILTER_EXTERNAL_DATA/ToxFilter_data"
 export BITS_TO_BINDERS_DATA="$TOXFILTER_EXTERNAL_DATA/bits_to_binders_data"
 ```
 
-[data_paths.py](data_paths.py) then finds the reference FASTAs, rescue inputs and UMAP
+[data_paths.py](src/data_paths.py) then finds the reference FASTAs, rescue inputs and UMAP
 cache in whichever layout is present, so no edit is needed.
 Rescue generation requires separate LigandMPNN and BindCraft environments;
 see its [workflow](ToxSynFilterPipeline/bindcraft_rescue_pipeline/README.md).
