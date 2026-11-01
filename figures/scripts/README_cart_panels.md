@@ -16,7 +16,7 @@ Only the slim table carries the `team` column. For a full stage-04b tree the pan
 teams from `--results-csv`, which defaults to a CAR-T results file outside the repo. If
 that file is missing the scripts warn and fall back to one team per sequence: the error
 bars become sequence-level while the plotted rates stay the same.Stage 04b uses `LEAH_MPNN_EMBEDDINGS`. The regeneration recipe uses `--prepend-m never`
-for internal CAR-T fusion domains; see [PROVENANCE.md](../../PROVENANCE.md) for the
+for internal CAR-T fusion domains; see [PROVENANCE.md](../../docs/PROVENANCE.md) for the
 historical embedding inputs.
 
 ## Groups and error bars

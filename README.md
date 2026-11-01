@@ -155,10 +155,10 @@ bash tools/render_all_figures.sh --run --full   # also retrain, re-infer, recomp
 The default is a quick run. It skips the targets that retrain models, re-run inference,
 recompute SHAP or rewrite the DESeq2 label directory. Those panels are already tracked in
 `figures/supplemental/`, so the gallery stays complete either way. Naming a target runs it
-whatever its tier. [FIGURES.md](FIGURES.md) lists what every panel reads and which slow
+whatever its tier. [FIGURES.md](docs/FIGURES.md) lists what every panel reads and which slow
 steps have a cached stand-in. Two notebook-backed supplements and the three schematics are
 not run by the runner; `--list` names them. `--collect-only` copies existing output without
-rendering. [PROVENANCE.md](PROVENANCE.md) records input lineage, verification evidence,
+rendering. [PROVENANCE.md](docs/PROVENANCE.md) records input lineage, verification evidence,
 and the gaps that remain.
 
 Figures 1, 3 and 5 open with a schematic panel drawn outside this repo. The composite
@@ -186,7 +186,7 @@ Most people want one of two things, and both are small.
 **To rebuild the figures**, you need `figures/` and the stored tables its panels read.
 `figures/` holds the shared style package, one composite script per manuscript figure with
 its panel modules, the supplemental renderers, and the published galleries.
-[FIGURES.md](FIGURES.md) says what each panel reads.
+[FIGURES.md](docs/FIGURES.md) says what each panel reads.
 
 **Everything else records how the models and data were made.** None of it is needed for
 either task above, and some of it needs software this repository does not install:

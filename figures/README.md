@@ -1,6 +1,6 @@
 # Manuscript figures
 
-[FIGURES.md](../FIGURES.md) lists what every panel reads, with its command and working
+[FIGURES.md](../docs/FIGURES.md) lists what every panel reads, with its command and working
 directory. Published PNGs are tracked in `main/` and `supplemental/`; temporary renders go
 to `_renders/`. `main/` holds one image per manuscript figure, `supplemental/` holds single
 panels.
