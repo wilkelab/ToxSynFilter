@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Shared plotting code for replicate-averaged monoculture OD600 panels coloured
+by NGS depletion class.
+
+Library only -- no CLI. Each calling script parses its own arguments and passes the
+resulting namespace in as `args`; `args.value` picks raw or blank-corrected OD.
+Inputs are the tidy per-well tables written by tidy_monoculture_od.py.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import plotnine as p9
+
+HERE = Path(__file__).resolve().parent
+from figures.plotnine_style import paper_theme  # noqa: E402
+from figures.figure_style import std_panel  # noqa: E402
+from colors import TOXIC, NONTOXIC, ENRICHED  # noqa: E402
+
+DEFAULT_TIDY = HERE / "monoculture_odtrial2_tidy.csv"
+
+# ---------------------------------------------------------------------------
+# M2 = induced (media 2), M1 = uninduced (media 1).
+CONDITION_LABEL = {"M1": "Uninduced", "M2": "Induced"}
+CONDITION_ORDER = ["Uninduced", "Induced"]
+
+# Unused: nothing reads this list. The scripts that support --exclude drop those rows
+# from the tidy frame themselves, and excluded constructs stay in the tidy CSV.
+EXCLUDE_CONSTRUCTS = []
+
+CTRL = {
+    "GFP":           {"color": "#000000", "linetype": "dashed",  "label": "Positive control"},
+    "Blank (media)": {"color": "#7F7F7F", "linetype": "dashed", "label": "Blank (media)"},
+}
+CTRL_ORDER = ["GFP", "Blank (media)"]
+
+# Binary NGS toxicity call (padj < 0.05 & log2FC < -1).
+TOX_ORDER = ["Toxic", "Nontoxic"]
+
+# NGS classes: padj < 0.05 with log2FC < -1 is Depleted, > +1 is Enriched;
+# all other rows are Not significant.
+TOX3_ORDER = ["Depleted", "Not significant", "Enriched"]
+TOX3_COLORS = {"Depleted": TOXIC, "Not significant": NONTOXIC, "Enriched": ENRICHED}
+TOX3_LEGEND_TITLE = "NGS read change"
+ENRICH_LFC_THRESHOLD = 1.0
+PADJ_THRESHOLD = 0.05
+
+# Facet strip label for the by-trial panels. Deliberately not a CLI option: every trial
+# on these plates is a replicate of the others, so the wording must not vary by figure.
+TRIAL_STRIP = "Replicate {trial}"
+
+
+def build_means(tidy: pd.DataFrame, value: str, error: str,
+                by_trial: bool = False) -> pd.DataFrame:
+    """Average wells per construct, condition, and timepoint.
+
+    by_trial adds trial grouping and trial_panel labels. Its errors describe
+    within-trial spread; pooled errors also include between-trial variation.
+    """
+    keys = ["condition", "construct_id", "sample_type", "time_h"]
+    if by_trial:
+        keys.insert(0, "trial")
+    g = (
+        tidy.groupby(keys, observed=True)
+        .agg(od=(value, "mean"), sd=(value, "std"), n=(value, "size"),
+             NGS_lfc=("NGS_lfc", "first"), NGS_padj=("NGS_padj", "first"),
+             NGS_toxic_label=("NGS_toxic_label", "first"))
+        .reset_index()
+    )
+    g["err"] = g["sd"] if error == "sd" else g["sd"] / np.sqrt(g["n"])
+    g["ymin"] = g["od"] - g["err"]
+    g["ymax"] = g["od"] + g["err"]
+    if by_trial:
+        trials = sorted(g["trial"].unique())
+        labels = [TRIAL_STRIP.format(trial=int(t)) for t in trials]
+        g["trial_panel"] = pd.Categorical(
+            g["trial"].map(dict(zip(trials, labels))), labels, ordered=True)
+    return g
+
+
+def split_series(g: pd.DataFrame):
+    """Split constructs from the GFP and blank controls.
+
+    Controls get display names; constructs get the `tox` and `tox3` class columns.
+    """
+    g = g.assign(
+        display=np.where(g["sample_type"] == "blank", "Blank (media)",
+                         np.where(g["sample_type"] == "GFP", "GFP", g["construct_id"]))
+    )
+    constructs = g[g["sample_type"] == "construct"].copy()
+    controls = g[g["sample_type"] != "construct"].copy()
+    controls["display"] = pd.Categorical(controls["display"], CTRL_ORDER, ordered=True)
+    constructs["tox"] = pd.Categorical(
+        constructs["NGS_toxic_label"].map({1.0: "Toxic", 0.0: "Nontoxic"}),
+        TOX_ORDER, ordered=True)
+    constructs["tox3"] = pd.Categorical(
+        classify_three(constructs), TOX3_ORDER, ordered=True)
+    return constructs, controls
+
+
+def classify_three(df: pd.DataFrame) -> np.ndarray:
+    """Depleted / Enriched / Not significant from the DESeq2 columns."""
+    if "NGS_padj" not in df.columns:
+        raise KeyError(
+            "classify_three needs NGS_padj; the groupby that built this frame dropped it")
+    enriched = ((df["NGS_padj"] < PADJ_THRESHOLD)
+                & (df["NGS_lfc"] > ENRICH_LFC_THRESHOLD))
+    return np.where(df["NGS_toxic_label"] == 1.0, "Depleted",
+                    np.where(enriched, "Enriched", "Not significant"))
+
+
+def add_controls(p, controls, args, ew, legend: bool, yvar="od", group_col="display",
+                 name="Control"):
+    """Add GFP and blank curves, with legend keys only for controls present.
+
+    group_col distinguishes curves sharing a display label, such as separate trials.
+    name titles the legend block; "" leaves it untitled.
+    """
+    present = [k for k in CTRL_ORDER if not controls[controls["display"] == k].empty]
+    for key in present:
+        d = controls[controls["display"] == key]
+        spec = CTRL[key]
+        p = add_uncertainty(p, d, args, ew, fixed=spec["color"], group=group_col)
+        p += p9.geom_line(
+            d, p9.aes("time_h", yvar, linetype="display", group=group_col),
+            color=spec["color"], size=args.line_size, show_legend=legend,
+        )
+    if legend and present:
+        p += p9.scale_linetype_manual(
+            values={k: CTRL[k]["linetype"] for k in present},
+            limits=present,             # key order must match the override_aes list below
+            labels=[CTRL[k]["label"] for k in present],   # legend text only; keys match data
+            name="Control",
+        )
+        # The title rides on the guide, not the scale: an empty scale name falls back to
+        # the mapped column's name, while an empty guide title draws nothing.
+        p += p9.guides(linetype=p9.guide_legend(
+            title=name, override_aes={"color": [CTRL[k]["color"] for k in present]}))
+    else:
+        p += p9.scale_linetype_manual(
+            values={k: CTRL[k]["linetype"] for k in CTRL_ORDER}, guide=None)
+    return p
+
+
+def thin(d, args):
+    """Thin to every `args.errorbar_every`-th timepoint so error bars stay readable."""
+    keep = sorted(d["time_h"].unique())[:: args.errorbar_every]
+    return d[d["time_h"].isin(keep)]
+
+
+def add_uncertainty(p, d, args, ew, ymin="ymin", ymax="ymax",
+                    map_to=None, fixed=None, group=None):
+    """Draw thinned error bars before lines, using series colors or fixed control colors.
+
+    `errorbar_width_frac` and `errorbar_alpha` fall back to defaults if `args` omits them.
+    """
+    if not args.errorbars:
+        return p
+    eb_size = args.line_size * getattr(args, "errorbar_width_frac", 0.45)
+
+    aes_kw = {"x": "time_h", "ymin": ymin, "ymax": ymax}
+    if group:
+        aes_kw["group"] = group
+    if map_to:
+        aes_kw["color"] = map_to
+
+    kw = {"width": ew, "size": eb_size, "show_legend": False,
+          "alpha": getattr(args, "errorbar_alpha", 0.75)}
+    if fixed:
+        kw["color"] = fixed
+    p += p9.geom_errorbar(thin(d, args), p9.aes(**aes_kw), **kw)
+    return p
+
+
+def base_theme(args, ylim, ylab):
+    return [
+        p9.coord_cartesian(ylim=ylim),          # caller's y range, shared by its plots
+        p9.labs(x="Time (h)", y=ylab),
+        p9.theme_bw(), paper_theme(),
+        p9.theme(panel_grid_minor=p9.element_blank(),
+                 legend_key=p9.element_blank(),
+                 # Spacing is a fraction of figure WIDTH, which a pinned panel
+                 # rectangle cannot shrink, so it would push the panel narrow. With no
+                 # spacing the legend's white backdrop would paint over the outer half of
+                 # the panel's right border, so it goes too.
+                 **(dict(legend_box_spacing=0, legend_background=p9.element_blank())
+                    if std_panel() else dict(legend_box_spacing=0.012))),
+    ]
+
+
+def panel_toxicity(constructs, controls, args, ew, ylim, ylab,
+                   both_conditions: bool = False,
+                   by_trial: bool = False) -> p9.ggplot:
+    """Plot growth by NGS read-change class, optionally including the uninduced control arm."""
+    if both_conditions:
+        con, ctl = constructs, controls
+    else:
+        induced = CONDITION_LABEL["M2"]
+        con = constructs[constructs["condition"] == induced]
+        ctl = controls[controls["condition"] == induced]
+
+    p = p9.ggplot()
+    p = add_uncertainty(p, con, args, ew, map_to="tox3", group="construct_id")
+    p += p9.geom_line(
+        con, p9.aes("time_h", "od", color="tox3", group="construct_id"),
+        size=args.line_size,
+    )
+    p = add_controls(p, ctl, args, ew, legend=True)
+    p += p9.scale_color_manual(values=TOX3_COLORS, limits=TOX3_ORDER,
+                               name=TOX3_LEGEND_TITLE, guide=p9.guide_legend(reverse=True))
+    if args.logy:
+        p += p9.scale_y_log10()
+    # Facet by induction only when both arms are present. Trial facets require
+    # the trial_panel column generated by build_means(by_trial=True).
+    if by_trial and both_conditions:
+        p += p9.facet_grid("trial_panel ~ condition")
+    elif by_trial:
+        p += p9.facet_wrap("~trial_panel", nrow=1)
+    elif both_conditions:
+        p += p9.facet_wrap("~condition", nrow=1)
+    for layer in base_theme(args, ylim, ylab):
+        p += layer
+    return p
+
+
+def make_plots(g: pd.DataFrame, args):
+    """Return the induced-only and both-arm plots, built on one shared y range.
+
+    The caller sizes and saves them; this function writes no files.
+    """
+    constructs, controls = split_series(g)
+    ew = (g["time_h"].max() - g["time_h"].min()) * 0.012  # error-bar cap width
+    pad = 0.04 * (g["ymax"].max() - g["ymin"].min())
+    ylim = (float(g["ymin"].min() - pad), float(g["ymax"].max() + pad))
+    ylab = "OD$_{600}$" + (" (blank-corrected)" if args.value.endswith("corr") else "")
+
+    n3 = {k: constructs.query("tox3 == @k")["construct_id"].nunique() for k in TOX3_ORDER}
+    print(f"toxicity3 figures: {n3['Depleted']} depleted / {n3['Enriched']} enriched / "
+          f"{n3['Not significant']} not significant (|log2FC|>1 & padj<0.05)")
+
+    return (panel_toxicity(constructs, controls, args, ew, ylim, ylab),
+            panel_toxicity(constructs, controls, args, ew, ylim, ylab,
+                           both_conditions=True))

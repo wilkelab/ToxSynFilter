@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 from data_paths import REPO as _repo
-_mono = _repo / "validation/monoculture/Plotting_monoculture"
+_mono = _repo / "paper/validation/monoculture/Plotting_monoculture"
 sys.path[:0] = [str(_repo), str(_mono)]
 
 import pandas as pd                                   # noqa: E402

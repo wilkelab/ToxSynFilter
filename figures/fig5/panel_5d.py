@@ -12,7 +12,7 @@ from data_paths import REPO as _repo
 
 # The plotnine producer of this panel. Importing it keeps the family labels, the
 # temperature colour ladder and the run-level averaging in one place instead of a copy.
-RESCUE_DIR = _repo / "validation/monoculture/Plotting_monoculture/Rescue"
+RESCUE_DIR = _repo / "paper/validation/monoculture/Plotting_monoculture/Rescue"
 sys.path.insert(0, str(RESCUE_DIR))
 
 import numpy as np                                     # noqa: E402

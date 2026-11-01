@@ -17,7 +17,7 @@ from colors import ENRICHED, TOXIC
 from figures.figure_style import FS
 from figures.ggplot_theme import GG, ggplot_legend, ggplot_panel, ggplot_strip
 
-TIDY_DIR = _repo / "validation/monoculture/Plotting_monoculture"
+TIDY_DIR = _repo / "paper/validation/monoculture/Plotting_monoculture"
 
 # (tidy subdirectory, strip label); list order is left-to-right.
 DATASETS = [("BC", "BindCraft"), ("RFD3", "RFdiffusion3"), ("BoltzGen", "BoltzGen")]

@@ -19,8 +19,8 @@ _sys.path.insert(0, str(_REPO))
 from data_paths import GSAF_REF_7K, GSAF_REF_30K, DATA_ROOT  # noqa: E402
 
 # ==================== CONFIGURATION ====================
-BINDCRAFT_DESEQ_CSV   = "../data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"   # resolved from your cwd; or pass --bindcraft-deseq
-METAGENOMIC_DESEQ_CSV = "../data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv"   # resolved from your cwd; or pass --metagenomic-deseq
+BINDCRAFT_DESEQ_CSV   = str(_REPO / "paper/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv")    # or pass --bindcraft-deseq
+METAGENOMIC_DESEQ_CSV = str(_REPO / "paper/data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv")   # or pass --metagenomic-deseq
 BINDCRAFT_REF_FASTA   = str(GSAF_REF_7K)   # or pass --bindcraft-fasta
 METAGENOMIC_REF_FASTA = str(GSAF_REF_30K)   # or pass --metagenomic-fasta
 

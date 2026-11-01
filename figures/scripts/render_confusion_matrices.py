@@ -423,7 +423,7 @@ def main():
                          "writes into its _natrelaxed output dir.")
     ap.add_argument("--nattest-csv", type=Path, default=None,
                     help="Override the Fig 3d source table, written by "
-                         "tools/export_figure_tables.py --panel 3d.")
+                         "paper/tools/export_figure_tables.py --panel 3d.")
     ap.add_argument("--leah-csv", type=Path, default=None,
                     help="Override the Fig 4d source table (slim 04b predictions, written "
                          "by tools/export_figure_tables.py --panel 4e).")

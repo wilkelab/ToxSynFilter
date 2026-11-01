@@ -4,7 +4,7 @@
 #     pip install -e .                 # fresh environment: also installs requirements.txt
 #     pip install -e . --no-deps       # existing environment: adds nothing but this package
 #
-# Nothing moves: the modules stay where they are and are declared in place.
+# The install records absolute paths, so re-run it after moving any file named below.
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
@@ -21,11 +21,19 @@ dynamic = ["dependencies"]
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
 
-# Top-level modules at the repo root, plus the figure package. `figures` stays top-level
-# because 61 files import it as `from figures.figure_style import ...`; declaring it here
-# is what keeps those lines working once the path bootstraps are gone.
+# The three modules live in src/ but install under their bare names, so every
+# `from data_paths import REPO` in the tree keeps working without a src. prefix.
 [tool.setuptools]
 py-modules = ["colors", "data_paths", "toxsynfilter"]
 
+# One entry per root: "" covers the py-modules above, "figures" keeps the figure package
+# at the top of the tree so panels import it as `from figures.figure_style import ...`.
+[tool.setuptools.package-dir]
+"" = "src"
+"figures" = "figures"
+
+# where = ["."] is required: without it the package-dir above would send this search into
+# src/, which holds no packages, and `figures` would drop out of the install.
 [tool.setuptools.packages.find]
+where = ["."]
 include = ["figures*"]

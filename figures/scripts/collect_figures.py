@@ -18,7 +18,7 @@ import sys
 PIPE = "ToxSynFilterPipeline"
 SEED = "outputs_model_training_0611/seed_5132030" # representative seed for the single-seed panels
 RESCUE = f"{PIPE}/bindcraft_rescue_pipeline/outputs_rescue_figure" # rescue-pipeline figure outputs
-MONO = "validation/monoculture/Plotting_monoculture"
+MONO = "paper/validation/monoculture/Plotting_monoculture"
 
 # figure -> (destination stem, source path relative to the repo root, note)
 # One composite script per manuscript figure draws all of that figure's data panels onto
@@ -40,11 +40,11 @@ PANELS = [
 
 # Supplementals use descriptive names. A source is a path, ("newest", glob) to take the
 # newest match, or ("all", glob) to take every match.
-SUPP_SHAP  = "PropertyAnalysis/outputs_shap_pc_property_0611/seed_5132030"
+SUPP_SHAP  = "paper/PropertyAnalysis/outputs_shap_pc_property_0611/seed_5132030"
 SUPP_SEED  = f"{PIPE}/{SEED}"
-SUPP_DESEQ = "R_scripts/Deseq2_pipeline/deseq2_results_GSAF"
-KE_OUT     = "PropertyAnalysis/outputs_paper_comparison"
-PLL_OUT    = "PropertyAnalysis/outputs_esmc_pll"
+SUPP_DESEQ = "paper/R_scripts/Deseq2_pipeline/deseq2_results_GSAF"
+KE_OUT     = "paper/PropertyAnalysis/outputs_paper_comparison"
+PLL_OUT    = "paper/PropertyAnalysis/outputs_esmc_pll"
 
 SUPPLEMENTAL = [
     # SHAP -- BC head
@@ -61,7 +61,7 @@ SUPPLEMENTAL = [
      "Figure 1's panel spec, so it reproduces the plot but not these bytes"),
 
     # Read-count and log2FC distributions
-    ("dist_read_counts",                "R_scripts/plot_read_count_distribution.png", ""),
+    ("dist_read_counts",                "paper/R_scripts/plot_read_count_distribution.png", ""),
     # Both written by one run of figures/fig1/supp_dist_log2fc.py, which loops over the
     # 7k BindCraft and 30k metagenomic DESeq2 tables.
     ("dist_log2FC_BC",                  "figures/_renders/dist_log2FC_BC.png", ""),

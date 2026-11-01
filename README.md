@@ -7,9 +7,6 @@ ToxSynFilter uses ESMC transfer-learning to screen designed protein sequences wi
 - **ToxFilter** predicts induction-dependent host-fitness burden of designed proteins in *E. coli*.
 - **NatFilter** is an optional layer that classifies sequences as designed (represented by BindCraft sequences, which the classifier was trained on) or natural-like (represented as metagenomic- or UniRef-like sequences).
 
-
-
-
 ## Run inference
 
 ```bash
@@ -81,8 +78,8 @@ The repository includes trained models, DESeq2 count tables, and rendered figure
 galleries. Rebuilding analyses requires external splits, embeddings, and assay inputs.
 The raw sequencing reads and all NGS intermediates are deposited as
 `NGS_raw_toxicity.tar.gz` (18.2 GB). The analysis data bundle is not yet uploaded and has no
-DOI. See [bundle contents](docs/BUNDLE.md) and
-[verification instructions](docs/VERIFY_BUNDLE.md).
+DOI. See [bundle contents](paper/docs/BUNDLE.md) and
+[verification instructions](paper/docs/VERIFY_BUNDLE.md).
 
 For the documented two-folder delivery, start at the repository root:
 
@@ -120,7 +117,7 @@ scripts, then run from the repository root:
 
 ```bash
 (
-  cd R_scripts/Deseq2_pipeline
+  cd paper/R_scripts/Deseq2_pipeline
   Rscript DESEQ2_pipeline_080426.R 7k
   Rscript DESEQ2_pipeline_080426.R 30k
   python promote_deseq2_labels.py
@@ -133,8 +130,8 @@ splitting, with reference paths configured in `data_paths.py`:
 
 ```bash
 python ToxSynFilterPipeline/data_prep/00_consolidate_data.py \
-  --bindcraft-deseq data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv \
-  --metagenomic-deseq data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv \
+  --bindcraft-deseq paper/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv \
+  --metagenomic-deseq paper/data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv \
   --device cpu --output "$TOXFILTER_DATA_ROOT/MMseqs2_output/df_rebuilt.csv"
 python ToxSynFilterPipeline/data_prep/00_cluster_and_split.py \
   --input "$TOXFILTER_DATA_ROOT/MMseqs2_output/df_rebuilt.csv"
@@ -157,26 +154,26 @@ The runner does all five, plus every supplemental panel, and copies the results 
 galleries:
 
 ```bash
-bash tools/render_all_figures.sh --list   # targets, tiers, working directories
-bash tools/render_all_figures.sh          # dry run; execution requires --run
-bash tools/render_all_figures.sh --run    # quick set: stored tables and caches only
-bash tools/render_all_figures.sh --run --full   # also retrain, re-infer, recompute SHAP
+bash paper/tools/render_all_figures.sh --list   # targets, tiers, working directories
+bash paper/tools/render_all_figures.sh          # dry run; execution requires --run
+bash paper/tools/render_all_figures.sh --run    # quick set: stored tables and caches only
+bash paper/tools/render_all_figures.sh --run --full   # also retrain, re-infer, recompute SHAP
 ```
 
 The default is a quick run. It skips the targets that retrain models, re-run inference,
 recompute SHAP or rewrite the DESeq2 label directory. Those panels are already tracked in
 `figures/supplemental/`, so the gallery stays complete either way. Naming a target runs it
-whatever its tier. [FIGURES.md](docs/FIGURES.md) lists what every panel reads and which slow
+whatever its tier. [FIGURES.md](paper/docs/FIGURES.md) lists what every panel reads and which slow
 steps have a cached stand-in. Two notebook-backed supplements and the three schematics are
 not run by the runner; `--list` names them. `--collect-only` copies existing output without
-rendering. [PROVENANCE.md](docs/PROVENANCE.md) records input lineage, verification evidence,
+rendering. [PROVENANCE.md](paper/docs/PROVENANCE.md) records input lineage, verification evidence,
 and the gaps that remain.
 
 Figures 1, 3 and 5 open with a schematic panel drawn outside this repo. The composite
 supplies every data panel of its figure; the schematic and the panel letters are added
 when the page is laid out.
 
-![ToxSynFilter pipeline: raw FASTQ through NGS trimming and alignment, DESeq2, toxicity labels, ESM-C embedding, MMseqs2 splits, model training, inference and figures](docs/pipeline_flow.svg)
+![ToxSynFilter pipeline: raw FASTQ through NGS trimming and alignment, DESeq2, toxicity labels, ESM-C embedding, MMseqs2 splits, model training, inference and figures](paper/docs/pipeline_flow.svg)
 
 Dashed boxes are external data; the red arrow is the one manual step, where DESeq2 output is lifted out of its timestamped run directory and renamed.
 
@@ -189,7 +186,7 @@ Most people want one of two things, and both are small.
 | Path | Contents |
 |---|---|
 | `predict.py` | the command you run |
-| `toxsynfilter.py` | bundle loader and the NatFilter relaxation rule |
+| `src/toxsynfilter.py` | bundle loader and the NatFilter relaxation rule |
 | `ToxSynFilterPipeline/data_prep/embed_runner.py` | ESM-C embedding |
 | `models/mfix0611/` | the five trained seeds |
 | `tests/` | install smoke test: embeds the eight example sequences, then replays the classifiers on the stored embeddings |
@@ -197,22 +194,23 @@ Most people want one of two things, and both are small.
 **To rebuild the figures**, you need `figures/` and the stored tables its panels read.
 `figures/` holds the shared style package, one composite script per manuscript figure with
 its panel modules, the supplemental renderers, and the published galleries.
-[FIGURES.md](docs/FIGURES.md) says what each panel reads.
+[FIGURES.md](paper/docs/FIGURES.md) says what each panel reads.
 
 **Everything else records how the models and data were made.** None of it is needed for
-either task above, and some of it needs software this repository does not install:
+either task above, and some of it needs software this repository does not install. The
+parts that exist only to reproduce the manuscript are collected under `paper/`:
 
 | Path | What it is | Also needs |
 |---|---|---|
 | `ToxSynFilterPipeline/data_prep/`, `train/`, `orchestrate_seed_sensitivity.py` | rebuild the splits and retrain the five seeds | the external data bundle, MMseqs2 |
 | `ToxSynFilterPipeline/inference/`, `qc/` | the pipeline's own batch inference and QC stages | the external data bundle |
 | `ToxSynFilterPipeline/bindcraft_rescue_pipeline/` | the MPNN rescue workflow behind Figure 5 | LigandMPNN and BindCraft, installed separately |
-| `R_scripts/` | the DESeq2 pipeline that turns read counts into the toxicity labels | R and DESeq2 |
-| `validation/` | monoculture and IVTT analysis of the wet-lab plates | — |
-| `PropertyAnalysis/` | SHAP and ESM-C pseudo-likelihood side analyses | — |
-| `tools/` | figure runner, figure-table exporter, embedding manifest, codon optimization, release packaging | — |
+| `paper/R_scripts/` | the DESeq2 pipeline that turns read counts into the toxicity labels | R and DESeq2 |
+| `paper/validation/` | monoculture and IVTT analysis of the wet-lab plates | — |
+| `paper/PropertyAnalysis/` | SHAP and ESM-C pseudo-likelihood side analyses | — |
+| `paper/tools/` | figure runner, figure-table exporter, embedding manifest, codon optimization, release packaging | — |
 
 Embeddings are 960-dimensional ESM-C mean pools. Toxicity labels are `0` = nontoxic
 and `1` = toxic; use the `label` column, not `log2FoldChange`, as the class label.
-The [embedding manifest](tools/embeddings_manifest.json) records preprocessing per
-artifact. `bash tools/embed_all.sh --list` lists targets; execution requires `--run`.
+The [embedding manifest](paper/tools/embeddings_manifest.json) records preprocessing per
+artifact. `bash paper/tools/embed_all.sh --list` lists targets; execution requires `--run`.

@@ -1,0 +1,179 @@
+"""Render signed PC-property heatmaps from saved pc_property_correlations.csv files.
+
+Reads the saved correlations only; no SHAP values are recomputed. Writes
+pc_property_heatmap_top<rows>x<cols>.png beside each input. Defaults to seed 5132030,
+filters BC/META/NAT_dscore, and at most 10 PCs by 10 properties.
+"""
+
+import argparse
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+
+
+from figures.figure_style import apply_style, FS, WIDTHS, format_colorbar, save_figure  # noqa: E402
+
+apply_style()
+
+
+DEFAULT_SEED = 5132030
+DEFAULT_FILTERS = ["BC", "META", "NAT_dscore"]
+DEFAULT_ROOT = Path(__file__).resolve().parent / "outputs_shap_pc_property_0611"
+
+WIDTH_CLASS = "intermediate"
+
+
+def regenerate(
+    filter_dir: Path,
+    top_n_pcs: int = 10,
+    top_n_props: int = 10,
+    annot_threshold: float = 0.5,
+):
+    csv = filter_dir / "pc_property_correlations.csv"
+
+    if not csv.exists():
+        print(f"  Skip {filter_dir.name}: {csv} missing")
+        return
+
+    df = pd.read_csv(csv)
+
+    required_cols = {"pc", "metric", "spearman_rho"}
+    missing_cols = required_cols - set(df.columns)
+    if missing_cols:
+        raise ValueError(f"{csv} is missing required columns: {missing_cols}")
+
+    # The saved CSV lists PCs in descending mean |SHAP| order, so selecting by
+    # first appearance keeps that ranking.
+    pc_order = list(dict.fromkeys(df["pc"].tolist()))[:top_n_pcs]
+
+    pivot = df.pivot(index="pc", columns="metric", values="spearman_rho")
+    pivot = pivot.reindex(index=pc_order)
+
+    # Rank physicochemical properties by strongest absolute correlation
+    # across the selected top PCs, then keep only top_n_props.
+    metric_order = (
+        pivot.abs()
+        .max(axis=0)
+        .sort_values(ascending=False)
+        .head(top_n_props)
+        .index
+        .tolist()
+    )
+
+    pivot = pivot.loc[:, metric_order]
+
+    n_rows, n_cols = pivot.shape
+
+    # Gate annotations on absolute rho, but display signed rho to match the fill.
+    abs_vals = pivot.abs()
+    annot_labels = pd.DataFrame(
+        np.where(
+            abs_vals > annot_threshold,
+            pivot.map(lambda v: f"{v:.2f}"),
+            "",
+        ),
+        index=pivot.index,
+        columns=pivot.columns,
+    )
+
+    fig, ax = plt.subplots(
+        figsize=(WIDTHS[WIDTH_CLASS], max(3.0, n_rows * 0.30 + 1.5))
+    )
+
+    sns.heatmap(
+        pivot,
+        ax=ax,
+        cmap="RdYlBu_r",
+        vmin=-1,
+        vmax=1,
+        center=0,
+        xticklabels=True,
+        yticklabels=True,
+        annot=annot_labels,
+        fmt="",
+        annot_kws={"fontsize": FS["axis"]},
+        cbar_kws={
+            "label": "Spearman ρ",
+            "shrink": 0.7,
+            "pad": 0.02,
+        },
+        linewidths=0,
+    )
+
+    ax.set_xticklabels(
+        ax.get_xticklabels(),
+        rotation=45,
+        ha="right",
+        rotation_mode="anchor",
+        fontsize=FS["tick"],
+    )
+
+    ax.set_yticklabels(
+        ax.get_yticklabels(),
+        rotation=0,
+        fontsize=FS["tick"],
+    )
+
+    ax.set_xlabel("")
+    ax.set_ylabel("")
+
+    format_colorbar(ax.collections[0].colorbar)
+
+    # seaborn hides all four spines; re-enable them to box the heatmap.
+    for spine in ax.spines.values():
+        spine.set_visible(True)
+        spine.set_color("black")
+        spine.set_linewidth(1.2)
+
+    plt.tight_layout()
+
+    out_stem = filter_dir / f"pc_property_heatmap_top{n_rows}x{n_cols}"
+    save_figure(fig, out_stem, width_class=WIDTH_CLASS)
+    plt.close()
+
+    print(f"  Saved: {out_stem}.png")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+
+    ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    ap.add_argument("--filters", nargs="+", default=DEFAULT_FILTERS)
+    ap.add_argument("--root", type=Path, default=DEFAULT_ROOT)
+
+    ap.add_argument("--top-n-pcs", type=int, default=10)
+    ap.add_argument("--top-n-props", type=int, default=10)
+
+    ap.add_argument(
+        "--annot-threshold",
+        type=float,
+        default=0.5,
+        help="Only annotate cells with abs(Spearman rho) greater than this value.",
+    )
+
+    args = ap.parse_args()
+
+    seed_root = args.root / f"seed_{args.seed}"
+    print(f"Seed root: {seed_root}")
+
+    for filt in args.filters:
+        d = seed_root / filt
+        print(f"\n{filt}:")
+        regenerate(
+            d,
+            top_n_pcs=args.top_n_pcs,
+            top_n_props=args.top_n_props,
+            annot_threshold=args.annot_threshold,
+        )
+
+    print("\nDone.")
+
+
+if __name__ == "__main__":
+    main()

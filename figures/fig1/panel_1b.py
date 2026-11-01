@@ -19,7 +19,7 @@ from figures.figure_style import FS                 # noqa: E402
 from figures.ggplot_theme import ggplot_legend, ggplot_panel   # noqa: E402
 
 # Stored shrunken DESeq2 results. Read only -- DESeq2 is not re-run here.
-RESULTS_CSV = _repo / "data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
+RESULTS_CSV = _repo / "paper/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
 
 # Significance call, matching plot_volcano() in
 # R_scripts/Deseq2_pipeline/DESEQ2_pipeline_080426.R.

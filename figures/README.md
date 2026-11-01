@@ -1,6 +1,6 @@
 # Manuscript figures
 
-[FIGURES.md](../docs/FIGURES.md) lists what every panel reads, with its command and working
+[FIGURES.md](../paper/docs/FIGURES.md) lists what every panel reads, with its command and working
 directory. Published PNGs are tracked in `main/` and `supplemental/`; temporary renders go
 to `_renders/`. `main/` holds one image per manuscript figure, `supplemental/` holds single
 panels.
@@ -17,7 +17,7 @@ python figures/figure3.py          # the whole figure
 python figures/fig3/panel_3d.py    # one panel
 ```
 
-For everything at once, use [tools/render_all_figures.sh](../tools/render_all_figures.sh).
+For everything at once, use [paper/tools/render_all_figures.sh](../paper/tools/render_all_figures.sh).
 It is a dry run by default; `--list` prints every target with its tier and the working
 directory it must run from, which differs per producer. `--run` renders and then collects.
 
@@ -28,7 +28,7 @@ hours. Without it those panels are not re-rendered and keep the published copies
 and `supplemental/`, so anything the closing collector check calls stale or absent is
 expected on a quick run. Naming a target on the command line runs it whatever its tier.
 The collector copies outputs; it does not run producers. A clone includes rendered
-galleries, but regeneration can require the [external data bundle](../docs/BUNDLE.md).
+galleries, but regeneration can require the [external data bundle](../paper/docs/BUNDLE.md).
 The schematic panels are drawn outside this repository: the panel map gives them no
 producer, and the collector lists them without copying or checking them.
 

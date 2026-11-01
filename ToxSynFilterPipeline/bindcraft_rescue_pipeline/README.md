@@ -251,7 +251,7 @@ using the selected environment's Python executable. Wrapping them in joblib or m
   `python 07b_plot_temp_panels_umap_grouped.py --palette damped --parent all`. This
   does not fit UMAP. Rebuilding the combined cache has additional provenance
   requirements: the historical `combine_final_umap.sh` lives outside this repo and its saved
-  command is stale. See `docs/FIGURES.md`; the funnel table and Figure 5c do not use that cache.
+  command is stale. See `paper/docs/FIGURES.md`; the funnel table and Figure 5c do not use that cache.
 - Non-toxic here means "no detected induction-dependent fitness defect in the pooled assay". It
   says nothing about expression, folding *in vivo*, solubility or binding. See the assay semantics
   in the repo root `CLAUDE.md`.
