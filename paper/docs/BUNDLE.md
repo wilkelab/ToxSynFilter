@@ -18,9 +18,17 @@ a figure from scratch.
 The sequencing archive is deposited; the analysis bundle has no public location yet, so for
 now you build it yourself with the command below.
 
-To build the analysis bundle yourself, run `python paper/tools/package_for_release.py --out-dir
-<path> --no-fastq`. Pass `--no-fastq`, since the reads already ship as the archive above.
-Add `--dry-run` to print what it would include without writing anything.
+To build the analysis bundle yourself:
+
+```bash
+python paper/tools/package_for_release.py --out-dir <path> --no-fastq
+tar -xzf <path>/external_data.tar.gz -C ..     # unpacks external_data/ beside your clone
+```
+
+Pass `--no-fastq`, since the reads already ship as the archive above. Add `--dry-run` to print
+what it would include without writing anything. The build stages symlinks, so it needs disk
+only for the tarball; extracting costs the full 7.2 GB again. It writes `MANIFEST.txt` with an
+md5 per file, which is how you check an unpacked copy.
 
 ## Setup
 

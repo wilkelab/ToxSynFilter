@@ -192,7 +192,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out-dir", type=Path, default=None, help="where to stage and write the tarball")
-    ap.add_argument("--name", default="toxfilter_bundle")
+    # Names the staging dir, the tarball and so the extracted folder. Keep it in step with
+    # data_paths.EXTERNAL_DATA, which defaults to external_data/ beside the checkout.
+    ap.add_argument("--name", default="external_data")
     ap.add_argument("--dry-run", action="store_true", help="print the manifest and sizes, write nothing")
     ap.add_argument("--no-fastq", action="store_true", help="omit the 6.7 GB of raw reads")
     ap.add_argument("--threads", type=int, default=min(16, os.cpu_count() or 4))
