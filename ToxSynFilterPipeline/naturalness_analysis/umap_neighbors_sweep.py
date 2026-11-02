@@ -8,7 +8,8 @@ you need the published panel. --replot redraws from cache; --recompute refits.
 --report-only writes one overlap report per requested seed and skips the sweep. An existing
 report is never overwritten without --force-report, because downstream analysis reads these
 CSVs.
-Outputs are under ToxSynFilterPipeline/outputs/neighbors_sweep/.
+Plots and overlap reports go to ToxSynFilterPipeline/outputs/neighbors_sweep/; the tracked
+coordinate cache is read from paper/data/figure_inputs/neighbors_sweep/umap_sweep_cache/.
 
 Three different numbers here are all called "n_neighbors":
   N_NEIGHBORS_LIST         UMAP n_neighbors values swept for the panels (4-20).
@@ -47,7 +48,7 @@ from figures.figure_style import apply_style, FS, save_figure  # noqa: E402
 # ── config ────────────────────────────────────────────────────────────────────
 EMBED_DIR = str(EMBEDDINGS_PCA_UMAP)
 OUT_DIR   = _REPO / "ToxSynFilterPipeline" / "outputs" / "neighbors_sweep"
-CACHE_DIR = OUT_DIR / "umap_sweep_cache"
+CACHE_DIR = _REPO / "paper/data/figure_inputs" / "neighbors_sweep" / "umap_sweep_cache"
 META_CSV  = CACHE_DIR / "meta.csv"
 
 N_NEIGHBORS_LIST = [4, 5, 6, 8, 10, 12, 16, 20]

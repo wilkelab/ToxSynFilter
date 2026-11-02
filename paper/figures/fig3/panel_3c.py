@@ -19,8 +19,8 @@ from figures.ggplot_theme import GG, ggplot_panel      # noqa: E402
 
 # Stored per-sequence predictions of every ToxFilter head on every split, seed 5132030.
 # Read only -- nothing is refit here.
-TOX_CSV = _repo / ("ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/"
-                   "outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv")
+TOX_CSV = _repo / ("paper/data/figure_inputs/model_training_0611/seed_5132030/"
+                   "01b_crosscheck_toxfilters/crosscheck_predictions.csv")
 
 # Cell colour is the percentage of its predicted column on a fixed 0-100 scale, so a shade
 # means the same thing here, in panel D and in the CAR-T ToxFilter matrix.

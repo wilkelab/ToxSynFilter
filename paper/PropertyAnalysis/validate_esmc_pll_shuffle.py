@@ -27,7 +27,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--n", type=int, default=8, help="sequences per natural class")
 ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--device", default="cpu")
-ap.add_argument("--out", default=str(HERE / "outputs_esmc_pll/pll_shuffle_control.csv"))
+ap.add_argument("--out", default=str(dp.REPO / "paper/data/figure_inputs/esmc_pll/pll_shuffle_control.csv"))
 a = ap.parse_args()
 
 src = dp.splits_dir(5132030) / "Test_combined.csv"

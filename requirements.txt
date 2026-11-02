@@ -5,6 +5,8 @@
 # and class call identical, so widening this to a range is safe if an environment needs it.
 # numpy is bounded for the same pickles -- see PROVENANCE.md.
 # Before upgrading esm, compare embeddings using relative L2 on the same device.
+# Direct dependencies only, loosely pinned on purpose: do not enumerate transitive
+# packages and do not replace this with a pip freeze lock file.
 polars
 plotnine==0.15.7
 numpy>=2

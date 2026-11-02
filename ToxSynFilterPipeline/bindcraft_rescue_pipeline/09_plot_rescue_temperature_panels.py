@@ -42,7 +42,7 @@ from data_paths import (DATA_ROOT, RESCUE_T10_PRED, RESCUE_T10_EMB,  # noqa: E40
 
 DATA = DATA_ROOT
 # Small tracked tables; preferred over the full data tree when present (see --export-slim).
-FIG_TABLES = REPO_ROOT / "ToxSynFilterPipeline/outputs/figure_tables"
+FIG_TABLES = REPO_ROOT / "paper/data/figure_inputs/figure_tables"
 SLIM_T10_META = FIG_TABLES / "rescue_T10_meta.csv.gz"
 SLIM_T10_PROBS = FIG_TABLES / "rescue_T10_probs.csv"
 SLIM_NOFIX_META = FIG_TABLES / "rescue_nofix_meta.csv.gz"
@@ -58,7 +58,7 @@ NOFIX_META = SLIM_NOFIX_META if SLIM_NOFIX_META.exists() else RESCUE_NOFIX_META
 COMBINED_EMB = RESCUE_T10_EMB
 NOFIX_EMB = RESCUE_NOFIX_EMB
 # Figure 5c input, tracked in the repo so a clean clone reproduces the shipped panel.
-FUNNELS = [REPO_ROOT / "ToxSynFilterPipeline/outputs/rescue_funnel/funnel_per_temperature_canonical.csv"]
+FUNNELS = [REPO_ROOT / "paper/data/figure_inputs/rescue_funnel/funnel_per_temperature_canonical.csv"]
 OUTDIR = HERE / "outputs_rescue_figure"
 STATS_CSV = OUTDIR / "rescue_panel_stats.csv"
 
@@ -499,7 +499,7 @@ def main():
     ap.add_argument("--funnels", type=Path, nargs="+", default=None,
                     help="Override the funnel_per_temperature.csv inputs for panel 3 (e.g. a re-run "
                          "under a different seed-vote rule). Default: the tracked canonical funnel in "
-                         "ToxSynFilterPipeline/outputs/rescue_funnel/.")
+                         "paper/data/figure_inputs/rescue_funnel/.")
     ap.add_argument("--pred-csv", type=Path, default=None,
                     help="Override the combined doublefilter_predictions.csv (panels 1 and 2).")
     ap.add_argument("--out-dir", type=Path, default=None,
@@ -514,7 +514,7 @@ def main():
                          "3-bar panel alone.")
     ap.add_argument("--export-slim", action="store_true",
                     help="Write the four tracked tables panels 1 and 2 read into "
-                         "ToxSynFilterPipeline/outputs/figure_tables/, then exit. Needs the full "
+                         "paper/data/figure_inputs/figure_tables/, then exit. Needs the full "
                          "rescue tree; the two 960-d embedding matrices are not shipped.")
     args = ap.parse_args()
 
@@ -565,7 +565,7 @@ def main():
         for key, src in failed:
             print(f"  {key:11s} needs {src}")
         print("Panels 1 and 2 read the tracked tables in "
-              "ToxSynFilterPipeline/outputs/figure_tables/; regenerate them with "
+              "paper/data/figure_inputs/figure_tables/; regenerate them with "
               "--export-slim on a machine that has the full rescue tree.")
         sys.exit(1)
 

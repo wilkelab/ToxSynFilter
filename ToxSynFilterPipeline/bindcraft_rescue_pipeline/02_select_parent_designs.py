@@ -15,7 +15,7 @@ import pandas as pd
 sys.path.insert(0, str(_REPO))
 from data_paths import RESCUE_DESIGN_INDEX, RESCUE_OUT  # noqa: E402
 
-DEFAULT_TOXIC = Path(str(_REPO / "ToxSynFilterPipeline/outputs/unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv"))
+DEFAULT_TOXIC = Path(str(_REPO / "paper/data/figure_inputs/unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv"))
 DEFAULT_INDEX = RESCUE_DESIGN_INDEX
 DEFAULT_OUT = RESCUE_OUT / "selected_parent_designs.csv"
 

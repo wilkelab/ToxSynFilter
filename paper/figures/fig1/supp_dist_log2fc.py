@@ -52,7 +52,7 @@ PAD = 0.02          # x headroom beyond the data, as a fraction of its span
 
 def _series(csv_name):
     """Each class's log2 fold changes for one library, in the legend order of SERIES."""
-    d = pd.read_csv(_repo / "data" / csv_name, usecols=["log2FoldChange", "padj"]).dropna()
+    d = pd.read_csv(_repo / "paper" / "data" / csv_name, usecols=["log2FoldChange", "padj"]).dropna()
     toxic = (d["padj"] < PADJ) & (d["log2FoldChange"] < LFC)
     return {"toxic": d.loc[toxic, "log2FoldChange"].to_numpy(),
             "nontoxic": d.loc[~toxic, "log2FoldChange"].to_numpy()}

@@ -35,7 +35,7 @@ REPO_ROOT = _REPO
 SPLITS_DIR_DEFAULT = splits_dir(5132026)
 TRAIN_BC_DEFAULT = SPLITS_DIR_DEFAULT / "Train_bindcraft.csv"
 TEST_BC_DEFAULT = SPLITS_DIR_DEFAULT / "Test_bindcraft.csv"
-DESEQ_DEFAULT = REPO_ROOT / "data" / "T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
+DESEQ_DEFAULT = REPO_ROOT / "paper" / "data" / "T2_M1_vs_M2_DESeq2_shrunken_7k.csv"
 DESEQ_COLS = ["ID", "baseMean", "log2FoldChange", "lfcSE", "pvalue", "padj"]
 # =======================================================
 

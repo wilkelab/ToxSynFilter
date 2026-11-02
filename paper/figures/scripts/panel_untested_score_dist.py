@@ -41,7 +41,7 @@ from toxsynfilter import NAT_RATIO_DEFAULT  # noqa: E402
 SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 # Tracked slim copies first, so a clean clone can render this without the gitignored
 # inference trees. Regenerate with tools/export_figure_tables.py --panel untested.
-_TRACKED = _REPO / "ToxSynFilterPipeline/outputs/figure_tables"
+_TRACKED = _REPO / "paper/data/figure_inputs/figure_tables"
 PRED = (str(_TRACKED / "untested_preds_{name}.csv")
         if (_TRACKED / "untested_preds_BoltzGen.csv").exists()
         else str(_REPO / "ToxSynFilterPipeline/outputs/untested_{name}/predictions_per_seed.csv"))

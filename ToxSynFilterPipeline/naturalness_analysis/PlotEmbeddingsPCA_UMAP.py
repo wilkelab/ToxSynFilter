@@ -22,7 +22,7 @@ from umap import UMAP
 
 # Output directory is pinned to the repo, so the panel lands here from any working directory.
 OUT_DIR = str(_REPO / "ToxSynFilterPipeline/outputs/PCA_UMAP")
-UMAP_COORDS_CACHE = os.path.join(OUT_DIR, "umap_coords_cache.csv")
+UMAP_COORDS_CACHE = str(_REPO / "paper/data/figure_inputs/PCA_UMAP/umap_coords_cache.csv")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 seed = 1282026

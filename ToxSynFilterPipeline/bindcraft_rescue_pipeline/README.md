@@ -88,7 +88,7 @@ alone. Tier-1 passers are an intermediate, not the deliverable.
 
 **Figure 5c uses unanimous 5/5 votes.** Run
 `python 09_plot_rescue_temperature_panels.py --panel bars` to render it from the tracked
-canonical funnel `ToxSynFilterPipeline/outputs/rescue_funnel/funnel_per_temperature_canonical.csv`
+canonical funnel `paper/data/figure_inputs/rescue_funnel/funnel_per_temperature_canonical.csv`
 — the `FUNNELS` default in that script, used when `--funnels` is not given.
 `funnel_per_temperature_base.csv` and `_relaxed_meta.csv` sit alongside it for the three-way
 rule comparison and are selected with `--funnels`. The funnel requires all five ToxFilter
@@ -190,7 +190,7 @@ before the sequence filters.
 - **Parent structures** — BindCraft `Accepted/*.pdb` complexes for the designs you want to rescue.
   These are *your* BindCraft outputs; mine are not redistributable. Point
   `01_build_bindcraft_design_index.py` at them with `--bindcraft-roots`.
-- **A toxic-design list** — `ToxSynFilterPipeline/outputs/unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv`,
+- **A toxic-design list** — `paper/data/figure_inputs/unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv`,
   tracked in this repo. These are designs predicted toxic by all 5 seeds *and* experimentally
   depleted. To rescue your own designs, substitute your list via `--toxic-csv`.
 

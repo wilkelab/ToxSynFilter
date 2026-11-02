@@ -23,8 +23,8 @@ from colors import GENERATED, NATURAL                                    # noqa:
 from figures.figure_style import FS                                      # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # noqa: E402
 
-OUTPUTS_ROOT = _REPO / "ToxSynFilterPipeline/outputs_model_training_0611"
-HEAD_DIR = {"bc": "outputs_01_AP_BC_Training_OOF", "meta": "outputs_01_AP_META_Training_OOF"}
+OUTPUTS_ROOT = _REPO / "paper/data/figure_inputs/model_training_0611"
+HEAD_DIR = {"bc": "01_AP_BC_Training_OOF", "meta": "01_AP_META_Training_OOF"}
 HEAD_COLOR = {"bc": GENERATED, "meta": NATURAL}
 # BC is marked at the lowest OOF threshold reaching this precision, META at its
 # best-OOF-MCC threshold; each is then applied unchanged to the held-out test split.
@@ -68,7 +68,7 @@ def deployed_meta_points(cv_dir: Path, pr: pd.DataFrame) -> pd.DataFrame:
     records = [{"curve": "OOF (train)", "tp": tp, "fp": fp,
                 "fn": positive_oof - tp, "tn": n_oof - positive_oof - fp}]
 
-    predictions = cv_dir.parents[1] / "outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv"
+    predictions = cv_dir.parents[1] / "01b_crosscheck_toxfilters/crosscheck_predictions.csv"
     test = pd.read_csv(predictions, usecols=["model", "split", "label", "score", "threshold"],
                        float_precision="round_trip")
     test = test[(test["model"] == "META") & (test["split"] == "Metagenomic")]

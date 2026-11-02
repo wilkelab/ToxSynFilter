@@ -78,7 +78,7 @@ whatever pip resolves.
 | Left out | Size | Why |
 |---|---:|---|
 | `train.csv`, `test.csv`, `Test_uniref.csv` in each splits folder | 5.7 GB | Nothing reads them. `train.csv` is the three `Train_*.csv` files concatenated. |
-| `outputs_model_training_0611/` | 18 GB for a full run | Rerunning training rebuilds it. The metric tables the figures read are already tracked in the repo, as are the finished models. |
+| `outputs_model_training_0611/` | 18 GB for a full run | Rerunning training rebuilds it. The metric tables the figures read are tracked under `paper/data/figure_inputs/model_training_0611/`, as are the finished models. |
 
 ## Where to start
 

@@ -21,7 +21,7 @@ from figures.ggplot_theme import below_axes, ggplot_legend, ggplot_panel   # noq
 
 # Coordinates and the explained-variance percentages, both written by
 # naturalness_analysis/aux_compute_PCA_embeddings.py. Read only -- no PCA is fitted here.
-PCA_DIR = _repo / "ToxSynFilterPipeline/outputs/Fig2_PCA_embeddings"
+PCA_DIR = _repo / "paper/data/figure_inputs/Fig2_PCA_embeddings"
 COORDS, META = PCA_DIR / "pca_coords.csv", PCA_DIR / "pca_meta.csv"
 
 # (coords column, {level: colour}, draw order, point alpha) per sub-axes, left to right.

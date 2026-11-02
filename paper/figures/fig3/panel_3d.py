@@ -18,7 +18,7 @@ from colors import NATURALNESS_CM_PALETTE                            # noqa: E40
 from figures.figure_style import FS, format_colorbar                 # noqa: E402
 from figures.ggplot_theme import GG, ggplot_panel                    # noqa: E402
 
-CSV = (_repo / "ToxSynFilterPipeline/outputs/natfilter_test_cm"
+CSV = (_repo / "paper/data/figure_inputs/natfilter_test_cm"
                "/nattest_cm_counts_canonical.csv")
 # The stored table keys rows by the split's own lowercase source_class and columns by the
 # predicted class name, so the two axes are indexed by different spellings of the same classes.

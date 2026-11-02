@@ -40,7 +40,7 @@ PANELS = [
 
 # Supplementals use descriptive names. A source is a path, ("newest", glob) to take the
 # newest match, or ("all", glob) to take every match.
-SUPP_SHAP  = "paper/PropertyAnalysis/outputs_shap_pc_property_0611/seed_5132030"
+SUPP_SHAP  = "paper/data/figure_inputs/shap_pc_property_0611/seed_5132030"
 SUPP_SEED  = f"{PIPE}/{SEED}"
 SUPP_DESEQ = "paper/R_scripts/Deseq2_pipeline/deseq2_results_GSAF"
 KE_OUT     = "paper/PropertyAnalysis/outputs_paper_comparison"

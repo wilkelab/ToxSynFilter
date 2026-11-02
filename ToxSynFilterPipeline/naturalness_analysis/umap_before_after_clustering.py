@@ -34,7 +34,7 @@ from data_paths import DF_ORIGINAL, UNIREF_EMBEDDINGS  # noqa: E402
 INPUT_CSV        = str(DF_ORIGINAL)  # BindCraft sequences keep a leading MM: cloning prepended ATG to every reference
 UNIREF_CSV       = str(UNIREF_EMBEDDINGS)
 OUT_DIR          = _REPO / "ToxSynFilterPipeline/outputs/PCA_UMAP"
-COORDS_CACHE     = OUT_DIR / "umap_coords_before_after_clustering.csv"
+COORDS_CACHE     = _REPO / "paper/data/figure_inputs/PCA_UMAP/umap_coords_before_after_clustering.csv"
 FIG_STEM         = OUT_DIR / "umap_before_after_clustering"
 BINDCRAFT_PREFIX = "T0"
 MIN_SEQ_ID       = 0.30

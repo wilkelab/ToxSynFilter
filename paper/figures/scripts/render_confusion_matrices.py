@@ -120,12 +120,12 @@ def _cbar(fill_lab):
             dict(legend_key_width=6, legend_key_height=54, legend_box_spacing=0.01))
 
 
-PIPE = REPO / "ToxSynFilterPipeline"
-TOX_CSV     = PIPE / "outputs_model_training_0611/seed_5132030/outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv"
-NATGEN_CSV  = PIPE / "outputs/eval_natfilter_3class_on_generated/confusion_matrix_summary_canonical.csv"
-NATTEST_CSV = PIPE / "outputs/natfilter_test_cm/nattest_cm_counts_canonical.csv"
-NAT5_CSV    = PIPE / "outputs/5class/outputs_natfilter_5class_mfix/confusion_matrix.csv"
-LEAH_CSV    = PIPE / "outputs/figure_tables/leah_canonical/predictions.csv"
+FIG_IN = REPO / "paper/data/figure_inputs"
+TOX_CSV     = FIG_IN / "model_training_0611/seed_5132030/01b_crosscheck_toxfilters/crosscheck_predictions.csv"
+NATGEN_CSV  = FIG_IN / "eval_natfilter_3class_on_generated/confusion_matrix_summary_canonical.csv"
+NATTEST_CSV = FIG_IN / "natfilter_test_cm/nattest_cm_counts_canonical.csv"
+NAT5_CSV    = FIG_IN / "5class/confusion_matrix.csv"
+LEAH_CSV    = FIG_IN / "figure_tables/leah_canonical/predictions.csv"
 
 
 # ---------------------------------------------------------------- helpers

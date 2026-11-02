@@ -50,7 +50,9 @@ python paper/figures/scripts/collect_figures.py --check   # staleness only
 **`cwd` is important** — several scripts write to relative paths. `root` = repo root,
 `own` = the script's own directory, `any` = repo-anchored, cwd-independent.
 
-Path shorthand: `PIPE/` = `ToxSynFilterPipeline/`, `MONO/` = `paper/validation/monoculture/Plotting_monoculture/`.
+Path shorthand: `PIPE/` = `ToxSynFilterPipeline/`, `MONO/` = `paper/validation/monoculture/Plotting_monoculture/`,
+`FI/` = `paper/data/figure_inputs/` — every tracked publication input, so each panel below
+renders from a bare clone unless its Reads column names an external path.
 Representative seed for single-seed panels: **5132030**. The three `*a` schematics are drawn
 outside this repo and have no producer.
 
@@ -83,18 +85,18 @@ Nothing here trains, predicts or embeds; every panel replays a stored table or c
 | 1b | `fig1/panel_1b.py` | `paper/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv` |
 | 1c | `fig1/panel_1c.py` | `MONO/monoculture_od_combined_tidy.csv`, trial 2, induced arm only |
 | 2a | `fig2/panel_2a.py` | the five seed-5132026 split CSVs, train and test pooled |
-| 2b | `fig2/panel_2b.py` | `PIPE/outputs/Fig2_PCA_embeddings/pca_coords.csv`, written by `aux_compute_PCA_embeddings.py` |
+| 2b | `fig2/panel_2b.py` | `FI/Fig2_PCA_embeddings/pca_coords.csv`. Tracked, so the panel needs no external data; `aux_compute_PCA_embeddings.py` rebuilds it from the seed-5132026 splits and writes to `PIPE/outputs/`, from which it is copied in |
 | 3b | `fig3/panel_3b.py` | `crosscheck_predictions.csv`, written by `train/01b_crosscheck_toxfilter.py` |
 | 3c | `fig3/panel_3c.py` | the same file, BC head on the Bindcraft split |
-| 3d | `fig3/panel_3d.py` | `PIPE/outputs/natfilter_test_cm/`, published by `paper/tools/export_figure_tables.py --panel 3d` |
-| 3e | `fig3/panel_3e.py` | `PIPE/outputs/figure_tables/funnel_seed_*.csv` — the canonical `outputs_03_threshnat_p75` tree |
-| 4a | `fig4/panel_a.py` | `PIPE/outputs/PCA_UMAP/umap_coords_cache.csv`. Cached on purpose: UMAP fits are unseeded, so a refit moves the published coordinates |
-| 4b | `fig4/panel_b.py` | `PIPE/outputs/eval_natfilter_3class_on_generated/`, published by `--panel 4b` |
+| 3d | `fig3/panel_3d.py` | `FI/natfilter_test_cm/`, published by `paper/tools/export_figure_tables.py --panel 3d` |
+| 3e | `fig3/panel_3e.py` | `FI/figure_tables/funnel_seed_*.csv` — the canonical `outputs_03_threshnat_p75` tree |
+| 4a | `fig4/panel_a.py` | `FI/PCA_UMAP/umap_coords_cache.csv`. Cached on purpose: the loader prefers it with no freshness check, so a refit over a changed row set silently moves the published coordinates |
+| 4b | `fig4/panel_b.py` | `FI/eval_natfilter_3class_on_generated/`, published by `--panel 4b` |
 | 4c | `fig4/panel_c.py` | the three `*_od_tidy.csv` under `MONO/`, trial 1, induced arm only |
-| 4d | `fig4/panel_d.py` | `PIPE/outputs/figure_tables/leah_canonical/predictions.csv` |
+| 4d | `fig4/panel_d.py` | `FI/figure_tables/leah_canonical/predictions.csv` |
 | 4e | `fig4/panel_e.py` | the same file; a sequence passes when it is nontoxic and called metagenomic or uniref |
 | 5b | `fig5/panel_5b.py` | the stored `umap_cache.npz`; never refits |
-| 5c | `fig5/panel_5c.py` | `PIPE/outputs/rescue_funnel/funnel_per_temperature_canonical.csv`. Draws T=0.3 through T=10 and leaves out the T=100 rows the table also holds, so this panel shows one fewer temperature than panel 5b |
+| 5c | `fig5/panel_5c.py` | `FI/rescue_funnel/funnel_per_temperature_canonical.csv`. Draws T=0.3 through T=10 and leaves out the T=100 rows the table also holds, so this panel shows one fewer temperature than panel 5b |
 | 5d | `fig5/panel_5d.py` | `MONO/Rescue/pooled/rescue_pooled_tidy.csv`, written by `tidy_monoculture_od.py` |
 
 The old per-panel producers still exist and still make the supplemental panels listed
@@ -190,13 +192,14 @@ of 78,183 with no error, dropping the held-out uniref sequences from every poole
    `source_class == "uniref"`. The manifest is the only thing that labels a scored row
    uniref or metagenomic, because the pLL score files carry no source class.
 2. `compute_esmc_pll.py` once per set, plus `validate_esmc_pll_shuffle.py` for the control.
-   Every `--output` goes to `paper/PropertyAnalysis/outputs_esmc_pll/`, where the notebook reads it:
+   Every `--output` goes to `paper/PropertyAnalysis/outputs_esmc_pll/`; copy the resulting
+   `pll_*.csv` into `FI/esmc_pll/`, which is where the notebook reads them from:
 
    | `--input` | `--id-col` / `--seq-col` | `--output` |
    |---|---|---|
-   | `outputs_esmc_pll/_input_natural_gpu{0,1}.csv` | `ID` / `sequence` | `pll_natural_gpu{0,1}.csv` |
-   | `outputs_esmc_pll/_input_uniref_test_sh{0..7}.csv` | `ID` / `sequence` | `pll_uniref_test_sh{0..7}.csv` |
-   | `outputs_esmc_pll/_input_bindcraft_labelled.csv` | `ID` / `sequence` | `pll_labelled_bindcraft.csv` |
+   | `paper/PropertyAnalysis/outputs_esmc_pll/_input_natural_gpu{0,1}.csv` | `ID` / `sequence` | `pll_natural_gpu{0,1}.csv` -> `FI/esmc_pll/` |
+   | `paper/PropertyAnalysis/outputs_esmc_pll/_input_uniref_test_sh{0..7}.csv` | `ID` / `sequence` | `pll_uniref_test_sh{0..7}.csv` -> `FI/esmc_pll/` |
+   | `paper/PropertyAnalysis/outputs_esmc_pll/_input_bindcraft_labelled.csv` | `ID` / `sequence` | `pll_labelled_bindcraft.csv` -> `FI/esmc_pll/` |
    | `PIPE/outputs/untested_{BindCraft,BoltzGen,RFdiffusion3}/predictions_per_seed.csv` | `design_id` / `sequence` | `pll_untested_{bindcraft,boltzgen,rfd3}.csv` |
 
    `validate_esmc_pll_shuffle.py` takes no input path — it reads `Test_combined.csv` for
@@ -218,19 +221,20 @@ PLL is computed per sequence, so which shard a sequence lands in changes nothing
 re-score lands ~8e-4 from the stored GPU values, the same device drift documented for the
 embeddings; scores do not move, but a sequence already on a vote boundary can still flip.
 
-Four files in `outputs_esmc_pll/` are **orphans** — no current cell reads or writes them, and
+Four files in `FI/esmc_pll/` are **orphans** — no current cell reads or writes them, and
 they are not regenerated by a run: `pll_all_classes.csv`, `pll_separation_auroc.csv`,
 `pll_designed_vs_natural.png`, `pll_vs_natfilter_heldout.png`. They predate the notebook's
 one commit (`4dad81c`) and are deliberately left ignored rather than tracked.
 
-## Eight `outputs/` dirs are figure INPUTS — do not clear them, unless planning to re-run
+## Every figure input is tracked under `FI/`
 
-The eight directories below are figure inputs; `.gitignore` re-includes each one
-deliberately. Other subdirectories of `PIPE/outputs/` are untracked working output and are
-not listed here. Note `outputs/<name>/`, not `outputs_<name>/`.
+`FI/` holds the publication inputs, so a bare clone renders every panel whose Reads column
+above names no external path. Anything under `PIPE/outputs/` or `PIPE/outputs_*/` is
+untracked working output: clearing it costs compute, never a figure.
 
-| Dir under `PIPE/outputs/` | Feeds |
+| Dir under `FI/` | Feeds |
 |---|---|
+| `model_training_0611/seed_<S>/` | Fig 3b, 3c, the OOF curve panels, the seed-sensitivity report |
 | `eval_natfilter_3class_on_generated/` | Fig 4b (`render_confusion_matrices.py` key `natgen`) |
 | `unanimous_tox_BC_GSAF/` | Fig 5 rescue parents |
 | `natfilter_test_cm/` | Fig 3d (key `nattest`) |
@@ -239,7 +243,23 @@ not listed here. Note `outputs/<name>/`, not `outputs_<name>/`.
 | `5class/` | supp 5-class NatFilter CM (key `nat5`) |
 | `neighbors_sweep/` | supp UMAP neighbours sweep + UMAP lookalikes |
 | `PCA_UMAP/` | supp UMAP before/after clustering + Fig 4a's coordinate cache |
+| `esmc_pll/` | the ESM-C pseudo-likelihood notebook and its two supplementals |
+| `shap_pc_property_0611/seed_<S>/` | the SHAP beeswarms and PC-property heatmaps |
+| `Fig2_PCA_embeddings/`, `untested/` | Fig 2b; the `vennunan` arms and the pLL notebook |
 
-Several of these are not regenerable at all — `5class/`, `neighbors_sweep/` and `PCA_UMAP/`
-come from unseeded `mmseqs easy-cluster` or unseeded UMAP fits, so the stored table *is* the
-figure. See the per-directory notes in `.gitignore`.
+Three of these cannot be reproduced by re-running, so the stored file *is* the figure:
+
+| File | Why |
+|---|---|
+| `5class/confusion_matrix.csv` | the trainer calls `mmseqs easy-cluster`, which picks representatives unseeded |
+| `neighbors_sweep/umap_sweep_cache/coords_*.npy` | the sweep fits pass no `random_state` |
+| `shap_pc_property_0611/**/_shap_slices/*.npy` | KernelSHAP's perturbation sampling takes no seed, so `shap_full` does not reproduce them — `--from-slices` is what redraws the shipped beeswarms |
+
+Two more are reproducible but easy to lose. The UMAP fits behind `PCA_UMAP/` are seeded
+(`random_state=1282026`), so a refit over the same rows lands on the same coordinates — but
+`umap_coords_cache.csv` is preferred by its loader with no freshness check, so a refit over a
+*changed* row set silently moves every published point. And in
+`umap_coords_before_after_clustering.csv` only the UMAP is seeded: which representatives the
+"after" panel plots comes from unseeded `mmseqs easy-cluster`. The 20
+`*_lookalikes_nn15_rs*.csv` are fully reproducible — that report fit is seeded, replicate
+seeds 0-9.

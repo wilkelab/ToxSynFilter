@@ -18,7 +18,7 @@ from figures.ggplot_theme import ggplot_legend, ggplot_panel  # noqa: E402
 
 # Tracked survivor counts per rescue parent and sampling temperature. Read only -- no
 # model is loaded and no variant is re-scored here.
-FUNNEL = _repo / "ToxSynFilterPipeline/outputs/rescue_funnel/funnel_per_temperature_canonical.csv"
+FUNNEL = _repo / "paper/data/figure_inputs/rescue_funnel/funnel_per_temperature_canonical.csv"
 
 PARENTS = ["T01A1011", "T01A1470"]
 # Stored temperature -> tick label, in plotting order. The funnel table also holds a

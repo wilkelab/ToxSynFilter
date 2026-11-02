@@ -22,8 +22,8 @@ from colors import NATFILTER_ROC                                             # n
 from figures.figure_style import FS                                          # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # noqa: E402
 
-OUTPUTS_ROOT = _REPO / "ToxSynFilterPipeline/outputs_model_training_0611"
-NAT_DIR = "outputs_02_natfilter_OOF"
+OUTPUTS_ROOT = _REPO / "paper/data/figure_inputs/model_training_0611"
+NAT_DIR = "02_natfilter_OOF"
 STEM = "natfilter_bc_vs_natural_auroc"
 
 TEST_COLOR = NATFILTER_ROC

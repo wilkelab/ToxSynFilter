@@ -9,7 +9,7 @@ python paper/figures/scripts/natfilter_alone_enrichment.py
 ```
 
 Outputs go to `paper/figures/_renders/`. The default input is the tracked slim table
-`ToxSynFilterPipeline/outputs/figure_tables/leah_canonical/`, regenerated with
+`paper/data/figure_inputs/figure_tables/leah_canonical/`, regenerated with
 `paper/tools/export_figure_tables.py --panel 4e` from the seed-5132030 full tree
 `outputs_04b_LEAH_canonical_natrelaxed`; `--input-dir` selects another run.
 Only the slim table carries the `team` column. For a full stage-04b tree the panels join

@@ -25,6 +25,9 @@ from figures.plotnine_style import paper_theme, save_plotnine, legend_inside  # 
 SCRIPT_DIR   = Path(__file__).resolve().parent
 REPO_ROOT    = _REPO
 OUTPUTS_ROOT = Path(str(_REPO / "ToxSynFilterPipeline/outputs_model_training_0611"))
+# Published tables live here; untracked run output stays under OUTPUTS_ROOT, so
+# seed_file_map() draws from both. An absent file omits its metrics from that seed's row.
+FIG_IN       = Path(str(_REPO / "paper/data/figure_inputs/model_training_0611"))
 MODELS_ROOT  = Path(str(_REPO / "models/mfix0611"))
 
 sys.path.insert(0, str(REPO_ROOT))
@@ -55,15 +58,16 @@ def seed_file_map(seed):
     pct = int(ANCHOR_P * 100)
     base   = OUTPUTS_ROOT / f"seed_{seed}"
     bc_oof = base / "outputs_01_AP_BC_Training_OOF/OOF_CV"
+    pub    = FIG_IN / f"seed_{seed}" / "01_AP_BC_Training_OOF/OOF_CV"
     return dict(
-            bc_metrics_pct    = bc_oof / f"Precision_{pct}pct/metrics_bc.csv",
+            bc_metrics_pct    = pub / f"Precision_{pct}pct/metrics_bc.csv",
             bc_sentinel_preds = bc_oof / f"Precision_{pct}pct/sentinel_predictions_bc.csv",
-            bc_pr_curves      = bc_oof / "pr_curves_bc.csv",
+            bc_pr_curves      = pub / "pr_curves_bc.csv",
             crosscheck        = base / "outputs_01b_crosscheck_toxfilters/performance_metrics.csv",
             # Relaxed-naturalness tree: a bindcraft call is overridden to its likelier
             # natural class on a probability ratio, instead of taking the plain argmax.
             inference_counts  = base / "outputs_03_threshnat_p75/summary_counts.csv",
-            natfilter_auroc   = base / "outputs_02_natfilter_OOF/natfilter_bc_vs_natural_auroc.csv",
+            natfilter_auroc   = FIG_IN / f"seed_{seed}" / "02_natfilter_OOF/natfilter_bc_vs_natural_auroc.csv",
             leah_metrics      = base / "outputs_04_LEAH_mpnn/performance_metrics.csv",
             bc_model_glob     = str(MODELS_ROOT / f"seed_{seed}/AP-based_BC/toxfilter_bc_pca*_oof.pkl"),
         )

@@ -18,13 +18,14 @@ import seaborn as sns
 
 
 from figures.figure_style import apply_style, FS, WIDTHS, format_colorbar, save_figure  # noqa: E402
+from data_paths import REPO as _REPO  # noqa: E402
 
 apply_style()
 
 
 DEFAULT_SEED = 5132030
 DEFAULT_FILTERS = ["BC", "META", "NAT_dscore"]
-DEFAULT_ROOT = Path(__file__).resolve().parent / "outputs_shap_pc_property_0611"
+DEFAULT_ROOT = _REPO / "paper/data/figure_inputs/shap_pc_property_0611"
 
 WIDTH_CLASS = "intermediate"
 

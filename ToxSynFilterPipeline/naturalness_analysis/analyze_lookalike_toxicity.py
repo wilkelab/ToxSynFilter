@@ -11,8 +11,8 @@ held-out constructs in sentinel.csv, so those count toward its remainder bar.
 Seed 0 determines plotted rates, Wilson intervals, counts, and Fisher tests.
 Seeds 1-9 assess membership stability and per-draw significance; they are repeated
 analyses of the same data, not independent biological replicates.
-Writes label joins, panels, and statistics under
-ToxSynFilterPipeline/outputs/neighbors_sweep/.
+Reads the lookalike CSVs from paper/data/figure_inputs/neighbors_sweep/ and writes its
+label joins, panels and statistics under ToxSynFilterPipeline/outputs/neighbors_sweep/.
 """
 
 import sys
@@ -41,6 +41,7 @@ from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 from data_paths import splits_dir  # noqa: E402
 
 OUT_DIR = _REPO / "ToxSynFilterPipeline" / "outputs" / "neighbors_sweep"
+LOOKALIKE_IN = _REPO / "paper/data/figure_inputs" / "neighbors_sweep"
 
 # One lookalike CSV per UMAP draw, written by summarize_overlap_report.py from the
 # per-seed overlap reports of umap_neighbors_sweep.py. REPORT_TAG and REPORT_SEEDS must
@@ -80,7 +81,7 @@ BRACKET_TICK   = 1.0
 
 def _lookalike_path(kind: str, seed: int) -> Path:
     stem = {"bc": "synthetic_natural_lookalikes", "meta": "natural_synthetic_lookalikes"}[kind]
-    return OUT_DIR / f"{stem}_{REPORT_TAG}_rs{seed}.csv"
+    return LOOKALIKE_IN / f"{stem}_{REPORT_TAG}_rs{seed}.csv"
 
 
 def wilson_ci(p: float, n: int, z: float = 1.96) -> tuple[float, float]:

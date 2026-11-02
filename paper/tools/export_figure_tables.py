@@ -23,7 +23,7 @@ from data_paths import REPO as _REPO
 from data_paths import LEAH_RESULTS  # noqa: E402
 from toxsynfilter import NAT_RATIO_DEFAULT  # noqa: E402
 
-OUT = _REPO / "ToxSynFilterPipeline/outputs/figure_tables"
+OUT = _REPO / "paper/data/figure_inputs/figure_tables"
 PIPE = _REPO / "ToxSynFilterPipeline"
 TRAIN = PIPE / "outputs_model_training_0611"
 UNTESTED = PIPE / "outputs/untested_{name}/predictions_per_seed.csv"
@@ -34,9 +34,9 @@ LEAH_DIR = "outputs_04b_LEAH_canonical_natrelaxed"
 
 # Fig 3d and Fig 4b render from a tracked table each. Both are published here from the
 # pipeline stage that already computed them, so the renderer never derives a decision rule.
-NATTEST_OUT = PIPE / "outputs/natfilter_test_cm/nattest_cm_counts_canonical.csv"
+NATTEST_OUT = _REPO / "paper/data/figure_inputs/natfilter_test_cm/nattest_cm_counts_canonical.csv"
 NATGEN_SRC = PIPE / "outputs/eval_natfilter_3class_on_generated_natrelaxed/confusion_matrix_summary.csv"
-NATGEN_OUT = PIPE / "outputs/eval_natfilter_3class_on_generated/confusion_matrix_summary_canonical.csv"
+NATGEN_OUT = _REPO / "paper/data/figure_inputs/eval_natfilter_3class_on_generated/confusion_matrix_summary_canonical.csv"
 NAT_CLASS_NAMES = {0: "BindCraft", 1: "Metagenomic", 2: "UniRef50"}
 NATTEST_ROWS = ["bindcraft", "metagenomic", "uniref"]
 NATTEST_SEED = 5132030     # Fig 3d is one seed: the per-seed test splits are near-disjoint

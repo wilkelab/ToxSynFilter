@@ -44,7 +44,7 @@ flowchart TD
 
     M1 --> INF["03_combined_inference.py · 01b_crosscheck · 04/04b (CAR-T) · 05 (untested)"]
     M2 --> INF
-    INF --> OUT["ToxSynFilterPipeline/outputs_model_training_0611/ (18 GB)<br/>outputs/untested_* · outputs/unanimous_tox_BC_GSAF"]
+    INF --> OUT["ToxSynFilterPipeline/outputs_model_training_0611/ (18 GB)<br/>outputs/untested_* · outputs/unanimous_tox_BC_GSAF<br/>the tracked subset is copied to paper/data/figure_inputs/"]
 
     SPL --> P2C["aux_compute_PCA_embeddings.py<br/>(compute only → pca_coords.csv)"]
     P2C --> P2B["paper/figures/fig2/panel_2b.py<br/>(the published Figure 2 panel B)"]
@@ -60,7 +60,7 @@ flowchart TD
     SPL --> PLLI["paper/PropertyAnalysis/build_pll_inputs.py<br/>natural 68,199 · labelled BindCraft 6,751"]
     PLLI --> PLLS["compute_esmc_pll.py — ESM-C masked marginals, GPU<br/>+ validate_esmc_pll_shuffle.py (residue-order control)"]
     OUT --> PLLS
-    PLLS --> PLLO["paper/PropertyAnalysis/outputs_esmc_pll/<br/>pll_*.csv — <b>TRACKED</b>, so the notebook needs no GPU"]
+    PLLS --> PLLO["paper/data/figure_inputs/esmc_pll/<br/>pll_*.csv — <b>TRACKED</b>, so the notebook needs no GPU"]
     PLLO --> PLLF["esmc_pll_vs_natfilter.ipynb<br/>pll_auroc_and_roc · pll_auroc_by_generator"]
 
     style UNI fill:#eef,stroke:#66c

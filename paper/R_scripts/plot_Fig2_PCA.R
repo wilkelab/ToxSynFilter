@@ -19,7 +19,7 @@ REPO  <- normalizePath(file.path(.here, "..", ".."))
 
 # Repo-root anchored, matching OUTPUT_DIR in aux_compute_PCA_embeddings.py. Neither step
 # depends on the working directory it is launched from.
-in_dir  <- file.path(REPO, "ToxSynFilterPipeline/outputs/Fig2_PCA_embeddings")
+in_dir  <- file.path(REPO, "paper/data/figure_inputs/Fig2_PCA_embeddings")
 out_dir <- in_dir
 
 # Standardization exploration: FIG_STD_ROOT sends the render to a separate tree, mirroring

@@ -19,8 +19,8 @@ from figures.ggplot_theme import GG, ggplot_legend, ggplot_panel   # noqa: E402
 # 01b_crosscheck_toxfilter.py. Tracked in git, and the only input here -- read, never written.
 # The sibling pr_curves_crosscheck.csv holds the same curves already computed but is
 # gitignored, so it is absent in a fresh clone.
-PREDICTIONS = (_repo / "ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030"
-                     / "outputs_01b_crosscheck_toxfilters/crosscheck_predictions.csv")
+PREDICTIONS = (_repo / "paper/data/figure_inputs/model_training_0611/seed_5132030"
+                     / "01b_crosscheck_toxfilters/crosscheck_predictions.csv")
 
 # Darker than colors.GENERATED / colors.NATURAL, and deliberately local to this panel: two thin
 # curves on white need more contrast than the same classes do as filled areas elsewhere.
