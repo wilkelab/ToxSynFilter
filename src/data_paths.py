@@ -55,13 +55,12 @@ LEAH_RESULTS             = BITS_TO_BINDERS_DATA / "12k_all_results.csv"
 
 # ── The external delivery root (external_data/) ──────────────────────────────
 # Optional. Holds the unpacked bundle; paper/docs/BUNDLE.md lists its folders.
-# Default: sibling of this checkout, or parent of TOXFILTER_DATA_ROOT.
+# Defaults to external_data/ beside this checkout, which is the layout BUNDLE.md documents,
+# whether or not it exists yet: a missing bundle should name that path and not some unrelated
+# directory that happens to sit higher up.
 # Override: export TOXFILTER_EXTERNAL_DATA=/path/to/external_data
 # READ-ONLY: scripts write under RESCUE_OUT or beside themselves in the repo, never here.
-_EXTERNAL_DATA_SIBLING = REPO.parent / "external_data"
-EXTERNAL_DATA = Path(os.environ.get(
-    "TOXFILTER_EXTERNAL_DATA",
-    _EXTERNAL_DATA_SIBLING if _EXTERNAL_DATA_SIBLING.is_dir() else DATA_ROOT.parent))
+EXTERNAL_DATA = Path(os.environ.get("TOXFILTER_EXTERNAL_DATA", REPO.parent / "external_data"))
 
 # ── Directories under DATA_ROOT that more than one script names ──────────────
 # Some CSVs here are symlinks into the sibling embedding folders, made by the bundle's
