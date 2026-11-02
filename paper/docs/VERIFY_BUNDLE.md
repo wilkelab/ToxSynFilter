@@ -16,14 +16,20 @@ export TOXFILTER_STRICT_BUNDLE=1        # recommended; see below
 
 cd ../ToxicityFilter                    # your clone, whatever it is named
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -e .
 ```
 
 `TOXFILTER_STRICT_BUNDLE=1` makes a handful of names resolve to the bundle only. Without
-it they fall back to the absolute lab paths they were authored against, which on your
+it they fall back to absolute paths on the machine that built the bundle, which on your
 machine do not exist — so you get a missing-file error naming a stranger's home directory
 instead of naming the bundle entry that is actually missing. Setting it costs nothing and
 makes any gap point at your own copy. Test 1 does not need it, or any of the exports.
+
+It covers only the names that resolve through `data_paths._bundle_or_lab()` — the rescue
+entry points and the two GSAF reference FASTAs. `TOXFILTER_DATA_ROOT` and
+`BITS_TO_BINDERS_DATA` are unaffected, so the splits, `DF_ORIGINAL`, the UniRef embeddings
+and both CAR-T tables still come from wherever those two variables point. Export them per
+the commands above before trusting a strict run.
 
 Tests 2, 4, 5 and 6 are Python; tests 1 and 3 are shell one-liners. Test 7 additionally needs
 `cutadapt`, `minimap2` and `samtools`. The DESeq2 section below needs `Rscript` plus the
@@ -31,8 +37,8 @@ packages listed in `paper/R_scripts/requirements-R.txt`.
 
 A fresh `git clone` names that folder `ToxSynFilter/`, while the commands below write
 `ToxicityFilter/` — substitute whatever your clone is called. The name is not load-bearing:
-every script run below finds the repo root by searching upwards for `data_paths.py` and
-`colors.py`.
+`pip install -e .` records the path to your clone, and every script gets the root from
+`from data_paths import REPO`.
 
 The numbers below are exact. If one comes out close but not identical, check your package
 versions first.
@@ -58,7 +64,6 @@ history, so everything else still works.
 
 ```bash
 python -c "
-import sys; sys.path.insert(0,'.')
 import data_paths as d
 from pathlib import Path
 for n in ['DATA_ROOT','CANONICAL_SPLITS','DF_ORIGINAL','UNIREF_EMBEDDINGS',

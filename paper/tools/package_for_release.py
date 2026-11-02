@@ -8,6 +8,7 @@ ship in the repository. See docs/BUNDLE.md for layout and exclusions.
     python tools/package_for_release.py --out-dir /path/to/release --no-fastq
 """
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
@@ -81,8 +82,8 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
     # Small (~47 MiB) but it is the ONLY route into bindcraft_rescue_pipeline/: stages 00-02
     # read BindCraft design stats and the parent Accepted complexes, none of which are in
     # the repo. Without these, a recipient can run the training pipeline but not the rescue.
-    # The parent PDBs are the two designs 02_select_parent_designs.py picks (T01A1279 /
-    # T01A1470 -> spcas9_l73_s252275_mpnn3, spcas9_l77_s337118_mpnn1).
+    # Three parent PDBs: the two 02_select_parent_designs.py picks, plus T01A1011, which
+    # the published Figure 5 uses but automatic selection misses — it is from another run.
     rescue = DATA_ROOT / "bindcraft_rescue_mfix"
     for f in ("selected_parent_designs.csv", "bindcraft_accepted_design_index.csv",
               "mega_metadata_final_design_stats.csv"):
@@ -90,7 +91,8 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
 
     bc_root = DARPA_BINDCRAFT_ROOT
     for sub, pdb in (("spcas9_07_026", "spcas9_l73_s252275_mpnn3_model2.pdb"),
-                     ("spcas9_07_032", "spcas9_l77_s337118_mpnn1_model1.pdb")):
+                     ("spcas9_07_032", "spcas9_l77_s337118_mpnn1_model1.pdb"),
+                     ("spcas9_07_022", "spcas9_l81_s271722_mpnn17_model2.pdb")):
         add(bc_root / sub / "Accepted" / pdb,
             f"rescue_inputs/parent_structures/{sub}/Accepted/{pdb}")
 
@@ -109,6 +111,17 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
     add(DATA_ROOT / "bindcraft_rescue_mfix_T100_nofix/mpnn_variants/mpnn_variants_metadata.csv",
         "rescue_inputs/T100_nofix_mpnn_variants/mpnn_variants_metadata.csv")
 
+    # Stage 04's input: without these the double-filter step needs stage 03 and a GPU.
+    # Its 960-d embedding sibling stays out, because stage 04 recomputes embeddings.
+    for f in ("mpnn_variants.fasta", "mpnn_variants_metadata.csv"):
+        add(DATA_ROOT / "bindcraft_rescue_mfix_T10/mpnn_variants" / f,
+            f"rescue_inputs/T10_mpnn_variants/{f}")
+
+    # The parent set the published Figure 5 encodes, which differs from what
+    # 02_select_parent_designs.py picks. Both lists ship; BUNDLE.md says which is which.
+    add(DATA_ROOT / "bindcraft_rescue_mfix_T10/selected_parent_designs.csv",
+        "rescue_inputs/selected_parent_designs_figure5.csv")
+
     # ---- UMAP class files ---------------------------------------------------
 
     for f in ("GSAF_bindcraft.csv", "GSAF_metagenomic.csv"):
@@ -123,7 +136,7 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
               "fastqc_input_7k.txt", "fastqc_input_30k.txt"):
         add(GSAF / f, f"BaseSpace/FirstToxGSAFrun/{f}")
     # Lives in a separate lab repo, so it is staged rather than tracked here. It is
-    # redistributed as part of the NGS stage; confirm its licence before publishing.
+    # redistributed as part of the NGS stage, with permission.
     add(SIXKLIB_SCRIPTS / "count_fasta_occurences.py",
         "BaseSpace/FirstToxGSAFrun/scripts/count_fasta_occurences.py")
 
@@ -144,10 +157,27 @@ def plan(include_fastq: bool) -> list[tuple[Path, str]]:
             "refusing to build an incomplete bundle -- "
             f"{len(missing)} source(s) missing:\n  "
             + "\n  ".join(str(m) for m in missing)
-            + "\n\nOverride the lab roots if this machine uses a different layout: "
+            + "\n\nOverride the source roots if this machine uses a different layout: "
               "TOXFILTER_GSAF_ROOT, TOXFILTER_DARPA_BINDCRAFT_ROOT, TOXFILTER_6KLIB_SCRIPTS "
               "(see data_paths.py).")
     return items
+
+
+def write_manifest(stage, items, total):
+    """Write MANIFEST.txt: one `md5  bytes  path` line per staged file, path-sorted.
+
+    Zenodo reports one md5 for the uploaded tarball, which says nothing about the unpacked
+    tree. This is what a recipient checks a single file against. Reads every staged byte.
+    """
+    lines = [f"# {len(items)} files, {total} bytes\n"]
+    for src, dst in sorted(items, key=lambda it: str(it[1])):
+        h = hashlib.md5()
+        with open(src, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        lines.append(f"{h.hexdigest()}  {Path(src).stat().st_size:>12d}  {dst}\n")
+    (stage / "MANIFEST.txt").write_text("".join(lines))
+    print(f"  MANIFEST.txt: {len(items)} files hashed")
 
 
 def human(n: int) -> str:
@@ -213,6 +243,8 @@ def main() -> int:
         'ln -sf ../Naturalness_classification/embeddings/uniref50_sample_embeddings.csv "$E/"\n'
         'echo "embeddings_PCA_UMAP_mfix/ linked:"; ls -1 "$E"\n')
     (stage / "setup_links.sh").chmod(0o755)
+
+    write_manifest(stage, items, total)
 
     tarball = args.out_dir / f"{args.name}.tar.gz"
     compressor = "pigz" if shutil.which("pigz") else "gzip"

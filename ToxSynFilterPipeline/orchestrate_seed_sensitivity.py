@@ -136,23 +136,11 @@ def read_meta_threshold_from_bundle(bundle_path) -> float:
     import pickle
     with open(bundle_path, "rb") as f:
         bundle = pickle.load(f)
-    # The threshold is normally baked into the bundle; fall back to mcc_summary_meta.json.
+    # 01_train_toxfilter.py bakes the deployed operating point into every META bundle.
     thr = bundle.get("meta_mcc_threshold")
-    if thr is not None:
-        return float(thr)
-    import json
-    bundle_dir = Path(bundle_path).parent
-    json_path = bundle_dir / "OOF_CV" / "mcc_summary_meta.json"
-    if json_path.exists():
-        with open(json_path) as f:
-            summary = json.load(f)
-        thr = summary.get("best_oof_threshold")
-        if thr is not None:
-            return float(thr)
-    raise KeyError(
-        f"meta_mcc_threshold not found in bundle {bundle_path} "
-        f"and no mcc_summary_meta.json at {json_path}"
-    )
+    if thr is None:
+        raise KeyError(f"meta_mcc_threshold not found in bundle {bundle_path}")
+    return float(thr)
 
 
 def clear_dir(path: Path, label: str) -> None:

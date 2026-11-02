@@ -188,8 +188,10 @@ before the sequence filters.
 
 - **Trained filter models** — `models/mfix0611/seed_*/`, shipped in this repo.
 - **Parent structures** — BindCraft `Accepted/*.pdb` complexes for the designs you want to rescue.
-  These are *your* BindCraft outputs; mine are not redistributable. Point
-  `01_build_bindcraft_design_index.py` at them with `--bindcraft-roots`.
+  The three parents behind Figure 5 ship in the analysis bundle under
+  `rescue_inputs/parent_structures/`, so stages 02 onward run without a design campaign. To
+  rescue your own designs, point `01_build_bindcraft_design_index.py` at your own
+  `Accepted/` trees with `--bindcraft-roots`.
 - **A toxic-design list** — `paper/data/figure_inputs/unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv`,
   tracked in this repo. These are designs predicted toxic by all 5 seeds *and* experimentally
   depleted. To rescue your own designs, substitute your list via `--toxic-csv`.
@@ -204,6 +206,26 @@ arguments explicitly; there is no single global `--out-dir` switch. **Scripts 03
 default to dry runs that write command/selection files without launching their GPU jobs.
 Stage 04 runs inference immediately and encodes if its embedding cache is missing
 (`--device cpu` by default; request a CUDA device for GPU encoding). Stage 06 writes summaries.
+
+From the analysis bundle alone, stages 02 and 04 and 06-09 run on a CPU with no
+third-party install. Stages 00-01 need the design campaign, which is why their outputs ship
+as `rescue_inputs/`; stage 03 needs LigandMPNN and stages 05/05b need BindCraft.
+
+```bash
+export TOXFILTER_EXTERNAL_DATA=/path/to/external_data
+cd ToxSynFilterPipeline/bindcraft_rescue_pipeline
+B="$TOXFILTER_EXTERNAL_DATA/rescue_inputs"
+
+python 02_select_parent_designs.py --top-n 5
+python 04_predict_doublefilter_from_fasta.py \
+    --fasta    "$B/T10_mpnn_variants/mpnn_variants.fasta" \
+    --meta-csv "$B/T10_mpnn_variants/mpnn_variants_metadata.csv" \
+    --out      /your/scratch/doublefilter_predictions.csv
+python 06_summarize_rescue_funnel.py
+python 09_plot_rescue_temperature_panels.py --panel bars
+```
+
+To rescue your own designs instead, run the whole chain:
 
 ```bash
 cd ToxSynFilterPipeline/bindcraft_rescue_pipeline

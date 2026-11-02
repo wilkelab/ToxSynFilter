@@ -26,7 +26,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from data_paths import RESCUE_OUT  # noqa: E402
 
 DEFAULT_FASTA = RESCUE_OUT / "mpnn_variants/mpnn_variants.fasta"
-DEFAULT_META = RESCUE_OUT / "mpnn_variants/mpnn_variants_metadata.csv"
 DEFAULT_OUT = RESCUE_OUT / "doublefilter_predictions.csv"
 FEATURE_COLS = [f"column_{i}" for i in range(RL.N_EMBED_DIMS)]
 
@@ -70,7 +69,12 @@ def get_embeddings(args):
         return ids, X
 
     if not args.fasta.exists():
-        sys.exit(f"ERROR: FASTA not found: {args.fasta} (and no --embeddings-csv).")
+        # Stage 03 produces this file, and a reproducer working from the analysis bundle
+        # skips stage 03, so name the copy that ships rather than only what is absent.
+        sys.exit(
+            f"ERROR: FASTA not found: {args.fasta} (and no --embeddings-csv).\n"
+            f"  Run stage 03 to produce it, or pass the copy in the analysis bundle:\n"
+            "    --fasta $TOXFILTER_EXTERNAL_DATA/rescue_inputs/T10_mpnn_variants/mpnn_variants.fasta")
 
     # embed_sequences.py always writes a CSV, so cache to --embeddings-csv when given and
     # to a sibling of the FASTA otherwise. Its FASTA path emits ID/Name/Protein, so the

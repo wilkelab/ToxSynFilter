@@ -70,31 +70,33 @@ EXTERNAL_DATA = Path(os.environ.get(
 EMBEDDINGS_PCA_UMAP = DATA_ROOT / "embeddings_PCA_UMAP_mfix"
 JOINT_UNTESTED      = DATA_ROOT / "joint_untested_csvs_BC_BG_RF3"
 
-# Each name below is defined twice — a bundle subpath and a lab path — and takes whichever
-# exists, bundle first.
+# Each name below is defined twice — a subpath inside the bundle, and an absolute path on
+# the machine that built it — and takes whichever exists, bundle first.
 #
-# Set TOXFILTER_STRICT_BUNDLE=1 to rehearse a release. The lab fallback is off, so a path
-# missing from the bundle fails where it is used instead of quietly resolving to a local tree
-# the recipient cannot see; without the flag a rehearsal on this machine proves nothing. It
-# does not cover TOXFILTER_DATA_ROOT or BITS_TO_BINDERS_DATA, which still default to lab
-# paths — export those per README.md first.
+# Set TOXFILTER_STRICT_BUNDLE=1 to rehearse a release. The second path is then ignored, so
+# anything missing from the bundle fails where it is used instead of quietly resolving to a
+# local tree the recipient cannot see; without the flag a rehearsal here proves nothing. It
+# does not cover TOXFILTER_DATA_ROOT or BITS_TO_BINDERS_DATA, which still default to absolute
+# paths on this machine — export those per README.md first.
 STRICT_BUNDLE = os.environ.get("TOXFILTER_STRICT_BUNDLE", "") not in ("", "0")
 
 
-def _bundle_or_lab(bundle_subpath: str, lab_path: Path | str) -> Path:
-    """Return the bundle location, falling back to the lab path when it is missing.
+def _bundle_or_lab(bundle_subpath: str, local_path: Path | str) -> Path:
+    """Return the path inside the bundle, falling back to local_path when it is absent.
 
+    local_path is the absolute location on the machine that built the bundle.
     TOXFILTER_STRICT_BUNDLE disables that fallback.
     """
     bundle = EXTERNAL_DATA / bundle_subpath
     if bundle.exists() or STRICT_BUNDLE:
         return bundle
-    return Path(lab_path)
+    return Path(local_path)
 
 
-# ── Lab-only source trees, used ONLY by tools/package_for_release.py ─────────
-# Inputs that live outside both the repo and DATA_ROOT. Env-overridable, so the
-# packager carries no absolute paths. A release recipient never needs them.
+# ── Source trees used ONLY by tools/package_for_release.py ──────────────────
+# Inputs that live outside both the repo and DATA_ROOT, on the machine that builds the
+# bundle. Env-overridable, so the packager carries no absolute paths of its own, and a
+# release recipient never needs them.
 GSAF_ROOT = Path(os.environ.get(
     "TOXFILTER_GSAF_ROOT", "/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun"))
 

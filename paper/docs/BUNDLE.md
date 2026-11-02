@@ -12,7 +12,7 @@ a figure from scratch.
 
 | Download | Size | Contents |
 |---|---:|---|
-| `NGS_raw_toxicity.tar.gz` | 18.2 GB | The whole sequencing stage, 30 samples. Rebuild the toxicity labels from the reads. |
+| `NGS_raw_toxicity.tar.gz` | 18.2 GB | The whole sequencing stage, 30 samples. Rebuild the toxicity labels from the reads. `md5:d2943aa6fb1021b53e362c48d517d1a8`. No documented result depends on it — the DESeq2 stage reproduces from the per-sample counts tracked in `paper/data/` — so it is provenance, not a dependency. |
 | Analysis data bundle | 7.2 GB unpacked | Splits, embeddings and assay inputs. Retrain models and rebuild figures. |
 
 The sequencing archive is deposited; the analysis bundle has no public location yet, so for
@@ -30,8 +30,9 @@ The bundle unpacks next to your clone:
     external_data/      the big files
 
 A plain `git clone` names that folder after the repository, so you'll get `ToxSynFilter/`
-unless you rename it. The name doesn't matter to the code, which finds the repo by looking
-for `data_paths.py` and `colors.py`. Substitute your own folder name in the commands below.
+unless you rename it. The name doesn't matter to the code: `pip install -e .` records the
+path to your clone, and `data_paths.REPO` is derived from where the installed module sits.
+Substitute your own folder name in the commands below.
 
 ```bash
 cd external_data
@@ -41,7 +42,7 @@ export BITS_TO_BINDERS_DATA=$PWD/bits_to_binders_data
 
 cd ../ToxicityFilter                    # your clone, whatever it is named
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt         # MMseqs2 must also be on your PATH (see below)
+pip install -e .                        # MMseqs2 must also be on your PATH (see below)
 ```
 
 MMseqs2 must be on your PATH for every script that clusters sequences:
@@ -63,15 +64,30 @@ whatever pip resolves.
 
 ## What's in the bundle
 
-82 files, 7.3 GB.
+83 staged files plus three generated helpers, 7.2 GB.
 
 | Folder | Size | What it is |
 |---|---:|---|
 | `ToxFilter_data/` | 7.3 GB | Almost all of it. Train/test splits for 5 seeds, the table they were split from, 50,000 UniRef sequences used as the natural class, designs from BindCraft / BoltzGen / RFdiffusion3, the CAR-T transfer set, and the UMAP files. Every row carries its own 960-number embedding, so the files are very wide. |
-| `rescue_inputs/` | 47 MB | The two parent structures and their metadata. Required to run the rescue pipeline. |
+| `rescue_inputs/` | 67 MB | Entry points for the rescue pipeline: the three parent structures, the design metadata, stage 04's input FASTA, and both parent lists. `selected_parent_designs.csv` is what `02_select_parent_designs.py` picks (T01A1279/T01A1470); `selected_parent_designs_figure5.csv` is the published set (T01A1011/T01A1470), whose T01A1011 comes from a separate run and so is not returned by automatic selection. |
 | `BaseSpace/` | 12 MB | Sequencing reference files, scripts and sample lists. |
 | `bits_to_binders_data/` | 5 MB | The label table scripts 04 and 04b join against. |
-| `supplemental/` | 103 KB | Prediction tables for one supplemental R plot. |
+
+## Data sources and attribution
+
+- **UniRef50** supplies the 50,000 sequences of NatFilter's `uniref` class and the derived
+  embeddings. UniProt data is released under CC BY 4.0, so any reuse of those rows or the
+  embeddings built from them must cite UniProt. Record the UniRef50 release used.
+- **The CAR-T transfer measurements** in `bits_to_binders_data/12k_all_results.csv`, and the
+  per-seed predictions derived from them, were produced by a collaborator and are included
+  with permission.
+- **BindCraft parent structures** under `rescue_inputs/parent_structures/` are outputs of
+  this project's own design campaign.
+- `BaseSpace/.../scripts/count_fasta_occurences.py` comes from a separate lab repository and
+  is redistributed here with permission.
+
+Code in the repository is MIT (see `LICENSE`). The data in this bundle is not covered by
+that licence; pick and state a data licence on the deposit record before publishing.
 
 ## What's not included
 

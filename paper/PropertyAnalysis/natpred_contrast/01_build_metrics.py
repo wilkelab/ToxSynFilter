@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from data_paths import REPO as _REPO  # noqa: E402
+from data_paths import REPO as _REPO, JOINT_UNTESTED  # noqa: E402
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _metrics_lib import compute_metrics  # noqa: E402
@@ -23,7 +23,7 @@ SEEDS = ["5132026", "5132027", "5132028", "5132029", "5132030"]
 BC_PROB_CEILING = 0.80
 
 PRED_ROOT = _REPO / "ToxSynFilterPipeline" / "outputs"
-META_ROOT = Path("/stor/home/dhc837/ToxFilter_data/joint_untested_csvs_BC_BG_RF3")
+META_ROOT = JOINT_UNTESTED
 
 # cohort -> (per-seed prediction dir, metadata table carrying the design's target)
 COHORTS = {

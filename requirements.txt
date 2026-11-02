@@ -7,10 +7,17 @@
 # Before upgrading esm, compare embeddings using relative L2 on the same device.
 # Direct dependencies only, loosely pinned on purpose: do not enumerate transitive
 # packages and do not replace this with a pip freeze lock file.
+# Excel readers, both required and neither supplied by pip on its own: pandas needs
+# openpyxl for its read_excel calls, polars needs fastexcel for its own.
 polars
+openpyxl
+fastexcel
 plotnine==0.15.7
 numpy>=2
 pandas
+# On a machine with no GPU, install the CPU build FIRST or pip drags in ~5 GB of CUDA
+# libraries that will never be used:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
 torch
 tqdm
 scikit-learn==1.8.0

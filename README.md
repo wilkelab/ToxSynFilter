@@ -78,7 +78,10 @@ Every panel in the paper is browsable here without running anything:
 [main figures](paper/figures/main/) and [supplemental figures](paper/figures/supplemental/).
 
 The repository includes trained models, DESeq2 count tables, and those rendered figure
-galleries. Rebuilding analyses requires external splits, embeddings, and assay inputs.
+galleries. Every tracked publication input lives in
+[paper/data/figure_inputs/](paper/data/figure_inputs/), so most panels render from a bare
+clone; `paper/docs/FIGURES.md` maps each subdirectory to the panels it feeds. Rebuilding
+analyses from scratch requires external splits, embeddings, and assay inputs.
 The raw sequencing reads and all NGS intermediates are deposited as
 `NGS_raw_toxicity.tar.gz` (18.2 GB). The analysis data bundle is not yet uploaded and has no
 DOI. See [bundle contents](paper/docs/BUNDLE.md) and
