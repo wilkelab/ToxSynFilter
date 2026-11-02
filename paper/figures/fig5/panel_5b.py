@@ -24,7 +24,7 @@ CACHE = RESCUE_UMAP_CACHE
 # Background datasets collapsed into the two groups the sub-panels show, in legend order.
 GROUPS = {"Designed": ["BindCraft", "Boltzgen", "RFDiffusion3"],
           "Natural": ["Metagenomically mined", "Uniref50 (control)"]}
-# Painted first = bottom layer, so the 50k-point natural cloud cannot bury the designed one.
+# Painted first = bottom layer, so the natural cloud cannot bury the designed one.
 BG_DRAW_ORDER = ["Natural", "Designed"]
 
 # (group label as stored in the cache, sub-panel label); list order fills the grid row by row.
@@ -34,11 +34,11 @@ BINS = [("T=0.3", "T=0.3"), ("T=0.5", "T=0.5"), ("T=0.7", "T=0.7"),
 PARENT_GROUP = "parent (control)"
 PARENT_LABEL = "Parent Sequences"
 
-# The "damped" palette of 07b_plot_temp_panels_umap_grouped.py, which is the shipped
-# Figure 5b: viridis for the four low temperatures, then two hand-picked warmer steps.
+# Hexes copied from 07b_plot_temp_panels_umap_grouped.py's damped palette, the shipped
+# Figure 5b: viridis for the four low temperatures, then two warmer steps.
 TEMP_COLORS = ["#440154", "#414487", "#2a788e", "#22a884", "#4FA32F", "#B8960C"]
-# Desaturated siblings of colors.UMAP_GROUP_DESIGNED / UMAP_GROUP_NATURAL: the backdrop
-# carries the temperature points on top of it and has to stay readable underneath them.
+# Desaturated siblings of colors.UMAP_GROUP_DESIGNED / UMAP_GROUP_NATURAL, because the
+# temperature points are drawn on top.
 GROUP_COLORS = {"Designed": "#ECD1F6", "Natural": "#C1EDCC"}
 
 NROW, NCOL = 2, 3
@@ -113,8 +113,7 @@ def draw(ax):
         sub.set_ylim(lo[1], hi[1])
         sub.set_xticks(XTICKS)
         sub.set_yticks(YTICKS)
-        # Only the grid's outer edges carry tick labels: on an inner edge the two neighbours'
-        # labels would land on top of each other.
+        # Tick labels only on the grid's outer edges.
         sub.tick_params(labelbottom=(row == NROW - 1), labelleft=(col == 0))
         sub.text(*LABEL_XY, label, transform=sub.transAxes, fontsize=FS["tick"],
                  va="top", ha="left",

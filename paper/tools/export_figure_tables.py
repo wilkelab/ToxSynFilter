@@ -7,7 +7,7 @@ render the panels without re-running inference. This only copies the columns eac
 reads -- dropping `sequence`, which is most of the bulk -- and never re-runs or re-scores
 anything.
 
-    python tools/export_figure_tables.py --panel all
+    python paper/tools/export_figure_tables.py --panel all
 
 Re-run after a fresh inference pass under the relaxed rule; the panels then render from
 the tracked copies with no flags.

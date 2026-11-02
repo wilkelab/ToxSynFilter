@@ -19,7 +19,7 @@ Both groups come straight off stage 05's per-seed table: the base group is its
 matrix is read.
 
 Run from the repo root:
-    python figures/scripts/panel_untested_score_dist.py
+    python paper/figures/scripts/panel_untested_score_dist.py
 """
 from pathlib import Path
 
@@ -40,7 +40,7 @@ from toxsynfilter import NAT_RATIO_DEFAULT  # noqa: E402
 
 SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 # Tracked slim copies first, so a clean clone can render this without the gitignored
-# inference trees. Regenerate with tools/export_figure_tables.py --panel untested.
+# inference trees. Regenerate with paper/tools/export_figure_tables.py --panel untested.
 _TRACKED = _REPO / "paper/data/figure_inputs/figure_tables"
 PRED = (str(_TRACKED / "untested_preds_{name}.csv")
         if (_TRACKED / "untested_preds_BoltzGen.csv").exists()
@@ -114,7 +114,7 @@ def main():
             sub = df[df.design_id.isin(ids)]
             if len(sub) < 10:
                 # A KDE over this few points shows a shape, not a distribution.
-                # The count is reported in the table above.
+                # The count is reported in the counts table.
                 print(f"  [small n] {nice} / {grp}: n={len(sub)} -- KDE is indicative only")
             frames.append(sub[["mean_bc_score"]].assign(group=grp, dataset=nice))
         # Are the newly admitted designs more toxic than the ones base already kept?

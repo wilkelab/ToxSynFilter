@@ -183,9 +183,7 @@ def base_theme(args, ylim, ylab):
         p9.theme(panel_grid_minor=p9.element_blank(),
                  legend_key=p9.element_blank(),
                  # Spacing is a fraction of figure WIDTH, which a pinned panel
-                 # rectangle cannot shrink, so it would push the panel narrow. With no
-                 # spacing the legend's white backdrop would paint over the outer half of
-                 # the panel's right border, so it goes too.
+                 # rectangle cannot shrink, so it would push the panel narrow.
                  **(dict(legend_box_spacing=0, legend_background=p9.element_blank())
                     if std_panel() else dict(legend_box_spacing=0.012))),
     ]

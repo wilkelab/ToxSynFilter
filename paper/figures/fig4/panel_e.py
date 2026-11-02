@@ -20,9 +20,6 @@ from figures.scripts.cart_doublefilter_recovery import (  # noqa: E402
 from figures.scripts.natfilter_alone_enrichment import team_clustered_ci  # noqa: E402
 
 ID_COL = "global_id"
-# Two balanced lines each, breaking at the slash: the widest line is then "Non-toxic /"
-# (0.60 in at FS["tick"]), so the three categories clear each other once every one of them
-# has that much of the plot box to itself.
 GROUP_LABEL = {
     "model_positive": "Toxic",
     "tox_pass_nat_fail": "Non-toxic /\nBindCraft",

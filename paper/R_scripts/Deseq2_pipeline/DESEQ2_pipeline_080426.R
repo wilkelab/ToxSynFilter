@@ -253,8 +253,7 @@ plot_dispersion <- function(dds, comparison_name = "") {
 # 6.8 Volcano plot
 ############################################################
 # Volcano typography. base_size drives tick labels, legend and annotations; the AXIS
-# TITLES are set independently below because at base_size 18 they dominate the panel.
-# Change VOLCANO_AXIS_TITLE_SIZE alone to retune them without touching anything else.
+# TITLES are set independently below, so VOLCANO_AXIS_TITLE_SIZE retunes them alone.
 VOLCANO_BASE_SIZE       <- 18
 VOLCANO_AXIS_TITLE_SIZE <- 13
 
@@ -535,7 +534,7 @@ plot_volcano <- function(res_df, comparison_name = "",
     )
 }
 ############################################################
-# 7b. RUN-LEVEL PANELS  (added 2026-08-08)
+# 7b. RUN-LEVEL PANELS
 ############################################################
 
 # T2 replicate correlations: rows = induction, columns = replicate pairs.
@@ -575,8 +574,7 @@ plot_replicate_scatter_panel <- function(dds, groups = c("T2M1", "T2M2")) {
       )
       stats[[length(stats) + 1]] <- data.frame(
         group = g, pair = pair_lab,
-        # Two lines: at REP_FONT_SIZE the one-line form runs past the facet edge and
-        # the trailing digits of the Spearman value get clipped.
+        # Two lines: the one-line form clips the trailing digits at REP_FONT_SIZE.
         label = sprintf("Pearson r = %.3f\nSpearman r = %.3f",
                         stats::cor(x, y, method = "pearson"),
                         stats::cor(x, y, method = "spearman")),
@@ -606,7 +604,7 @@ plot_replicate_scatter_panel <- function(dds, groups = c("T2M1", "T2M2")) {
 
   ggplot(df, aes(x = x, y = y)) +
     geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray40") +
-    # alpha halved 0.35 -> 0.175: at 7k-30k points per facet the cloud saturates and
+    # alpha 0.175: at 7k-30k points per facet the cloud saturates and
     # the dense core reads as solid, hiding where the mass actually sits.
     geom_point(alpha = 0.175, color = "steelblue", size = 1) +
     # geom_text sizes in mm, themes size in pt -- /.pt converts, so this annotation
@@ -741,8 +739,8 @@ run_comparison_pipeline <- function(count_mat, coldata, comparisons,
                          legend.title = element_text(size = .fp),
                          plot.title = element_text(size = .fp),
                          plot.subtitle = element_text(size = .fp))
-      # Legend keys are sized in mm by override.aes, so the font override alone leaves
-      # them big enough to squeeze the panel off a small canvas.
+      # Legend keys are sized in mm by override.aes, so the font override alone does
+      # not shrink them.
       .vp <- .vp + guides(
         color = guide_legend(order = 1,
                              override.aes = list(size = 1.3, alpha = 1)),
@@ -759,8 +757,8 @@ run_comparison_pipeline <- function(count_mat, coldata, comparisons,
         legend.margin      = margin(0, 0, 0, 0),
         legend.box.spacing = unit(3, "pt")
       )
-      # Marker sizes are fixed millimetres set per layer, so on a small canvas the gold
-      # highlights merge into each other and spill past the panel border.
+      # Marker sizes are fixed millimetres set per layer, so they do not scale with
+      # the canvas.
       for (.i in seq_along(.vp$layers)) {
         .s <- .vp$layers[[.i]]$aes_params$size
         if (!is.null(.s)) .vp$layers[[.i]]$aes_params$size <- .s * 0.35
@@ -795,9 +793,6 @@ inputs    <- build_count_mat_and_coldata(all_counts, legend)
 count_mat <- inputs$count_mat
 coldata   <- inputs$coldata
 
-# Auto-generated comparisons based on your design:
-# Within-timepoint (media): T1M1 vs T1M2, T2M1 vs T2M2
-# Within-media (timepoint): T0M1 vs T2M1, T0M2 vs T2M2
 comparisons <- list(
   # Media comparisons (within timepoint)
   list(ref = "T1M1", treat = "T1M2", name = "T1_M1_vs_M2"),

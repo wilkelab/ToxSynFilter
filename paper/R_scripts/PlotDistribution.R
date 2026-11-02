@@ -9,8 +9,7 @@ data_dir <- file.path(REPO, "paper", "data")
 out_dir  <- file.path(REPO, "paper", "R_scripts")
 id_col   <- "ID"
 
-# Keep these colors synchronized with colors.py. Use 40%-white tints of
-# GENERATED and NATURAL so overlapping density fills remain distinguishable.
+# Keep these colors synchronized with colors.py: 40%-white tints of GENERATED and NATURAL.
 lib_colors <- c(
   "BindCraft library"             = "#C294D1",
   "Metagenomically mined library" = "#98B183"
@@ -76,5 +75,5 @@ p_density <- data_plot %>%
 print(p_density)
 
 # Standardized manuscript widths (two_col = 17.8 cm = 7.008 in; intermediate = 11.4 cm = 4.488 in),
-# 600-dpi PNG, consistent with the Python figures (PDF output removed repo-wide).
+# 600-dpi PNG, consistent with the Python figures.
 ggsave(file.path(out_dir, "plot_read_count_distribution.png"), p_density, width = 7.008, height = 4.38, dpi = 600)

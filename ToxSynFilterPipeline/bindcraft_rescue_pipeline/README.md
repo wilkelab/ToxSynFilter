@@ -96,13 +96,6 @@ seeds to call nontoxic and all five same-seed ToxFilter/NatFilter pairs to pass 
 double-filter survival. The plot selects parents `T01A1011` and `T01A1470`; its bars are
 mean percent generated ± SD over the two parents.
 
-> **The `summary_unan5/funnel_per_temperature.csv` route is RETIRED.** Those tables, under
-> `ToxFilter_data/bindcraft_rescue_mfix{_T01A1011,,_T10}/`, were `--funnels`' default until
-> 2026-10-18. They are dated 2026-08 and predate both the 2026-09-03 naturalness fix and the
-> 2026-10-15 canonical switch, so the old documented command rebuilt a panel matching nothing
-> shipped. The ordinary `summary/` tables retain historical vote settings and were never a
-> plotting default.
-
 > **Read the axis before comparing numbers.** The survival figure (Fig 5c,
 > `09_plot_rescue_temperature_panels.py`, `build_funnel`) plots `n_af2_pass / n_generated` — its
 > `Tox+Nat+AF2` bar is **Tier 1 only**, the AF2 confidence gate. The exported candidate list is

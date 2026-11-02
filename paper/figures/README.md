@@ -47,7 +47,9 @@ for vector output. Tight cropping can change the final dimensions.
 The `FS` sizes are the contract: 8-point body text, 9-point titles. `paper.mplstyle` sets the
 matplotlib base font, tick labels and legend to 7 point, so any tick, legend or annotation
 text left at the rc default renders a point under the contract -- size it from `FS`
-explicitly.`FIG_AUDIT=1` writes a `<stem>.audit.json` beside each saved figure with every text size in
+explicitly.
+
+`FIG_AUDIT=1` writes a `<stem>.audit.json` beside each saved figure with every text size in
 it, and warns inline about sizes outside 6-12 point and body text more than 2 point apart;
 nothing consumes those sidecars. `FIG_STD_ROOT` redirects saves routed through the shared
 helpers; direct saves and tables may still use their original paths.

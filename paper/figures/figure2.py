@@ -63,13 +63,9 @@ def _all_axes(fig):
 def _align_legends(fig):
     """Put every panel's legend on one baseline, centred under its own plot box.
 
-    Each panel anchors its legend a fraction of its own axes height below the box, and those
-    fractions differ because the furniture above them does: two-line category labels under
-    panel A, a tick row plus an axis title under each of panel B's. The legends therefore
-    land at three different depths. They are re-anchored instead to LEGEND_PAD below the
-    deepest furniture anywhere in the row, measured with the legends hidden so they cannot
-    drive their own baseline. That leaves the three blocks the same height with their tops on
-    one line, clear of every panel's labels. Returns their bounding boxes in figure fractions.
+    Re-anchors every legend to LEGEND_PAD below the deepest furniture in the row, measured
+    with the legends hidden so they cannot drive their own baseline. Returns their bounding
+    boxes in figure fractions.
     """
     inv = fig.transFigure.inverted()
     legends = [(ax, ax.get_legend()) for ax in _all_axes(fig) if ax.get_legend() is not None]

@@ -51,7 +51,7 @@ ALIGN_LEFT = ["A", "C", "D"]
 
 # Panel C spans both columns, but its legend ("Nontoxic and natural") is wider than the
 # right margin the colourbars need. Its plot box therefore stops this far short of the
-# grid's right edge, and the legend fills that strip instead of it being a blank patch.
+# grid's right edge.
 C_RIGHT = 0.94
 
 COL_W = (FIG_W - M_LEFT - M_RIGHT - W_GAP) / 2

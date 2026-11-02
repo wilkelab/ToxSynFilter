@@ -24,8 +24,7 @@ LEAH_CSV = _repo / "paper/data/figure_inputs/figure_tables/leah_canonical/predic
 # Cell colour is the percentage of its predicted column on a fixed 0-100 scale, so a shade
 # means the same thing here as in the E. coli ToxFilter matrix.
 FILL_LIMITS = (0.0, 100.0)
-# The rotated axis title already says what the rows are, so the ticks only have to answer
-# it: spelling "not recovered" out here makes this panel's furniture twice any other's.
+# The rotated axis title names the rows, so the ticks only answer it.
 ROWS = ["No", "Yes"]                    # top row first
 COLS = ["Toxic", "Nontoxic"]            # left column first
 

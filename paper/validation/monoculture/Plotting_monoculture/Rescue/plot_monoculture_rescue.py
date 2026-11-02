@@ -58,8 +58,7 @@ TMAX_H = 12.0
 STD = bool(os.environ.get("FIG_STD_FONT_PT"))
 
 # Panel strip / title text per family. DISPLAY ONLY -- `family` in the tidy table stays the
-# parent design ID. Wrapped onto two lines because one facet is about an inch wide, where
-# the wording on one line runs past its own strip.
+# parent design ID.
 STD_FAMILY_LABEL = {
     "T01A1011": "Severe\nNGS Depletor",
     "T01A1470": "Moderate\nNGS Depletor",
@@ -150,8 +149,6 @@ def std_compact() -> p9.theme:
         legend_key_width=10, legend_key_height=7,
         legend_key_spacing_y=1, legend_spacing=3,
         legend_box_spacing=0.02, legend_margin=0,
-        # Without a gap the last tick of one facet and the first of the next read as one
-        # number, so "12" beside "0" becomes "120".
         panel_spacing_x=0.07,
     )
 

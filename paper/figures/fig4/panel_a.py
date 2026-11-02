@@ -42,9 +42,9 @@ LEGEND_ORDER = ["BindCraft", "Boltzgen", "RFDiffusion3", "Metagenomic", "Uniref5
 POINT_S = 1.65     # marker area in pt^2; ~1.4 pt across at the panel's printed size
 POINT_ALPHA = 0.3
 PAD = 0.02         # blank margin around the point cloud, as a fraction of its extent
-# A 128-row metagenomic island sits near UMAP2 = -7, far below everything else, and on its
-# own it costs a quarter of the panel's height. The frame stops here instead; those 128 rows
-# (0.14% of the cache, no designed sequence among them) are the only ones drawn off-frame.
+# A sparse metagenomic island sits far below everything else and on its own costs a quarter
+# of the panel's height. The frame stops here instead; those rows (no designed sequence
+# among them) are the only ones drawn off-frame.
 Y_FLOOR = -4.0
 
 
@@ -72,12 +72,11 @@ def draw(ax):
     # the box, so the limits above are a floor.
     ax.set_aspect("equal", adjustable="datalim")
     # Whole-number ticks every 5 UMAP units; the automatic locator lands on 2.5 steps over
-    # this range, and "12.5" is wide enough to set the whole figure's left margin.
+    # this range.
     for axis in (ax.xaxis, ax.yaxis):
         axis.set_major_locator(MultipleLocator(5))
 
-    # Opaque handles an order of magnitude larger than the plotted points, which are too
-    # faint to read as a colour swatch.
+    # Legend keys use a fixed markersize, not POINT_S.
     handles = [Line2D([], [], marker="o", linestyle="none", markersize=4,
                       color=COLORS[lab], label=lab) for lab in LEGEND_ORDER]
     ggplot_legend(ax, handles=handles, loc="center left", bbox_to_anchor=(1.02, 0.5),

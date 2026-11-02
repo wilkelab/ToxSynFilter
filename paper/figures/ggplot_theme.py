@@ -12,12 +12,11 @@ from .figure_style import FS
 # (1 pt = 8.333 px). Line widths are points.
 GG = {
     "panel_bg":     "white",        # theme_bw, not the grey of theme_grey
-    "grid":         "#EBEBEB",      # one step lighter than theme_bw, as the matplotlib
-                                    # panels in figures/main/ draw their grid
+    "grid":         "#EBEBEB",      # one step lighter than plotnine theme_bw
     "grid_lw":      1.0,            # the weight every plotnine panel here renders, 1.006 pt
     "border":       "#7F7F7F",      # all four sides
     "border_lw":    1.0,
-    "tick":         "#333333",      # darker than the border, lighter than the labels
+    "tick":         "#333333",
     "tick_lw":      1.0,
     "tick_len":     2.75,           # outward
     "tick_pad":     2.3,

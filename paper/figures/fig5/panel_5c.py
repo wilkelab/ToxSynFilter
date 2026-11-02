@@ -32,8 +32,7 @@ STAGES = [("ToxFilter", "n_toxfilter_pass", "#B7C9DE"),
 
 DODGE = 0.8 / len(STAGES)    # centre-to-centre spacing of the bars within one temperature
 BAR_W = 0.72 / len(STAGES)   # leaves a hairline between neighbouring bars
-# Half again the 100% the tallest bar can reach, so the bars fill the lower two thirds and
-# the legend sits in the empty top third instead of beside the panel.
+# Y axis runs to 150% to leave room for the in-panel legend above the bars.
 Y_MAX = 1.5
 Y_TICKS = [0.0, 0.25, 0.5, 0.75, 1.0]   # nothing above 100% is a meaningful survival rate
 EDGE_LW = 0.3

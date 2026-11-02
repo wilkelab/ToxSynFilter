@@ -4,7 +4,7 @@
 Writes pll_mean (per-residue mean, comparable across lengths) and pll_sum
 (length-dependent total). 
 
-    python PropertyAnalysis/compute_esmc_pll.py --input seqs.csv --id-col ID \
+    python paper/PropertyAnalysis/compute_esmc_pll.py --input seqs.csv --id-col ID \
         --seq-col sequence --output pll.csv --device cpu
 """
 # CUDA_VISIBLE_DEVICES must be set before torch is imported, as embed_sequences.py also

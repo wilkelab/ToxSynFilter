@@ -77,8 +77,7 @@ BAR_ORDER = ["0.3", "0.5", "0.7", "1.0", "10"]
 REF_TEMP = "0.3"  # baseline temperature for the pairwise tests
 
 STAGES = ["ToxFilter", "Tox+Nat", "Tox+Nat+AF2"]
-# Half again the 100% the tallest bar can reach, so the bars fill the lower two thirds and
-# the legend fits in the empty top third instead of beside the panel.
+# 1.5x the 100% ceiling: headroom for the in-panel legend. Do not reset to 1.0.
 BAR_Y_MAX = 1.5
 BAR_Y_BREAKS = [0.0, 0.25, 0.5, 0.75, 1.0]   # nothing above 100% is a survival rate
 # Optional 4th stage (--with-tier2): BindCraft's 54 Tier-2 filters from default_filters.json,

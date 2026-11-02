@@ -143,8 +143,7 @@ def replot_pr(cv_dir: Path, head: str, out_dir: Path, annotate: str = "deployed"
     if len(annot):
         p += pln.geom_point(pln.aes(x="recall", y="precision", color="curve"),
                             data=annot, size=3, shape="o")
-        # OOF and Test markers often coincide and carry the same label text, so nudge the
-        # two labels in opposite directions.
+        # OOF and Test markers often coincide, so their labels are nudged apart.
         for curve, dy, va in (("OOF (train)", 0.035, "bottom"),
                               ("Test", -0.035, "top")):
             sub = annot[annot["curve"] == curve]

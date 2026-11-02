@@ -308,7 +308,7 @@ def build_nat3(spec, fill_limits, cm_counts, actual_order, pred_order,
 # ---------------- nattest : NatFilter test-set CM (Precision %) ----------
 # Counts are READ, not literal. The table is a crosstab of stage 03's own canonical
 # predictions, published by:
-#     python tools/export_figure_tables.py --panel 3d
+#     python paper/tools/export_figure_tables.py --panel 3d
 # Point at a different one with --nattest-csv.
 def build_nattest(spec, fill_limits):
     labels = ["BindCraft", "Metagenomic", "Uniref50"]
@@ -335,7 +335,7 @@ def build_natgen(spec, fill_limits):
     actual_order = ["BindCraft", "RFdiffusion3", "BoltzGen"]
     pred_order = ["BindCraft", "Metagenomic", "UniRef50"]
     summ = pd.read_csv(NATGEN_CSV)
-    # Recall and its standard deviation are read from the summary CSV, not recomputed.
+    # Recall is read from the summary CSV, not recomputed.
     counts = np.zeros((3, 3), dtype=int)
     recall = np.zeros((3, 3))
     pct_labels = {}

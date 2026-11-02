@@ -2,7 +2,7 @@
 #
 # Step 2 of 2. Coordinates are computed in Python; this script only renders them:
 #   python ToxSynFilterPipeline/naturalness_analysis/aux_compute_PCA_embeddings.py   -> pca_coords.csv
-#   Rscript R_scripts/plot_Fig2_PCA.R                           -> pca_combined.png
+#   Rscript paper/R_scripts/plot_Fig2_PCA.R                     -> pca_combined.png
 
 suppressPackageStartupMessages({
   library(readr)
@@ -43,8 +43,8 @@ meta   <- read_csv(meta_path,   show_col_types = FALSE)
 pc1_lab <- sprintf("PC1 (%.1f%%)", meta$pc1_var_pct[1])
 pc2_lab <- sprintf("PC2 (%.1f%%)", meta$pc2_var_pct[1])
 
-# Nontoxic is colors.py NONTOXIC flattened over white -- that hex carries an alpha byte,
-# and this is the grey it renders as, so the class matches the stacked-bar panel beside it.
+# Nontoxic is colors.py NONTOXIC flattened over white: that hex carries an alpha byte, and
+# #C8C8C8 is the grey it renders as.
 tox_colors <- c("Nontoxic" = "#C8C8C8", "Toxic" = "#FC434F")
 lib_colors <- c("Metagenomic" = "#A0D6AD", "BindCraft" = "#9a4cb2")
 
@@ -74,8 +74,8 @@ base_theme <- theme_minimal(base_size = FONT_PT) +
     plot.margin      = margin(t = 2, r = 2, b = 2, l = 2)
   )
 
-# Standardization exploration: the default legend key is sized from the device font, not from
-# FONT_PT, so on a narrow canvas the wide right-hand legend runs "BindCraft" off the edge.
+# Standardization exploration: the default legend key is sized from the device font, so
+# this branch re-sizes it from FONT_PT.
 if (nzchar(Sys.getenv("FIG_STD_FONT_PT"))) {
   base_theme <- base_theme +
     theme(

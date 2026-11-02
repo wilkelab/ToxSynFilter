@@ -43,8 +43,7 @@ HIGHLIGHT_FILL = "gold"   # no palette entry: this marks a sample set, not a seq
 
 GUIDE_COLOR = "#7f7f7f"
 CAP_COLOR = "#999999"
-# Not-significant keeps the alpha byte of its palette hex; the coloured calls are thinned
-# here so a dense red cluster does not read as one solid patch.
+# Not-significant keeps the alpha byte of its palette hex, so its entry sets no alpha.
 STATUS = [("Not significant", NONTOXIC, None),
           ("Depleted", TOXIC, 0.6),
           ("Enriched", ENRICHED, 0.6)]
@@ -72,9 +71,9 @@ def draw(ax):
     ax.axhline(-np.log10(PADJ_THRESHOLD), linestyle="--", color=GUIDE_COLOR, linewidth=0.6)
     ax.axhline(Y_CAP, linestyle=":", color=CAP_COLOR, linewidth=0.6)
 
-    # Not-significant first so the 6.6k grey points cannot bury the significant calls.
+    # Not-significant first so the grey points cannot bury the significant calls.
     # PT_AREA is panel 2b's marker area, imported so both figures' clouds read at one
-    # scale; the two off-scale rows double it so their triangle tips stay visible.
+    # scale; off-scale rows double it so their triangle tips stay visible.
     for label, color, alpha in STATUS:
         sub = d[d["status"] == label]
         for off, marker, size in ((False, "o", PT_AREA), (True, "^", PT_AREA * 2)):
@@ -100,8 +99,7 @@ def draw(ax):
                           markerfacecolor=HIGHLIGHT_FILL, markeredgecolor="black",
                           markeredgewidth=0.5, color="none",
                           label="Tested in\nmonoculture"))
-    # Vertically centred on the plot box, so the four keys sit against the middle of the
-    # point cloud rather than against the sparse top of it.
+    # Centred on the plot box rather than on the sparse top of the point cloud.
     ggplot_legend(ax, handles=handles, loc="center left", bbox_to_anchor=(1.02, 0.5))
 
 

@@ -37,7 +37,7 @@ from figures.scripts.natfilter_alone_enrichment import team_clustered_ci  # noqa
 from data_paths import LEAH_RESULTS  # noqa: E402
 
 # Tracked slim copy (relaxed rule, `team` folded in) so a clean clone can render this.
-# Regenerate with tools/export_figure_tables.py --panel 4e; pass --input-dir to use a
+# Regenerate with paper/tools/export_figure_tables.py --panel 4e; pass --input-dir to use a
 # full stage-04b tree instead.
 _TRACKED_IN = _REPO / "paper/data/figure_inputs/figure_tables/leah_canonical"
 _FULL_IN = _REPO / "ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_canonical_natrelaxed"

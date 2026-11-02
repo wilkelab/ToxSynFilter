@@ -32,13 +32,11 @@ PANELS = [("T2_M1_vs_M2_DESeq2_shrunken_7k.csv", "dist_log2FC_BC"),
 # The labelling rule the assay uses: depleted after induction, at significance.
 PADJ, LFC = 0.05, -1.0
 
-# From the R producer, which predates the shared palette and is kept so the supplemental
-# still reads as the same plot.
+# Not from the shared palette: the R producer's own hexes, kept so this supplemental
+# matches its companion panels.
 SERIES = [("toxic", "#D5414B"), ("nontoxic", "#595959")]
 
-# Figure 1's panel width, so this sits beside 1b and 1c unscaled; three quarters of their
-# height, which is shorter than a Figure 1 panel by design. Margins are unchanged, so the
-# whitespace around the box is the same.
+# Figure 1's panel width, so this sits beside 1b and 1c unscaled, at 0.83x their height.
 BOX_W, BOX_H = 1.868, 1.545
 M_LEFT, M_BOTTOM, M_RIGHT, M_TOP = 0.60, 0.38, 0.10, 0.06
 FIG_W = M_LEFT + BOX_W + M_RIGHT
@@ -79,8 +77,7 @@ def draw(ax, csv_name=PANELS[0][0]):
     ax.set_xlabel("log$_2$ fold change", fontsize=FS["axis"])
     ax.set_ylabel("Density", fontsize=FS["axis"])
     ggplot_panel(ax)
-    # Filled swatches, not line samples: each series is an area, and a line key would
-    # advertise the outline rather than the fill that carries the shape.
+    # Filled swatches: each series is an area, not a line.
     handles = [Patch(facecolor=c, alpha=0.5, edgecolor=c, linewidth=OUTLINE_LW,
                      label=n.capitalize()) for n, c in SERIES]
     ggplot_legend(ax, handles=handles, loc="upper left", borderaxespad=0.4)
@@ -102,6 +99,6 @@ if __name__ == "__main__":
         assert abs(w - BOX_W) < 1e-9 and abs(h - BOX_H) < 1e-9, (w, h)
         out = _repo / "paper/figures/_renders" / stem
         out.parent.mkdir(parents=True, exist_ok=True)
-        print(f"box {w:.3f} x {h:.3f} in (Figure 1 width, 0.75x its height)")
+        print(f"box {w:.3f} x {h:.3f} in (Figure 1 width, 0.83x its height)")
         print("saved", save_figure(fig, out, target_w_in=FIG_W), "in ->", out)
         plt.close(fig)

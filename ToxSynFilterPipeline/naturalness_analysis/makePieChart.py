@@ -24,8 +24,7 @@ from matplotlib.lines import Line2D
 from figures.figure_style import apply_style, FS, WIDTHS, save_figure, std_size
 from figures.ggplot_theme import ggplot_legend, ggplot_panel
 
-# NONTOXIC carries an alpha byte, so a legend key painted with it raw reads lighter than the
-# bar segment it stands for. Flattening it over the white panel gives the grey the bar shows.
+# NONTOXIC carries an alpha byte; composite it over white so the legend key matches the bar.
 _r, _g, _b, _a = to_rgba(NONTOXIC)
 NONTOXIC_FLAT = to_hex([c * _a + (1 - _a) for c in (_r, _g, _b)])
 
@@ -57,7 +56,6 @@ groups = {
     'Metagenomic': df.filter(pl.col('source_class') == 'metagenomic'),
 }
 
-# Build the canvas at the final two-column width so save_figure scales nothing.
 _W = WIDTHS["two_col"]
 fig, axes = plt.subplots(1, 2, figsize=(_W, _W * 0.5))
 
@@ -109,8 +107,6 @@ print(f"Saved: {out_stem}.png")
 
 # Stacked-bar version of the same two libraries. Normalising each library to 100% puts both
 # toxic fractions on one shared axis, which a pair of separate circles cannot do.
-# Fixed strips reserve room for the two-line tick labels and the legend; whatever height is
-# left becomes the plotting area, so the legend stays on the canvas at any figure size.
 _LEGEND_IN = 0.45
 _XLAB_IN = 0.62
 _TOP_IN = 0.15
@@ -150,13 +146,10 @@ ax2.margins(y=0)
 ax2.set_xlim(-0.5 - _BAR_W / 4, len(bars) - 0.5 + _BAR_W / 4)
 # Only the horizontal rules; a vertical grid through two categories means nothing.
 ggplot_panel(ax2, grid='y')
-# Open the box on the two sides nothing reaches: the bars stop at the 100% ceiling and no
-# bar extends past the outer category, so those two lines would only close a box.
 for side in ('top', 'right'):
     ax2.spines[side].set_visible(False)
 
-# Nontoxic leads, although the toxic segment is drawn first as the base of the stack. Round
-# keys, several times the plotted ink, label the same two classes as the PCA panel beside it.
+# Legend lists nontoxic first; the toxic segment is the base of the stack.
 _handles = [Line2D([], [], marker='o', linestyle='none', markersize=3.5, color=c, label=n)
             for n, c in (('Nontoxic', NONTOXIC_FLAT), ('Toxic', TOXIC))]
 ggplot_legend(ax2, handles=_handles, loc='upper center', ncol=2, columnspacing=1.0,

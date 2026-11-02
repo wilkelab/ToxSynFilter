@@ -53,7 +53,7 @@ find external_data -type f | wc -l
 git log --oneline -1          # from inside your clone
 ```
 
-**Expect:** both folders listed, **82** files under `external_data`, and a working `git log`.
+**Expect:** both folders listed, **87** files under `external_data`, and a working `git log`.
 
 If `git log` fails, the `.git` folder didn't survive the transfer. Nothing here needs git
 history, so everything else still works.

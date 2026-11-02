@@ -31,9 +31,8 @@ ORIGINS = [("bindcraft", "BindCraft"), ("metagenomic", "Metagenomic")]
 
 BAR_W = 0.6
 
-# NONTOXIC carries an alpha byte, so a bar painted with it renders lighter than its own hex.
-# Flattening it over the white panel gives the single grey the nontoxic class shows in both
-# Figure 2 panels -- panel 2b imports this rather than re-deriving a grey of its own.
+# NONTOXIC carries an alpha byte, so a bar painted with it renders lighter than its own
+# hex. NONTOXIC_FLAT is that composite; panel 2b imports it rather than re-deriving one.
 _R, _G, _B, _A = to_rgba(NONTOXIC)
 NONTOXIC_FLAT = to_hex([c * _A + (1 - _A) for c in (_R, _G, _B)])
 
@@ -42,8 +41,7 @@ CLASSES = [("Nontoxic", NONTOXIC_FLAT), ("Toxic", TOXIC)]
 KEY_MS = 3.5      # legend marker diameter in points; the plotted dots are far smaller
 
 # Inches from the bottom of a plot box to the top of its legend. Shared by both Figure 2
-# panels, and deep enough to clear the furniture either hangs below its box -- the deepest is
-# panel 2b's tick row plus its "PC1 (46.5%)" axis title -- so the legends sit on one line.
+# panels so their legends sit on one line.
 LEGEND_DROP_IN = 0.42
 
 

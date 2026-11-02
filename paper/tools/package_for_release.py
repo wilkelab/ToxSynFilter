@@ -2,10 +2,10 @@
 """Stage external reproduction inputs and package them as a release archive.
 
 Includes splits, embeddings, assay inputs, and optional raw reads. Model bundles
-ship in the repository. See docs/BUNDLE.md for layout and exclusions.
+ship in the repository. See paper/docs/BUNDLE.md for layout and exclusions.
 
-    python tools/package_for_release.py --dry-run
-    python tools/package_for_release.py --out-dir /path/to/release --no-fastq
+    python paper/tools/package_for_release.py --dry-run
+    python paper/tools/package_for_release.py --out-dir /path/to/release --no-fastq
 """
 import argparse
 import hashlib

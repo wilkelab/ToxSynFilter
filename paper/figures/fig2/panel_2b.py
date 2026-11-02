@@ -26,7 +26,6 @@ COORDS, META = PCA_DIR / "pca_coords.csv", PCA_DIR / "pca_meta.csv"
 
 # (coords column, {level: colour}, draw order, point alpha) per sub-axes, left to right.
 # The last level in each order is drawn last and so ends up on top of the cloud.
-# Nontoxic takes the grey panel 2a's bar renders as, so one class is one colour figure-wide.
 SUBPANELS = [
     ("Toxicity", {"Nontoxic": NONTOXIC_FLAT, "Toxic": TOXIC},
      ["Nontoxic", "Toxic"], 0.5),
@@ -36,9 +35,7 @@ SUBPANELS = [
 ]
 
 GAP = 0.166       # space between the two sub-axes, as a fraction of the parent width.
-                  # It clears the right sub-axes' own tick labels and axis title and still
-                  # leaves bare white between the panels, so the row does not read as one
-                  # strip. Figure 2's column gap is solved from this value.
+                  # Figure 2's column gap is solved from this value.
 PT_AREA = 4.0     # marker area in pt^2
 PAD_FRAC = 0.05   # range padding, matching the ggplot default 5% expansion
 
@@ -70,8 +67,8 @@ def draw(ax):
         sub.set_ylabel(labels[1], fontsize=FS["axis"])
         ggplot_panel(sub)
 
-        # Opaque handles several times the plotted marker, which is too small and too
-        # transparent to read as a colour swatch. One row, centred under this sub-axes.
+        # Legend keys use KEY_MS, not the plotted marker size. One row, centred under
+        # this sub-axes.
         handles = [Line2D([], [], marker="o", linestyle="none", markersize=KEY_MS,
                           color=colours[level], label=level) for level in order]
         ggplot_legend(sub, handles=handles, loc="upper center",

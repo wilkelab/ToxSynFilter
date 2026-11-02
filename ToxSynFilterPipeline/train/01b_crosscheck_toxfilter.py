@@ -86,8 +86,7 @@ for stale_path in Path(OUTPUT_DIR).glob("threshold_sweep_*"):
 # ==================== HELPERS ====================
 
 feature_cols = [f"column_{i}" for i in range(N_EMBED_DIMS)]
-# Darker than the GENERATED / NATURAL class colours used for filled areas elsewhere:
-# two thin curves on white need more contrast than a patch of the same colour does.
+# Local to this panel, not from colors.py: darker variants of GENERATED / NATURAL.
 MODEL_COLORS = {"BC": "#6D2C81", "META": "#3C611A"}
 MODEL_DISPLAY = {"BC": "BindCraft", "META": "Metagenomic"}  # readable legend labels
 SPLIT_COLORS = {"Bindcraft": GENERATED, "Metagenomic": NATURAL}
@@ -304,8 +303,6 @@ def plot_matched_model_overlay(curve_df, curve_type):
             + pln.theme_bw()
             + paper_theme()
             + legend_inside()
-            # An opaque white key with no outline, so the gridlines stop at the labels
-            # instead of running through them.
             + pln.theme(legend_background=pln.element_rect(fill="white", color="none"))
         )
     save_plotnine(p, os.path.join(OUTPUT_DIR, fname[:-4]), width_in=2.56, aspect=0.875)

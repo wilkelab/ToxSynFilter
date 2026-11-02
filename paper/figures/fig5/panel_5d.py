@@ -35,11 +35,9 @@ ERRORBAR_EVERY = 4   # one error bar per hour at the 15-minute read interval
 XTICKS = [0, 4, 8, 12]
 DATA_LW = GG["data_line"]     # variant and parent curves
 LW = GG["data_line"] * 0.6    # the two controls, kept subordinate to the data curves
-# Without a gap the last tick of the left facet and the first of the right read as one
-# number, so "12" beside "0" becomes "120".
 GAP = 0.06           # space between the sub-axes, as a fraction of the parent width
-# Each facet is about an inch wide here, where "Moderate NGS Depletor" on one line would
-# run past its own strip, so both titles use the producer's two-line wording.
+# Two-line strip titles, taken from the plotnine producer so both panels label the
+# families identically.
 STRIP_LABEL = R.STD_FAMILY_LABEL
 LEGEND_KW = dict(alignment="left", handletextpad=0.4, labelspacing=0.35, handlelength=1.4)
 LEGEND_GAP = 0.056   # blank axes fraction between the control block and the temperature block,

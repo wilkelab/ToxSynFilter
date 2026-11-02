@@ -37,9 +37,9 @@ KEY_DIAMETER_PT = 3.0
 KEY_SIZE = KEY_DIAMETER_PT / np.pi ** 0.5
 
 # Frame the point cloud instead of letting the scale pad it: PAD is a fraction of each
-# axis's own extent. A 128-row metagenomic island sits near UMAP2 = -7 and on its own costs
-# a quarter of the panel height, so the frame stops at Y_FLOOR and those rows (0.14% of the
-# cache, no designed sequence among them) are the only ones drawn off-frame.
+# axis's own extent. A sparse metagenomic island sits far below everything else and on its
+# own costs a quarter of the panel height, so the frame stops at Y_FLOOR and those rows
+# (no designed sequence among them) are the only ones drawn off-frame.
 PAD = 0.02
 Y_FLOOR = -4.0
 UMAP_TICK_STEP = 5

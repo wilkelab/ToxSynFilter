@@ -5,8 +5,7 @@ Every panel draws into an axes this script places and never moves, so the four p
 one identical square by construction rather than whatever survived each panel's own legend and
 colourbar. The bottom gutter is one panel's furniture plus the shared inter-panel gap plus the
 next panel's furniture. The top row instead pins panel C so its colourbar title finishes level
-with panel E's right edge: C carries far less furniture than E does, so giving it the standard
-gap too would park it mid-canvas and leave the whole top-right corner white.
+with panel E's right edge.
 """
 from __future__ import annotations
 
@@ -49,9 +48,7 @@ W_GAP = FD_RIGHT + GAP + FE_LEFT      # bottom row: D's colourbar against E's st
 C_GAP = W_GAP + FE_RIGHT - FC_RIGHT   # top row: C's colourbar title ends level with E's edge
 H_GAP = max(FB_BOTTOM + GAP + FD_TOP, FC_BOTTOM + GAP + FE_TOP)
 M_TOP, M_BOTTOM = 0.09, 0.72          # C's topmost colourbar label; D's rotated x tick labels
-# Canvas edge to the leftmost ink, which is panel D's "Actual". Centring the ink block instead
-# would spend D's wide y-label stack on the left margin and start the first plot box a long way
-# in, so the left edge gives up a little white to bring that box back towards the right margin.
+# Canvas edge to the leftmost ink, which is panel D's "Actual".
 M_SIDE = 0.25
 
 FIG_H = M_TOP + M_BOTTOM + H_GAP + 2 * BOX_IN

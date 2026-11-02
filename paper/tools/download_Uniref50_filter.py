@@ -2,7 +2,7 @@
 
 Writes uniref50_70_140.fasta and/or mgnify_70_140.fasta for MMseqs2 clustering.
 
-    python tools/download_Uniref50_filter.py --dataset both
+    python paper/tools/download_Uniref50_filter.py --dataset both
 """
 
 import argparse

@@ -57,7 +57,7 @@ flowchart TD
     EXP --> RES["bindcraft_rescue_pipeline/ 00→09<br/>SolubleMPNN → double filter → AF2 → Figure 5"]
     OUT --> ORD["paper/validation/order_list/<br/>collated_order_list_draft_0710_26_NT_v2.xlsx"]
 
-    SPL --> PLLI["paper/PropertyAnalysis/build_pll_inputs.py<br/>natural 68,199 · labelled BindCraft 6,751"]
+    SPL --> PLLI["paper/PropertyAnalysis/build_pll_inputs.py<br/>natural 78,183 · labelled BindCraft 6,751"]
     PLLI --> PLLS["compute_esmc_pll.py — ESM-C masked marginals, GPU<br/>+ validate_esmc_pll_shuffle.py (residue-order control)"]
     OUT --> PLLS
     PLLS --> PLLO["paper/data/figure_inputs/esmc_pll/<br/>pll_*.csv — <b>TRACKED</b>, so the notebook needs no GPU"]
@@ -80,7 +80,7 @@ including `paper/PropertyAnalysis/paper_comparison_summary_KE_ratios.ipynb`, are
 script at a time. No single command rebuilds every stage from FASTQ.
 
 **The ESM-C pLL branch is the one stage whose intermediates are tracked rather than
-regenerated.** Scoring is a masked forward pass per residue over ~75k sequences, so the eight
+regenerated.** Scoring is a masked forward pass per residue over ~85k sequences, so the 16
 tables the notebook reads are committed and it replots both panels on CPU in minutes. A fresh
 clone still needs two inputs those tables do not carry: the seed-5132030 splits under
 `TOXFILTER_DATA_ROOT`, and the three `untested_*/predictions_per_seed.csv` tables written by

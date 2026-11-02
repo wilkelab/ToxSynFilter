@@ -52,7 +52,7 @@ FS = {
 FONT_MIN, FONT_MAX = 6, 12  # allowed absolute visible-text range at final size
 MAX_SPREAD_PT = 2           # max within-figure spread among body text (excl. panel letters)
 
-# Standardization-exploration overrides, driven by tools/render_std_explore.sh. Both are
+# Standardization-exploration overrides, driven by paper/tools/render_std_explore.sh. Both are
 # unset in a normal render, so the shipped figures are unaffected.
 _STD_FONT_PT = float(os.environ["FIG_STD_FONT_PT"]) if os.environ.get("FIG_STD_FONT_PT") else None
 if _STD_FONT_PT is not None:

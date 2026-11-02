@@ -48,7 +48,7 @@ TREE = "outputs_03_threshnat_p75"   # canonical: ratio override over BOTH natura
 
 
 # Per-seed tables carrying only the four columns this panel reads.
-# Regenerate with tools/export_figure_tables.py --panel 3e.
+# Regenerate with paper/tools/export_figure_tables.py --panel 3e.
 TRACKED = _REPO / "paper/data/figure_inputs/figure_tables"
 
 

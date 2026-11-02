@@ -9,8 +9,9 @@ KernelSHAP explains each row against a background of k-means centers of the test
 (default k=50).
 
 Writes per head: a top-PC SHAP beeswarm, a PC importance table, Spearman rho between
-each top PC and every property in METRIC_COLS, and an UN-SIGNED, absolute, |rho| heatmap. 
-Heatmaps were regenerated with signage in the 09c_ script. 
+each top PC and every property in METRIC_COLS, and an absolute |rho| heatmap.
+09c_regenerate_heatmaps.py redraws that heatmap with signed rho from the saved
+correlations table.
 
 Published supplemental panels: seed 5132030, BC with --shap-nsamples 700, NAT with
 --svm-decision-function.
