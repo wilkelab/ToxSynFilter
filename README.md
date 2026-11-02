@@ -87,6 +87,24 @@ The raw sequencing reads and all NGS intermediates are deposited as
 DOI. See [bundle contents](paper/docs/BUNDLE.md) and
 [verification instructions](paper/docs/VERIFY_BUNDLE.md).
 
+`paper/tools/render_all_figures.sh` drives every panel. It dry-runs by default and reports
+which targets are blocked by data you do not have, so start there rather than by guessing:
+
+```bash
+pip install -e .                                       # required; -r requirements.txt is not enough
+python -m unittest discover tests                      # install smoke test, no data needed
+bash paper/tools/render_all_figures.sh --check --heavy  # what is blocked on this machine?
+bash paper/tools/render_all_figures.sh --run            # panels from the tracked tables
+bash paper/tools/render_all_figures.sh --run --full     # + DESeq2 and 5-seed inference
+bash paper/tools/render_all_figures.sh --run --heavy    # + training and re-embedding (hours)
+```
+
+A target whose declared inputs are absent is reported `BLOCKED` and skipped; only a target
+that ran and returned non-zero is `FAILED`, so a missing download never looks like a broken
+checkout. Targets that would overwrite a published value need `--allow-destructive`. Run
+`--list` for the full table, including the notebooks this script does not run. The `--full`
+and `--heavy` tiers outlive a terminal session, so run them under `tmux`.
+
 For the documented two-folder delivery, start at the repository root:
 
 ```bash
