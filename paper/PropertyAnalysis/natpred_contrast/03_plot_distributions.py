@@ -4,8 +4,8 @@ One panel per metric with the two consensus groups overlaid, so the result reads
 between distributions rather than as a pair of summary numbers. Which metrics appear is
 taken from 02_compare_groups.py's ranking, not fixed here.
 
-    python 03_plot_distributions.py            # the argmax rule
-    python 03_plot_distributions.py --rule canonical
+    python 03_plot_distributions.py                               # the argmax rule
+    python 03_plot_distributions.py --rule canonical --rank-by d  # the shipped panel
 """
 import argparse
 from pathlib import Path
@@ -14,9 +14,11 @@ import pandas as pd
 import plotnine as p9
 
 import colors  # noqa: E402
+from data_paths import REPO  # noqa: E402
 from figures.plotnine_style import paper_theme, save_plotnine  # noqa: E402
 
 IO_DIR = Path(__file__).resolve().parent.parent / "outputs_natpred_contrast"
+FI_DIR = REPO / "paper/data/figure_inputs/natpred_contrast"
 N_PANELS = 6
 
 RULE_GROUP = {"stringent": "group_stringent", "canonical": "group_canonical"}
@@ -63,9 +65,18 @@ def label(metric):
 RANK_COL = {"separation": "separation", "d": "abs_d"}
 
 
+def _table(stem):
+    """A re-run of 01/02 wins, so a fresh analysis plots itself; the tracked copy under
+    paper/data/figure_inputs/ is the fallback that lets a bare clone draw the panel."""
+    for path in (IO_DIR / f"{stem}.csv", FI_DIR / f"{stem}.csv", FI_DIR / f"{stem}.csv.gz"):
+        if path.exists():
+            return path
+    raise SystemExit(f"no {stem} table; run 01_build_metrics.py and 02_compare_groups.py")
+
+
 def leading_metrics(rule, n, rank_by):
     """The n metrics that separate the groups most under this rule, best first."""
-    top = pd.read_csv(IO_DIR / "top_metrics.csv")
+    top = pd.read_csv(_table("top_metrics"))
     top = top[(top["rule"] == rule) & (top["scope"] == "pooled")]
     return top.sort_values(RANK_COL[rank_by], ascending=False)["metric"].head(n).tolist()
 
@@ -109,7 +120,7 @@ def main():
                     help="effect size that picks and orders the panels (default: separation)")
     args = ap.parse_args()
 
-    df = pd.read_csv(IO_DIR / "natpred_metrics.csv")
+    df = pd.read_csv(_table("natpred_metrics"))
     metrics = leading_metrics(args.rule, args.n_panels, args.rank_by)
     print(f"{args.rule} ranked by {args.rank_by}: {', '.join(metrics)}")
     suffix = "" if args.rank_by == "separation" else f"_by{args.rank_by}"

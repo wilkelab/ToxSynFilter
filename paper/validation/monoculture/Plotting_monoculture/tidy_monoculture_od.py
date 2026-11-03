@@ -3,7 +3,7 @@
 
 Uses the fixed map below: eight metagenomic constructs on the left, two
 BindCraft constructs plus GFP/blanks on the right; each has M1/M2 triplicates.
-Changing --od or --prefix does not change this map. Figure 1c uses a different
+Changing --od or --prefix does not change this map. Figure 1d uses a different
 BindCraft plate and requires its matched tidy inputs.
 
 Default input is metagenomic_first_try.csv. Writes <prefix>trial2_tidy.csv and

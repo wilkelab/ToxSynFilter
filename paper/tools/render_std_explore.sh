@@ -12,8 +12,8 @@
 #
 # 3b is omitted from a bare run and only renders when named: it re-runs inference over the
 # external splits and rewrites a tracked predictions CSV.
-# 1b does render, but note it re-runs DESeq2 and rewrites the toxicity-label directory.
-# 1c writes two panels; the manuscript one is the induced-only "<stem>_toxicity3_errorbar",
+# 1c does render, but note it re-runs DESeq2 and rewrites the toxicity-label directory.
+# 1d writes two panels; the manuscript one is the induced-only "<stem>_toxicity3_errorbar",
 # not the two-arm "<stem>_toxicity3_both_errorbar".
 set -uo pipefail
 
@@ -26,8 +26,8 @@ PY="$REPO/.venv/bin/python"; [ -x "$PY" ] || PY=python3
 
 # name | size WxH | working dir (relative to repo) | command
 TARGETS=(
-  "1b|3x3|paper/R_scripts/Deseq2_pipeline|Rscript DESEQ2_pipeline_080426.R 7k"
-  "1c|3x3|$MONO|$PY plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2"
+  "1c|3x3|paper/R_scripts/Deseq2_pipeline|Rscript DESEQ2_pipeline_080426.R 7k"
+  "1d|3x3|$MONO|$PY plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2"
   "2a|2x3|.|$PY $PIPE/naturalness_analysis/makePieChart.py"
   "2b|4x3|.|Rscript paper/R_scripts/plot_Fig2_PCA.R"
   "3b|3x3|.|$PY $PIPE/train/01b_crosscheck_toxfilter.py"

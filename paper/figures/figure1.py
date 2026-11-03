@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Figure 1 as ONE image: panels B and C drawn into one GridSpec.
+"""Figure 1 as ONE image: panels C and D drawn into one GridSpec.
 
 Each panel module draws into an axes this script places and never moves, so the two plot
 boxes are the same size by construction instead of being whatever survived each panel's own
@@ -17,7 +17,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt                                         # noqa: E402
 from matplotlib.gridspec import GridSpec                                # noqa: E402
 
-from figures.fig1 import panel_1b, panel_1c                             # noqa: E402
+from figures.fig1 import panel_1c, panel_1d                             # noqa: E402
 from figures.figure_style import FS, apply_style, save_figure           # noqa: E402
 from figures.ggplot_theme import GG                                     # noqa: E402
 
@@ -28,12 +28,12 @@ FIG_W = 7.0
 
 # Margins and gaps in inches; GridSpec takes them as fractions, computed in build(). Each one
 # pays for a named piece of furniture, so a future change knows what it trades away.
-M_LEFT = 0.40     # panel B's rotated "-log10 adjusted p" title and its two-digit tick labels
-M_RIGHT = 1.15    # panel C's two stacked legends, the wider being "Positive control"
+M_LEFT = 0.40     # panel C's rotated "-log10 adjusted p" title and its two-digit tick labels
+M_RIGHT = 1.15    # panel D's two stacked legends, the wider being "Positive control"
 M_TOP = 0.06      # air above the plot boxes
 M_BOTTOM = 0.38   # both x tick label rows plus the axis titles under them
-# Panel B's legend, then the clear white every figure here leaves between two panels, then
-# panel C's rotated "OD600" title and its tick labels.
+# Panel C's legend, then the clear white every figure here leaves between two panels, then
+# panel D's rotated "OD600" title and its tick labels.
 W_GAP = 1.071 + GG["panel_gap_in"] + 0.49
 
 # Square plot boxes: the column width is set by the two legends in the gutter, and the
@@ -41,7 +41,7 @@ W_GAP = 1.071 + GG["panel_gap_in"] + 0.49
 COL_W = (FIG_W - M_LEFT - M_RIGHT - W_GAP) / 2
 FIG_H = M_TOP + COL_W + M_BOTTOM
 
-PANELS = [("B", panel_1b), ("C", panel_1c)]
+PANELS = [("C", panel_1c), ("D", panel_1d)]
 
 
 def build():
@@ -52,7 +52,7 @@ def build():
                   left=M_LEFT / FIG_W, right=1 - M_RIGHT / FIG_W,
                   bottom=M_BOTTOM / FIG_H, top=1 - M_TOP / FIG_H,
                   wspace=W_GAP / col_w)
-    axes = {"B": fig.add_subplot(gs[0, 0]), "C": fig.add_subplot(gs[0, 1])}
+    axes = {"C": fig.add_subplot(gs[0, 0]), "D": fig.add_subplot(gs[0, 1])}
 
     failed = []
     for key, mod in PANELS:
@@ -79,10 +79,10 @@ if __name__ == "__main__":
         p = ax.get_position()
         print(f"  {key}  x0={p.x0 * w:6.3f}  y0={p.y0 * h:6.3f}  "
               f"w={p.width * w:6.3f}  h={p.height * h:6.3f} in")
-    # The point of the exercise: B and C share one plot-box height, and one width as well.
+    # The point of the exercise: C and D share one plot-box height, and one width as well.
     boxes = {k: tuple(round(v, 4) for v in (ax.get_position().width * w,
                                             ax.get_position().height * h))
              for k, ax in axes.items()}
-    assert boxes["B"] == boxes["C"], boxes
+    assert boxes["C"] == boxes["D"], boxes
     if failed:
         print("FAILED PANELS:", *failed, sep="\n  ")

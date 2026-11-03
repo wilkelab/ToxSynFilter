@@ -28,7 +28,9 @@ MONO = "paper/validation/monoculture/Plotting_monoculture"
 EXTERNAL = "EXTERNAL"
 PANELS = [
     ("1a", None,                          EXTERNAL, "schematic - assay / study design"),
-    ("1",  "fig1", "paper/figures/_renders/fig1.png", "panels B-C, from paper/figures/figure1.py"),
+    ("1",  "fig1", "paper/figures/_renders/fig1.png", "panels C-D, from paper/figures/figure1.py"),
+    ("1b", "fig1b", "paper/figures/_renders/dist_log2FC_BC.png",
+     "Figure 1b on its own, from paper/figures/fig1/supp_dist_log2fc.py; Figure 1 is assembled by hand"),
     ("2",  "fig2", "paper/figures/_renders/fig2.png", "panels A-B, from paper/figures/figure2.py"),
     ("3a", None,                          EXTERNAL, "schematic - filter design"),
     ("3",  "fig3", "paper/figures/_renders/fig3.png", "panels B-E, from paper/figures/figure3.py"),
@@ -44,7 +46,7 @@ SUPP_SHAP  = "paper/data/figure_inputs/shap_pc_property_0611/seed_5132030"
 SUPP_SEED  = f"{PIPE}/{SEED}"
 SUPP_DESEQ = "paper/R_scripts/Deseq2_pipeline/deseq2_results_GSAF"
 KE_OUT     = "paper/PropertyAnalysis/outputs_paper_comparison"
-PLL_OUT    = "paper/PropertyAnalysis/outputs_esmc_pll"
+PLL_OUT    = "paper/data/figure_inputs/esmc_pll"   # where esmc_pll_vs_natfilter.ipynb saves
 
 SUPPLEMENTAL = [
     # SHAP -- BC head
@@ -55,26 +57,22 @@ SUPPLEMENTAL = [
     ("shap_NAT_pc_property_heatmap",    f"{SUPP_SHAP}/NAT_dscore/pc_property_heatmap_top10x10.png", ""),
 
 
-    # EXTERNAL: listed, never copied or checked -- the stored render IS the panel.
-    ("fig1a_log2fold-toxic-nontoxic_BC_GSAF", EXTERNAL,
-     "kept render, part of Fig 1a; figures/fig1/supp_dist_log2fc.py draws the same data to "
-     "Figure 1's panel spec, so it reproduces the plot but not these bytes"),
 
     # Read-count and log2FC distributions
     ("dist_read_counts",                "paper/R_scripts/plot_read_count_distribution.png", ""),
-    # Both written by one run of figures/fig1/supp_dist_log2fc.py, which loops over the
-    # 7k BindCraft and 30k metagenomic DESeq2 tables.
-    ("dist_log2FC_BC",                  "paper/figures/_renders/dist_log2FC_BC.png", ""),
+    # One run of figures/fig1/supp_dist_log2fc.py writes both the 7k BindCraft panel, which
+    # is Figure 1b above, and this 30k metagenomic twin.
     ("dist_log2FC_meta",                "paper/figures/_renders/dist_log2FC_meta.png", ""),
     ("lookalike_toxicity_panels",
      f"{PIPE}/outputs/neighbors_sweep/lookalike_toxicity_panels.png",
-     "produced by naturalness_analysis/analyze_lookalike_toxicity.py "
-     "(replaced lookalike_toxicity_pies 2026-08-16)"),
+     "produced by naturalness_analysis/analyze_lookalike_toxicity.py"),
 
-    # Volcanoes, newest run per library. 7k T2_M1_vs_M2 is Fig 1b and is not repeated.
+    # The 1x3 overviews come from the R pipeline, newest run per library. The 7k single
+    # contrast is Figure 1c itself and is not repeated here.
     ("volcano_7k_panel3",        ("newest", f"{SUPP_DESEQ}_7k/*/volcano_panel_3.png"),
      "uncapped, unhighlighted 1x3 overview"),
-    ("volcano_30k_T2_M1_vs_M2",  ("newest", f"{SUPP_DESEQ}_30k/*/T2_M1_vs_M2_volcano.png"), ""),
+    ("volcano_30k_T2_M1_vs_M2",  "paper/figures/_renders/volcano_30k_T2_M1_vs_M2.png",
+     "metagenomic library drawn by Figure 1c's own renderer, via scripts/supp_volcano_meta.py"),
     ("volcano_30k_panel3",       ("newest", f"{SUPP_DESEQ}_30k/*/volcano_panel_3.png"), ""),
 
     # Replicate-correlation QC for the T2 contrast, newest run per library. Rows are the
@@ -110,6 +108,9 @@ SUPPLEMENTAL = [
     ("leah_mpnn_roc",        f"{SUPP_SEED}/outputs_04_LEAH_mpnn/roc_overlay_leah.png", ""),
     ("natfilter_alone_enrichment",
      "paper/figures/_renders/natfilter_alone_enrichment.png", ""),
+    ("natpred_distributions_canonical_byd",
+     "paper/PropertyAnalysis/outputs_natpred_contrast/natpred_distributions_canonical_byd.png",
+     "relaxed-rule groups, panels ordered by standardised mean difference"),
     ("ke_toxic_vs_nontoxic",
      f"{SUPP_SEED}/outputs_04_LEAH_mpnn/ke_predicted_toxic_vs_nontoxic_BC.png",
      "K+E content, predicted toxic vs nontoxic; Mann-Whitney over individual sequences"),
@@ -174,7 +175,7 @@ SUPPLEMENTAL = [
      "rescue, T01A1470 family, both replicates"),
     ("monoculture_induction_both_arms",
      f"{MONO}/results_trial2/trial2_toxicity3_both_errorbar.png",
-     "3-class, uninduced | induced; the control arm for Fig 1c"),
+     "3-class, uninduced | induced; the control arm for Fig 1d"),
     ("monoculture_sentinels_induction",
      f"{MONO}/sentinel_panel/sentinel_toxicity3_both_errorbar.png",
      "SD over 6 wells pooled across both replicates"),

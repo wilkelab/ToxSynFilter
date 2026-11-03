@@ -252,21 +252,15 @@ plot_dispersion <- function(dds, comparison_name = "") {
 ############################################################
 # 6.8 Volcano plot
 ############################################################
-# Volcano typography. base_size drives tick labels, legend and annotations; the AXIS
-# TITLES are set independently below, so VOLCANO_AXIS_TITLE_SIZE retunes them alone.
-VOLCANO_BASE_SIZE       <- 18
-VOLCANO_AXIS_TITLE_SIZE <- 13
-
-# The 3-panel overview figure is printed at 18 x 6 in, so its axis text and axis titles
-# are doubled relative to the single-contrast volcanoes. Panel-only: the standalone
-# volcanoes written by run_comparison_pipeline keep the sizes above.
-PANEL_AXIS_TEXT_SIZE  <- 2 * VOLCANO_BASE_SIZE        # tick numbers
-PANEL_AXIS_TITLE_SIZE <- 2 * VOLCANO_AXIS_TITLE_SIZE  # x / y axis labels
+# Volcano typography, in points at the width the PNG is placed. theme_bw() draws tick
+# labels at 0.8 x base_size, so base 10 gives the 8 pt body text the other panels use.
+VOLCANO_BASE_SIZE       <- 10
+VOLCANO_AXIS_TITLE_SIZE <- 9
 
 plot_volcano <- function(res_df, comparison_name = "",
                          lfc_threshold = 1, padj_threshold = 0.05,
                          highlight_ids = character(0),
-                         y_cap = 70) {
+                         y_cap = 70, point_size = 1.6) {
   # y_cap = NULL  ->  no display cap: plot -log10(padj) as-is, no triangles, no
   # dotted cap line, and let the y scale free-range. Used by the 3-panel volcano
   # figure, where a shared hard limit would misrepresent the other contrasts.
@@ -443,7 +437,7 @@ plot_volcano <- function(res_df, comparison_name = "",
     # supply the keys instead.
     geom_point(
       alpha = 0.6,
-      size = 1.8,
+      size = point_size,
       na.rm = TRUE,
       show.legend = FALSE
     ) +
@@ -637,14 +631,11 @@ plot_volcano_panel <- function(all_results, panel_order, lfc_threshold = 1,
                    lfc_threshold = lfc_threshold,
                    padj_threshold = padj_threshold,
                    highlight_ids = character(0),
-                   y_cap = NULL) +
-      # Added after plot_volcano()'s own theme() so these win. axis.text.x/.y are set
-      # there without a size, so they inherit the size given here.
-      theme(
-        legend.position = "none",
-        axis.text  = element_text(size = PANEL_AXIS_TEXT_SIZE),
-        axis.title = element_text(size = PANEL_AXIS_TITLE_SIZE)
-      )
+                   y_cap = NULL,
+                   # Three panels share the two-column width, so each is a third as wide
+                   # as the standalone volcano and needs proportionally smaller dots.
+                   point_size = 0.7) +
+      theme(legend.position = "none")
   }
   if (length(plots) == 0) return(NULL)
   patchwork::wrap_plots(plots, nrow = 1)
@@ -715,7 +706,7 @@ run_comparison_pipeline <- function(count_mat, coldata, comparisons,
     
     # Standardization exploration: FIG_STD_SIZE / FIG_STD_FONT_PT resize and resize-text
     # this volcano only, so the scatter written above keeps its shipped dimensions.
-    .vw <- 8; .vh <- 5; .vres <- 300
+    .vw <- 7.008; .vh <- 4.38; .vres <- 600
     if (nzchar(Sys.getenv("FIG_STD_SIZE"))) {
       .wh <- as.numeric(strsplit(tolower(Sys.getenv("FIG_STD_SIZE")), "x")[[1]])
       .vw <- .wh[1]; .vh <- .wh[2]; .vres <- 600
@@ -864,7 +855,7 @@ volcano_panel <- plot_volcano_panel(
 )
 if (!is.null(volcano_panel)) {
   png(file.path(output_dir, "volcano_panel_3.png"),
-      width = 18, height = 6, units = "in", res = 300)
+      width = 7.008, height = 2.34, units = "in", res = 600)
   print(volcano_panel)
   dev.off()
   message("Wrote volcano_panel_3.png")

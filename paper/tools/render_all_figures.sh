@@ -61,7 +61,7 @@ VENN_ALL="${VENN} --input-csv ${UNTESTED}_BindCraft/predictions_per_seed.csv --o
 # name|tier|cwd (relative to repo root)|command|note|inputs (optional, space-separated;
 # a path that must exist, or cmd:<exe> for an executable that must be on PATH)
 TARGETS=(
-"1c|always|${MONO}|python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2|also writes the both-arms supplemental"
+"1d|always|${MONO}|python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --trials 2 --stem trial2 --outdir results_trial2|also writes the both-arms supplemental"
 "2b_coords|always|.|python ${PIPE}/naturalness_analysis/aux_compute_PCA_embeddings.py|writes pca_coords.csv for paper/figures/fig2/panel_2b.py; reads the external split CSVs|${SPLITS26}"
 "cm|always|.|python paper/figures/scripts/render_confusion_matrices.py|no arguments; emits 3c, 3d, 4b, 4d and the 5-class supplemental in one run"
 "4a_cache|always|.|python ${PIPE}/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py|maintains umap_coords_cache.csv for paper/figures/fig4/panel_a.py. Only a first-ever run fits a UMAP, and that fit is seeded; the cache is preferred with no freshness check, so a refit over a changed row set silently moves the panel|${DR}/embeddings_PCA_UMAP_mfix"
@@ -84,18 +84,20 @@ TARGETS=(
 "readcounts|always|paper/R_scripts|Rscript PlotDistribution.R|read-count distribution panels|cmd:Rscript"
 "ivtt|always|.|python paper/validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py|no model, no prediction|${TOXFILTER_GSAF_ROOT:-/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun}/References/reference7kLib.fa"
 "natalone|always|.|python paper/figures/scripts/natfilter_alone_enrichment.py|"
+"volcanometa|always|.|python paper/figures/scripts/supp_volcano_meta.py|metagenomic volcano; calls Figure 1c's draw() on the 30k table"
+"natpred|always|.|python paper/PropertyAnalysis/natpred_contrast/03_plot_distributions.py --rule canonical --rank-by d|densities of the metrics that most separate natural-predicted from BindCraft-like; reads the tracked natpred_contrast tables"
 "monobytrial|always|${MONO}/RFD3|python plot_monoculture_rfd3.py --only bytrial_both --outdir . && python plot_monoculture_rfd3.py --tidy ../BC/bc_monoculture_od_tidy.csv --stem bc_monoculture --outdir ../BC --only bytrial_both && python plot_monoculture_rfd3.py --tidy ../BoltzGen/boltzgen_monoculture_od_tidy.csv --stem boltzgen_monoculture --outdir ../BoltzGen --only bytrial_both && python plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv --stem leah_monoculture_purple_colony --outdir ../LEAH --only bytrial_both --toxic-color '#650762' --safe-color '#92A3CD' --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'|four plates"
 "sentinel|always|${MONO}|python plot_monoculture_combined.py --tidy monoculture_od_combined_tidy.csv --stem sentinel --outdir sentinel_panel --exclude T02A0195 T02A1985 T04A0949 T04A0962 T06A0377 T06A1103 T08A0122|"
 
 "shap|quick|.|python paper/PropertyAnalysis/09c_regenerate_heatmaps.py|HEATMAPS ONLY, from the stored pc_property_correlations.csv. The two beeswarms rebuild without KernelSHAP from the tracked seed-5132030 BC/ and NAT_dscore/ _shap_slices: 09_shap_pc_property_analysis.py --from-slices (add --filters NAT --svm-decision-function for the NAT_dscore one). Not wired into a target here; run it by hand"
 "umapsweep|quick|.|python ${PIPE}/naturalness_analysis/umap_neighbors_sweep.py --replot|draws from umap_sweep_cache only; never fits a UMAP"
 
-"1b|slow|paper/R_scripts/Deseq2_pipeline|Rscript DESEQ2_pipeline_080426.R 7k|~1 min, but writes a NEW timestamped dir AND the toxicity labels; the collector takes newest by mtime|cmd:Rscript"
+"1c|slow|paper/R_scripts/Deseq2_pipeline|Rscript DESEQ2_pipeline_080426.R 7k|~1 min, but writes a NEW timestamped dir AND the toxicity labels; the collector takes newest by mtime|cmd:Rscript"
 "deseq30k|slow|paper/R_scripts/Deseq2_pipeline|Rscript DESEQ2_pipeline_080426.R 30k|replicate scatter + 3-panel volcano; same timestamped-dir caveat|cmd:Rscript"
 "3b|slow|.|python ${PIPE}/train/01b_crosscheck_toxfilter.py|full inference over the external splits; this is the only producer of the shipped panel|${SPLITS30}"
 "suppke|slow|.|python ${PIPE}/inference/04_predict_leah.py|12k inference; the K+E panel plus the Leah PR/ROC supplementals. The no-MPNN arm is its own target|${DR}/12k_esmc_embeddings_mpnn.csv ${BTB}/12k_all_results.csv"
 "suppnomp|slow|.|python ${PIPE}/inference/04_predict_leah.py --embeddings \${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}/12k_esmc_embeddings_no_mpnn.csv --output-dir ${SEED}/outputs_04_LEAH_no_mpnn|the no-MPNN control arm (n=2835, ~1 min). The output dir MUST contain no_mpnn — 04:417 reads it to place the ROC legend|${DR}/12k_esmc_embeddings_no_mpnn.csv ${BTB}/12k_all_results.csv"
-"untested_full|slow|.|${UNTESTED_ALL} && ${VENN_ALL}|5-seed inference over all three untested arms; quick-tier suppscore re-renders its panel without this. --embeddings/--output-dir are REQUIRED (declared and validated in 05), so the old no-argument form could never run. --nat-threshold 0 is REQUIRED: it makes double_pass__<seed> the BASE-RULE group, which the panel draws as its baseline. The panel adds the relaxed group from the stored bc_nat_prob__<seed>, so one base-rule run supplies both. Run paper/tools/export_figure_tables.py --panel untested afterwards to refresh the tracked copies|${JOINT}"
+"untested_full|slow|.|${UNTESTED_ALL} && ${VENN_ALL}|5-seed inference over all three untested arms; quick-tier suppscore re-renders its panel without this. --embeddings/--output-dir are REQUIRED (declared and validated in 05). --nat-threshold 0 is REQUIRED: it makes double_pass__<seed> the BASE-RULE group, which the panel draws as its baseline. The panel adds the relaxed group from the stored bc_nat_prob__<seed>, so one base-rule run supplies both. Run paper/tools/export_figure_tables.py --panel untested afterwards to refresh the tracked copies|${JOINT}"
 "ablation|heavy|.|python ${PIPE}/qc/aux_matched_hyperparam_comparison.py --seed 5132030 --splits-dir \${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}/splits_mfix0611_seed5132030 --output-dir ${SEED}/outputs_dataset_ablation_QC|the ONLY target that actually refits models; seed 5132030 only, repeat per seed for the full supplemental|${SPLITS30}"
 "shap_full|heavy|.|python paper/PropertyAnalysis/09_shap_pc_property_analysis.py --shap-nsamples 700 && python paper/PropertyAnalysis/09_shap_pc_property_analysis.py --shap-nsamples 700 --filters NAT --svm-decision-function|recomputes SHAP from scratch. KernelSHAP is unseeded, so this does NOT reproduce the shipped beeswarms -- --from-slices does. Second run writes NAT_dscore/|${SPLITS30}/Test_combined.csv"
 "umapsweep_full|heavy|.|python ${PIPE}/naturalness_analysis/umap_neighbors_sweep.py --recompute|refits every UMAP in the sweep; fits are unseeded, so this MOVES the published coordinates|${DR}/embeddings_PCA_UMAP_mfix"
@@ -180,7 +182,7 @@ selected() {
 
 # Targets that replace a published artifact with a value that cannot be reproduced.
 # Tier says how long a target takes; this says whether it rewrites the paper's numbers.
-DESTRUCTIVE=" cluster_split natfilter_5class umapsweep_full 1b shap_full 4a_cache "
+DESTRUCTIVE=" cluster_split natfilter_5class umapsweep_full 1c shap_full 4a_cache "
 
 # Print one line per absent input; return 1 if any is missing. The spec is expanded with
 # eval so it can name the roots above; it is authored in this file, not taken from input.

@@ -36,7 +36,7 @@ PADJ, LFC = 0.05, -1.0
 # matches its companion panels.
 SERIES = [("toxic", "#D5414B"), ("nontoxic", "#595959")]
 
-# Figure 1's panel width, so this sits beside 1b and 1c unscaled, at 0.83x their height.
+# Figure 1's panel width, so this sits beside 1c and 1d unscaled, at 0.83x their height.
 BOX_W, BOX_H = 1.868, 1.545
 M_LEFT, M_BOTTOM, M_RIGHT, M_TOP = 0.60, 0.38, 0.10, 0.06
 FIG_W = M_LEFT + BOX_W + M_RIGHT

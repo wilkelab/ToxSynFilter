@@ -1,38 +1,26 @@
-# CAR-T transfer figures
+# CAR-T transfer panels
 
-Both panels render saved stage-04b predictions using the shared figure style.
-Run from the repository root:
+**Run from the repository root.** `natfilter_alone_enrichment.py` is the supplemental panel's
+render target; `cart_doublefilter_recovery.py` is the module `fig4/panel_e.py` imports, so
+published Figure 4e comes from `python paper/figures/figure4.py` and a direct run only leaves a
+standalone copy in `paper/figures/_renders/`.
 
 ```bash
 python paper/figures/scripts/cart_doublefilter_recovery.py
 python paper/figures/scripts/natfilter_alone_enrichment.py
 ```
 
-Outputs go to `paper/figures/_renders/`. The default input is the tracked slim table
-`paper/data/figure_inputs/figure_tables/leah_canonical/`, regenerated with
-`paper/tools/export_figure_tables.py --panel 4e` from the seed-5132030 full tree
-`outputs_04b_LEAH_canonical_natrelaxed`; `--input-dir` selects another run.
-Only the slim table carries the `team` column. For a full stage-04b tree the panels join
-teams from `--results-csv`, which defaults to a CAR-T results file outside the repo. If
-that file is missing the scripts warn and fall back to one team per sequence: the error
-bars become sequence-level while the plotted rates stay the same. Stage 04b uses `LEAH_MPNN_EMBEDDINGS`. The regeneration recipe uses `--prepend-m never`
-for internal CAR-T fusion domains; see [PROVENANCE.md](../../docs/PROVENANCE.md) for the
-historical embedding inputs.
+Both default to the tracked slim table `paper/data/figure_inputs/figure_tables/leah_canonical/`,
+rebuilt with `python paper/tools/export_figure_tables.py --panel 4e` from the seed-5132030
+`outputs_04b_LEAH_canonical_natrelaxed` tree; `--input-dir` takes another stage-04b run. That
+table was produced under the relaxed NatFilter rule, so a bindcraft call counts as natural when
+`P(bindcraft) <= 0.8`. The recovery panel partitions the input into three disjoint groups —
+toxic, nontoxic/BindCraft-like, nontoxic/natural — and the enrichment panel splits it
+BindCraft-like against natural-like; natural means metagenomic or UniRef in both.
 
-## Groups and error bars
-
-`cart_doublefilter_recovery.py` partitions sequences into three disjoint groups:
-model-positive (predicted toxic), ToxFilter-pass/BindCraft-like, and double-pass.
-`natfilter_alone_enrichment.py` compares BindCraft-like with natural-like sequences.
-Both define natural as metagenomic or UniRef — i.e. not BindCraft — and draw the overall
-recovery rate as a reference line. Their input table was produced under the relaxed
-NatFilter rule, which relabels a BindCraft call as the more probable of metagenomic /
-UniRef whenever P(BindCraft) <= 0.8 (ratio threshold 0.2).
-
-Rates are sequence-weighted. Default error bars are marginal 95% confidence intervals
-from resampling whole teams, preserving within-team dependence. The double-filter
-panel also supports binomial SE (assumes independent sequences) or SD of team rates
-(between-team spread).
-
-These scripts do not implement a paired-bootstrap significance test. Marginal-CI
-overlap alone does not establish significance of a between-group difference.
+Rates are sequence-weighted. `--errorbar` exists on `cart_doublefilter_recovery.py` only:
+`cluster` (default) is a 95% CI from resampling whole CAR-T teams, `se` a binomial SE assuming
+independent sequences, `sd` the spread of per-team rates. Team labels come from the input table
+or `--results-csv`; any row without a usable one becomes its own cluster, which collapses the CI
+while leaving the plotted rates identical. Neither script implements a paired-bootstrap test, so
+overlapping marginal CIs establish nothing about a between-group difference.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plot pooled or separate-trial growth curves using the shared monoculture style.
 
-For Figure 1c, use --tidy monoculture_od_combined_tidy.csv --trials 2.
+For Figure 1d, use --tidy monoculture_od_combined_tidy.csv --trials 2.
 The default tidy input is the separate metagenomic plate. Pooled error bars
 include between-trial variation; T08A0122/T04A0949 have only trial-2 wells.
 Writes induced-only and both-arm panels; --by-trial adds separate-trial panels

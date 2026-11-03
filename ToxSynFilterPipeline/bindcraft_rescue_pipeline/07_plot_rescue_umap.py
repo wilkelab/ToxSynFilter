@@ -54,8 +54,7 @@ def parse_args():
     p.add_argument("--af2-merged-csv", type=Path,
                    default=BASE / "af2_validation/rescue_final_design_stats.csv",
                    help="AF2 Tier-1 results (for funnel-stage coloring in right panel). "
-                        "Built by 06; carries seq_id + pass_af2_filters. "
-                        "(Legacy af2_validation_merged.csv is no longer produced.)")
+                        "Built by 06; carries seq_id + pass_af2_filters. ")
     p.add_argument("--tier2-csv", type=Path,
                    default=BASE / "af2_validation/tier2_interface_stats.csv",
                    help="Tier-2 PyRosetta results (for funnel-stage coloring in right panel).")

@@ -37,7 +37,7 @@ def main() -> None:
     ap.add_argument("--out-suffix", default=DEFAULT_SUFFIX,
                     help=f"Appended to both output stems, e.g. '_nn15_rs3'. Default "
                          f"'{DEFAULT_SUFFIX}' matches the default report; pass BOTH when "
-                         f"summarising another seed. '' writes the legacy unsuffixed names.")
+                         f"summarising another seed.")
     ap.add_argument("--quiet", action="store_true",
                     help="Skip summary tables 1-6; write the CSVs and the section-7 counts "
                          "only. Use when looping over replicates.")
