@@ -144,7 +144,7 @@ def export_slim():
     """Write the four tracked tables the violin and AA panels read.
 
     Needs the full rescue tree. The metadata tables are plain column subsets; the two
-    probability tables are DERIVED by one models/mfix0611 pass over the embeddings.
+    probability tables are DERIVED by one models/ToxSynFilter_5seeds pass over the embeddings.
     Re-run after re-embedding or a model change; nothing else can regenerate them.
     """
     FIG_TABLES.mkdir(parents=True, exist_ok=True)

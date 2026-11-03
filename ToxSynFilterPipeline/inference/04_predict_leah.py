@@ -60,13 +60,13 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 # Defaults to the MPNN arm of the Leah/CAR-T 12k set, embedded with no start Met added.
 # The no-MPNN control arm needs --embeddings 12k_esmc_embeddings_no_mpnn.csv and an
 # --output-dir whose name contains "no_mpnn".
-from data_paths import LEAH_MPNN_EMBEDDINGS, LEAH_RESULTS   # noqa: E402
+from data_paths import LEAH_MPNN_EMBEDDINGS, LEAH_RESULTS, MODELS_ROOT  # noqa: E402
 EMBEDDINGS_CSV = str(LEAH_MPNN_EMBEDDINGS)
 RESULTS_CSV = str(LEAH_RESULTS)
 OUTPUT_DIR = str(_REPO / "ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04_LEAH_mpnn")
 
-BC_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
-META_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_META/toxfilter_meta_pca300_oof.pkl")
+BC_BUNDLE_PATH = str(MODELS_ROOT / "seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
+META_BUNDLE_PATH = str(MODELS_ROOT / "seed_5132030/AP-based_META/toxfilter_meta_pca300_oof.pkl")
 
 ID_COL = "global_id"
 SEQ_COL = "sequence"

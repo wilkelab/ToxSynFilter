@@ -32,8 +32,8 @@ flowchart TD
     C1 --> SPL["ToxFilter_data/splits_mfix0611_seed&lt;S&gt;/<br/>train/test/sentinel CSVs × 5 seeds (5132026–5132030)"]
     SPL --> T1["train/01_train_toxfilter.py --head bc · --head meta<br/>PCA → selected classifier; thresholds are per seed<br/>(BC at precision target 0.75, META at best out-of-fold MCC)"]
     SPL --> T2["train/02_train_natfilter.py<br/>PCA20 → 3-class: bindcraft / metagenomic / uniref"]
-    T1 --> M1["models/mfix0611/seed_&lt;S&gt;/<br/>AP-based_BC/toxfilter_bc_pca&lt;N&gt;_oof.pkl (N varies by seed)<br/>AP-based_META/toxfilter_meta_pca300_oof.pkl"]
-    T2 --> M2["models/mfix0611/seed_&lt;S&gt;/natfilter_pca20.pkl"]
+    T1 --> M1["models/ToxSynFilter_5seeds/seed_&lt;S&gt;/<br/>AP-based_BC/toxfilter_bc_pca&lt;N&gt;_oof.pkl (N varies by seed)<br/>AP-based_META/toxfilter_meta_pca300_oof.pkl"]
+    T2 --> M2["models/ToxSynFilter_5seeds/seed_&lt;S&gt;/natfilter_pca20.pkl"]
     M1 --> INF["inference/03_combined_inference · train/01b_crosscheck<br/>inference/04, 04b (CAR-T), 05 (untested)"]
     M2 --> INF
     INF --> OUT["ToxSynFilterPipeline/outputs_model_training_0611/<br/>outputs/untested_* · outputs/unanimous_tox_BC_GSAF/<br/>the tracked subset is copied to paper/data/figure_inputs/"]

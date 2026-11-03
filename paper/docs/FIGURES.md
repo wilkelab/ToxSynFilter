@@ -152,7 +152,7 @@ instead of 78,183 with no error, dropping the held-out uniref sequences from eve
 number. PLL is per sequence, so which shard a sequence lands in changes nothing; a CPU
 re-score lands ~8e-4 from the stored GPU values, enough to flip only a vote-boundary sequence.
 
-Other inputs: `models/mfix0611/seed_5132030/natfilter_pca20.pkl`,
+Other inputs: `models/ToxSynFilter_5seeds/seed_5132030/natfilter_pca20.pkl`,
 `paper/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv`, the seed-5132030 splits (external).
 
 ## Figure inputs under `FI/`

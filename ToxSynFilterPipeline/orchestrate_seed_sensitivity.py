@@ -6,7 +6,7 @@ them. --force rebuilds the splits and clears the affected model directories firs
 
     python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --seeds 5132030 --dry-run
 
-Model bundles are written under models/mfix0611/seed_<S>/; analysis outputs use
+Model bundles are written under models/ToxSynFilter_5seeds/seed_<S>/; analysis outputs use
 ToxSynFilterPipeline/outputs_model_training_0611/seed_<S>/.
 See README.md for data setup and reproduction limits.
 """
@@ -29,6 +29,7 @@ import time
 sys.path.insert(0, str(_REPO))
 from data_paths import (                                    # noqa: E402
     DATA_ROOT,
+    MODELS_ROOT,
     SEEDS,
     DF_ORIGINAL,
     UNIREF_EMBEDDINGS,
@@ -38,7 +39,6 @@ from data_paths import (                                    # noqa: E402
 
 DEFAULT_SEEDS = SEEDS
 SPLITS_ROOT   = DATA_ROOT
-MODELS_ROOT   = Path(str(_REPO / "models/mfix0611"))
 OUTPUTS_ROOT  = Path(str(_REPO / "ToxSynFilterPipeline/outputs_model_training_0611"))
 SCRIPT_DIR    = Path(__file__).resolve().parent
 N_JOBS_01     = 48

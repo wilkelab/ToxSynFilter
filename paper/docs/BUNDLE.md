@@ -4,7 +4,7 @@ The repo has the code and the 16 trained models. It doesn't have the big data fi
 train/test splits, the ESM-C embeddings, or the sequencing reads. Those are too large for git
 and download separately.
 
-You don't need any of it to score new sequences. The models ship in `models/mfix0611/` and
+You don't need any of it to score new sequences. The models ship in `models/ToxSynFilter_5seeds/` and
 the finished figures in `paper/figures/`. The downloads below are for retraining, or for rebuilding
 a figure from scratch.
 

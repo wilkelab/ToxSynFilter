@@ -7,7 +7,7 @@ MCC-optimal threshold from CLI, CSV, or bundle metadata and raises if none exist
 """
 from pathlib import Path
 
-from data_paths import REPO as _REPO
+from data_paths import MODELS_ROOT, REPO as _REPO
 
 
 import argparse
@@ -43,8 +43,8 @@ from sklearn.metrics import (
 # These defaults score seed 5132030 in a standalone run. For another seed, pass
 # --bc-bundle, --meta-bundle, --splits-dir and --output-dir -- miss the last one
 # and the new seed's results overwrite seed 5132030's output folder.
-BC_BUNDLE_PATH_DEFAULT = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
-META_BUNDLE_PATH_DEFAULT = str(_REPO / "models/mfix0611/seed_5132030/AP-based_META/toxfilter_meta_pca300_oof.pkl")
+BC_BUNDLE_PATH_DEFAULT = str(MODELS_ROOT / "seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
+META_BUNDLE_PATH_DEFAULT = str(MODELS_ROOT / "seed_5132030/AP-based_META/toxfilter_meta_pca300_oof.pkl")
 from data_paths import CANONICAL_SPLITS                    # noqa: E402
 SPLITS_DIR_DEFAULT = str(CANONICAL_SPLITS)   
 OUTPUT_DIR_DEFAULT = str(_REPO / "ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_01b_crosscheck_toxfilters")

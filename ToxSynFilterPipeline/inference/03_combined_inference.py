@@ -15,7 +15,7 @@ from data_paths import REPO as _REPO
 # ==================== CONFIGURATION ====================
 import sys as _sys                                        # noqa: E402
 _sys.path.insert(0, str(_REPO))
-from data_paths import CANONICAL_SPLITS                    # noqa: E402
+from data_paths import CANONICAL_SPLITS, MODELS_ROOT       # noqa: E402
 from toxsynfilter import NAT_RATIO_DEFAULT, apply_nat_ratio  # noqa: E402  single source of truth for the nat override
 SPLITS_DIR = str(CANONICAL_SPLITS)
 
@@ -24,10 +24,10 @@ def _no_embed(df):
     """Drop embedding columns from prediction exports; embeddings remain in the splits."""
     cols = [c for c in df.columns if not c.startswith("column_")]
     return df.select(cols) if len(cols) != len(df.columns) else df
-# Defaults point at the canonical mfix0611 bundle, representative seed 5132030.
+# Defaults point at the canonical bundle, representative seed 5132030.
 # The orchestrator overrides these per seed; they matter only for a standalone run.
-BC_TOX_MODEL = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
-NAT_MODEL = str(_REPO / "models/mfix0611/seed_5132030/natfilter_pca20.pkl")
+BC_TOX_MODEL = str(MODELS_ROOT / "seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
+NAT_MODEL = str(MODELS_ROOT / "seed_5132030/natfilter_pca20.pkl")
 
 OUTPUT_DIR = str(_REPO / "ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_03_DoubleFilter_inference_p75")
 OUTPUT_DIR_THRESH = str(_REPO / "ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_03_thresh_p75")

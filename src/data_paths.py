@@ -21,8 +21,14 @@ DATA_ROOT = Path(os.environ.get(
 BITS_TO_BINDERS_DATA = Path(os.environ.get(
     "BITS_TO_BINDERS_DATA", "/home/dhc837/bits-to-binders/data"))
 
+# ── Model bundles ────────────────────────────────────────────────────────────
+# Both bundles ship in the repository, so unlike the roots above they are repo-relative
+# and no environment variable overrides them.
+MODELS_ROOT = REPO / "models/ToxSynFilter_5seeds"
+MODELS_5CLASS = REPO / "models/MultiClassNatFilter"
+
 # ── Seeds ────────────────────────────────────────────────────────────────────
-# The five seeds trained into models/mfix0611/. CANONICAL_SEED is the representative one:
+# The five seeds trained into MODELS_ROOT. CANONICAL_SEED is the representative one:
 # splits_dir() returns its splits when a caller names no seed.
 SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 CANONICAL_SEED = 5132030
@@ -150,7 +156,7 @@ RESCUE_NOFIX_EMB         = _bundle_or_lab(
 RESCUE_OUT = DATA_ROOT / "bindcraft_rescue_mfix"
 
 # ── Write sink for standalone runs ───────────────────────────────────────────
-# A bare `python 00_cluster_and_split.py` would overwrite the splits models/mfix0611/
+# A bare `python 00_cluster_and_split.py` would overwrite the splits MODELS_ROOT
 # was trained on, and MMseqs2 runs unseeded so the overwrite is unrecoverable.
 # The orchestrator always passes --output-dir, so only bare runs land here.
 STANDALONE_SPLITS_SINK = DATA_ROOT / "splits_standalone_run"

@@ -387,7 +387,7 @@ def build_natgen(spec, fill_limits):
 
 # ---------------- nat5 : 5-class NatFilter CM, replotted from saved counts ----
 # Replots counts already on disk. Do not run train/02_train_natfilter_5class.py to refresh
-# this panel -- it is a training script and refitting would overwrite models/5class_run_mfix/.
+# this panel -- it is a training script and refitting would overwrite models/MultiClassNatFilter/.
 def build_nat5(spec, fill_limits):
     raw = pd.read_csv(NAT5_CSV)
     actual_order = raw["Actual"].tolist()

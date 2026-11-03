@@ -6,10 +6,8 @@ from pathlib import Path
 
 import numpy as np
 
-# Borrowed rather than recomputed, so the repo root is derived in exactly one place.
-from data_paths import REPO as REPO_ROOT
-
-MODELS_ROOT_DEFAULT = REPO_ROOT / "models" / "mfix0611"
+# Aliased from data_paths so the bundle directory is named in exactly one place.
+from data_paths import MODELS_ROOT as MODELS_ROOT_DEFAULT
 N_EMBED_DIMS = 960
 NAT_CLASSES = ["bindcraft", "metagenomic", "uniref"]
 BC_IDX, META_IDX, UNIREF_IDX = 0, 1, 2

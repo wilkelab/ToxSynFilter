@@ -62,7 +62,7 @@ weight-download script; this pipeline calls `run.py --model_type soluble_mpnn`. 
 
 ## Inputs
 
-- **Models** — `models/mfix0611/seed_*/`, in this repo.
+- **Models** — `models/ToxSynFilter_5seeds/seed_*/`, in this repo.
 - **Parent structures** — the bundle's `rescue_inputs/parent_structures/`, so you can enter at
   stage 02 without running a design campaign. For your own designs, point
   `01_build_bindcraft_design_index.py` at your `Accepted/` trees with `--bindcraft-roots`.

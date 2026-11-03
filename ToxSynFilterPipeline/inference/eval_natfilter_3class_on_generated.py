@@ -15,13 +15,12 @@ from data_paths import REPO as _REPO
 
 import sys as _sys
 _sys.path.insert(0, str(_REPO))
-from data_paths import JOINT_UNTESTED  # noqa: E402
+from data_paths import JOINT_UNTESTED, MODELS_ROOT  # noqa: E402
 
 # Single source of truth for the NatFilter ratio override (see toxsynfilter.apply_nat_ratio).
 from toxsynfilter import NAT_RATIO_DEFAULT, apply_nat_ratio, nat_out_suffix  # noqa: E402
 
 # ==================== CONFIGURATION ====================
-MODELS_ROOT    = str(_REPO / "models/mfix0611")
 NATFILTER_PKL  = "natfilter_pca20.pkl"
 EMBEDDINGS_DIR = str(JOINT_UNTESTED)
 OUTPUT_DIR     = "outputs/eval_natfilter_3class_on_generated"

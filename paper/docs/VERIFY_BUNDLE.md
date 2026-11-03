@@ -144,8 +144,8 @@ The most useful test here. If it passes, the data side of the pipeline is sound.
 ```bash
 cd ToxSynFilterPipeline
 CUDA_VISIBLE_DEVICES="" python inference/03_combined_inference.py \
-  --bc-tox-model ../models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl \
-  --nat-model    ../models/mfix0611/seed_5132030/natfilter_pca20.pkl \
+  --bc-tox-model ../models/ToxSynFilter_5seeds/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl \
+  --nat-model    ../models/ToxSynFilter_5seeds/seed_5132030/natfilter_pca20.pkl \
   --output-dir /tmp/verify_03 --output-dir-thresh /tmp/verify_03/thresh
 cat /tmp/verify_03/summary_counts.csv
 ```

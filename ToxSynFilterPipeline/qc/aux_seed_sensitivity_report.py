@@ -8,7 +8,7 @@ run at the META MCC-optimal threshold for the META rows to mean what their label
 """
 from pathlib import Path
 
-from data_paths import REPO as _REPO
+from data_paths import MODELS_ROOT, REPO as _REPO
 
 
 import argparse
@@ -28,7 +28,6 @@ OUTPUTS_ROOT = Path(str(_REPO / "ToxSynFilterPipeline/outputs_model_training_061
 # Published tables live here; untracked run output stays under OUTPUTS_ROOT, so
 # seed_file_map() draws from both. An absent file omits its metrics from that seed's row.
 FIG_IN       = Path(str(_REPO / "paper/data/figure_inputs/model_training_0611"))
-MODELS_ROOT  = Path(str(_REPO / "models/mfix0611"))
 
 sys.path.insert(0, str(REPO_ROOT))
 try:

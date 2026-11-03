@@ -17,7 +17,7 @@ from data_paths import REPO as _REPO
 # ==================== CONFIGURATION ====================
 import sys as _sys                                        # noqa: E402
 _sys.path.insert(0, str(_REPO))
-from data_paths import CANONICAL_SPLITS                    # noqa: E402
+from data_paths import CANONICAL_SPLITS, MODELS_ROOT       # noqa: E402
 SPLITS_DIR   = str(CANONICAL_SPLITS)
 OUTPUT_DIR   = "outputs_replication/single_seed_replica" # Standalone runs land in a replication tree, so they cannot overwrite the canonical bundles.
 MODELS_DIR   = str(_REPO / "models/outputs_replication/single_seed_replica")
@@ -95,9 +95,9 @@ _parser.add_argument("--svm-probability", action="store_true",
                      help="Use calibrated SVC predict_proba. Slower; decision_function scores are the default.")
 _parser.add_argument("--regenerate-canonical", action="store_true",
                      help="Retarget seed/--models-dir/--output-dir at the canonical "
-                          "mfix0611 seed 5132030 tree. Search grids are unchanged; pass the "
+                          "canonical seed 5132030 tree. Search grids are unchanged; pass the "
                           "orchestrator's PCA/precision flags to match its specification. "
-                          "OVERWRITES models/mfix0611/seed_5132030/. Any of those three "
+                          "OVERWRITES models/ToxSynFilter_5seeds/seed_5132030/. Any of those three "
                           "flags passed explicitly still wins.")
 _args, _ = _parser.parse_known_args()
 
@@ -118,7 +118,7 @@ if _args.regenerate_canonical:
     if _args.seed == SEED:
         _args.seed = 5132030
     if _args.models_dir == MODELS_DIR:
-        _args.models_dir = str(_REPO / f"models/mfix0611/{_seed_dir}/{_arm[0]}")
+        _args.models_dir = str(MODELS_ROOT / f"{_seed_dir}/{_arm[0]}")
     if _args.output_dir == OUTPUT_DIR:
         _args.output_dir = str(
             _REPO / f"ToxSynFilterPipeline/outputs_model_training_0611/{_seed_dir}/{_arm[1]}")

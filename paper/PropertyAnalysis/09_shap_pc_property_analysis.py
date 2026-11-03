@@ -31,7 +31,7 @@ import seaborn as sns
 import shap
 from scipy.stats import spearmanr
 
-from data_paths import REPO as _REPO, splits_dir  # noqa: E402
+from data_paths import MODELS_ROOT, splits_dir  # noqa: E402
 from figures.figure_style import apply_style, FS, WIDTHS, format_colorbar, save_figure  # noqa: E402
 
 apply_style()
@@ -41,8 +41,7 @@ from _metrics_lib import METRIC_COLS, compute_metrics  # noqa: E402
 # Configuration
 # ---------------------------------------------------------------------------
 
-DEFAULT_SEED      = 5132030   # representative (median) seed for the mfix0611 run
-MODELS_ROOT       = _REPO / "models" / "mfix0611"
+DEFAULT_SEED      = 5132030   # the seed whose BC test average precision is closest to the five-seed median
 OUTPUT_DIR        = Path(__file__).resolve().parent / "outputs_shap_pc_property_0611"
 
 # BC/META bundle filenames embed a PCA size that varies across seeds, hence the glob.

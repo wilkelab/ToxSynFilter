@@ -14,7 +14,7 @@ from data_paths import REPO as _REPO
 # ==================== CONFIGURATION ====================
 import sys as _sys                                        # noqa: E402
 _sys.path.insert(0, str(_REPO))
-from data_paths import CANONICAL_SPLITS                    # noqa: E402
+from data_paths import CANONICAL_SPLITS, MODELS_ROOT       # noqa: E402
 from toxsynfilter import (  # noqa: E402
     BC_IDX, META_IDX, NAT_CLASSES, NAT_RATIO_DEFAULT, apply_nat_ratio,
 )
@@ -22,7 +22,7 @@ SPLITS_DIR       = str(CANONICAL_SPLITS)
 OUTPUT_DIR       = "outputs_replication/single_seed_replica/natfilter"
 OUTPUT_DIR_THRESH = "outputs_replication/single_seed_replica/natfilter_thresholded"
 # OUTPUT_DIR, OUTPUT_DIR_THRESH and MODELS_DIR all default into a separate replication tree on
-# purpose: a stray run must not overwrite the published bundles in models/mfix0611/.
+# purpose: a stray run must not overwrite the published bundles in MODELS_ROOT.
 MODELS_DIR       = str(_REPO / "models/outputs_replication/single_seed_replica")
 SEED         = 5132026
 N_PCA        = 20
@@ -74,8 +74,8 @@ _parser.add_argument('--threshold',         type=float, default=THRESHOLD)
 _parser.add_argument('--seed',              type=int, default=SEED)
 _parser.add_argument('--regenerate-canonical', action='store_true',
                      help="Retarget seed/--models-dir/--output-dir(-thresh) at the "
-                          "canonical mfix0611 seed 5132030 tree and retrain into it. "
-                          "OVERWRITES models/mfix0611/seed_5132030/, and the rewritten "
+                          "canonical seed 5132030 tree and retrain into it. "
+                          "OVERWRITES models/ToxSynFilter_5seeds/seed_5132030/, and the rewritten "
                           "bundle pickles threshold=0.2 where the shipped one holds 0.15. "
                           "Any of those flags passed explicitly still wins.")
 _args, _ = _parser.parse_known_args()
@@ -89,7 +89,7 @@ if _args.regenerate_canonical:
     if _args.seed == SEED:
         _args.seed = 5132030
     if _args.models_dir == MODELS_DIR:
-        _args.models_dir = str(_REPO / f"models/mfix0611/{_seed_dir}")
+        _args.models_dir = str(MODELS_ROOT / f"{_seed_dir}")
     if _args.output_dir == OUTPUT_DIR:
         _args.output_dir = str(_canon_out / "outputs_02_natfilter_OOF")
     if _args.output_dir_thresh == OUTPUT_DIR_THRESH:

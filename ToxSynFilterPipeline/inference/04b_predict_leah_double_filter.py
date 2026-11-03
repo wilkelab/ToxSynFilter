@@ -35,13 +35,13 @@ from toxsynfilter import (  # noqa: E402
 # ==================== CONFIGURATION ====================
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-from data_paths import LEAH_MPNN_EMBEDDINGS, LEAH_RESULTS   # noqa: E402
+from data_paths import LEAH_MPNN_EMBEDDINGS, LEAH_RESULTS, MODELS_ROOT  # noqa: E402
 EMBEDDINGS_CSV = str(LEAH_MPNN_EMBEDDINGS)
 RESULTS_CSV = str(LEAH_RESULTS)
 
-BC_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
+BC_BUNDLE_PATH = str(MODELS_ROOT / "seed_5132030/AP-based_BC/toxfilter_bc_pca300_oof.pkl")
 
-NAT_BUNDLE_PATH = str(_REPO / "models/mfix0611/seed_5132030/natfilter_pca20.pkl")
+NAT_BUNDLE_PATH = str(MODELS_ROOT / "seed_5132030/natfilter_pca20.pkl")
 
 OUTPUT_DIR = str(_REPO / "ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter")
 ID_COL = "global_id"

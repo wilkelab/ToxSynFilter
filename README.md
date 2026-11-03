@@ -34,7 +34,7 @@ python predict.py --embeddings-csv embeddings.csv --out predictions_cached.csv
 ```
 Inference pre-pends an N-terminal methionine only when absent, by default. Run `python predict.py --help` for all options; `--force` replaces an existing output.
 
-Both ToxFilter and NatFilter were trained on five random-seeded splits, so each is a 5-classifier ensemble filter that ranks toxicity and naturalness based on majority-vote (out of five). The classifiers are in `models/mfix0611/`. 
+Both ToxFilter and NatFilter were trained on five random-seeded splits, so each is a 5-classifier ensemble filter that ranks toxicity and naturalness based on majority-vote (out of five). The classifiers are in `models/ToxSynFilter_5seeds/`. 
 
 Results default to `predictions.csv` in the working directory, sorted by decreasing toxic-vote count. With the default five seeds:
 
@@ -153,8 +153,8 @@ ToxSynFilter/
 ├── src/                            installed modules: bundle loader, data paths, palette
 ├── tests/                          install smoke test and the example sequences
 ├── models/
-│   ├── mfix0611/                   the five trained seeds behind every published number
-│   └── 5class_run_mfix/            five-class NatFilter that can detect between BC, RF3, BoltzGen
+│   ├── ToxSynFilter_5seeds/        the five trained seeds behind every published number
+│   └── MultiClassNatFilter/        five-class NatFilter that can detect between BC, RF3, BoltzGen
 ├── ToxSynFilterPipeline/
 │   ├── data_prep/                  ESM-C embedding, MMseqs2 clustering, train/test splits
 │   ├── train/                      ToxFilter and NatFilter model fitting and cross-checks

@@ -12,7 +12,7 @@ from data_paths import REPO as _REPO
 
 import sys as _sys
 _sys.path.insert(0, str(_REPO))
-from data_paths import EMBEDDINGS_PCA_UMAP  # noqa: E402
+from data_paths import EMBEDDINGS_PCA_UMAP, MODELS_5CLASS  # noqa: E402
 
 # ==================== CONFIGURATION ====================
 # Input: one *.csv per source class, assembled by aux_build_5class_embeddings_mfix.py.
@@ -21,9 +21,9 @@ from data_paths import EMBEDDINGS_PCA_UMAP  # noqa: E402
 EMBEDDINGS_DIR = str(EMBEDDINGS_PCA_UMAP)
 SKIP_FILE      = "bindcraft_joint_embeddings.csv"
 OUTPUT_DIR     = str(_REPO / "ToxSynFilterPipeline/outputs/5class/outputs_natfilter_5class_mfix")
-MODELS_DIR     = str(_REPO / "models/5class_run_mfix/")
+MODELS_DIR     = str(MODELS_5CLASS)
 # Deliberately outside the five canonical seeds (5132026-5132030): no orchestrator runs this
-# script, and this value trained the shipped models/5class_run_mfix/ bundle. A re-run will not
+# script, and this value trained the shipped MODELS_5CLASS bundle. A re-run will not
 # reproduce that bundle -- the MMseqs2 clustering below never receives SEED.
 SEED           = 5112026
 N_PCA          = 20

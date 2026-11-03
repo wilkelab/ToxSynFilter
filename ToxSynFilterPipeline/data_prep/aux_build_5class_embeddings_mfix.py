@@ -19,7 +19,7 @@ sys.path.insert(0, str(_REPO))
 from data_paths import DATA_ROOT  # noqa: E402
 
 DATA        = DATA_ROOT
-SEED        = 5132026  # any mfix0611 seed: Train+Test union is the same BindCraft set
+SEED        = 5132026  # any of the five seeds: Train+Test union is the same BindCraft set
 SPLITS      = DATA / f"splits_mfix0611_seed{SEED}"
 # Archived natural-class inputs; update this path for the local archive location.
 OLD_EMBED   = Path("/stor/work/Ellington/DougC/ToxicityFilter_archive/ToxFilter_data_archive/embeddings_PCA_UMAP_pre_mfix")
