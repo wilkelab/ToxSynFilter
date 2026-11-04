@@ -25,7 +25,7 @@ python predict.py --csv tests/Example_sequences.csv --seq Sequence
 Encoding requires ESM-C weights, which may need downloading on first use. The encode step uses a GPU when one is visible and falls back to CPU when none is; pass `--device cpu` to force CPU. We recommend
 GPU.
 
-**Example sequence prediction notebook:** [`Example_Prediction.ipynb`](Example_Prediction.ipynb) covers sequence embedding to toxicity and naturalness prediction. The input sequences can be changed within the notebook to try your own predictions.
+**Example sequence prediction notebook:** [`Example_Prediction.ipynb`](Example_Prediction.ipynb) covers sequence embedding to toxicity and naturalness prediction. The input sequences can be changed within the notebook to try your own predictions. `pip install -e ".[notebook]"` adds JupyterLab optionally for CLI-only users. 
 
 **Example CLI run commands:**
 

@@ -21,6 +21,12 @@ dynamic = ["dependencies"]
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
 
+# A browser frontend for Example_Prediction.ipynb, for a reader who has none. VSCode and an
+# existing Jupyter need only ipykernel, which requirements.txt already installs, so the
+# much larger jupyterlab tree stays opt-in.
+[project.optional-dependencies]
+notebook = ["jupyterlab"]
+
 # The three modules live in src/ but install under their bare names, so every
 # `from data_paths import REPO` in the tree keeps working without a src. prefix.
 [tool.setuptools]

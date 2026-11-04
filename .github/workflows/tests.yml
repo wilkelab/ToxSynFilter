@@ -22,9 +22,10 @@ jobs:
       - name: no tracked file is gitignored
         run: test "$(git ls-files | git check-ignore --stdin --no-index | wc -l)" -eq 0
       # The default PyPI torch wheel drags in ~5 GB of CUDA libraries the runner has no
-      # disk for and no GPU to use; the CPU wheel satisfies the unpinned torch below.
-      # torchvision comes from the same index because esm requires it and it pins torch
-      # to an exact version, which would otherwise pull the CUDA build back in.
-      - run: pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      # disk for and no GPU to use, so take the CPU build of the pinned version; only the
+      # version is pinned, so the next step accepts it. torchvision comes from the same
+      # index because esm requires it and it pins torch, which would otherwise pull the
+      # CUDA build back in.
+      - run: pip install --no-cache-dir torch==2.6.0 torchvision --index-url https://download.pytorch.org/whl/cpu
       - run: pip install --no-cache-dir -e .
       - run: python -m unittest discover tests -v
