@@ -45,12 +45,20 @@ Substitute your own folder name in the commands below.
 ```bash
 cd external_data
 ./setup_links.sh                        # makes 4 shortcuts; Figures 4a and 5b need them
-export TOXFILTER_DATA_ROOT=$PWD/ToxFilter_data
-export BITS_TO_BINDERS_DATA=$PWD/bits_to_binders_data
 
 cd ../ToxicityFilter                    # your clone, whatever it is named
 python -m venv .venv && source .venv/bin/activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # skip if you have a GPU
 pip install -e .                        # MMseqs2 must also be on your PATH (see below)
+```
+
+That is the whole configuration, because `data_paths.py` looks for the two data folders
+inside `external_data/` beside the checkout. Put the bundle anywhere else and name it:
+
+```bash
+export TOXFILTER_EXTERNAL_DATA=/path/to/external_data
+export TOXFILTER_DATA_ROOT=$TOXFILTER_EXTERNAL_DATA/ToxFilter_data
+export BITS_TO_BINDERS_DATA=$TOXFILTER_EXTERNAL_DATA/bits_to_binders_data
 ```
 
 MMseqs2 must be on your PATH for every script that clusters sequences:
@@ -61,10 +69,6 @@ itself, so a missing binary fails at run time rather than at import.
 
 The DESeq2 step and the other Rscript panels need `Rscript` and the packages in
 `paper/R_scripts/requirements-R.txt`; nothing else in the pipeline does.
-
-Those two variables are the whole configuration. `data_paths.py` reads them and finds
-everything else, so you don't edit any files. There's a third, `TOXFILTER_EXTERNAL_DATA`, if
-you want to point at the bundle root explicitly.
 
 `requirements.txt` pins `esm` and `plotnine` exactly and holds `scikit-learn` and `numpy` to
 a tested range, since the saved models were written under those. Everything else takes

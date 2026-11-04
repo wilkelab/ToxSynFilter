@@ -42,6 +42,7 @@ UNTESTED="${PIPE}/outputs/untested"
 # outside the repo or is untracked run output; tracked inputs need no declaration.
 DR="${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}"
 BTB="${BITS_TO_BINDERS_DATA:-/home/dhc837/bits-to-binders/data}"
+EXT="${TOXFILTER_EXTERNAL_DATA:-$(dirname "$REPO")/external_data}"
 SPLITS26="${DR}/splits_mfix0611_seed5132026"
 SPLITS30="${DR}/splits_mfix0611_seed5132030"
 RUNSEED="${PIPE}/outputs_model_training_0611/seed_5132030"
@@ -65,13 +66,13 @@ TARGETS=(
 "2b_coords|always|.|python ${PIPE}/naturalness_analysis/aux_compute_PCA_embeddings.py|writes pca_coords.csv for paper/figures/fig2/panel_2b.py; reads the external split CSVs|${SPLITS26}"
 "cm|always|.|python paper/figures/scripts/render_confusion_matrices.py|no arguments; emits 3c, 3d, 4b, 4d and the 5-class supplemental in one run"
 "4a_cache|always|.|python ${PIPE}/naturalness_analysis/PlotEmbeddingsPCA_UMAP.py|maintains umap_coords_cache.csv for paper/figures/fig4/panel_a.py. Only a first-ever run fits a UMAP, and that fit is seeded; the cache is preferred with no freshness check, so a refit over a changed row set silently moves the panel|${DR}/embeddings_PCA_UMAP_mfix"
-"5b|always|${RESCUE}|python 07b_plot_temp_panels_umap_grouped.py --palette damped --parent all|draws from the stored umap_cache.npz|${DR}/bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz"
+"5b|always|${RESCUE}|python 07b_plot_temp_panels_umap_grouped.py --palette damped --parent all|draws from the stored umap_cache.npz|${EXT}/rescue_inputs/T10_combined_final/umap_cache.npz,${DR}/bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz"
 "5c|always|${RESCUE}|python 09_plot_rescue_temperature_panels.py --panel bars|renders stored counts; no inference, no AF2"
 "5d|always|${MONO}/Rescue|python tidy_monoculture_od.py && python plot_monoculture_rescue.py|no arguments; also writes both rescue replicate supplementals"
 "suppscore|always|.|python paper/figures/scripts/panel_untested_score_dist.py|untested_score_dist; reads the tracked figure_tables slim copies, no inference"
 "suppmono|always|${MONO}/RFD3|python plot_monoculture_rfd3.py --tidy ../LEAH/leah_monoculture_od_tidy.csv --outdir ../LEAH --stem leah_monoculture_to12h_purple --tmax 12 --only single --toxic-color '#650762' --safe-color '#92A3CD' --toxic-label 'TP: Toxic' --safe-label 'TN: Nontoxic'|leah_monoculture"
 "vennunan|always|.|${VENN_ALL}|05b unanimous CSVs + Venns from the stored predictions_per_seed.csv; feeds no collected panel|${UNTESTED}_BindCraft/predictions_per_seed.csv ${UNTESTED}_BoltzGen/predictions_per_seed.csv ${UNTESTED}_RFdiffusion3/predictions_per_seed.csv"
-"rescueumap_each|always|${RESCUE}|python 07b_plot_temp_panels_umap_grouped.py --palette damped --parent each|rescue_umap_T01A1011 + rescue_umap_T01A1470; same cached umap_cache.npz and damped palette as 5b, one grid per parent|${DR}/bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz"
+"rescueumap_each|always|${RESCUE}|python 07b_plot_temp_panels_umap_grouped.py --palette damped --parent each|rescue_umap_T01A1011 + rescue_umap_T01A1470; same cached umap_cache.npz and damped palette as 5b, one grid per parent|${EXT}/rescue_inputs/T10_combined_final/umap_cache.npz,${DR}/bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz"
 "rescuepanels|always|${RESCUE}|python 09_plot_rescue_temperature_panels.py --panel violin && python 09_plot_rescue_temperature_panels.py --panel aa_grouped|rescue_prob_shift_violin + rescue_aa_composition_grouped; renders stored counts, no inference"
 "shapbees|always|.|python paper/PropertyAnalysis/09_shap_pc_property_analysis.py --from-slices --out-dir paper/data/figure_inputs/shap_pc_property_0611 --filters BC && python paper/PropertyAnalysis/09_shap_pc_property_analysis.py --from-slices --out-dir paper/data/figure_inputs/shap_pc_property_0611 --filters NAT --svm-decision-function|the two shipped beeswarms, rebuilt from the tracked seed-5132030 _shap_slices/*.npy. --from-slices skips KernelSHAP entirely, which is why this reproduces them and shap_full does NOT (KernelSHAP is unseeded)|${SPLITS30}/Test_combined.csv"
 "seedsens|always|.|python ${PIPE}/qc/aux_seed_sensitivity_report.py||${RUNSEED}/outputs_01_AP_BC_Training_OOF/OOF_CV/Precision_75pct/sentinel_predictions_bc.csv ${RUNSEED}/outputs_01b_crosscheck_toxfilters/performance_metrics.csv ${RUNSEED}/outputs_03_threshnat_p75/summary_counts.csv ${RUNSEED}/outputs_04_LEAH_mpnn/performance_metrics.csv"
@@ -187,12 +188,18 @@ DESTRUCTIVE=" cluster_split natfilter_5class umapsweep_full 1c shap_full 4a_cach
 # Print one line per absent input; return 1 if any is missing. The spec is expanded with
 # eval so it can name the roots above; it is authored in this file, not taken from input.
 missing_inputs() {
-    local spec="$1" item miss=0
+    local spec="$1" item alt found miss=0
     [[ -z "$spec" ]] && return 0
     for item in $(eval echo "$spec"); do
         if [[ "$item" == cmd:* ]]; then
             command -v "${item#cmd:}" >/dev/null 2>&1 || {
                 echo "  MISSING  ${item#cmd:}  (not on PATH)"; miss=1; }
+        elif [[ "$item" == *,* ]]; then
+            # A comma separates alternative locations for one file, any of which
+            # satisfies it: data_paths._bundle_or_lab() prefers the bundle, else this machine.
+            found=0
+            for alt in ${item//,/ }; do [[ -e "$alt" ]] && { found=1; break; }; done
+            (( found )) || { echo "  MISSING  ${item%%,*}  (nor ${item#*,})"; miss=1; }
         elif [[ ! -e "$item" ]]; then
             echo "  MISSING  $item"; miss=1
         fi

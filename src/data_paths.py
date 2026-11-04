@@ -1,9 +1,10 @@
 """Shared external-data paths for training, analysis, and figure reproduction.
 
-Set TOXFILTER_DATA_ROOT and BITS_TO_BINDERS_DATA to your two data folders; those two are the
-whole configuration. TOXFILTER_EXTERNAL_DATA optionally points at the unpacked bundle root.
-Files that sit at a different subpath in the bundle than on the machine that built them
-resolve through _bundle_or_lab() below. See docs/BUNDLE.md for the expected contents.
+Unpack the release bundle as external_data/ beside the checkout and nothing needs setting.
+Keep the data elsewhere and TOXFILTER_DATA_ROOT, BITS_TO_BINDERS_DATA and
+TOXFILTER_EXTERNAL_DATA override the three roots. Files that sit at a different subpath in
+the bundle than on the machine that built them resolve through _bundle_or_lab() below.
+See docs/BUNDLE.md for the expected contents.
 """
 import os
 from pathlib import Path
@@ -14,12 +15,35 @@ from pathlib import Path
 # to know how deep it is. Moving this file means changing the hop below.
 REPO = Path(__file__).resolve().parents[1]
 
-# ── Roots (override with env vars) ───────────────────────────────────────────
-DATA_ROOT = Path(os.environ.get(
-    "TOXFILTER_DATA_ROOT", "/stor/home/dhc837/ToxFilter_data"))
+# ── The external delivery root (external_data/) ──────────────────────────────
+# Holds the unpacked bundle; paper/docs/BUNDLE.md lists its folders. Defaults to
+# external_data/ beside this checkout, the layout BUNDLE.md documents, whether or not it
+# exists yet: a missing bundle should name that path and not some unrelated directory that
+# happens to sit higher up. The two roots below fall back to subfolders of it.
+# Override: export TOXFILTER_EXTERNAL_DATA=/path/to/external_data
+# READ-ONLY: scripts write under RESCUE_OUT or beside themselves in the repo, never here.
+EXTERNAL_DATA = Path(os.environ.get("TOXFILTER_EXTERNAL_DATA", REPO.parent / "external_data"))
 
-BITS_TO_BINDERS_DATA = Path(os.environ.get(
-    "BITS_TO_BINDERS_DATA", "/home/dhc837/bits-to-binders/data"))
+
+# ── Roots (override with env vars) ───────────────────────────────────────────
+def _root(env_var: str, local: str, bundle_subdir: str) -> Path:
+    """Resolve a data root: the env var, else the local path if it exists, else the bundle.
+
+    The bundle fallback is what lets a clone with external_data/ unpacked beside it run with
+    no configuration, while a machine holding the data at `local` keeps reading it from there.
+    """
+    override = os.environ.get(env_var)
+    if override:
+        return Path(override)
+    local_path = Path(local)
+    return local_path if local_path.exists() else EXTERNAL_DATA / bundle_subdir
+
+
+DATA_ROOT = _root(
+    "TOXFILTER_DATA_ROOT", "/stor/home/dhc837/ToxFilter_data", "ToxFilter_data")
+
+BITS_TO_BINDERS_DATA = _root(
+    "BITS_TO_BINDERS_DATA", "/home/dhc837/bits-to-binders/data", "bits_to_binders_data")
 
 # ── Model bundles ────────────────────────────────────────────────────────────
 # Both bundles ship in the repository, so unlike the roots above they are repo-relative
@@ -59,15 +83,6 @@ LEAH_MPNN_EMBEDDINGS     = DATA_ROOT / "12k_esmc_embeddings_mpnn.csv"
 LEAH_NO_MPNN_EMBEDDINGS  = DATA_ROOT / "12k_esmc_embeddings_no_mpnn.csv"
 LEAH_RESULTS             = BITS_TO_BINDERS_DATA / "12k_all_results.csv"
 
-# ── The external delivery root (external_data/) ──────────────────────────────
-# Optional. Holds the unpacked bundle; paper/docs/BUNDLE.md lists its folders.
-# Defaults to external_data/ beside this checkout, which is the layout BUNDLE.md documents,
-# whether or not it exists yet: a missing bundle should name that path and not some unrelated
-# directory that happens to sit higher up.
-# Override: export TOXFILTER_EXTERNAL_DATA=/path/to/external_data
-# READ-ONLY: scripts write under RESCUE_OUT or beside themselves in the repo, never here.
-EXTERNAL_DATA = Path(os.environ.get("TOXFILTER_EXTERNAL_DATA", REPO.parent / "external_data"))
-
 # ── Directories under DATA_ROOT that more than one script names ──────────────
 # Some CSVs here are symlinks into the sibling embedding folders, made by the bundle's
 # setup_links.sh. Scripts glob this directory, so a missing link drops whole libraries from
@@ -81,8 +96,8 @@ JOINT_UNTESTED      = DATA_ROOT / "joint_untested_csvs_BC_BG_RF3"
 # Set TOXFILTER_STRICT_BUNDLE=1 to rehearse a release. The second path is then ignored, so
 # anything missing from the bundle fails where it is used instead of quietly resolving to a
 # local tree the recipient cannot see; without the flag a rehearsal here proves nothing. It
-# does not cover TOXFILTER_DATA_ROOT or BITS_TO_BINDERS_DATA, which still default to absolute
-# paths on this machine — export those per README.md first.
+# does not reach DATA_ROOT or BITS_TO_BINDERS_DATA: where those local paths exist, _root()
+# returns them whatever the flag says, so point them at the bundle to rehearse on this host.
 STRICT_BUNDLE = os.environ.get("TOXFILTER_STRICT_BUNDLE", "") not in ("", "0")
 
 

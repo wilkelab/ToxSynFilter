@@ -76,11 +76,18 @@ pip install -e .                    # required; -r requirements.txt is not enoug
 python -m unittest discover tests   # embeds the example sequences, then replays the classifiers
 ```
 
-**Point the scripts at the external data**
+**Point the scripts at the external data.** Unpacked as `external_data/` beside your clone,
+that is the default and only `setup_links.sh` is needed:
 
 ```bash
-export TOXFILTER_EXTERNAL_DATA="$(cd ../external_data && pwd)"
-(cd "$TOXFILTER_EXTERNAL_DATA" && ./setup_links.sh)
+(cd ../external_data && ./setup_links.sh)
+```
+
+Keeping the bundle somewhere else means naming it. These three override the roots that
+otherwise resolve to `external_data/`:
+
+```bash
+export TOXFILTER_EXTERNAL_DATA=/path/to/external_data
 export TOXFILTER_DATA_ROOT="$TOXFILTER_EXTERNAL_DATA/ToxFilter_data"
 export BITS_TO_BINDERS_DATA="$TOXFILTER_EXTERNAL_DATA/bits_to_binders_data"
 ```
