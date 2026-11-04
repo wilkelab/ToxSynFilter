@@ -1,23 +1,12 @@
-# esm pins the embedding implementation; plotnine pins figure rendering.
-# scikit-learn is pinned exactly: models/ ships pickled estimators written under 1.8.0, and
-# any other version makes every unpickle print an InconsistentVersionWarning. 1.9.0 was
-# measured on the 8 stored test embeddings and agreed to 1.2e-13 with every vote, threshold
-# and class call identical, so widening this to a range is safe if an environment needs it.
-# numpy is bounded for the same pickles -- see PROVENANCE.md.
-# Before upgrading esm, compare embeddings using relative L2 on the same device.
-# Direct dependencies only, loosely pinned on purpose: do not enumerate transitive
-# packages and do not replace this with a pip freeze lock file.
-# Excel readers, both required and neither supplied by pip on its own: pandas needs
-# openpyxl for its read_excel calls, polars needs fastexcel for its own.
+#Version pins were needed for reproducibility of pickled models and embeddings, 
+#but the rest of the dependencies are loosely pinned to allow for flexibility in environments.
+
 polars
 openpyxl
 fastexcel
 plotnine==0.15.7
 numpy>=2
 pandas
-# torch runs the ESM-C forward pass behind every stored embedding, so it is pinned like esm.
-# Only the version is pinned, so install whichever build suits your machine first and pip
-# accepts it: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/<cpu|cu118|cu126>
 torch==2.6.0 #compatibility with esm 3.2.1.post1 and cuda
 tqdm
 scikit-learn==1.8.0
