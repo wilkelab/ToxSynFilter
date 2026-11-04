@@ -73,3 +73,6 @@ paper/docs/DEVELOPMENT_NOTES.md
 TODO.md
 ToxSynFilterPipeline/bindcraft_rescue_pipeline/AGENTS.md
 release_review/
+
+# Release packaging is local-only; the bundle is distributed, not built by a cloner.
+paper/tools/package_for_release.py

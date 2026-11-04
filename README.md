@@ -53,27 +53,50 @@ Results default to `predictions.csv` in the working directory, sorted by decreas
 Per-seed probabilities and naturalness classes are also included. `--seeds` changes the ensemble.
 
 **NatFilter runs relaxed by default.** A sequence counts as natural when
-`P(bindcraft) <= 0.8`. Every shipped figure and table uses this rule, because the stringent, un-relaxed version can lead to too few designed sequences passing the naturalness requirement.
+`P(metagenomic) + P(UniRef50) >= 0.2`, equivalently `P(bindcraft) <= 0.8`. The paper uses this relaxed threshold because the stringent, un-relaxed version can lead to too few designed sequences passing the naturalness requirement.
 
-If you wish to run NatFilter at its stringent condition, `--nat-threshold 0` should be passed.
+`--nat-threshold` is based on `P(metagenomic) + P(UniRef50)`, so its default is 0.2. Pass `--nat-threshold 0` to skip the override and keep each seed's own `predict()` call, which is the stringent condition.
 
 ## Reproducing results
 
 Every panel in the paper is browsable without running anything:
 [main figures](paper/figures/main/) and [supplemental figures](paper/figures/supplemental/).
-The repository ships the trained models, the DESeq2 count tables and every tracked figure
-input under [paper/data/figure_inputs/](paper/data/figure_inputs/), so most panels render
-from a bare clone. The steps below additionally need the external data bundle: splits,
-embeddings and assay inputs. The sequencing reads are deposited as `NGS_raw_toxicity.tar.gz`
-(18.2 GB), but the analysis bundle has no public location yet, so for now build it with
-`python paper/tools/package_for_release.py --out-dir <path> --no-fastq`. See
-[BUNDLE.md](paper/docs/BUNDLE.md) and [VERIFY_BUNDLE.md](paper/docs/VERIFY_BUNDLE.md).
+
+The repository ships the trained models, the DESeq2 count tables and every figure input
+under [paper/data/figure_inputs/](paper/data/figure_inputs/), so 24 of 34
+render targets run from a clone alone. The rest need the external data bundle: splits,
+embeddings and assay inputs. Both archives are deposited at
+[doi:10.5281/zenodo.21842544](https://doi.org/10.5281/zenodo.21842544):
+
+- **`external_data.tar.gz`** (2.9 GB, 7.2 GB unpacked) — with it, all 34 default-tier
+  targets run.
+- **`NGS_raw_toxicity.tar.gz`** (18.2 GB) — the sequencing stage for all 30 samples, for
+  anyone who wants to redo the NGS analysis. No documented result needs it processed NGS counts are already in `paper/data/`.
+
+See [BUNDLE.md](paper/docs/BUNDLE.md) and [VERIFY_BUNDLE.md](paper/docs/VERIFY_BUNDLE.md).
 
 **Install the package and check the install**
 
 ```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # skip if you have a GPU
 pip install -e .                    # required; -r requirements.txt is not enough
 python -m unittest discover tests   # embeds the example sequences, then replays the classifiers
+```
+
+**Plot the figures in the paper.** `--check` resolves every target's inputs and runs nothing,
+so it answers what this machine can do: a target with a missing input is reported `BLOCKED`
+and skipped, and only a target that ran and returned non-zero is `FAILED`. `--list` names
+every target, its tier and its working directory, including the two notebooks and three
+schematics the runner does not draw; [FIGURES.md](paper/docs/FIGURES.md) records what each
+panel reads, and panels 3e and 4b carry the double-filter and naturalness results.
+
+```bash
+bash paper/tools/render_all_figures.sh --check --heavy   # what is runnable here
+bash paper/tools/render_all_figures.sh --run            # panels from the tracked tables
+bash paper/tools/render_all_figures.sh --run --full     # + DESeq2 and 5-seed inference
+bash paper/tools/render_all_figures.sh --run --heavy    # + training and re-embedding (hours; use tmux)
+python paper/figures/figure3.py                         # or one whole figure at a time
+python paper/figures/fig3/panel_3d.py                   # or one panel of it
 ```
 
 **Point the scripts at the external data.** Unpacked as `external_data/` beside your clone,
@@ -92,12 +115,10 @@ export TOXFILTER_DATA_ROOT="$TOXFILTER_EXTERNAL_DATA/ToxFilter_data"
 export BITS_TO_BINDERS_DATA="$TOXFILTER_EXTERNAL_DATA/bits_to_binders_data"
 ```
 
-**See what this machine can run.** A target whose declared inputs are absent is reported
-`BLOCKED` and skipped; only a target that ran and returned non-zero is `FAILED`.
+### Rebuilding the inputs
 
-```bash
-bash paper/tools/render_all_figures.sh --check --heavy
-```
+These stages regenerate what the tracked tables already hold. Run them in this order;
+each needs the external data bundle.
 
 **Rebuild the toxicity labels from read counts** (needs R and DESeq2)
 
@@ -137,21 +158,8 @@ python ToxSynFilterPipeline/inference/03_combined_inference.py
 python ToxSynFilterPipeline/inference/04_predict_leah.py
 ```
 
-**Plot the figures in the paper.** `--list` names every target, its tier and its working
-directory, including the two notebooks and three schematics the runner does not draw;
-[FIGURES.md](paper/docs/FIGURES.md) records what each panel reads.
-
-```bash
-bash paper/tools/render_all_figures.sh --run            # panels from the tracked tables
-bash paper/tools/render_all_figures.sh --run --full     # + DESeq2 and 5-seed inference
-bash paper/tools/render_all_figures.sh --run --heavy    # + training and re-embedding (hours; use tmux)
-python paper/figures/figure3.py                         # or one whole figure at a time
-python paper/figures/fig3/panel_3d.py                   # or one panel of it
-```
-
 SolubleMPNN-driven resurfacing needs separate LigandMPNN and BindCraft environments; see its
 [workflow](ToxSynFilterPipeline/bindcraft_rescue_pipeline/README.md).
-[PROVENANCE.md](paper/docs/PROVENANCE.md) records input lineage and verification evidence.
 
 ## Repository layout
 
@@ -180,7 +188,7 @@ ToxSynFilter/
     ├── R_scripts/                  DESeq2 pipeline that turns read counts into labels
     ├── validation/                 monoculture, IVTT and ordered-sequence analyses
     ├── PropertyAnalysis/           SHAP and ESM-C pseudo-likelihood side analyses
-    └── tools/                      figure runner, table exporter, release packaging
+    └── tools/                      figure runner and table exporter
 ```
 
 Embeddings are 960-dimensional ESM-C mean pools. Toxicity labels are `0` = nontoxic and

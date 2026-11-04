@@ -14,7 +14,7 @@ export TOXFILTER_DATA_ROOT=$PWD/ToxFilter_data
 export BITS_TO_BINDERS_DATA=$PWD/bits_to_binders_data
 export TOXFILTER_STRICT_BUNDLE=1        # recommended; see below
 
-cd ../ToxicityFilter                    # your clone, whatever it is named
+cd ../ToxSynFilter
 python -m venv .venv && source .venv/bin/activate
 pip install -e .
 ```
@@ -25,20 +25,13 @@ machine do not exist — so you get a missing-file error naming a stranger's hom
 instead of naming the bundle entry that is actually missing. Setting it costs nothing and
 makes any gap point at your own copy. Test 1 does not need it, or any of the exports.
 
-It covers only the names that resolve through `data_paths._bundle_or_lab()` — the rescue
-entry points and the two GSAF reference FASTAs. `TOXFILTER_DATA_ROOT` and
-`BITS_TO_BINDERS_DATA` are unaffected, so the splits, `DF_ORIGINAL`, the UniRef embeddings
-and both CAR-T tables still come from wherever those two variables point. Export them per
-the commands above before trusting a strict run.
+It reaches `TOXFILTER_DATA_ROOT` and `BITS_TO_BINDERS_DATA` too: under the flag neither
+falls back to a local directory that happens to exist. An explicit export still wins, which
+is how the commands above name the bundle you are checking.
 
 Tests 2, 4, 5 and 6 are Python; tests 1 and 3 are shell one-liners. Test 7 additionally needs
 `cutadapt`, `minimap2` and `samtools`. The DESeq2 section below needs `Rscript` plus the
 packages listed in `paper/R_scripts/requirements-R.txt`.
-
-A fresh `git clone` names that folder `ToxSynFilter/`, while the commands below write
-`ToxicityFilter/` — substitute whatever your clone is called. The name is not load-bearing:
-`pip install -e .` records the path to your clone, and every script gets the root from
-`from data_paths import REPO`.
 
 The numbers below are exact. If one comes out close but not identical, check your package
 versions first.

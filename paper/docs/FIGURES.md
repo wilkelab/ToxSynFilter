@@ -49,6 +49,12 @@ the composite when the page is laid out.
 
 ### What each panel reads
 
+Two main panels need the external bundle: **2a**, which reads the seed-5132026 split CSVs,
+and **5b**, which reads the stored rescue `umap_cache.npz`. Every other main panel reads a
+tracked file under `FI/` and renders from a bare clone, so `figure2.py` and `figure5.py` are
+the only composites that cannot. Rebuilding a tracked input is a separate question — the
+producer targets for 2b and 4a do need external data even though the panels do not.
+
 | Panel | Module | Reads |
 |---|---|---|
 | 1b | `fig1/supp_dist_log2fc.py` | both `paper/data/T2_M1_vs_M2_DESeq2_shrunken_{7k,30k}.csv`; one run writes Figure 1b from the 7k table and the supplemental `dist_log2FC_meta` from the 30k |

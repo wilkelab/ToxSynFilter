@@ -111,10 +111,10 @@ TARGETS=(
 # One composite per manuscript figure, assembled from the panel modules in paper/figures/figN/.
 # Last in the array so a full run draws them from the inputs this run just produced.
 "fig1|always|.|python paper/figures/figure1.py|panels B-C on one grid; schematic 1a is added in the deck"
-"fig2|always|.|python paper/figures/figure2.py|panels A-B, the whole figure"
+"fig2|always|.|python paper/figures/figure2.py|panels A-B, the whole figure; 2a reads the external split CSVs|${SPLITS26}"
 "fig3|always|.|python paper/figures/figure3.py|panels B-E on one grid; schematic 3a is added in the deck"
 "fig4|always|.|python paper/figures/figure4.py|panels A-E, the whole figure"
-"fig5|always|.|python paper/figures/figure5.py|panels B-D on one grid; schematic 5a is added in the deck"
+"fig5|always|.|python paper/figures/figure5.py|panels B-D on one grid; schematic 5a is added in the deck; 5b reads the stored rescue UMAP cache|${EXT}/rescue_inputs/T10_combined_final/umap_cache.npz,${DR}/bindcraft_rescue_mfix_T10/combined_final/umap_cache.npz"
 )
 
 # Panels this script deliberately does not run.

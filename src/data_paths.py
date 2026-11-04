@@ -121,22 +121,6 @@ def _bundle_or_lab(bundle_subpath: str, local_path: Path | str) -> Path:
     return Path(local_path)
 
 
-# ── Source trees used ONLY by tools/package_for_release.py ──────────────────
-# Inputs that live outside both the repo and DATA_ROOT, on the machine that builds the
-# bundle. Env-overridable, so the packager carries no absolute paths of its own, and a
-# release recipient never needs them.
-GSAF_ROOT = Path(os.environ.get(
-    "TOXFILTER_GSAF_ROOT", "/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun"))
-
-DARPA_BINDCRAFT_ROOT = Path(os.environ.get(
-    "TOXFILTER_DARPA_BINDCRAFT_ROOT",
-    "/stor/work/Ellington/DougC/DARPA-RIDDL/03_Anti-CRISPRs/BindCraft/SpCas9"))
-
-# Supplies scripts/count_fasta_occurences.py, the NGS per-ID counter that the
-# minimap2 drivers call. It lives in a separate lab repo, not in this one.
-SIXKLIB_SCRIPTS = Path(os.environ.get(
-    "TOXFILTER_6KLIB_SCRIPTS", "/stor/work/Ellington/DougC/6klib/scripts"))
-
 # ── BaseSpace: NGS reference FASTAs (stage 00 + one validation tool) ─────────
 GSAF_REFS    = _bundle_or_lab("BaseSpace/FirstToxGSAFrun/References",
                               "/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun/References")

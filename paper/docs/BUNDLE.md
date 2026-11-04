@@ -13,40 +13,34 @@ a figure from scratch.
 | Download | Size | Contents |
 |---|---:|---|
 | `NGS_raw_toxicity.tar.gz` | 18.2 GB | The whole sequencing stage, 30 samples. Rebuild the toxicity labels from the reads. `md5:d2943aa6fb1021b53e362c48d517d1a8`. No documented result depends on it — the DESeq2 stage reproduces from the per-sample counts tracked in `paper/data/` — so it is provenance, not a dependency. |
-| Analysis data bundle | 7.2 GB unpacked | Splits, embeddings and assay inputs. Retrain models and rebuild figures. |
+| `external_data.tar.gz` | 2.9 GB, 7.2 GB unpacked | Splits, embeddings and assay inputs. Retrain models and rebuild figures. With it, all 34 default-tier render targets run; 24 run without it. |
 
-The sequencing archive is deposited; the analysis bundle has no public location yet, so for
-now you build it yourself with the command below.
-
-To build the analysis bundle yourself:
+Both are deposited at [doi:10.5281/zenodo.21842544](https://doi.org/10.5281/zenodo.21842544). Only
+`external_data.tar.gz` is needed to rebuild the figures; download it and unpack it beside
+your clone:
 
 ```bash
-python paper/tools/package_for_release.py --out-dir <path> --no-fastq
-tar -xzf <path>/external_data.tar.gz -C ..     # unpacks external_data/ beside your clone
+tar -xzf external_data.tar.gz -C ..     # unpacks external_data/ beside your clone
 ```
 
-Pass `--no-fastq`, since the reads already ship as the archive above. Add `--dry-run` to print
-what it would include without writing anything. The build stages symlinks, so it needs disk
-only for the tarball; extracting costs the full 7.2 GB again. It writes `MANIFEST.txt` with an
-md5 per file, which is how you check an unpacked copy.
+It carries `MANIFEST.txt`, an md5 and byte count per file, which is how you check an unpacked
+copy. Extracting costs the full 7.2 GB.
 
 ## Setup
 
 The bundle unpacks next to your clone:
 
-    ToxicityFilter/     your clone, models included
+    ToxSynFilter/       your clone, models included
     external_data/      the big files
 
-A plain `git clone` names that folder after the repository, so you'll get `ToxSynFilter/`
-unless you rename it. The name doesn't matter to the code: `pip install -e .` records the
-path to your clone, and `data_paths.REPO` is derived from where the installed module sits.
-Substitute your own folder name in the commands below.
+Rename the clone if you like: `pip install -e .` records its path and `data_paths.REPO` is
+derived from where the installed module sits, so the folder name is not load-bearing.
 
 ```bash
 cd external_data
 ./setup_links.sh                        # makes 4 shortcuts; Figures 4a and 5b need them
 
-cd ../ToxicityFilter                    # your clone, whatever it is named
+cd ../ToxSynFilter
 python -m venv .venv && source .venv/bin/activate
 pip install torch --index-url https://download.pytorch.org/whl/cpu   # skip if you have a GPU
 pip install -e .                        # MMseqs2 must also be on your PATH (see below)
@@ -76,7 +70,8 @@ whatever pip resolves.
 
 ## What's in the bundle
 
-83 staged files plus three generated helpers and `MANIFEST.txt`, 7.2 GB; 87 files unpacked.
+87 files, 7.2 GB unpacked: 83 data files, `MANIFEST.txt`, `setup_links.sh`, and copies of
+this page and `VERIFY_BUNDLE.md`.
 
 | Folder | Size | What it is |
 |---|---:|---|
