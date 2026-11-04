@@ -34,6 +34,17 @@ class TestRootResolution(unittest.TestCase):
             data_paths._root(self.ENV, self.LOCAL_ABSENT, "ToxFilter_data"),
             data_paths.EXTERNAL_DATA / "ToxFilter_data")
 
+    def test_strict_bundle_ignores_an_existing_local_path(self):
+        """A rehearsal must not be satisfied by the data already on the building machine."""
+        was = data_paths.STRICT_BUNDLE
+        data_paths.STRICT_BUNDLE = True
+        try:
+            self.assertEqual(
+                data_paths._root(self.ENV, self.LOCAL_PRESENT, "ToxFilter_data"),
+                data_paths.EXTERNAL_DATA / "ToxFilter_data")
+        finally:
+            data_paths.STRICT_BUNDLE = was
+
 
 if __name__ == "__main__":
     unittest.main()

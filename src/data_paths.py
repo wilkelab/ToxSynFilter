@@ -21,8 +21,18 @@ REPO = Path(__file__).resolve().parents[1]
 # exists yet: a missing bundle should name that path and not some unrelated directory that
 # happens to sit higher up. The two roots below fall back to subfolders of it.
 # Override: export TOXFILTER_EXTERNAL_DATA=/path/to/external_data
-# READ-ONLY: scripts write under RESCUE_OUT or beside themselves in the repo, never here.
+# Nothing writes to a path built from this constant. Run output goes to RESCUE_OUT or
+# beside the script, but RESCUE_OUT hangs off DATA_ROOT, so it lands inside this
+# directory on a machine where the bundle is supplying the data as well.
 EXTERNAL_DATA = Path(os.environ.get("TOXFILTER_EXTERNAL_DATA", REPO.parent / "external_data"))
+
+
+# ── Release rehearsal ────────────────────────────────────────────────────────
+# Set TOXFILTER_STRICT_BUNDLE=1 to resolve every path inside the bundle and nowhere else.
+# Anything the bundle is missing then fails here, instead of quietly reading a local copy
+# that a recipient will not have; on the machine that built the bundle, a rehearsal without
+# this flag can only prove the local data exists.
+STRICT_BUNDLE = os.environ.get("TOXFILTER_STRICT_BUNDLE", "") not in ("", "0")
 
 
 # ── Roots (override with env vars) ───────────────────────────────────────────
@@ -31,12 +41,16 @@ def _root(env_var: str, local: str, bundle_subdir: str) -> Path:
 
     The bundle fallback is what lets a clone with external_data/ unpacked beside it run with
     no configuration, while a machine holding the data at `local` keeps reading it from there.
+    STRICT_BUNDLE skips `local`, so a rehearsal cannot answer out of it. An explicit env var
+    still wins either way, which is how a rehearsal names the bundle it is testing.
     """
     override = os.environ.get(env_var)
     if override:
         return Path(override)
     local_path = Path(local)
-    return local_path if local_path.exists() else EXTERNAL_DATA / bundle_subdir
+    if local_path.exists() and not STRICT_BUNDLE:
+        return local_path
+    return EXTERNAL_DATA / bundle_subdir
 
 
 DATA_ROOT = _root(
@@ -92,13 +106,7 @@ JOINT_UNTESTED      = DATA_ROOT / "joint_untested_csvs_BC_BG_RF3"
 
 # Each name below is defined twice — a subpath inside the bundle, and an absolute path on
 # the machine that built it — and takes whichever exists, bundle first.
-#
-# Set TOXFILTER_STRICT_BUNDLE=1 to rehearse a release. The second path is then ignored, so
-# anything missing from the bundle fails where it is used instead of quietly resolving to a
-# local tree the recipient cannot see; without the flag a rehearsal here proves nothing. It
-# does not reach DATA_ROOT or BITS_TO_BINDERS_DATA: where those local paths exist, _root()
-# returns them whatever the flag says, so point them at the bundle to rehearse on this host.
-STRICT_BUNDLE = os.environ.get("TOXFILTER_STRICT_BUNDLE", "") not in ("", "0")
+# STRICT_BUNDLE above drops the second path, so a missing bundle entry fails here.
 
 
 def _bundle_or_lab(bundle_subpath: str, local_path: Path | str) -> Path:

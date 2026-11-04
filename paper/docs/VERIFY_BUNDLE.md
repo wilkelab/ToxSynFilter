@@ -19,8 +19,8 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e .
 ```
 
-`TOXFILTER_STRICT_BUNDLE=1` makes a handful of names resolve to the bundle only. Without
-it they fall back to absolute paths on the machine that built the bundle, which on your
+`TOXFILTER_STRICT_BUNDLE=1` makes every path resolve to the bundle only. Without it they
+fall back to absolute paths on the machine that built the bundle, which on your
 machine do not exist — so you get a missing-file error naming a stranger's home directory
 instead of naming the bundle entry that is actually missing. Setting it costs nothing and
 makes any gap point at your own copy. Test 1 does not need it, or any of the exports.
