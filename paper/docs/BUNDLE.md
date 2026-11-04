@@ -13,7 +13,7 @@ a figure from scratch.
 | Download | Size | Contents |
 |---|---:|---|
 | `NGS_raw_toxicity.tar.gz` | 18.2 GB | The whole sequencing stage, 30 samples. Rebuild the toxicity labels from the reads. `md5:d2943aa6fb1021b53e362c48d517d1a8`. No documented result depends on it — the DESeq2 stage reproduces from the per-sample counts tracked in `paper/data/` — so it is provenance, not a dependency. |
-| `external_data.tar.gz` | 2.9 GB, 7.2 GB unpacked | Splits, embeddings and assay inputs. Retrain models and rebuild figures. With it, all 34 default-tier render targets run; 24 run without it. |
+| `external_data.tar.gz` | 2.9 GB, 7.2 GB unpacked | Splits, embeddings and assay inputs. Retrain models and rebuild figures. With it, 32 of the 34 default-tier render targets run; 22 run without it. `vennunan` and `seedsens` read run outputs that only the slow/heavy targets produce, so no download unblocks them. |
 
 Both are deposited at [doi:10.5281/zenodo.21842544](https://doi.org/10.5281/zenodo.21842544). Only
 `external_data.tar.gz` is needed to rebuild the figures; download it and unpack it beside

@@ -313,7 +313,8 @@ def main():
     ap.add_argument("--n-neighbors", nargs="+", type=int, default=N_NEIGHBORS_LIST)
     ap.add_argument("--replot", action="store_true",
                     help="Draw from the cache only; never fit a UMAP or read the "
-                         "embedding CSVs. Fails if a required cache file is missing.")
+                         "embedding CSVs. A min_dist whose cache is incomplete is "
+                         "skipped with a notice.")
     ap.add_argument("--recompute", action="store_true",
                     help="Refit every requested UMAP even if it is already cached.")
     ap.add_argument("--force-report", action="store_true",
@@ -348,9 +349,19 @@ def main():
         report_todo = []
 
     if args.replot:
-        if todo:
+        # Only the min_dist=0.1 grid is cached in the repo, so draw whichever grids are
+        # complete and name the rest rather than requiring all of MIN_DIST_LIST.
+        complete = [md for md in args.min_dist
+                    if all(_coords_path(md, nn).exists() for nn in args.n_neighbors)]
+        if not complete:
             missing = ", ".join(_coords_path(md, nn).name for md, nn in todo)
-            sys.exit(f"--replot but these cache files are missing: {missing}")
+            sys.exit(f"--replot but no min_dist grid is fully cached. Missing: {missing}")
+        incomplete = [md for md in args.min_dist if md not in complete]
+        if incomplete:
+            print(f"--replot: min_dist {incomplete} skipped, their cache is incomplete; "
+                  f"run without --replot to fit them.\n")
+        args.min_dist = complete
+        todo = []                       # --replot never fits
         if not META_CSV.exists():
             sys.exit(f"--replot but {META_CSV} is missing; run once without --replot.")
 

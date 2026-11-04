@@ -63,15 +63,19 @@ Every panel in the paper is browsable without running anything:
 [main figures](paper/figures/main/) and [supplemental figures](paper/figures/supplemental/).
 
 The repository ships the trained models, the DESeq2 count tables and every figure input
-under [paper/data/figure_inputs/](paper/data/figure_inputs/), so 24 of 34
-render targets run from a clone alone. The rest need the external data bundle: splits,
+under [paper/data/figure_inputs/](paper/data/figure_inputs/), so 22 of 34
+render targets run from a clone alone (`readcounts` also needs `Rscript` on PATH).
+`render_all_figures.sh --check` prints the count for your machine. The rest need the
+external data bundle: splits,
 embeddings and assay inputs. Both archives are deposited at
 [doi:10.5281/zenodo.21842544](https://doi.org/10.5281/zenodo.21842544):
 
-- **`external_data.tar.gz`** (2.9 GB, 7.2 GB unpacked) — with it, all 34 default-tier
-  targets run.
+- **`external_data.tar.gz`** (2.9 GB, 7.2 GB unpacked) — with it, 32 of the 34 default-tier
+  targets run. The other two, `vennunan` and `seedsens`, read run outputs that only the
+  slow- and heavy-tier targets produce, so no download unblocks them.
 - **`NGS_raw_toxicity.tar.gz`** (18.2 GB) — the sequencing stage for all 30 samples, for
-  anyone who wants to redo the NGS analysis. No documented result needs it processed NGS counts are already in `paper/data/`.
+  anyone who wants to redo the NGS analysis. No documented result needs it — the processed
+  NGS counts are already in `paper/data/`.
 
 See [BUNDLE.md](paper/docs/BUNDLE.md) and [VERIFY_BUNDLE.md](paper/docs/VERIFY_BUNDLE.md).
 

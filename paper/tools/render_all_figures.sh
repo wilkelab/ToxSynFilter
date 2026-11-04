@@ -210,6 +210,7 @@ missing_inputs() {
 FAILED=()
 BLOCKED=()
 SKIPPED=()
+COLLECT_ISSUES=()   # collect steps are not targets: they must not move the RUNNABLE count
 RAN=0
 
 if [[ $COLLECT_ONLY -eq 0 ]]; then
@@ -271,8 +272,10 @@ fi
 if [[ $COLLECT -eq 1 && $DRY_RUN -eq 0 ]]; then
     echo ""
     echo "── collect ─────────────────────────────────────────────"
-    python "${REPO}/paper/figures/scripts/collect_figures.py"         || FAILED+=("collect")
-    python "${REPO}/paper/figures/scripts/collect_figures.py" --check || FAILED+=("collect --check")
+    # collect exits non-zero when any panel is missing, or stale under --check — the normal
+    # state of a quick run or of a clone without the bundle, not a broken checkout.
+    python "${REPO}/paper/figures/scripts/collect_figures.py"         || COLLECT_ISSUES+=("collect")
+    python "${REPO}/paper/figures/scripts/collect_figures.py" --check || COLLECT_ISSUES+=("collect --check")
     [[ $FULL -eq 0 ]] && echo "  (quick run: panels listed stale/absent above are the slow ones — they stay"
     [[ $FULL -eq 0 ]] && echo "   as the tracked paper/figures/supplemental/ copies. Rebuild with --full.)"
 fi
@@ -282,10 +285,17 @@ echo "============================================================"
 printf 'RUNNABLE : %2d target(s)\n' $((RAN - ${#BLOCKED[@]} - ${#FAILED[@]} - ${#SKIPPED[@]}))
 [[ ${#BLOCKED[@]} -gt 0 ]] && printf 'BLOCKED  : %2d  (missing input) %s\n' ${#BLOCKED[@]} "${BLOCKED[*]}"
 [[ ${#SKIPPED[@]} -gt 0 ]] && printf 'SKIPPED  : %2d  (destructive)   %s\n' ${#SKIPPED[@]} "${SKIPPED[*]}"
+[[ ${#COLLECT_ISSUES[@]} -gt 0 ]] && printf 'COLLECT  : %2d  (missing panels, or collect itself failed) %s\n' \
+    ${#COLLECT_ISSUES[@]} "${COLLECT_ISSUES[*]}"
 # Exit non-zero only on FAILED. A reproducer without the bundle has a data gap, not a
 # broken checkout, and should get an honest report rather than a red build.
 if [[ ${#FAILED[@]} -gt 0 ]]; then
     echo "FAILED   : ${#FAILED[@]}  (ran and returned non-zero) ${FAILED[*]}"
+    exit 1
+fi
+# A collect issue is still fatal: its exit 1 cannot tell a missing panel from a crash.
+if [[ ${#COLLECT_ISSUES[@]} -gt 0 ]]; then
+    echo "Collect reported above; every selected target itself ran."
     exit 1
 fi
 [[ $DRY_RUN -eq 1 ]] && echo "Dry run complete. Re-run with --run to execute." || echo "Done."
