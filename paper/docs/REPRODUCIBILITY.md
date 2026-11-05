@@ -124,12 +124,10 @@ NJ=16
 python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --dry-run
 python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --force --n-jobs "$NJ"
 
-# 5 · the 5-class NatFilter and the UMAP arm. Needs MMseqs2 on PATH. Check the builder
-#     FIRST: it has no flags, and reads two files from an archive path hardcoded at its
-#     line 25. It rewrites GSAF_bindcraft.csv BEFORE linking, so a missing source leaves
-#     embeddings_PCA_UMAP_mfix/ half-rebuilt and exits 1 — and the next command then
-#     trains on mixed vintages without complaining. Stop if this one fails.
-sed -n 25p ToxSynFilterPipeline/data_prep/aux_build_5class_embeddings_mfix.py
+# 5 · the 5-class NatFilter and the UMAP arm. Needs MMseqs2 on PATH. The builder takes
+#     no flags: it rebuilds both GSAF classes from the seed-5132026 splits, links the
+#     uniref and generated-design inputs, and re-embeds nothing. Skip it if you are
+#     using the bundle as shipped — it already carries the finished directory.
 python ToxSynFilterPipeline/data_prep/aux_build_5class_embeddings_mfix.py
 bash paper/tools/render_all_figures.sh --run --allow-destructive \
   natfilter_5class umapsweep_full 4a_cache umapclust natgen

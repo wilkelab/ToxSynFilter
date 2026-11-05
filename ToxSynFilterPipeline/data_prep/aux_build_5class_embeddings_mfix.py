@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Assemble the M-corrected embedding directory for the five-class NatFilter.
 
-Builds BindCraft from the train/test splits and links the other class inputs.
-Requires the archived OLD_EMBED sources; check the paths below before running.
+Builds the two GSAF classes from the train/test splits, which already carry the 960
+embedding columns, and links the uniref and generated-design inputs.
 Existing destination files are replaced. Nothing is re-embedded here; see
 PROVENANCE.md for the input lineage.
 """
@@ -16,13 +16,12 @@ import polars as pl
 
 # ==================== CONFIGURATION ====================
 sys.path.insert(0, str(_REPO))
-from data_paths import DATA_ROOT  # noqa: E402
+from data_paths import DATA_ROOT, UNIREF_EMBEDDINGS  # noqa: E402
 
 DATA        = DATA_ROOT
-SEED        = 5132026  # any of the five seeds: Train+Test union is the same BindCraft set
+SEED        = 5132026  # any of the five seeds: clustering moves rows between train and
+                       # test, so each class's Train+Test union is the same either way
 SPLITS      = DATA / f"splits_mfix0611_seed{SEED}"
-# Archived natural-class inputs; update this path for the local archive location.
-OLD_EMBED   = Path("/stor/work/Ellington/DougC/ToxicityFilter_archive/ToxFilter_data_archive/embeddings_PCA_UMAP_pre_mfix")
 JOINT_MFIX  = DATA / "joint_untested_csvs_BC_BG_RF3"       # generated designs, embedded under the m_conditional start-Met policy
 OUT         = DATA / "embeddings_PCA_UMAP_mfix"
 # =======================================================
@@ -56,6 +55,23 @@ def build_bindcraft():
           f"{mm} 'MM' starts, +source_class")
 
 
+def build_metagenomic():
+    """GSAF metagenomic class = Train + Test, +source_class.
+
+    No sentinels here: those are BindCraft constructs, withheld only from the toxicity
+    splits. The start-Met fix was BindCraft-only, so these rows need no correction.
+    """
+    tr = pl.read_csv(SPLITS / "Train_metagenomic.csv")
+    te = pl.read_csv(SPLITS / "Test_metagenomic.csv")
+    if tr.columns != te.columns:
+        sys.exit(f"ERROR: Train/Test metagenomic columns differ:\n  {tr.columns}\n  {te.columns}")
+    mg = pl.concat([tr, te], how="vertical")
+    mg = mg.with_columns(pl.lit("metagenomic").alias("source_class"))
+    mg.write_csv(OUT / "GSAF_metagenomic.csv")
+    print(f"  GSAF_metagenomic.csv      WRITE  {mg.height:,} rows "
+          f"({tr.height:,} train + {te.height:,} test), +source_class")
+
+
 def link(src: Path, name: str, note: str):
     dst = OUT / name
     if not src.exists():
@@ -70,10 +86,9 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     print(f"Building M-fixed 5-class embeddings dir: {OUT}\n")
     build_bindcraft()
-    link(OLD_EMBED / "GSAF_metagenomic.csv",           "GSAF_metagenomic.csv",
-         "M-fix is BC-only; byte-identical to mfix splits")
-    link(OLD_EMBED / "uniref50_sample_embeddings.csv", "uniref50_sample_embeddings.csv",
-         "no Met/M-fix dependence")
+    build_metagenomic()
+    link(UNIREF_EMBEDDINGS, "uniref50_sample_embeddings.csv",
+         "the uniref embed_all target; no Met/M-fix dependence")
     link(JOINT_MFIX / "boltzgen_joint_embeddings.csv",     "boltzgen_joint_embeddings.csv",
          "m_conditional re-embed 2026-06-29")
     link(JOINT_MFIX / "rfdiffusion3_joint_embeddings.csv", "rfdiffusion3_joint_embeddings.csv",
