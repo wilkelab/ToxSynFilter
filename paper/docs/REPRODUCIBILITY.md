@@ -32,17 +32,6 @@ pip install -e .
   && export TOXFILTER_STRICT_BUNDLE=1                 # only with a bundle unpacked
 ```
 
-Nine paths carry a second location, on the machine that built the bundle.
-`TOXFILTER_STRICT_BUNDLE=1` switches that fallback off, so a missing file names the bundle
-entry you are short of rather than a path in a stranger's home directory. The guard matters:
-set it with no bundle unpacked and all nine point at a directory that does not exist, which
-reads as missing data rather than a missing bundle.
-
-Do not skip `setup_links.sh`. Figure 4a and the UMAP sweep read that directory by name, but
-`02_train_natfilter_5class.py:255` **globs** it — `sorted(emb_dir.glob("*.csv"))`. Without the
-links only 2 of its 6 class files are present, so the 5-class model trains on 2 classes and
-exits 0. Nothing downstream can tell.
-
 **MMseqs2 must be on your PATH for every script that clusters sequences:**
 `data_prep/00_cluster_and_split.py` (stage 00, which builds the splits),
 `train/02_train_natfilter_5class.py`, `naturalness_analysis/umap_before_after_clustering.py`,
@@ -52,9 +41,9 @@ itself, so a missing binary fails at run time rather than at import.
 The DESeq2 step and the other Rscript panels need `Rscript` and the packages in
 `paper/R_scripts/requirements-R.txt`.
 
-## How deep do you want to go
+## Regeneration can be done at different depths (CPU)
 
-Three depths. Pick one; you do not need to run the shallower ones first.
+You do not need to run the shallower ones first.
 
 | | Recomputes | Needs | Roughly |
 |---|---|---|---|
@@ -84,80 +73,51 @@ Naming a target runs it whatever its tier.
   The runner's rescue targets only redraw its stored output, so the Figure 5 panels you get
   are plots of the published run, whatever else you rebuild.
 
-## From scratch
+## Reproduction from scratch (GPU needed)
 
 Starting from sequences rather than from stored embeddings. Steps 2 and 3 need a GPU; the
 rest is CPU. The SolubleMPNN resurfacing pipeline is the only thing out of scope — see
 [the rescue README](../../ToxSynFilterPipeline/bindcraft_rescue_pipeline/README.md).
 
 ```bash
-# 1 · labels — optional, the tracked copies already ship. promote_deseq2_labels.py only
-#     COMPARES without --force, so step 2 would consume the shipped labels either way.
-#     Both targets are tracked, so --force is recoverable with git restore.
+# 1 · Run Deseq2 pipeline and label toxic sequences
 (cd paper/R_scripts/Deseq2_pipeline && Rscript DESEQ2_pipeline_080426.R 7k \
   && Rscript DESEQ2_pipeline_080426.R 30k && python promote_deseq2_labels.py --force)
 
-# 2 · the training table: consolidate, then embed as the last step. It writes
-#     df_original_<YYYYMMDD>.csv and step 4 reads the fixed name, so adopt your run — but
-#     set the shipped table aside first. It is outside git; only the bundle has a copy.
-#     Capture STAMP before the run: the script stamps at start, and a run crossing
-#     midnight would leave the mv looking for a file that was never written.
+# 2 · Prepare data--Join DESeq2 results to reference sequences, label toxicity, and embed with ESMC. 
+# Outputs are datemarked, so need to move it to the original to run downstream scripts
 M=$(python -c 'from data_paths import DF_ORIGINAL; print(DF_ORIGINAL.parent)')
 STAMP=$(date +%Y%m%d)
 python ToxSynFilterPipeline/data_prep/00_consolidate_data.py --device cuda:0
 mv -n "$M/df_original_mfix0603.csv" "$M/df_original_mfix0603.shipped.csv"
 mv "$M/df_original_$STAMP.csv" "$M/df_original_mfix0603.csv"
 
-# 3 · re-embed the four sets the pipeline consumes. Name them: --all also selects
-#     rescue_variants, whose shipped embeddings are authoritative and are deliberately
-#     NOT in the bundle, so --force would delete them unrecoverably. uniref is a
-#     training input here, not an inference set — 00_cluster_and_split splits it.
-#     The 12k CAR-T set has its own producer: embed_all cannot do the mpnn_used split.
+# 3 · re-embed sequence datasets the pipeline consumes. 
 bash paper/tools/embed_all.sh --run --force --device cuda:0 \
   uniref joint_bindcraft joint_boltzgen joint_rfdiffusion3
 python ToxSynFilterPipeline/data_prep/prepare_leah_embeddings.py --device cuda:0 --force
 
-# 4 · split and train all five seeds. --n-jobs defaults to 48 and each parallel fit
-#     holds a ~2 GB cache, so 48 wants ~96 GB. Pick your free cores deliberately;
-#     ~1.5 h at 48, longer below that.
-NJ=16
+# 4 · split and train all five seeds. --n-jobs defaults to 48. it takes ~24 h at 32 cores.
+NJ=32
 python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --dry-run
 python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --force --n-jobs "$NJ"
 
-# 5 · the 5-class NatFilter and the UMAP arm. Needs MMseqs2 on PATH. The builder takes
-#     no flags: it rebuilds both GSAF classes from the seed-5132026 splits, links the
-#     uniref and generated-design inputs, and re-embeds nothing. Skip it if you are
-#     using the bundle as shipped — it already carries the finished directory.
+# 5 · the 5-class NatFilter and the UMAP arm. Needs MMseqs2 on PATH. 
 python ToxSynFilterPipeline/data_prep/aux_build_5class_embeddings_mfix.py
 bash paper/tools/render_all_figures.sh --run --allow-destructive \
   natfilter_5class umapsweep_full 4a_cache umapclust natgen
 
 # 6 · inference and panels (may run overnight), then publish your run's tables and
-#     redraw from them. The second pass is the cheap tier: panels only, minutes.
+#     redraw from them. The second render_all_figures.sh is cheap to do: panels only, so takes minutes.
 bash paper/tools/render_all_figures.sh --run --heavy
 python paper/tools/export_figure_tables.py --panel all
 bash paper/tools/render_all_figures.sh --run
 ```
-
-Step 2 datestamps its output, so the script never overwrites the shipped table — but the
-rename above does, which is why it sets the original aside as `df_original_mfix0603.shipped.csv`
-first. `mv -n` refuses to clobber, so a second run leaves that backup untouched. Step 4 reads the fixed
-name `df_original_mfix0603.csv` and **nothing checks which table it read**, so without the
-rename above you would train on the old one and see no warning. Step 4 runs
-`00_cluster_and_split.py` itself, once per seed — you never call the split step by hand.
-
-Step 4 also runs inference: `03_combined_inference`, `04_predict_leah` and
-`04b_predict_leah_double_filter`, once per seed
-([orchestrate_seed_sensitivity.py:352-386](../../ToxSynFilterPipeline/orchestrate_seed_sensitivity.py)).
-You never call those by hand.
-
 **Step 5 is unseeded in two places, by design.** `natfilter_5class` calls `mmseqs easy-cluster`
 inside the trainer and `umapsweep_full` refits every UMAP in the sweep, so neither reproduces
-the published coordinates — they rebuild the analysis, not the figure. `4a_cache` is seeded and
-does reproduce, but it fits only on a first-ever run and then prefers its cache with no
-freshness check, so delete `umap_coords_cache.csv` to force a refit.
+the published coordinates — they rebuild the analysis, not the figure.
 
-**Step 6 publishes in the middle for a reason.** Most of what `export_figure_tables.py`
+**Step 6 publishes in the middle for a reason.FIX THE DESCRIPTION** Most of what `export_figure_tables.py`
 reads comes from step 4, but two slow-tier targets only run in the `--heavy` pass:
 `untested_full` feeds `--panel untested`, and `suppnomp` writes the `04_LEAH_no_mpnn`
 table inside `--panel training`. So the publisher cannot run first, and the panels have to
@@ -169,17 +129,15 @@ figures redraw the shipped tables, so a full retrain changes nothing on the page
 warns you. The publisher names any stage you have not re-run instead of leaving it silently
 stale.
 
-**Step 4 with `--force` overwrites the bundled splits** at
-`$TOXFILTER_DATA_ROOT/splits_mfix0611_seed<seed>`, and those live outside the repo, so git
-cannot bring them back — only another download can. Drop `--force` to train on the splits as
-shipped.
+**Step 4 with `--force` overwrites the Zenodo-versioned train-test splits.** If you wish to train on the splits as
+shipped, drop `--force`.
 
-To check your own embeddings rather than replace them, re-embed one artifact and compare on
-**relative L2, never cosine**: under 1e-4 is a match, ~2e-6 is multi-threaded CPU reduction
+To check your own embeddings rather than replace them, re-embed one **artifact(what is artifact??)** and compare on
+relative L2: under 1e-4 is a match, ~2e-6 is multi-threaded CPU reduction
 order, and ~5e-3 means the weights loaded at full float32 instead of the bfloat16 rounding
 `embed_sequences.py` pins.
 
-## What the runner leaves alone
+## --allow-destructive Description
 
 Six targets would overwrite a published value, so whenever a depth selects one it prints
 `SKIPPED` instead of running, unless you add `--allow-destructive`: `cluster_split`,
@@ -216,11 +174,11 @@ python paper/figures/fig3/panel_3d.py   # one panel of it
 [FIGURES.md](FIGURES.md) maps each panel to its script, input and `cwd`. Panels 3e and 4b
 carry the double-filter and naturalness results.
 
-## 2 and 3 · One stage at a time
+## If you wish to run one stage at a time
 
-The runner flags above already run these stages. The commands here are the by-hand version,
-for when you want a single stage rather than a whole depth. Each is labelled with the target
-that covers it.
+The above scripts already run these stages built in the shell scripts. 
+The commands here are the by-hand version, for when you want a single stage rather than a whole depth. 
+Each is labelled with the target that covers it.
 
 The sequencing archive has every intermediate, so you can pick up at raw reads, trimmed
 reads, alignments, or the final read counts. The read counts are already in the repo,
