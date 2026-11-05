@@ -66,6 +66,21 @@ bash paper/tools/render_all_figures.sh --run --heavy     # 3 · + training (use 
 47 targets: 34 selected at depth 1, 38 at depth 2, 45 at depth 3 (`--heavy` implies `--full`).
 Naming a target runs it whatever its tier.
 
+**No depth re-embeds nor run the SolubleMPNN resurfacing pipeline.**
+
+- **Embeddings** If you want to freshly embed ESM-C embeddings, there's a separate shell script. Run it before the above reproduction if you want to test embedding reproducibility on your machine: 
+
+      bash paper/tools/embed_all.sh --list                      # what it can rebuild
+      bash paper/tools/embed_all.sh --all                       # dry run, shows every target
+      bash paper/tools/embed_all.sh --run --all --device cuda:0  # existing outputs are skipped
+      bash paper/tools/embed_all.sh --run --force uniref         # replace one, to compare
+
+- **Resurfacing** (SolubleMPNN variant generation, then AlphaFold2 and PyRosetta validation)
+  is a separate workflow with its own instructions:
+  [bindcraft_rescue_pipeline/README.md](../../ToxSynFilterPipeline/bindcraft_rescue_pipeline/README.md).
+  The runner's rescue targets only redraw its stored output, so the Figure 5 panels you get
+  are plots of the published run, whatever else you rebuild.
+
 ## What the runner leaves alone
 
 Six targets would overwrite a published value, so whenever a depth selects one it prints
@@ -167,9 +182,6 @@ under `tmux`.
 python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --dry-run
 python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py
 ```
-
-SolubleMPNN-driven resurfacing needs separate LigandMPNN and BindCraft environments; see its
-[workflow](../../ToxSynFilterPipeline/bindcraft_rescue_pipeline/README.md).
 
 ## Checking your copy
 

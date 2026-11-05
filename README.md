@@ -68,10 +68,17 @@ reproducible off the git clone. The remaining figures require additional Zenodo 
 that were too large for git, at
 [doi:10.5281/zenodo.21842544](https://doi.org/10.5281/zenodo.21842544):
 
-- **`ToxSynFilter_large_data.tar.gz`** (2.8 GB, 7.2 GB unpacked) — download this to reproduce all
-  analysis and figures.
+- **`ToxSynFilter_large_data.tar.gz`** (2.8 GB, 7.2 GB unpacked) — download this to retrain the
+  models and rebuild every figure. It does not cover the two GPU steps below.
 - **`NGS_raw_toxicity.tar.gz`** (18.2 GB) — raw sequencing data. Not necessary unless you
   want to reproduce the entire NGS count processing from the FASTQ files.
+
+Two steps need a GPU and their own environments, so they are separate from the figure runner:
+ESM-C embedding, and the SolubleMPNN resurfacing pipeline behind Figure 5. The resurfacing
+scripts are in this repo and its starting structures ship in the bundle, so it is reproducible
+— just not in one command. Its own
+[workflow](ToxSynFilterPipeline/bindcraft_rescue_pipeline/README.md) has the LigandMPNN and
+BindCraft install steps.
 
 See [REPRODUCIBILITY.md](paper/docs/REPRODUCIBILITY.md) in `paper/docs/` for full details.
 
