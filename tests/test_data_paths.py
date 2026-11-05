@@ -29,7 +29,7 @@ class TestRootResolution(unittest.TestCase):
             self.LOCAL_PRESENT)
 
     def test_bundle_used_when_local_is_absent(self):
-        """A clone with external_data/ unpacked beside it needs no configuration."""
+        """A clone with ToxSynFilter_large_data/ unpacked beside it needs no configuration."""
         self.assertEqual(
             data_paths._root(self.ENV, self.LOCAL_ABSENT, "ToxFilter_data"),
             data_paths.EXTERNAL_DATA / "ToxFilter_data")

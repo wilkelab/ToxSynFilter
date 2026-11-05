@@ -1,36 +1,35 @@
 # FIGURES.md — panel → script → working directory → input
 
-The map a reproducer needs to rebuild one panel. [`PROVENANCE.md`](PROVENANCE.md) covers the
-pipeline upstream of the figures; the [repo-root README](../../README.md) covers install and
-the external data bundle.
+The map a reproducer needs to rebuild one panel.
+[`REPRODUCIBILITY.md`](REPRODUCIBILITY.md) covers install, the data bundle and every runner
+command; [`PROVENANCE.md`](PROVENANCE.md) covers the pipeline upstream of the figures.
 
-## Regenerate
+To act on a row below, name its target — that runs it whatever its tier. `--list` prints the
+same mapping from the runner itself:
 
 ```bash
 bash paper/tools/render_all_figures.sh --list   # every target: name, tier, cwd, note
-bash paper/tools/render_all_figures.sh          # dry run of the quick set — touches nothing
-bash paper/tools/render_all_figures.sh --run    # quick set (32 of 45 targets), then collect
 ```
-
-`--full` swaps the 2 quick stand-ins for the 6 slow targets that re-run inference or DESeq2
-(36 total); `--heavy` adds the 7 that retrain, re-embed or recompute SHAP (43 total). Naming
-a target runs it whatever its tier; `--help` for the rest. A `--run` collects when it
-finishes; `--collect-only` copies existing renders without re-running a producer, and
-`python paper/figures/scripts/collect_figures.py --check` reports gallery staleness and
-copies nothing. Six targets rewrite a published
-value and print `SKIPPED` without `--allow-destructive`: `cluster_split`,
-`natfilter_5class`, `umapsweep_full`, `1c`, `shap_full`, `4a_cache`. Panels the quick set
-skips stay as the tracked copies in `paper/figures/supplemental/`, so a quick run still
-leaves the gallery complete.
 
 ## Conventions
 
-**`cwd` is load-bearing** — several producers write to relative paths, so launching one from
-the wrong directory puts its output somewhere the collector never looks. `root` = repo root,
-`own` = the script's own directory, `any` = repo-anchored and cwd-independent. Path
-shorthand: `PIPE/` = `ToxSynFilterPipeline/`, `FI/` = `paper/data/figure_inputs/`, `MONO/` =
-`paper/validation/monoculture/Plotting_monoculture/`. Representative seed for single-seed
-panels: **5132030**.
+**Where you launch a script matters.** Several of them write to paths relative to the current
+directory, so running one from the wrong place leaves its output somewhere the collector never
+looks for it, and the panel silently stays stale. The `cwd` column below says where to stand:
+
+| `cwd` | Run the script from |
+|---|---|
+| `root` | the repository root |
+| `own` | the folder the script itself lives in |
+| `any` | anywhere — it works out its own paths and does not care |
+
+A `cwd` entry can also name the folder outright, such as `PIPE/`.
+
+Folder names are shortened throughout: `PIPE/` is `ToxSynFilterPipeline/`, `FI/` is
+`paper/data/figure_inputs/`, and `MONO/` is
+`paper/validation/monoculture/Plotting_monoculture/`.
+
+Panels that show one seed rather than all five use seed **5132030**.
 
 ## Main
 
@@ -49,18 +48,18 @@ the composite when the page is laid out.
 
 ### What each panel reads
 
-Two main panels need the external bundle: **2a**, which reads the seed-5132026 split CSVs,
+Two main panels need the Zenodo bundle: **2a**, which reads the seed-5132026 split CSVs,
 and **5b**, which reads the stored rescue `umap_cache.npz`. Every other main panel reads a
 tracked file under `FI/` and renders from a bare clone, so `figure2.py` and `figure5.py` are
 the only composites that cannot. Rebuilding a tracked input is a separate question — the
-producer targets for 2b and 4a do need external data even though the panels do not.
+producer targets for 2b and 4a do need Zenodo data even though the panels do not.
 
 | Panel | Module | Reads |
 |---|---|---|
 | 1b | `fig1/supp_dist_log2fc.py` | both `paper/data/T2_M1_vs_M2_DESeq2_shrunken_{7k,30k}.csv`; one run writes Figure 1b from the 7k table and the supplemental `dist_log2FC_meta` from the 30k |
 | 1c | `fig1/panel_1c.py` | `paper/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv` |
 | 1d | `fig1/panel_1d.py` | `MONO/monoculture_od_combined_tidy.csv`, trial 2, induced arm only |
-| 2a | `fig2/panel_2a.py` | the seed-5132026 split CSVs (external), train and test pooled |
+| 2a | `fig2/panel_2a.py` | the seed-5132026 split CSVs (Zenodo), train and test pooled |
 | 2b | `fig2/panel_2b.py` | `FI/Fig2_PCA_embeddings/pca_coords.csv` + `pca_meta.csv`. Target `2b_coords` rebuilds them from the seed-5132026 splits into `PIPE/outputs/Fig2_PCA_embeddings/`, from which they are copied in |
 | 3b | `fig3/panel_3b.py` | `FI/model_training_0611/seed_5132030/01b_crosscheck_toxfilters/crosscheck_predictions.csv`. Tracked, so the panel renders from a bare clone; target `3b` (`train/01b_crosscheck_toxfilter.py`) is its only producer |
 | 3c | `fig3/panel_3c.py` | the same file, BC head on the bindcraft split |
@@ -71,7 +70,7 @@ producer targets for 2b and 4a do need external data even though the panels do n
 | 4c | `fig4/panel_c.py` | the three `*_od_tidy.csv` under `MONO/`, trial 1, induced arm only |
 | 4d | `fig4/panel_d.py` | `FI/figure_tables/leah_canonical/predictions.csv` |
 | 4e | `fig4/panel_e.py` | the same file; a sequence passes when it is nontoxic and called metagenomic or uniref |
-| 5b | `fig5/panel_5b.py` | the stored `umap_cache.npz` (`data_paths.RESCUE_UMAP_CACHE`, external) |
+| 5b | `fig5/panel_5b.py` | the stored `umap_cache.npz` (`data_paths.RESCUE_UMAP_CACHE`, Zenodo) |
 | 5c | `fig5/panel_5c.py` | `FI/rescue_funnel/funnel_per_temperature_canonical.csv`. Draws T=0.3 through T=10 and leaves out the T=100 rows the table also holds, so it shows one fewer temperature than 5b |
 | 5d | `fig5/panel_5d.py` | `MONO/Rescue/pooled/rescue_pooled_tidy.csv`, written by `tidy_monoculture_od.py` |
 
@@ -159,7 +158,7 @@ number. PLL is per sequence, so which shard a sequence lands in changes nothing;
 re-score lands ~8e-4 from the stored GPU values, enough to flip only a vote-boundary sequence.
 
 Other inputs: `models/ToxSynFilter_5seeds/seed_5132030/natfilter_pca20.pkl`,
-`paper/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv`, the seed-5132030 splits (external).
+`paper/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv`, the seed-5132030 splits (Zenodo).
 
 ## Figure inputs under `FI/`
 

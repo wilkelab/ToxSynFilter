@@ -1,19 +1,3 @@
-# R packages for the Rscript-produced panels (see FIGURES.md). Same policy as
-# requirements.txt: direct dependencies only, no pin unless a version is load-bearing.
-# Nothing here is pinned -- no R panel has been shown to depend on a version, so the
-# trailing versions are the record of what last rendered them, not a constraint.
-# Transitive packages resolve on their own: SummarizedExperiment under DESeq2,
-# scales/forcats/the rest of the tidyverse under tidyverse.
-#
-#   install.packages(c("tidyverse", "cowplot", "ggrepel", "patchwork"))
-#   install.packages("BiocManager"); BiocManager::install("DESeq2")
-#
-# Rendered under R 4.5.3. ggplot2 4.x renders theme text larger relative to a fixed
-# ggsave() canvas than the version that produced the tracked R PNGs in May 2026, so a
-# re-render moves the typography while the plotted data stay the same. If that ever has
-# to be frozen, pin ggplot2 here and say why -- this comment is the record.
-
-# CRAN
 tidyverse        # 2.0.0  readr/dplyr/tidyr/ggplot2/tibble/stringr/purrr/forcats/scales
 cowplot          # 1.2.0
 ggrepel          # 0.9.8

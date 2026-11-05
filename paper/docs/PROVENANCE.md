@@ -3,7 +3,7 @@
 **The per-sample read counts already ship in the repo**, under
 `paper/R_scripts/Deseq2_pipeline/GSAF_data_{7k,30k}/`, so Stage 0 is provenance rather than a
 dependency and the fastest real entry point is the DESeq2 step. Downloads and setup:
-[BUNDLE.md](BUNDLE.md). Panels and the `cwd` each one needs: [FIGURES.md](FIGURES.md).
+[REPRODUCIBILITY.md](REPRODUCIBILITY.md). Panels and the `cwd` each one needs: [FIGURES.md](FIGURES.md).
 
 ## The chain
 
@@ -74,4 +74,4 @@ branch is launched one script at a time. No single command rebuilds every stage 
   one parent came from a separate run — see the
   [rescue README](../../ToxSynFilterPipeline/bindcraft_rescue_pipeline/README.md).
 - Clustering has no fixed random seed, so a fresh split is not the paper's. Use the bundled
-  splits — [BUNDLE.md](BUNDLE.md), "Reproducibility".
+  splits — [REPRODUCIBILITY.md](REPRODUCIBILITY.md), "Reproducibility".

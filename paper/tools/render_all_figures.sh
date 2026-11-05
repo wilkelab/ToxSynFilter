@@ -42,7 +42,7 @@ UNTESTED="${PIPE}/outputs/untested"
 # outside the repo or is untracked run output; tracked inputs need no declaration.
 DR="${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}"
 BTB="${BITS_TO_BINDERS_DATA:-/home/dhc837/bits-to-binders/data}"
-EXT="${TOXFILTER_EXTERNAL_DATA:-$(dirname "$REPO")/external_data}"
+EXT="${TOXFILTER_EXTERNAL_DATA:-$(dirname "$REPO")/ToxSynFilter_large_data}"
 SPLITS26="${DR}/splits_mfix0611_seed5132026"
 SPLITS30="${DR}/splits_mfix0611_seed5132030"
 RUNSEED="${PIPE}/outputs_model_training_0611/seed_5132030"
@@ -244,7 +244,7 @@ if [[ $COLLECT_ONLY -eq 0 ]]; then
             echo "  ERROR: no such directory"; FAILED+=("$NAME"); continue
         fi
         if ! missing_inputs "${INPUTS:-}"; then
-            echo "  BLOCKED — fetch the input(s) above, or see paper/docs/BUNDLE.md"
+            echo "  BLOCKED — fetch the input(s) above, or see paper/docs/REPRODUCIBILITY.md"
             BLOCKED+=("$NAME"); continue
         fi
         if [[ $DRY_RUN -eq 0 && $ALLOW_DESTRUCTIVE -eq 0 && "$DESTRUCTIVE" == *" ${NAME} "* ]]; then

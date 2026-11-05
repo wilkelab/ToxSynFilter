@@ -1,10 +1,10 @@
 """Shared external-data paths for training, analysis, and figure reproduction.
 
-Unpack the release bundle as external_data/ beside the checkout and nothing needs setting.
+Unpack the release bundle as ToxSynFilter_large_data/ beside the checkout and nothing needs setting.
 Keep the data elsewhere and TOXFILTER_DATA_ROOT, BITS_TO_BINDERS_DATA and
 TOXFILTER_EXTERNAL_DATA override the three roots. Files that sit at a different subpath in
 the bundle than on the machine that built them resolve through _bundle_or_lab() below.
-See docs/BUNDLE.md for the expected contents.
+See paper/docs/REPRODUCIBILITY.md for the expected contents.
 """
 import os
 from pathlib import Path
@@ -15,20 +15,21 @@ from pathlib import Path
 # to know how deep it is. Moving this file means changing the hop below.
 REPO = Path(__file__).resolve().parents[1]
 
-# ── The external delivery root (external_data/) ──────────────────────────────
-# Holds the unpacked bundle; paper/docs/BUNDLE.md lists its folders. Defaults to
-# external_data/ beside this checkout, the layout BUNDLE.md documents, whether or not it
+# ── The external delivery root (ToxSynFilter_large_data/) ──────────────────────────────
+# Holds the unpacked bundle; paper/docs/REPRODUCIBILITY.md lists its folders. Defaults to
+# ToxSynFilter_large_data/ beside this checkout, the documented layout, whether or not it
 # exists yet: a missing bundle should name that path and not some unrelated directory that
 # happens to sit higher up. The two roots below fall back to subfolders of it.
-# Override: export TOXFILTER_EXTERNAL_DATA=/path/to/external_data
+# Override: export TOXFILTER_EXTERNAL_DATA=/path/to/ToxSynFilter_large_data
 # Nothing writes to a path built from this constant. Run output goes to RESCUE_OUT or
 # beside the script, but RESCUE_OUT hangs off DATA_ROOT, so it lands inside this
 # directory on a machine where the bundle is supplying the data as well.
-EXTERNAL_DATA = Path(os.environ.get("TOXFILTER_EXTERNAL_DATA", REPO.parent / "external_data"))
+EXTERNAL_DATA = Path(os.environ.get("TOXFILTER_EXTERNAL_DATA", REPO.parent / "ToxSynFilter_large_data"))
 
 
 # ── Release rehearsal ────────────────────────────────────────────────────────
-# Set TOXFILTER_STRICT_BUNDLE=1 to resolve every path inside the bundle and nowhere else.
+# Set TOXFILTER_STRICT_BUNDLE=1 to resolve the dual-located paths below inside the bundle
+# only, dropping their fallback on the machine that built it.
 # Anything the bundle is missing then fails here, instead of quietly reading a local copy
 # that a recipient will not have; on the machine that built the bundle, a rehearsal without
 # this flag can only prove the local data exists.
@@ -39,7 +40,7 @@ STRICT_BUNDLE = os.environ.get("TOXFILTER_STRICT_BUNDLE", "") not in ("", "0")
 def _root(env_var: str, local: str, bundle_subdir: str) -> Path:
     """Resolve a data root: the env var, else the local path if it exists, else the bundle.
 
-    The bundle fallback is what lets a clone with external_data/ unpacked beside it run with
+    The bundle fallback is what lets a clone with ToxSynFilter_large_data/ unpacked beside it run with
     no configuration, while a machine holding the data at `local` keeps reading it from there.
     STRICT_BUNDLE skips `local`, so a rehearsal cannot answer out of it. An explicit env var
     still wins either way, which is how a rehearsal names the bundle it is testing.

@@ -154,7 +154,7 @@
         "15.5% of its rows are therefore MM-led and out-of-distribution for every model."
       ],
       "n_seqs": 9156,
-      "warning": "READ BY NOTHING as of 2026-08-18. 04b_predict_leah_double_filter.py:46-51 was repointed to LEAH_MPNN_EMBEDDINGS after this file was found to be a different embedding set than the shipped Figure 5d. This 190 MB file is now an orphan; it is still listed in data_paths.py as LEAH_NO_MPNN_EMBEDDINGS and shipped by paper/docs/VERIFY_BUNDLE.md."
+      "warning": "READ BY NOTHING as of 2026-08-18. 04b_predict_leah_double_filter.py:46-51 was repointed to LEAH_MPNN_EMBEDDINGS after this file was found to be a different embedding set than the shipped Figure 5d. This 190 MB file is now an orphan; it is still listed in data_paths.py as LEAH_NO_MPNN_EMBEDDINGS and shipped in the data bundle."
     },
     "legacy_naturalness": {
       "description": "DEAD — 6 pre-project embedding CSVs under Naturalness_classification/embeddings/",
