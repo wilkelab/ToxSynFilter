@@ -1,13 +1,11 @@
 # ToxSynFilter — reproducing the paper
 
-Commands to rebuild the paper's numbers and figures, in the order you would run them.
-Nothing here is byte-for-byte reproducible: the clustering step runs MMseqs2 without a fixed
-seed, so a fresh run of it splits the data differently. The conclusions reproduce; the exact
-model fits and image bytes do not. See [What matches](#what-matches-and-what-does-not).
+This document contains instructions to reproduce results and figures from the paper. Not all is reproducible byte-by-byte, because some steps include non-deterministic processes such as unseeded mmseqs2. Most will be the same, and some variability could exist. See [What matches](#what-matches-and-what-does-not).
 
 ## 1 · Install
 
 ```bash
+# If you haven't done already, run the below code
 git clone --depth 1 https://github.com/Doug-Chang/ToxSynFilter.git
 cd ToxSynFilter
 python -m venv .venv && source .venv/bin/activate
@@ -24,11 +22,9 @@ tar -xzf ToxSynFilter_large_data.tar.gz -C ..        # creates ../ToxSynFilter_l
 export TOXFILTER_STRICT_BUNDLE=1                     # only once the bundle is unpacked
 ```
 
-Scripts find the bundle themselves through `src/data_paths.py`; there is nothing else to
-configure. `MANIFEST.txt` in the bundle has an md5 and byte count per file — worth checking,
-because a truncated CSV reads fine and only shows up later as wrong numbers.
+Scripts find the bundle themselves through `src/data_paths.py`; there is nothing else to configure. 
 
-Also needed, depending on how far you go:
+Also needed, depending on how far you reproduce the pipeline:
 
 - `mmseqs` on `PATH` for anything that clusters sequences. Each script shells out to it, so a
   missing binary fails partway through the run rather than at import.
@@ -86,8 +82,7 @@ so its numbers differ from the file above.
 
 ## 3 · Rebuild the figures
 
-One script does all of it. Pick how much it recomputes; you do not have to run the cheaper
-ones first.
+One script does all of it. You can pick how much it recomputes and you do not have to run the cheaper ones first.
 
 ```bash
 # What can run on this machine? Executes nothing.
@@ -151,44 +146,41 @@ Starting from sequences instead of stored embeddings. Steps 2 and 3 need a GPU; 
 CPU. Resurfacing is out of scope — see the rescue README above.
 
 ```bash
-# 1 · DESeq2 on the read counts, which is what labels a sequence toxic.
+# 1 · Run Deseq2 pipeline and label toxic sequences
 (cd paper/R_scripts/Deseq2_pipeline && Rscript DESEQ2_pipeline_080426.R 7k \
   && Rscript DESEQ2_pipeline_080426.R 30k && python promote_deseq2_labels.py --force)
-# Expect 7,330 rows with 2,032 toxic (7k) and 29,957 with 2,200 (30k).
 
-# 2 · Join labels to sequences and embed with ESM-C. The output is datestamped, so put it
-#     where the downstream scripts look, keeping the shipped file alongside.
+# 2 · Prepare data--Join DESeq2 results to reference sequences, label toxicity, and embed with ESMC. 
+# Outputs are datemarked, so need to move it to the original to run downstream scripts
 M=$(python -c 'from data_paths import DF_ORIGINAL; print(DF_ORIGINAL.parent)')
 STAMP=$(date +%Y%m%d)
 python ToxSynFilterPipeline/data_prep/00_consolidate_data.py --device cuda:0
 mv -n "$M/df_original_mfix0603.csv" "$M/df_original_mfix0603.shipped.csv"
 mv "$M/df_original_$STAMP.csv" "$M/df_original_mfix0603.csv"
 
-# 3 · Re-embed the other sequence sets the pipeline reads.
+# 3 · re-embed sequence datasets the pipeline consumes. 
 bash paper/tools/embed_all.sh --run --force --device cuda:0 \
   uniref joint_bindcraft joint_boltzgen joint_rfdiffusion3
 python ToxSynFilterPipeline/data_prep/prepare_leah_embeddings.py --device cuda:0 --force
 
-# 4 · Cluster, split and train all five seeds. --n-jobs defaults to 48, where the
-#     orchestrator estimates ~1.5 h; each fit holds ~2 GB, so peak memory is n_jobs x 2 GB.
-#     --force overwrites the Zenodo-versioned splits; drop it to train on the shipped ones.
+# 4 · split and train all five seeds. --n-jobs defaults to 48. it takes ~24 h at 32 cores.
+NJ=32
 python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --dry-run
-python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --force --n-jobs 32
+python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --force --n-jobs "$NJ"
 
-# 5 · The 5-class NatFilter and the UMAP analyses. Needs mmseqs on PATH. Both are unseeded
-#     by design — they rebuild the analysis, not the published coordinates.
+# 5 · the 5-class NatFilter and the UMAP arm. Needs MMseqs2 on PATH. 
 python ToxSynFilterPipeline/data_prep/aux_build_5class_embeddings_mfix.py
 bash paper/tools/render_all_figures.sh --run --allow-destructive \
   natfilter_5class umapsweep_full 4a_cache umapclust natgen
 
-# 6 · Inference and panels (may run overnight), then publish your run's tables and redraw
-#     from them. The second render is panels only, so it takes minutes.
+# 6 · inference and panels (may run overnight), then publish your run's tables and
+#     redraw from them. The second render_all_figures.sh is cheap to do: panels only, so takes minutes.
 bash paper/tools/render_all_figures.sh --run --heavy
 python paper/tools/export_figure_tables.py --panel all
 bash paper/tools/render_all_figures.sh --run
 ```
 
-**Do not skip the `export_figure_tables.py` line in step 6.** Every panel reads a tracked
+**For step 6, do not skip `export_figure_tables.py`.** Every panel reads a tracked
 table under `paper/data/figure_inputs/`, and that script is the only thing that refreshes
 them. Skip it and the figures redraw the shipped tables: a full retrain changes nothing on
 the page and nothing warns you. It has to run between the two renders, because two of the
@@ -249,7 +241,7 @@ split without disturbing the one training uses: run alone it writes to
 | | |
 |---|---|
 | **Identical** | Labels from the read counts, predictions from the shipped models, and Figure 4b. |
-| **Different by design** | The clustering step has no fixed random seed, so rerunning it splits the data differently. About 4.6% of sequences land in a different cluster, and models retrained on that split come out slightly different. Use the bundled splits to match the paper. |
+| **Different by design** | The clustering step has no fixed random seed, so rerunning it splits the data differently. 
 | **Different** | The rescue pipeline samples sequences at random, and the SHAP analysis has no fixed seed. Top results are stable, the tails reorder. |
 
 `PROVENANCE.md` maps every input to every output.
