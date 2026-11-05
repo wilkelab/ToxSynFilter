@@ -1,6 +1,6 @@
 # ToxSynFilter — reproducing the paper
 
-This document contains instructions to reproduce results and figures from the paper. Not all is reproducible byte-by-byte, because some steps include non-deterministic processes such as unseeded mmseqs2. Most will be the same, and some variability could exist. 
+This document contains instructions to reproduce results and figures from the paper. Not all is reproducible byte-by-byte, because some steps include non-deterministic processes such as unseeded mmseqs2. Most will be the same, and some variability could exist.
 
 After accessing the Zenodo datasets [doi:10.5281/zenodo.21842544](https://doi.org/10.5281/zenodo.21842544):
 
@@ -8,15 +8,23 @@ Only `ToxSynFilter_large_data.tar.gz` is needed to rebuild the figures; download
 
 ```bash
 tar -xzf ToxSynFilter_large_data.tar.gz -C ..     # unpacks ToxSynFilter_large_data/ beside your clone
-
 ```
+
 so that
-    ToxSynFilter/       repo, models included
+
+    ToxSynFilter/                 repo, models included
     ToxSynFilter_large_data/      larger files
 
 ## Setup
 
-**Point the scripts at the Zenodo data.** 
+**Following steps assume that the repo is installed first.** 
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e .                     
+```
+
+**Point the scripts at the Zenodo data.**
 
 ```bash
 (cd ../ToxSynFilter_large_data && ./setup_links.sh)   # makes 4 shortcuts; Figures 4a and 5b need them
@@ -36,24 +44,41 @@ itself, so a missing binary fails at run time rather than at import.
 The DESeq2 step and the other Rscript panels need `Rscript` and the packages in
 `paper/R_scripts/requirements-R.txt`.
 
-## Plot the figures in the paper
+## How deep do you want to go
+
+Three depths. Pick one; you do not need to run the shallower ones first.
+
+| | Recomputes | Needs | Roughly |
+|---|---|---|---|
+| **1 · Panels** | nothing; draws the stored tables | the clone; the bundle only for panels 2a and 5b | minutes |
+| **2 · Analysis** | the 30k DESeq2 labels and 5-seed inference | the bundle | hours |
+| **3 · Models** | training and the hyperparameter ablation | the bundle | hours, and **it will not match the paper exactly** |
+
+One script covers all three, and the flags are the depth:
+
+```bash
+bash paper/tools/render_all_figures.sh --check --heavy   # runs nothing; says what is possible here
+bash paper/tools/render_all_figures.sh --run             # 1 · panels from the stored tables
+bash paper/tools/render_all_figures.sh --run --full      # 2 · + DESeq2 and 5-seed inference
+bash paper/tools/render_all_figures.sh --run --heavy     # 3 · + training and re-embedding (use tmux)
+```
+
+Six targets would replace a published value with one that cannot be reproduced, so the runner
+prints `SKIPPED` for them at every depth unless you add `--allow-destructive`. That is why
+depth 2 rebuilds only the 30k labels — the 7k arm is target `1c` — and why depth 3 does not
+re-cluster. Depth 3 also does not re-embed: `embed_all` is a dry run without its own `--run`.
+
+Re-clustering is the one step that moves the paper's numbers, because MMseqs2 runs unseeded.
+The train/test partition itself is seeded (`00_cluster_and_split.py:20`). Stay on the bundled
+splits to match the paper.
+
+## 1 · Panels
 
 `--check` resolves every target's inputs and runs nothing, so it answers what this machine
 can do: a target with a missing input is reported `BLOCKED` and skipped, and only a target
 that ran and returned non-zero is `FAILED`. `--list` names every target, its tier and its
 working directory, and ends with what it does not draw itself: three schematics, two
-notebooks and the UMAP lookalike chain;
-[FIGURES.md](FIGURES.md) records what each panel reads, and panels 3e and 4b carry the
-double-filter and naturalness results.
-
-```bash
-bash paper/tools/render_all_figures.sh --check --heavy   # what is runnable here
-bash paper/tools/render_all_figures.sh --run            # panels from the tracked tables
-bash paper/tools/render_all_figures.sh --run --full     # + DESeq2 and 5-seed inference
-bash paper/tools/render_all_figures.sh --run --heavy    # + training and re-embedding (hours; use tmux)
-python paper/figures/figure3.py                         # or one whole figure at a time
-python paper/figures/fig3/panel_3d.py                   # or one panel of it
-```
+notebooks and the UMAP lookalike chain.
 
 47 targets are defined. The default run takes the 34 that read stored tables and caches;
 `--full` swaps the 2 quick stand-ins for the 6 that re-run inference or DESeq2 (38), and
@@ -65,22 +90,39 @@ Six targets replace a published value with one that cannot be reproduced, and pr
 `SKIPPED` unless you pass `--allow-destructive`: `cluster_split`, `natfilter_5class`,
 `umapsweep_full`, `1c`, `shap_full` and `4a_cache`.
 
+Two targets report `NEEDS RUN` rather than `BLOCKED`, and a fresh clone is expected to show
+both. `vennunan` and `seedsens` are QC targets that read another target's run output, so no
+download satisfies them: `--full` produces what `vennunan` needs, `--heavy` what `seedsens`
+needs. Neither draws a published panel.
+
 A `--run` copies finished panels into the galleries when it ends. `--collect-only` does that
 copy on its own without re-running any producer, and
 `python paper/figures/scripts/collect_figures.py --check` reports gallery staleness without
 copying anything.
 
-## Rebuilding the inputs
+One figure or one panel at a time:
 
-These stages regenerate what the tracked tables already hold. Run them in this order;
-each needs the Zenodo data bundle.
+```bash
+python paper/figures/figure3.py         # a whole figure
+python paper/figures/fig3/panel_3d.py   # one panel of it
+```
+
+[FIGURES.md](FIGURES.md) records what each panel reads and the working directory each
+producer needs. Panels 3e and 4b carry the double-filter and naturalness results.
+
+## 2 and 3 · One stage at a time
+
+The runner flags above already run these stages. The commands here are the by-hand version,
+for when you want a single stage rather than a whole depth. Each is labelled with the target
+that covers it.
 
 The sequencing archive has every intermediate, so you can pick up at raw reads, trimmed
 reads, alignments, or the final read counts. The read counts are already in the repo,
 30 CSVs under `paper/R_scripts/Deseq2_pipeline/GSAF_data_7k/` and `GSAF_data_30k/`, which
 makes them the quickest starting point.
 
-**Rebuild the toxicity labels from read counts** (needs R and DESeq2)
+**Rebuild the toxicity labels from read counts** — depth 2, targets `1c` (7k) and `deseq30k`
+(30k). Needs R and DESeq2. Only the 30k arm runs at depth 2; `1c` is on the destructive list.
 
 ```bash
 (
@@ -93,10 +135,18 @@ makes them the quickest starting point.
 
 You should get 7,330 rows with 2,032 toxic for 7k, and 29,957 with 2,200 for 30k.
 
-**Embed and split** (needs MMseqs2 on `PATH`)
+**Run inference** on the stored test and CAR-T embeddings. Target `suppke` covers
+`04_predict_leah.py`; no target runs `03_combined_inference.py`.
 
-These two write into the data root, which they do not create, so name it first. Asking
-`data_paths` for it gives whatever the rest of the pipeline will use:
+```bash
+python ToxSynFilterPipeline/inference/03_combined_inference.py
+python ToxSynFilterPipeline/inference/04_predict_leah.py
+```
+
+**Embed and split** — depth 3, target `cluster_split`; `00_consolidate_data.py` has no
+target. Needs MMseqs2 on
+`PATH`. These two write into the data root, which they do not create, so name it first.
+Asking `data_paths` for it gives whatever the rest of the pipeline will use:
 
 ```bash
 export TOXFILTER_DATA_ROOT=$(python -c "from data_paths import DATA_ROOT; print(DATA_ROOT)")
@@ -110,48 +160,25 @@ python ToxSynFilterPipeline/data_prep/00_cluster_and_split.py \
   --input "$TOXFILTER_DATA_ROOT/MMseqs2_output/df_rebuilt.csv"
 ```
 
-**Train the five seed-classifiers.** The orchestrator skips a stage when its output files exist, which
-is not a freshness check: after changing inputs or settings, pass `--force` or delete the
-affected outputs. Run it under `tmux`.
+Neither command touches the published splits. `00_cluster_and_split.py` defaults its
+`--output-dir` to `data_paths.STANDALONE_SPLITS_SINK`, i.e. `splits_standalone_run/`, because
+MMseqs2 runs unseeded and an overwrite would be unrecoverable. Training on a fresh split means
+pointing the trainer at that directory yourself.
+
+**Train the five seed-classifiers** — depth 3, targets `train_all` and `natfilter_5class`.
+The orchestrator skips a stage when its output files exist, which is not a freshness check:
+after changing inputs or settings, pass `--force` or delete the affected outputs. Run it
+under `tmux`.
 
 ```bash
 python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --dry-run
 python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py
 ```
 
-**Run inference** on the stored test and CAR-T embeddings
-
-```bash
-python ToxSynFilterPipeline/inference/03_combined_inference.py
-python ToxSynFilterPipeline/inference/04_predict_leah.py
-```
-
 SolubleMPNN-driven resurfacing needs separate LigandMPNN and BindCraft environments; see its
 [workflow](../../ToxSynFilterPipeline/bindcraft_rescue_pipeline/README.md).
 
-## What's in the bundle
-
-85 files, 7.2 GB unpacked: 83 data files, `MANIFEST.txt` and `setup_links.sh`. 
-
-`MANIFEST.txt` gives an md5 and byte count for each file, so you can check one unpacked file
-against it — a truncated CSV otherwise reads fine and only shows up as wrong numbers later.
-
-| Folder | Size | What it is |
-|---|---:|---|
-| `ToxFilter_data/` | 7.1 GB | Almost all of it. Train/test splits for 5 seeds, the table they were split from, 50,000 UniRef sequences used as the natural class, designs from BindCraft / BoltzGen / RFdiffusion3, the CAR-T transfer set, and the UMAP files. Every row carries its own 960-number embedding, so the files are very wide. |
-| `rescue_inputs/` | 67 MB | Entry points for the rescue pipeline: the three parent structures, the design metadata, stage 04's input FASTA, and both parent lists. `selected_parent_designs.csv` is what `02_select_parent_designs.py` picks (T01A1279/T01A1470); `selected_parent_designs_figure5.csv` is the published set (T01A1011/T01A1470), whose T01A1011 comes from a separate run and so is not returned by automatic selection. |
-| `BaseSpace/` | 12 MB | Sequencing reference files, scripts and sample lists. |
-| `bits_to_binders_data/` | 5 MB | The label table scripts 04 and 04b join against. |
-
-## Reproducibility
-
-| | |
-|---|---|
-| **Identical** | Labels from the read counts, predictions from the shipped models, and Figure 4b. |
-| **Different by design** | The clustering step has no fixed random seed, so rerunning it splits the data differently. About 4.6% of sequences land in a different cluster, and models retrained on that split come out slightly different. Use the bundled splits to match the paper. |
-| **Different** | The rescue pipeline samples sequences at random, and the SHAP analysis has no fixed seed. Top results are stable, the tails reorder. |
-
-## Final check
+## Checking your copy
 
 Two tests. The first says the split is clean, the second says the models still give their
 published answers. Both find the bundle through `data_paths`, so neither needs configuring.
@@ -212,6 +239,29 @@ scikit-learn version warning is expected and does not change the answers.
 
 These counts are the plain-argmax naturalness rule. The same run writes a second copy under
 `--output-dir-thresh` applying the relaxed rule, which is the tree the published figures read,
-so its counts are not the same.
+so its counts are not the same. The console's last summary block is that relaxed copy, not the
+file `cat` prints — compare the CSV, not the terminal.
+
+## What's in the bundle
+
+85 files, 7.2 GB unpacked: 83 data files, `MANIFEST.txt` and `setup_links.sh`.
+
+`MANIFEST.txt` gives an md5 and byte count for each file, so you can check one unpacked file
+against it — a truncated CSV otherwise reads fine and only shows up as wrong numbers later.
+
+| Folder | Size | What it is |
+|---|---:|---|
+| `ToxFilter_data/` | 7.1 GB | Almost all of it. Train/test splits for 5 seeds, the table they were split from, 50,000 UniRef sequences used as the natural class, designs from BindCraft / BoltzGen / RFdiffusion3, the CAR-T transfer set, and the UMAP files. Every row carries its own 960-number embedding, so the files are very wide. |
+| `rescue_inputs/` | 67 MB | Entry points for the rescue pipeline: the three parent structures, the design metadata, stage 04's input FASTA, and both parent lists. `selected_parent_designs.csv` is what `02_select_parent_designs.py` picks (T01A1279/T01A1470); `selected_parent_designs_figure5.csv` is the published set (T01A1011/T01A1470), whose T01A1011 comes from a separate run and so is not returned by automatic selection. |
+| `BaseSpace/` | 12 MB | Sequencing reference files, scripts and sample lists. |
+| `bits_to_binders_data/` | 5 MB | The label table scripts 04 and 04b join against. |
+
+## What matches and what does not
+
+| | |
+|---|---|
+| **Identical** | Labels from the read counts, predictions from the shipped models, and Figure 4b. |
+| **Different by design** | The clustering step has no fixed random seed, so rerunning it splits the data differently. About 4.6% of sequences land in a different cluster, and models retrained on that split come out slightly different. Use the bundled splits to match the paper. |
+| **Different** | The rescue pipeline samples sequences at random, and the SHAP analysis has no fixed seed. Top results are stable, the tails reorder. |
 
 `PROVENANCE.md` maps every input to every output.

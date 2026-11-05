@@ -185,6 +185,10 @@ selected() {
 # Tier says how long a target takes; this says whether it rewrites the paper's numbers.
 DESTRUCTIVE=" cluster_split natfilter_5class umapsweep_full 1c shap_full 4a_cache "
 
+# Targets whose inputs are another target's run output, under PIPE/outputs. No download
+# supplies them, so a fresh clone must not read them as a hole in the data it fetched.
+NEEDS_UPSTREAM=" vennunan seedsens "
+
 # Print one line per absent input; return 1 if any is missing. The spec is expanded with
 # eval so it can name the roots above; it is authored in this file, not taken from input.
 missing_inputs() {
@@ -210,6 +214,7 @@ missing_inputs() {
 FAILED=()
 BLOCKED=()
 SKIPPED=()
+NEEDS_RUN=()        # blocked on an upstream target, not on anything downloadable
 COLLECT_ISSUES=()   # collect steps are not targets: they must not move the RUNNABLE count
 RAN=0
 
@@ -244,8 +249,15 @@ if [[ $COLLECT_ONLY -eq 0 ]]; then
             echo "  ERROR: no such directory"; FAILED+=("$NAME"); continue
         fi
         if ! missing_inputs "${INPUTS:-}"; then
-            echo "  BLOCKED — fetch the input(s) above, or see paper/docs/REPRODUCIBILITY.md"
-            BLOCKED+=("$NAME"); continue
+            if [[ "$NEEDS_UPSTREAM" == *" ${NAME} "* ]]; then
+                echo "  NEEDS RUN — reads another target's output; expected on a fresh clone."
+                echo "              Produce it with --full (vennunan) or --heavy (seedsens)."
+                NEEDS_RUN+=("$NAME")
+            else
+                echo "  BLOCKED — fetch the input(s) above, or see paper/docs/REPRODUCIBILITY.md"
+                BLOCKED+=("$NAME")
+            fi
+            continue
         fi
         if [[ $DRY_RUN -eq 0 && $ALLOW_DESTRUCTIVE -eq 0 && "$DESTRUCTIVE" == *" ${NAME} "* ]]; then
             echo "  SKIPPED — rewrites a published value; pass --allow-destructive to run it"
@@ -282,8 +294,11 @@ fi
 
 echo ""
 echo "============================================================"
-printf 'RUNNABLE : %2d target(s)\n' $((RAN - ${#BLOCKED[@]} - ${#FAILED[@]} - ${#SKIPPED[@]}))
+printf 'RUNNABLE : %2d target(s)\n' \
+    $((RAN - ${#BLOCKED[@]} - ${#FAILED[@]} - ${#SKIPPED[@]} - ${#NEEDS_RUN[@]}))
 [[ ${#BLOCKED[@]} -gt 0 ]] && printf 'BLOCKED  : %2d  (missing input) %s\n' ${#BLOCKED[@]} "${BLOCKED[*]}"
+[[ ${#NEEDS_RUN[@]} -gt 0 ]] && printf 'NEEDS RUN: %2d  (upstream target, not a missing download) %s\n' \
+    ${#NEEDS_RUN[@]} "${NEEDS_RUN[*]}"
 [[ ${#SKIPPED[@]} -gt 0 ]] && printf 'SKIPPED  : %2d  (destructive)   %s\n' ${#SKIPPED[@]} "${SKIPPED[*]}"
 [[ ${#COLLECT_ISSUES[@]} -gt 0 ]] && printf 'COLLECT  : %2d  (missing panels, or collect itself failed) %s\n' \
     ${#COLLECT_ISSUES[@]} "${COLLECT_ISSUES[*]}"
