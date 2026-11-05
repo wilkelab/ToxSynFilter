@@ -68,12 +68,7 @@ Naming a target runs it whatever its tier.
 
 **No depth re-embeds nor run the SolubleMPNN resurfacing pipeline.**
 
-- **Embeddings** If you want to freshly embed ESM-C embeddings, there's a separate shell script. Run it before the above reproduction if you want to test embedding reproducibility on your machine: 
-
-      bash paper/tools/embed_all.sh --list                      # what it can rebuild
-      bash paper/tools/embed_all.sh --all                       # dry run, shows every target
-      bash paper/tools/embed_all.sh --run --all --device cuda:0  # existing outputs are skipped
-      bash paper/tools/embed_all.sh --run --force uniref         # replace one, to compare
+- **Embeddings** If you want to freshly embed ESM-C embeddings, follow the **"From scratch"** section below.
 
 - **Resurfacing** (SolubleMPNN variant generation, then AlphaFold2 and PyRosetta validation)
   is a separate workflow with its own instructions:
