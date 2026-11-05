@@ -12,9 +12,9 @@ python paper/figures/scripts/natfilter_alone_enrichment.py
 
 Both default to the tracked slim table `paper/data/figure_inputs/figure_tables/leah_canonical/`,
 rebuilt with `python paper/tools/export_figure_tables.py --panel 4e` from the seed-5132030
-`outputs_04b_LEAH_canonical_natrelaxed` tree; `--input-dir` takes another stage-04b run. That
-table was produced under the relaxed NatFilter rule, so a bindcraft call counts as natural when
-`P(bindcraft) <= 0.8`. The recovery panel partitions the input into three disjoint groups —
+`outputs_04b_LEAH_mpnn_DoubleFilter_natrelaxed` tree; `--input-dir` takes another stage-04b
+run. That table was produced under the relaxed NatFilter rule, so a bindcraft call counts as
+natural when `P(bindcraft) <= 0.8`. The recovery panel partitions the input into three disjoint groups —
 toxic, nontoxic/BindCraft-like, nontoxic/natural — and the enrichment panel splits it
 BindCraft-like against natural-like; natural means metagenomic or UniRef in both.
 

@@ -12,7 +12,7 @@
 #        bash paper/tools/render_all_figures.sh --run           # quick set, then collect
 #        bash paper/tools/render_all_figures.sh --check        # what is blocked on this machine?
 #        bash paper/tools/render_all_figures.sh --run --full    # + slow targets
-#        bash paper/tools/render_all_figures.sh --run --heavy   # + training and re-embedding (hours)
+#        bash paper/tools/render_all_figures.sh --run --heavy   # + training and 5-seed inference (hours)
 #        bash paper/tools/render_all_figures.sh --run ablation  # one slow target by name
 #        bash paper/tools/render_all_figures.sh --collect-only  # copy + --check, render nothing
 #

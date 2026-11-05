@@ -40,7 +40,7 @@ from data_paths import LEAH_RESULTS  # noqa: E402
 # Regenerate with paper/tools/export_figure_tables.py --panel 4e; pass --input-dir to use a
 # full stage-04b tree instead.
 _TRACKED_IN = _REPO / "paper/data/figure_inputs/figure_tables/leah_canonical"
-_FULL_IN = _REPO / "ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_canonical_natrelaxed"
+_FULL_IN = _REPO / "ToxSynFilterPipeline/outputs_model_training_0611/seed_5132030/outputs_04b_LEAH_mpnn_DoubleFilter_natrelaxed"
 DEF_IN = _TRACKED_IN if (_TRACKED_IN / "predictions.csv").exists() else _FULL_IN
 DEF_RESULTS = str(LEAH_RESULTS)
 DEF_OUT = _REPO / "paper/figures/_renders"

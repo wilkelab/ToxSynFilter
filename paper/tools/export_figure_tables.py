@@ -1,11 +1,12 @@
 #!/usr/bin/env python
-"""Export the slim, tracked tables that Fig 3d, 3e, 4b, 4e and the supplemental
-untested_score_dist panel render from.
+"""Export the slim, tracked tables the manuscript panels render from: Fig 3d, 3e, 4b, 4e,
+the supplemental untested_score_dist panel, and the per-seed training tables behind
+Fig 3b, 3c and the two training-curve supplementals (--panel training).
 
 Their real inputs are all gitignored, so without these copies a fresh clone could not
-render the panels without re-running inference. This only copies the columns each panel
-reads -- dropping `sequence`, which is most of the bulk -- and never re-runs or re-scores
-anything.
+render the panels without re-running inference. Nothing here re-runs or re-scores anything.
+The panel tables keep only the columns their panel reads, dropping `sequence`, which is most
+of the bulk; `--panel training` refreshes whole files instead, as those are already slim.
 
     python paper/tools/export_figure_tables.py --panel all
 
@@ -30,13 +31,14 @@ UNTESTED = PIPE / "outputs/untested_{name}/predictions_per_seed.csv"
 SEEDS = [5132026, 5132027, 5132028, 5132029, 5132030]
 SETS = ["BindCraft", "BoltzGen", "RFdiffusion3"]
 TREE = "outputs_03_threshnat_p75"          # canonical
-LEAH_DIR = "outputs_04b_LEAH_canonical_natrelaxed"
+LEAH_DIR = "outputs_04b_LEAH_mpnn_DoubleFilter_natrelaxed"
 
 # Fig 3d and Fig 4b render from a tracked table each. Both are published here from the
 # pipeline stage that already computed them, so the renderer never derives a decision rule.
 NATTEST_OUT = _REPO / "paper/data/figure_inputs/natfilter_test_cm/nattest_cm_counts_canonical.csv"
 NATGEN_SRC = PIPE / "outputs/eval_natfilter_3class_on_generated_natrelaxed/confusion_matrix_summary.csv"
 NATGEN_OUT = _REPO / "paper/data/figure_inputs/eval_natfilter_3class_on_generated/confusion_matrix_summary_canonical.csv"
+TRAIN_OUT = _REPO / "paper/data/figure_inputs/model_training_0611"
 NAT_CLASS_NAMES = {0: "BindCraft", 1: "Metagenomic", 2: "UniRef50"}
 NATTEST_ROWS = ["bindcraft", "metagenomic", "uniref"]
 NATTEST_SEED = 5132030     # Fig 3d is one seed: the per-seed test splits are near-disjoint
@@ -181,15 +183,46 @@ def export_4e(dest):
     _say(p, src.stat().st_size)
 
 
+def export_training(dest):
+    """Refresh the per-seed training tables behind Fig 3b, 3c and the curve supplementals.
+
+    The already-published set decides what is copied: every tracked file is refreshed from
+    the stage that wrote it, so a retrain reaches the panels instead of stopping in the
+    pipeline tree. Nothing new is added, and a stage you have not re-run is named rather
+    than silently left stale. Writes to the tracked tree, so --out-dir does not apply.
+    """
+    listed = subprocess.run(["git", "-C", str(_REPO), "ls-files", "-z",
+                             str(TRAIN_OUT.relative_to(_REPO))],
+                            capture_output=True, text=True, check=True).stdout
+    published = sorted(_REPO / r for r in listed.split("\0") if r)
+    if not published:
+        raise SystemExit(f"no tracked tables under {TRAIN_OUT.relative_to(_REPO)}")
+    done, missing = 0, []
+    for q in published:
+        seed, stage, *rest = q.relative_to(TRAIN_OUT).parts
+        src = TRAIN / seed / f"outputs_{stage}" / Path(*rest)
+        if not src.exists():
+            missing.append(src.relative_to(_REPO))
+            continue
+        q.write_bytes(src.read_bytes())
+        done += 1
+    print(f"  refreshed {done}/{len(published)} tracked tables")
+    for m in missing:
+        print(f"  NOT RE-RUN, left as published: {m}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--panel", choices=["3d", "3e", "4b", "untested", "4e", "all"], default="all")
+    ap.add_argument("--panel",
+                    choices=["3d", "3e", "4b", "untested", "4e", "training", "all"],
+                    default="all")
     ap.add_argument("--out-dir", type=Path, default=OUT)
     a = ap.parse_args()
     a.out_dir.mkdir(parents=True, exist_ok=True)
     for key, fn in (("3d", export_3d), ("3e", export_3e), ("4b", export_4b),
-                    ("untested", export_untested), ("4e", export_4e)):
+                    ("untested", export_untested), ("4e", export_4e),
+                    ("training", export_training)):
         if a.panel in (key, "all"):
             print(f"[{key}]")
             fn(a.out_dir)

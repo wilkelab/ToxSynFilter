@@ -301,7 +301,7 @@ def run_table(args, device, input_type):
         print(f"[prepend-m={args.prepend_m}] prepending M to {n_prepend}/{len(seqs)} sequences")
         seqs = apply_prepend(seqs, flags)
     else:
-        print(f"[prepend-m={args.prepend_m}] no prepend (all sequences already M-led)")
+        print(f"[prepend-m={args.prepend_m}] no prepend")
     # always write back, so the output CSV shows exactly what was embedded
     df = df.with_columns(pl.Series(args.seq_col, seqs))
     cache = {}
