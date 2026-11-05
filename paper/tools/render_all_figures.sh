@@ -107,7 +107,6 @@ TARGETS=(
 "train_all|heavy|.|python ${PIPE}/orchestrate_seed_sensitivity.py|the full 5-seed chain, ~1.5 h on 48 cores by its own docstring. Run --help for --skip-step: deferring 01_train_toxfilter_meta and its consumers leaves the longest single fit for last"
 "natfilter_5class|heavy|.|python ${PIPE}/train/02_train_natfilter_5class.py|calls mmseqs easy-cluster inside the trainer, unseeded, so the 5-class confusion matrix it writes cannot be reproduced|cmd:mmseqs"
 "cluster_split|heavy|.|python ${PIPE}/data_prep/00_cluster_and_split.py|MMseqs2 over the full set. A bare run writes to data_paths.STANDALONE_SPLITS_SINK, never over the trained-on splits|cmd:mmseqs"
-"embed_all|heavy|.|bash paper/tools/embed_all.sh|re-embeds every library with ESM-C; dry-run by default, needs --run and a GPU. The largest compute here"
 
 # One composite per manuscript figure, assembled from the panel modules in paper/figures/figN/.
 # Last in the array so a full run draws them from the inputs this run just produced.

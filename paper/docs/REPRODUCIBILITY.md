@@ -63,7 +63,7 @@ bash paper/tools/render_all_figures.sh --run --full      # 2 · + 30k DESeq2 and
 bash paper/tools/render_all_figures.sh --run --heavy     # 3 · + training (use tmux)
 ```
 
-47 targets: 34 selected at depth 1, 38 at depth 2, 45 at depth 3 (`--heavy` implies `--full`).
+46 targets: 34 selected at depth 1, 38 at depth 2, 44 at depth 3 (`--heavy` implies `--full`).
 Naming a target runs it whatever its tier.
 
 **No depth re-embeds nor run the SolubleMPNN resurfacing pipeline.**
@@ -81,14 +81,54 @@ Naming a target runs it whatever its tier.
   The runner's rescue targets only redraw its stored output, so the Figure 5 panels you get
   are plots of the published run, whatever else you rebuild.
 
+## From scratch
+
+Everything except resurfacing, starting from sequences rather than from stored embeddings.
+Steps 2 and 3 need a GPU; the rest is CPU.
+
+```bash
+# 1 · labels — optional, the tracked copies already ship
+(cd paper/R_scripts/Deseq2_pipeline && Rscript DESEQ2_pipeline_080426.R 7k \
+  && Rscript DESEQ2_pipeline_080426.R 30k && python promote_deseq2_labels.py)
+
+# 2 · the training table: consolidate, then embed as the last step
+python ToxSynFilterPipeline/data_prep/00_consolidate_data.py --device cuda:0
+
+# 3 · the six inference-side artifacts, with their per-artifact start-Met policy
+bash paper/tools/embed_all.sh --run --force --all --device cuda:0
+
+# 4 · split and train all five seeds (~1.5 h on 48 cores)
+python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --dry-run
+python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --force
+
+# 5 · inference, then every panel
+python ToxSynFilterPipeline/inference/03_combined_inference.py
+python ToxSynFilterPipeline/inference/04_predict_leah.py
+bash paper/tools/render_all_figures.sh --run --heavy
+```
+
+Step 2 writes where step 4 reads, and deletes its output first, so it always re-embeds rather
+than skipping. Step 4 runs `00_cluster_and_split.py` itself, once per seed — you never call
+the split step by hand.
+
+**Step 4 with `--force` overwrites the bundled splits** at
+`$TOXFILTER_DATA_ROOT/splits_mfix0611_seed<seed>`, and those live outside the repo, so git
+cannot bring them back — only another download can. Drop `--force` to train on the splits as
+shipped.
+
+To check your own embeddings rather than replace them, re-embed one artifact and compare on
+**relative L2, never cosine**: under 1e-4 is a match, ~2e-6 is multi-threaded CPU reduction
+order, and ~5e-3 means the weights loaded at full float32 instead of the bfloat16 rounding
+`embed_sequences.py` pins.
+
 ## What the runner leaves alone
 
 Six targets would overwrite a published value, so whenever a depth selects one it prints
 `SKIPPED` instead of running, unless you add `--allow-destructive`: `cluster_split`,
 `natfilter_5class`, `umapsweep_full`, `1c`, `shap_full`, `4a_cache`. Depth 2 reaches `1c` and
 `4a_cache`, which is why it rebuilds only the 30k labels — `1c` is the 7k arm. Depth 3 reaches
-the rest, so it does not re-cluster. `embed_all` is a dry run without its own `--run`, so nothing
-re-embeds either.
+the rest, so it does not re-cluster. Embedding is not a target at all — see
+[From scratch](#from-scratch).
 
 Re-clustering is the one step that moves the paper's numbers, because MMseqs2 runs unseeded;
 the train/test partition itself is seeded (`00_cluster_and_split.py:20`). Stay on the bundled
@@ -151,27 +191,10 @@ python ToxSynFilterPipeline/inference/03_combined_inference.py
 python ToxSynFilterPipeline/inference/04_predict_leah.py
 ```
 
-**Embed and split** — depth 3, target `cluster_split`; `00_consolidate_data.py` has no
-target. Needs MMseqs2 on
-`PATH`. These two write into the data root, which they do not create, so name it first.
-Asking `data_paths` for it gives whatever the rest of the pipeline will use:
-
-```bash
-export TOXFILTER_DATA_ROOT=$(python -c "from data_paths import DATA_ROOT; print(DATA_ROOT)")
-mkdir -p "$TOXFILTER_DATA_ROOT/MMseqs2_output"
-
-python ToxSynFilterPipeline/data_prep/00_consolidate_data.py \
-  --bindcraft-deseq paper/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv \
-  --metagenomic-deseq paper/data/T2_M1_vs_M2_DESeq2_shrunken_30k.csv \
-  --device cpu --output "$TOXFILTER_DATA_ROOT/MMseqs2_output/df_rebuilt.csv"
-python ToxSynFilterPipeline/data_prep/00_cluster_and_split.py \
-  --input "$TOXFILTER_DATA_ROOT/MMseqs2_output/df_rebuilt.csv"
-```
-
-Neither command touches the published splits. `00_cluster_and_split.py` defaults its
-`--output-dir` to `data_paths.STANDALONE_SPLITS_SINK`, i.e. `splits_standalone_run/`, because
-MMseqs2 runs unseeded and an overwrite would be unrecoverable. Training on a fresh split means
-pointing the trainer at that directory yourself.
+**Embed and split** — see [From scratch](#from-scratch) above. The orchestrator in step 4
+runs the split step itself, so the only reason to call `00_cluster_and_split.py` directly is
+to inspect a split without touching the one training uses: run alone it writes to
+`data_paths.STANDALONE_SPLITS_SINK`, i.e. `splits_standalone_run/`, and nothing reads that.
 
 **Train the five seed-classifiers** — depth 3, targets `train_all` and `natfilter_5class`.
 The orchestrator skips a stage when its output files exist, which is not a freshness check:
