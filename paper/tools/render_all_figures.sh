@@ -49,7 +49,8 @@ RUNSEED="${PIPE}/outputs_model_training_0611/seed_5132030"
 
 # 05b re-renders each untested arm from its stored predictions_per_seed.csv.
 JOINT="${DR}/joint_untested_csvs_BC_BG_RF3"
-PRED5="python ${PIPE}/inference/05_predict_general_DF_inference_multiseed.py --nat-threshold 0"
+# --id-col: these libraries key on design_id, and 05 defaults to ID.
+PRED5="python ${PIPE}/inference/05_predict_general_DF_inference_multiseed.py --nat-threshold 0 --id-col design_id"
 UNTESTED_ALL="${PRED5} --embeddings ${JOINT}/bindcraft_joint_embeddings.csv     --output-dir ${UNTESTED}_BindCraft \
 && ${PRED5} --embeddings ${JOINT}/boltzgen_joint_embeddings.csv     --output-dir ${UNTESTED}_BoltzGen \
 && ${PRED5} --embeddings ${JOINT}/rfdiffusion3_joint_embeddings.csv --output-dir ${UNTESTED}_RFdiffusion3"
@@ -110,7 +111,7 @@ TARGETS=(
 
 # One composite per manuscript figure, assembled from the panel modules in paper/figures/figN/.
 # Last in the array so a full run draws them from the inputs this run just produced.
-"fig1|always|.|python paper/figures/figure1.py|panels B-C on one grid; schematic 1a is added in the deck"
+"fig1|always|.|python paper/figures/figure1.py|panels C-D on one grid; schematic 1a is added in the deck"
 "fig2|always|.|python paper/figures/figure2.py|panels A-B, the whole figure; 2a reads the external split CSVs|${SPLITS26}"
 "fig3|always|.|python paper/figures/figure3.py|panels B-E on one grid; schematic 3a is added in the deck"
 "fig4|always|.|python paper/figures/figure4.py|panels A-E, the whole figure"

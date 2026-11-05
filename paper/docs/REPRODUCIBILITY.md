@@ -68,10 +68,11 @@ Naming a target runs it whatever its tier.
 
 ## What the runner leaves alone
 
-Six targets would overwrite a published value, so they print `SKIPPED` at every depth without
-`--allow-destructive`: `cluster_split`, `natfilter_5class`, `umapsweep_full`, `1c`,
-`shap_full`, `4a_cache`. Hence depth 2 rebuilds only the 30k labels — `1c` is the 7k arm — and
-depth 3 does not re-cluster. `embed_all` is a dry run without its own `--run`, so nothing
+Six targets would overwrite a published value, so whenever a depth selects one it prints
+`SKIPPED` instead of running, unless you add `--allow-destructive`: `cluster_split`,
+`natfilter_5class`, `umapsweep_full`, `1c`, `shap_full`, `4a_cache`. Depth 2 reaches `1c` and
+`4a_cache`, which is why it rebuilds only the 30k labels — `1c` is the 7k arm. Depth 3 reaches
+the rest, so it does not re-cluster. `embed_all` is a dry run without its own `--run`, so nothing
 re-embeds either.
 
 Re-clustering is the one step that moves the paper's numbers, because MMseqs2 runs unseeded;
