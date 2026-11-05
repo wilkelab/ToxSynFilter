@@ -86,25 +86,29 @@ Steps 2 and 3 need a GPU; the rest is CPU.
 (cd paper/R_scripts/Deseq2_pipeline && Rscript DESEQ2_pipeline_080426.R 7k \
   && Rscript DESEQ2_pipeline_080426.R 30k && python promote_deseq2_labels.py)
 
-# 2 · the training table: consolidate, then embed as the last step
+# 2 · the training table: consolidate, then embed as the last step.
+#     It writes df_original_<YYYYMMDD>.csv; step 4 reads the fixed name, so adopt your run.
 python ToxSynFilterPipeline/data_prep/00_consolidate_data.py --device cuda:0
+M=$(python -c 'from data_paths import DF_ORIGINAL; print(DF_ORIGINAL.parent)')
+mv "$M/df_original_$(date +%Y%m%d).csv" "$M/df_original_mfix0603.csv"
 
-# 3 · the six inference-side artifacts, with their per-artifact start-Met policy
+# 3 · freshly embed sequences used for inference in paper (not part of training set)
 bash paper/tools/embed_all.sh --run --force --all --device cuda:0
 
 # 4 · split and train all five seeds (~1.5 h on 48 cores)
 python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --dry-run
 python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --force
 
-# 5 · inference, then every panel
+# 5 · inference, then every panel (might take overnight to run)
 python ToxSynFilterPipeline/inference/03_combined_inference.py
 python ToxSynFilterPipeline/inference/04_predict_leah.py
 bash paper/tools/render_all_figures.sh --run --heavy
 ```
 
-Step 2 writes where step 4 reads, and deletes its output first, so it always re-embeds rather
-than skipping. Step 4 runs `00_cluster_and_split.py` itself, once per seed — you never call
-the split step by hand.
+Step 2 datestamps its output, so it never overwrites the shipped table. Step 4 reads the fixed
+name `df_original_mfix0603.csv` and **nothing checks which table it read**, so without the
+rename above you would train on the old one and see no warning. Step 4 runs
+`00_cluster_and_split.py` itself, once per seed — you never call the split step by hand.
 
 **Step 4 with `--force` overwrites the bundled splits** at
 `$TOXFILTER_DATA_ROOT/splits_mfix0611_seed<seed>`, and those live outside the repo, so git

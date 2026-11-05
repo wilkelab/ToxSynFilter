@@ -40,8 +40,14 @@ UNTESTED="${PIPE}/outputs/untested"
 
 # Roots the `inputs` column expands against. Everything a target declares there lives
 # outside the repo or is untracked run output; tracked inputs need no declaration.
-DR="${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}"
-BTB="${BITS_TO_BINDERS_DATA:-/home/dhc837/bits-to-binders/data}"
+# Resolved through data_paths, so a clone with the bundle unpacked beside it needs no
+# configuration and TOXFILTER_STRICT_BUNDLE applies here too. It reads the env vars first,
+# so an explicit export still wins.
+_ROOTS=$(python3 -c 'from data_paths import DATA_ROOT, BITS_TO_BINDERS_DATA
+print(DATA_ROOT); print(BITS_TO_BINDERS_DATA)') || {
+    echo "ERROR: cannot import data_paths. Run: pip install -e ." >&2; exit 1; }
+DR=$(printf '%s\n' "$_ROOTS" | sed -n 1p)
+BTB=$(printf '%s\n' "$_ROOTS" | sed -n 2p)
 EXT="${TOXFILTER_EXTERNAL_DATA:-$(dirname "$REPO")/ToxSynFilter_large_data}"
 SPLITS26="${DR}/splits_mfix0611_seed5132026"
 SPLITS30="${DR}/splits_mfix0611_seed5132030"
@@ -98,9 +104,9 @@ TARGETS=(
 "deseq30k|slow|paper/R_scripts/Deseq2_pipeline|Rscript DESEQ2_pipeline_080426.R 30k|replicate scatter + 3-panel volcano; same timestamped-dir caveat|cmd:Rscript"
 "3b|slow|.|python ${PIPE}/train/01b_crosscheck_toxfilter.py|full inference over the external splits; this is the only producer of the shipped panel|${SPLITS30}"
 "suppke|slow|.|python ${PIPE}/inference/04_predict_leah.py|12k inference; the K+E panel plus the Leah PR/ROC supplementals. The no-MPNN arm is its own target|${DR}/12k_esmc_embeddings_mpnn.csv ${BTB}/12k_all_results.csv"
-"suppnomp|slow|.|python ${PIPE}/inference/04_predict_leah.py --embeddings \${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}/12k_esmc_embeddings_no_mpnn.csv --output-dir ${SEED}/outputs_04_LEAH_no_mpnn|the no-MPNN control arm (n=2835, ~1 min). The output dir MUST contain no_mpnn — 04:417 reads it to place the ROC legend|${DR}/12k_esmc_embeddings_no_mpnn.csv ${BTB}/12k_all_results.csv"
+"suppnomp|slow|.|python ${PIPE}/inference/04_predict_leah.py --embeddings ${DR}/12k_esmc_embeddings_no_mpnn.csv --output-dir ${SEED}/outputs_04_LEAH_no_mpnn|the no-MPNN control arm (n=2835, ~1 min). The output dir MUST contain no_mpnn — 04:417 reads it to place the ROC legend|${DR}/12k_esmc_embeddings_no_mpnn.csv ${BTB}/12k_all_results.csv"
 "untested_full|slow|.|${UNTESTED_ALL} && ${VENN_ALL}|5-seed inference over all three untested arms; quick-tier suppscore re-renders its panel without this. --embeddings/--output-dir are REQUIRED (declared and validated in 05). --nat-threshold 0 is REQUIRED: it makes double_pass__<seed> the BASE-RULE group, which the panel draws as its baseline. The panel adds the relaxed group from the stored bc_nat_prob__<seed>, so one base-rule run supplies both. Run paper/tools/export_figure_tables.py --panel untested afterwards to refresh the tracked copies|${JOINT}"
-"ablation|heavy|.|python ${PIPE}/qc/aux_matched_hyperparam_comparison.py --seed 5132030 --splits-dir \${TOXFILTER_DATA_ROOT:-/stor/home/dhc837/ToxFilter_data}/splits_mfix0611_seed5132030 --output-dir ${SEED}/outputs_dataset_ablation_QC|the ONLY target that actually refits models; seed 5132030 only, repeat per seed for the full supplemental|${SPLITS30}"
+"ablation|heavy|.|python ${PIPE}/qc/aux_matched_hyperparam_comparison.py --seed 5132030 --splits-dir ${DR}/splits_mfix0611_seed5132030 --output-dir ${SEED}/outputs_dataset_ablation_QC|the ONLY target that actually refits models; seed 5132030 only, repeat per seed for the full supplemental|${SPLITS30}"
 "shap_full|heavy|.|python paper/PropertyAnalysis/09_shap_pc_property_analysis.py --shap-nsamples 700 && python paper/PropertyAnalysis/09_shap_pc_property_analysis.py --shap-nsamples 700 --filters NAT --svm-decision-function|recomputes SHAP from scratch. KernelSHAP is unseeded, so this does NOT reproduce the shipped beeswarms -- --from-slices does. Second run writes NAT_dscore/|${SPLITS30}/Test_combined.csv"
 "umapsweep_full|heavy|.|python ${PIPE}/naturalness_analysis/umap_neighbors_sweep.py --recompute|refits every UMAP in the sweep; fits are unseeded, so this MOVES the published coordinates|${DR}/embeddings_PCA_UMAP_mfix"
 

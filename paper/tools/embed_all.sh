@@ -16,9 +16,15 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 MANIFEST="${REPO}/paper/tools/embeddings_manifest.json"
 EMBED_PY="${REPO}/ToxSynFilterPipeline/data_prep/embed_sequences.py"
 
-: "${TOXFILTER_DATA_ROOT:=/stor/home/dhc837/ToxFilter_data}"
-: "${BITS_TO_BINDERS_DATA:=/home/dhc837/bits-to-binders/data}"
-ARCHIVE="/stor/work/Ellington/DougC/ToxicityFilter_archive"
+# Resolve the data roots through data_paths, the same way every script here does, so an
+# unpacked bundle beside the clone needs no configuration and TOXFILTER_STRICT_BUNDLE is
+# honoured. data_paths checks the env vars first, so an explicit export still wins.
+_ROOTS=$(python3 -c 'from data_paths import DATA_ROOT, BITS_TO_BINDERS_DATA
+print(DATA_ROOT); print(BITS_TO_BINDERS_DATA)') || {
+    echo "ERROR: cannot import data_paths. Run: pip install -e ." >&2; exit 1; }
+TOXFILTER_DATA_ROOT=$(printf '%s\n' "$_ROOTS" | sed -n 1p)
+BITS_TO_BINDERS_DATA=$(printf '%s\n' "$_ROOTS" | sed -n 2p)
+ARCHIVE="${TOXFILTER_ARCHIVE:-/stor/work/Ellington/DougC/ToxicityFilter_archive}"
 export REPO TOXFILTER_DATA_ROOT BITS_TO_BINDERS_DATA ARCHIVE
 
 DRY_RUN=1

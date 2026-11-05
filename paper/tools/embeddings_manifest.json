@@ -87,7 +87,7 @@
       "runnable": true,
       "input": "${BITS_TO_BINDERS_DATA}/12k_all_results.csv",
       "input_type": "csv",
-      "output": "${TOXFILTER_DATA_ROOT}/12k_esmc_embeddings.csv",
+      "output": "${TOXFILTER_DATA_ROOT}/12k_esmc_embeddings_mpnn.csv",
       "id_col": "global_id",
       "seq_col": "sequence",
       "label_col": "leah_12k_detected",
