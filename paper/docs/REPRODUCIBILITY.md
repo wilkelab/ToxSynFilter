@@ -54,61 +54,53 @@ Three depths. Pick one; you do not need to run the shallower ones first.
 | **2 · Analysis** | the 30k DESeq2 labels and 5-seed inference | the bundle | hours |
 | **3 · Models** | training and the hyperparameter ablation | the bundle | hours, and **it will not match the paper exactly** |
 
-One script covers all three, and the flags are the depth:
+One script covers all three; the flags are the depth:
 
 ```bash
-bash paper/tools/render_all_figures.sh --check --heavy   # runs nothing; says what is possible here
+bash paper/tools/render_all_figures.sh --check --heavy   # runs nothing; what is possible here
 bash paper/tools/render_all_figures.sh --run             # 1 · panels from the stored tables
-bash paper/tools/render_all_figures.sh --run --full      # 2 · + DESeq2 and 5-seed inference
-bash paper/tools/render_all_figures.sh --run --heavy     # 3 · + training and re-embedding (use tmux)
+bash paper/tools/render_all_figures.sh --run --full      # 2 · + 30k DESeq2 and 5-seed inference
+bash paper/tools/render_all_figures.sh --run --heavy     # 3 · + training (use tmux)
 ```
 
-Six targets would replace a published value with one that cannot be reproduced, so the runner
-prints `SKIPPED` for them at every depth unless you add `--allow-destructive`. That is why
-depth 2 rebuilds only the 30k labels — the 7k arm is target `1c` — and why depth 3 does not
-re-cluster. Depth 3 also does not re-embed: `embed_all` is a dry run without its own `--run`.
+47 targets: 34 selected at depth 1, 38 at depth 2, 45 at depth 3 (`--heavy` implies `--full`).
+Naming a target runs it whatever its tier.
 
-Re-clustering is the one step that moves the paper's numbers, because MMseqs2 runs unseeded.
-The train/test partition itself is seeded (`00_cluster_and_split.py:20`). Stay on the bundled
+## What the runner leaves alone
+
+Six targets would overwrite a published value, so they print `SKIPPED` at every depth without
+`--allow-destructive`: `cluster_split`, `natfilter_5class`, `umapsweep_full`, `1c`,
+`shap_full`, `4a_cache`. Hence depth 2 rebuilds only the 30k labels — `1c` is the 7k arm — and
+depth 3 does not re-cluster. `embed_all` is a dry run without its own `--run`, so nothing
+re-embeds either.
+
+Re-clustering is the one step that moves the paper's numbers, because MMseqs2 runs unseeded;
+the train/test partition itself is seeded (`00_cluster_and_split.py:20`). Stay on the bundled
 splits to match the paper.
 
-## 1 · Panels
+`vennunan` and `seedsens` print `NEEDS RUN`: QC targets that read another target's output, so
+no download satisfies them. Expected on a fresh clone, and neither draws a published panel.
 
-`--check` resolves every target's inputs and runs nothing, so it answers what this machine
-can do: a target with a missing input is reported `BLOCKED` and skipped, and only a target
-that ran and returned non-zero is `FAILED`. `--list` names every target, its tier and its
-working directory, and ends with what it does not draw itself: three schematics, two
-notebooks and the UMAP lookalike chain.
+Panels no depth rebuilds stay as the tracked copies in `paper/figures/supplemental/`, so the
+gallery is complete either way.
 
-47 targets are defined. The default run takes the 34 that read stored tables and caches;
-`--full` swaps the 2 quick stand-ins for the 6 that re-run inference or DESeq2 (38), and
-`--heavy` implies `--full` and adds the 7 that retrain, re-embed or recompute SHAP (45).
-Naming a target runs it whatever its tier. Panels the default run skips stay as the tracked
-copies in `paper/figures/supplemental/`, so even a quick run leaves the gallery complete.
+## Reading the report
 
-Six targets replace a published value with one that cannot be reproduced, and print
-`SKIPPED` unless you pass `--allow-destructive`: `cluster_split`, `natfilter_5class`,
-`umapsweep_full`, `1c`, `shap_full` and `4a_cache`.
+`BLOCKED` is a missing input; `FAILED` is a target that ran and returned non-zero. `--list`
+gives every target's tier and `cwd`, and ends with what the runner does not draw: three
+schematics, two notebooks and the UMAP lookalike chain.
 
-Two targets report `NEEDS RUN` rather than `BLOCKED`, and a fresh clone is expected to show
-both. `vennunan` and `seedsens` are QC targets that read another target's run output, so no
-download satisfies them: `--full` produces what `vennunan` needs, `--heavy` what `seedsens`
-needs. Neither draws a published panel.
-
-A `--run` copies finished panels into the galleries when it ends. `--collect-only` does that
-copy on its own without re-running any producer, and
-`python paper/figures/scripts/collect_figures.py --check` reports gallery staleness without
-copying anything.
-
-One figure or one panel at a time:
+A `--run` collects panels into the galleries when it ends. `--collect-only` collects without
+re-running a producer; `python paper/figures/scripts/collect_figures.py --check` reports
+staleness and copies nothing.
 
 ```bash
-python paper/figures/figure3.py         # a whole figure
+python paper/figures/figure3.py         # one whole figure
 python paper/figures/fig3/panel_3d.py   # one panel of it
 ```
 
-[FIGURES.md](FIGURES.md) records what each panel reads and the working directory each
-producer needs. Panels 3e and 4b carry the double-filter and naturalness results.
+[FIGURES.md](FIGURES.md) maps each panel to its script, input and `cwd`. Panels 3e and 4b
+carry the double-filter and naturalness results.
 
 ## 2 and 3 · One stage at a time
 
