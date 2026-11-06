@@ -8,6 +8,15 @@ This document contains instructions to reproduce results and figures from the pa
 # If you haven't done already, run the below code
 git clone --depth 1 https://github.com/Doug-Chang/ToxSynFilter.git
 cd ToxSynFilter
+uv sync
+```
+
+[uv](https://docs.astral.sh/uv/getting-started/installation/) installs the exact versions in
+`uv.lock`, which is the closest this repository gets to the environment the numbers came from,
+so prefer it for reproduction and prefix the commands below with `uv run`. Without uv, pip
+resolves afresh and may land on newer releases than the ones that produced the figures:
+
+```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
 ```

@@ -21,6 +21,13 @@ jobs:
       # .gitignore exist to prevent. This catches it in seconds, before the weight download.
       - name: no tracked file is gitignored
         run: test "$(git ls-files | git check-ignore --stdin --no-index | wc -l)" -eq 0
+      - uses: astral-sh/setup-uv@v10
+      # A uv.lock that disagrees with pyproject.toml makes `uv sync` install something other
+      # than what this repo declares, and nothing below would notice: the job installs with
+      # pip, because the lock names the default PyPI torch and this runner needs the CPU
+      # build. Resolution only, no downloads, so it costs seconds.
+      - name: uv.lock is current
+        run: uv lock --check
       # The default PyPI torch wheel drags in ~5 GB of CUDA libraries the runner has no
       # disk for and no GPU to use, so take the CPU build of the pinned version; only the
       # version is pinned, so the next step accepts it. torchvision comes from the same
