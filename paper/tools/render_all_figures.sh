@@ -90,7 +90,7 @@ TARGETS=(
 "umapclust|always|.|python ${PIPE}/naturalness_analysis/umap_before_after_clustering.py|reuses stored coordinates unless --recompute|${DR}/MMseqs2_output/df_original_mfix0603.csv cmd:mmseqs"
 "log2fc|always|.|python paper/figures/fig1/supp_dist_log2fc.py|both log2FC density panels in one run, 7k and 30k"
 "readcounts|always|paper/R_scripts|Rscript PlotDistribution.R|read-count distribution panels|cmd:Rscript"
-"ivtt|always|.|python paper/validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py|no model, no prediction|${TOXFILTER_GSAF_ROOT:-/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun}/References/reference7kLib.fa"
+"ivtt|always|.|python paper/validation/kaci_ivtt/aux_kaci_ivtt_vs_ngs.py|no model, no prediction|${EXT}/BaseSpace/FirstToxGSAFrun/References/reference7kLib.fa,${TOXFILTER_GSAF_ROOT:-/stor/work/Ellington/DougC/BaseSpace/FirstToxGSAFrun}/References/reference7kLib.fa"
 "natalone|always|.|python paper/figures/scripts/natfilter_alone_enrichment.py|"
 "volcanometa|always|.|python paper/figures/scripts/supp_volcano_meta.py|metagenomic volcano; calls Figure 1c's draw() on the 30k table"
 "natpred|always|.|python paper/PropertyAnalysis/natpred_contrast/03_plot_distributions.py --rule canonical --rank-by d|densities of the metrics that most separate natural-predicted from BindCraft-like; reads the tracked natpred_contrast tables"

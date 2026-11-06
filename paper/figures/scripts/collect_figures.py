@@ -44,6 +44,9 @@ PANELS = [
 # newest match, or ("all", glob) to take every match.
 SUPP_SHAP  = "paper/data/figure_inputs/shap_pc_property_0611/seed_5132030"
 SUPP_SEED  = f"{PIPE}/{SEED}"
+# replot_01_curves.py and replot_natfilter_auroc.py redraw into the tracked figure_inputs
+# tree, not the trainer's output tree, so these panels collect from a bare clone.
+FI_SEED    = "paper/data/figure_inputs/model_training_0611/seed_5132030"
 SUPP_DESEQ = "paper/R_scripts/Deseq2_pipeline/deseq2_results_GSAF"
 KE_OUT     = "paper/PropertyAnalysis/outputs_paper_comparison"
 PLL_OUT    = "paper/data/figure_inputs/esmc_pll"   # where esmc_pll_vs_natfilter.ipynb saves
@@ -87,19 +90,19 @@ SUPPLEMENTAL = [
     # Precision-recall and ROC for both ToxFilter heads, representative seed. Each panel is
     # redrawn from the saved out-of-fold and test curve CSVs by replot_01_curves.py.
     ("toxfilter_BC_pr_curves",
-     f"{SUPP_SEED}/outputs_01_AP_BC_Training_OOF/OOF_CV/pr_curves_bc.png", ""),
+     f"{FI_SEED}/01_AP_BC_Training_OOF/OOF_CV/pr_curves_bc.png", ""),
     ("toxfilter_BC_auroc_curves",
-     f"{SUPP_SEED}/outputs_01_AP_BC_Training_OOF/OOF_CV/auroc_curves_bc.png", ""),
+     f"{FI_SEED}/01_AP_BC_Training_OOF/OOF_CV/auroc_curves_bc.png", ""),
     ("toxfilter_META_pr_curves",
-     f"{SUPP_SEED}/outputs_01_AP_META_Training_OOF/OOF_CV/pr_curves_meta.png", ""),
+     f"{FI_SEED}/01_AP_META_Training_OOF/OOF_CV/pr_curves_meta.png", ""),
     ("toxfilter_META_auroc_curves",
-     f"{SUPP_SEED}/outputs_01_AP_META_Training_OOF/OOF_CV/auroc_curves_meta.png", ""),
+     f"{FI_SEED}/01_AP_META_Training_OOF/OOF_CV/auroc_curves_meta.png", ""),
 
     # NatFilter bindcraft-vs-natural ROC, representative seed. Natural pools metagenomic
     # and uniref. Re-rendered from the saved CSV by
     # figures/scripts/replot_natfilter_auroc.py -- no retraining.
     ("natfilter_bc_vs_natural_auroc",
-     f"{SUPP_SEED}/outputs_02_natfilter_OOF/natfilter_bc_vs_natural_auroc.png", ""),
+     f"{FI_SEED}/02_natfilter_OOF/natfilter_bc_vs_natural_auroc.png", ""),
 
     # External CAR-T library (LEAH): the MPNN-redesigned arm and the no-MPNN arm.
     ("leah_no_mpnn_cm_BC",   f"{SUPP_SEED}/outputs_04_LEAH_no_mpnn/confusion_matrix_BC.png", ""),
