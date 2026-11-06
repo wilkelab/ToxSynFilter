@@ -14,7 +14,7 @@ ToxSynFilter is a set of two ensembled classifiers, trained via ESM-C transfer l
 ```bash
 git clone --depth 1 https://github.com/Doug-Chang/ToxSynFilter.git
 cd ToxSynFilter
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
 python predict.py --csv tests/Example_sequences.csv --seq Sequence

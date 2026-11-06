@@ -8,7 +8,7 @@ This document contains instructions to reproduce results and figures from the pa
 # If you haven't done already, run the below code
 git clone --depth 1 https://github.com/Doug-Chang/ToxSynFilter.git
 cd ToxSynFilter
-python -m venv .venv && source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
 ```
 
@@ -174,7 +174,10 @@ bash paper/tools/render_all_figures.sh --run --allow-destructive \
   natfilter_5class umapsweep_full 4a_cache umapclust natgen
 
 # 6 · inference (may run overnight), then publish your run's tables and redraw from them
-#     (panels only, minutes). The order matters — see the warning below.
+#     (panels only, minutes). The order matters — see the warning below. --heavy re-invokes
+#     step 4's orchestrator, but every sentinel is already on disk, so it skips in seconds
+#     rather than retraining. The new work here is the inference targets and the
+#     hyperparameter ablation, which refits on its own seed, not on the five above.
 bash paper/tools/render_all_figures.sh --run --heavy
 python paper/tools/export_figure_tables.py --panel all
 bash paper/tools/render_all_figures.sh --run
