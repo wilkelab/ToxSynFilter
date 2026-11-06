@@ -17,7 +17,8 @@ Zenodo ([doi:10.5281/zenodo.21842544](https://doi.org/10.5281/zenodo.21842544)),
 *beside* the clone, not inside it:
 
 ```bash
-tar -xzf ToxSynFilter_large_data.tar.gz -C ..        # creates ../ToxSynFilter_large_data/
+#assuming you're in ToxSynFilter/
+tar -xzf ../ToxSynFilter_large_data.tar.gz -C ..        # creates ../ToxSynFilter_large_data/
 (cd ../ToxSynFilter_large_data && ./setup_links.sh)  # links the 4 embedding dirs into place
 export TOXFILTER_STRICT_BUNDLE=1                     # only once the bundle is unpacked
 ```
@@ -175,9 +176,8 @@ bash paper/tools/render_all_figures.sh --run --allow-destructive \
 
 # 6 · inference (may run overnight), then publish your run's tables and redraw from them
 #     (panels only, minutes). The order matters — see the warning below. --heavy re-invokes
-#     step 4's orchestrator, but every sentinel is already on disk, so it skips in seconds
-#     rather than retraining. The new work here is the inference targets and the
-#     hyperparameter ablation, which refits on its own seed, not on the five above.
+#     step 4's orchestrator, but every output is already on disk, so it skips instead of retraining.
+#     The new work here is the inference targets and the hyperparameter ablation.
 bash paper/tools/render_all_figures.sh --run --heavy
 python paper/tools/export_figure_tables.py --panel all
 bash paper/tools/render_all_figures.sh --run
