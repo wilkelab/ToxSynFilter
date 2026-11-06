@@ -142,118 +142,88 @@ run from. Panels 3e and 4b carry the double-filter and naturalness results.
 
 ## 4 · From scratch (GPU)
 
-Starting from sequences instead of stored embeddings. Steps 2 and 3 need a GPU; the rest is
-CPU. Resurfacing is out of scope — see the rescue README above.
+Starting from sequences instead of stored embeddings. Steps 2 and 3 need a GPU, the rest is
+CPU. Resurfacing is out of scope — see the rescue README above. Steps 4 and 5 are unseeded
+(MMseqs2 clustering, the 5-class matrix, the UMAP sweep caches, SHAP), so they move the
+published values rather than reproduce them.
 
 ```bash
-# 1 · Run Deseq2 pipeline and label toxic sequences
+# 1 · toxicity labels from the read counts
 (cd paper/R_scripts/Deseq2_pipeline && Rscript DESEQ2_pipeline_080426.R 7k \
   && Rscript DESEQ2_pipeline_080426.R 30k && python promote_deseq2_labels.py --force)
 
-# 2 · Prepare data--Join DESeq2 results to reference sequences, label toxicity, and embed with ESMC.
-# --output writes straight to the name downstream scripts read, so nothing is renamed after
-# the fact. Back up first: the script unlinks its output before embedding, so a crash mid-run
-# would otherwise leave DF_ORIGINAL missing. cp -pn skips if the backup already exists.
+# 2 · join labels to sequences and embed; --output pins the name downstream scripts read.
+#     The script unlinks that output first, so back it up or a crash mid-run loses DF_ORIGINAL.
 M=$(python -c 'from data_paths import DF_ORIGINAL; print(DF_ORIGINAL)')
 cp -pn "$M" "${M%.csv}.shipped.csv" && \
 python ToxSynFilterPipeline/data_prep/00_consolidate_data.py --device cuda:0 --output "$M"
 
-# 3 · re-embed sequence datasets the pipeline consumes. 
+# 3 · re-embed the remaining datasets
 bash paper/tools/embed_all.sh --run --force --device cuda:0 \
   uniref joint_bindcraft joint_boltzgen joint_rfdiffusion3
 python ToxSynFilterPipeline/data_prep/prepare_leah_embeddings.py --device cuda:0 --force
 
-# 4 · split and train all five seeds. --n-jobs defaults to 48. it takes ~24 h at 32 cores.
-NJ=32
+# 4 · split and train all five seeds, ~24 h at 32 cores. --force re-clusters, overwriting the
+#     bundle's shipped splits; add --skip-step 00_cluster_and_split to train on those instead.
 python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --dry-run
-python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --force --n-jobs "$NJ"
+python ToxSynFilterPipeline/orchestrate_seed_sensitivity.py --force --n-jobs 32
 
-# 5 · the 5-class NatFilter and the UMAP arm. Needs MMseqs2 on PATH. 
+# 5 · the 5-class NatFilter and the UMAP arm. Needs MMseqs2 on PATH.
 python ToxSynFilterPipeline/data_prep/aux_build_5class_embeddings_mfix.py
 bash paper/tools/render_all_figures.sh --run --allow-destructive \
   natfilter_5class umapsweep_full 4a_cache umapclust natgen
 
-# 6 · inference and panels (may run overnight), then publish your run's tables and
-#     redraw from them. The second render_all_figures.sh is cheap to do: panels only, so takes minutes.
+# 6 · inference (may run overnight), then publish your run's tables and redraw from them
+#     (panels only, minutes). The order matters — see the warning below.
 bash paper/tools/render_all_figures.sh --run --heavy
 python paper/tools/export_figure_tables.py --panel all
 bash paper/tools/render_all_figures.sh --run
 
-# 7 · the four producers no target runs. Steps 1-6 leave these panels untouched and
-#     nothing warns you: the gallery keeps its shipped copies, and collect_figures.py
-#     --check in step 8 is the only thing that reports them.
+# 7 · the four producers no target runs. FIGURES.md lists them, their panels, and which copy
+#     of a script belongs to which plate.
 
-# 7a · monoculture tidy tables. Targets 1d, fig4, 5d, sentinel, suppmono and monobytrial
-#      all CONSUME these and none produces them (5d rebuilds the rescue arm only).
-#      Each copy of tidy_monoculture_od.py is bound to its own plate map -- pointing one
-#      at another plate silently mislabels wells. These overwrite TRACKED tables, so the
-#      git diff below is the check, not a formality.
+# 7a · monoculture tidy chain. These overwrite TRACKED tables, so the git diff is the check.
 cd paper/validation/monoculture/Plotting_monoculture
-python tidy_monoculture_od.py                        # metagenomic trial 2 -> monoculture_odtrial2_tidy.csv
-python RFD3/tidy_monoculture_od.py                   # RFd3 -> RFD3/rfd3_monoculture_od_tidy.csv
-python RFD3/tidy_monoculture_od.py --od "BC/bc trial 1 2.csv" \
-    --outdir BC --prefix bc_monoculture_od
-python RFD3/tidy_monoculture_od.py --od "BoltzGen/boltzgen trial 1 2 toxfilter.csv" \
-    --outdir BoltzGen --prefix boltzgen_monoculture_od
-python RFD3/tidy_monoculture_od.py --od "LEAH/LEAH trial 1 2.csv" \
-    --outdir LEAH --prefix leah_monoculture_od
-python combine_trials.py                             # -> monoculture_od_combined_tidy.csv (1d, sentinel)
+python tidy_monoculture_od.py                        # metagenomic trial 2
+python RFD3/tidy_monoculture_od.py                   # RFd3
+python RFD3/tidy_monoculture_od.py --od "BC/bc trial 1 2.csv" --outdir BC --prefix bc_monoculture_od
+python RFD3/tidy_monoculture_od.py --od "BoltzGen/boltzgen trial 1 2 toxfilter.csv" --outdir BoltzGen --prefix boltzgen_monoculture_od
+python RFD3/tidy_monoculture_od.py --od "LEAH/LEAH trial 1 2.csv" --outdir LEAH --prefix leah_monoculture_od
+python combine_trials.py        # also reads the trial-1 table, which no script produces
 cd ../../../..
 git diff --stat paper/validation/monoculture         # expect empty; any diff is a real difference
 
-# 7b · UMAP lookalikes -> supp lookalike_toxicity_panels. Needs the bundle splits.
-#      The report fit is seeded, replicate seeds 0-9, so this one does reproduce.
+# 7b · UMAP lookalikes
 python ToxSynFilterPipeline/naturalness_analysis/umap_neighbors_sweep.py --report-only
 for S in 0 1 2 3 4 5 6 7 8 9; do
   python ToxSynFilterPipeline/naturalness_analysis/summarize_overlap_report.py \
     --report-csv "ToxSynFilterPipeline/outputs/neighbors_sweep/umap_overlap_report_nn15_rs${S}.csv" \
     --out-suffix "_nn15_rs${S}"
 done
-python ToxSynFilterPipeline/naturalness_analysis/analyze_lookalike_toxicity.py   # no arguments
+python ToxSynFilterPipeline/naturalness_analysis/analyze_lookalike_toxicity.py
 
-# 7c · K+E cross-paper comparison -> supp ke_aa_per_kb_cart_vs_bindcraft and
-#      ke_per_residue_depletion. Notebook, no arguments, CPU.
-# 7d · ESM-C pLL -> supp pll_auroc_and_roc and pll_auroc_by_generator. CPU, minutes:
-#      the scored pll_*.csv tables are tracked, so the GPU scoring steps are skippable
-#      (FIGURES.md, "ESM-C pLL run order"). It MUST follow step 6 -- it reads
-#      PIPE/outputs/untested_*/predictions_per_seed.csv, which only the untested_full
-#      target writes, and raises partway without it, writing neither panel.
-# Open each one and run all cells, then come back here:
+# 7c/7d · open each notebook and run every cell. CPU: the pll_*.csv scores are tracked, so the
+#         GPU scoring is skippable. esmc_pll_vs_natfilter MUST follow step 6 — it reads that
+#         run's predictions_per_seed.csv, and without it raises partway, writing no panel.
 #   paper/PropertyAnalysis/paper_comparison_summary_KE_ratios.ipynb
 #   paper/PropertyAnalysis/esmc_pll_vs_natfilter.ipynb
 
-# 8 · coverage check. The only thing that reports a panel nobody rebuilt.
+# 8 · the only check that reports a panel nobody rebuilt
 python paper/figures/scripts/collect_figures.py --check
 ```
 
-**Step 7 is not optional if you are claiming full reproduction.** Four producers sit
-outside every target, and `render_all_figures.sh` cannot tell you so — it reports on targets,
-not on panels. Between them they account for five supplementals (`lookalike_toxicity_panels`,
-the two `ke_*`, the two `pll_*`) and, through the tidy chain, main panels 1d and 4c plus
-seven of the nine monoculture supplementals — target 5d rebuilds the other two. Step 8 is the audit: `collect_figures.py --check` walks all 9 main
-and 49 supplemental entries and names anything missing or stale.
+**Do not skip `export_figure_tables.py`.** It is the only thing that refreshes the tracked
+tables under `paper/data/figure_inputs/` that every panel renders from: skip it and a full
+retrain changes nothing on the page, with no warning. It has to sit between the two renders,
+because two of the inputs it reads (`untested_full`, `suppnomp`) exist only after `--heavy`.
 
-One link in the chain genuinely has no producer here: `monoculture_od_tidy.csv`, the trial-1
-metagenomic table that `combine_trials.py` reads as its first input. `tidy_monoculture_od.py`
-writes `<prefix>trial2_tidy.csv` only — trial 1 predates the script and the stored table *is*
-the record. Three more stored files are terminal for the same kind of reason: the 5-class
-confusion matrix, the sweep coordinate caches and the SHAP slices all come from unseeded
-steps, so rerunning their producer moves them rather than reproducing them.
+**Step 7 is not optional for a full reproduction.** `render_all_figures.sh` reports on targets,
+not panels, so nothing flags those four producers; step 8 is the audit.
 
-**For step 6, do not skip `export_figure_tables.py`.** Every panel reads a tracked
-table under `paper/data/figure_inputs/`, and that script is the only thing that refreshes
-them. Skip it and the figures redraw the shipped tables: a full retrain changes nothing on
-the page and nothing warns you. It has to run between the two renders, because two of the
-inputs it reads (`untested_full` and `suppnomp`) are only produced by the `--heavy` pass,
-and the panels then have to be redrawn from the tables it wrote. `--panel training` covers
-the 25 per-seed tables behind panels 3b, 3c and the two training-curve supplementals;
-`--panel all` covers those and the rest. It names any stage you have not re-run rather than
-leaving it silently stale.
-
-To sanity-check your own embeddings rather than replace the shipped ones, embed one file and
-compare against the shipped copy on relative L2 error: below 1e-4 is a match, ~2e-6 is just
-multi-threaded CPU summation order, and ~5e-3 means the ESM-C weights loaded at full float32
-instead of the bfloat16 rounding `embed_sequences.py` pins.
+To check your own embeddings rather than replace the shipped ones, embed one file and compare
+with the shipped copy on relative L2 error: below 1e-4 is a match, ~2e-6 is multi-threaded CPU
+summation order, ~5e-3 means ESM-C loaded at full float32 instead of the bfloat16 rounding
+`embed_sequences.py` pins.
 
 ## 5 · Running one stage by hand
 
