@@ -21,7 +21,8 @@ jobs:
       # .gitignore exist to prevent. This catches it in seconds, before the weight download.
       - name: no tracked file is gitignored
         run: test "$(git ls-files | git check-ignore --stdin --no-index | wc -l)" -eq 0
-      - uses: astral-sh/setup-uv@v10
+      # Pinned to an exact release: this action publishes no floating major tag past v7.
+      - uses: astral-sh/setup-uv@v10.3.3
       # A uv.lock that disagrees with pyproject.toml makes `uv sync` install something other
       # than what this repo declares, and nothing below would notice: the job installs with
       # pip, because the lock names the default PyPI torch and this runner needs the CPU
