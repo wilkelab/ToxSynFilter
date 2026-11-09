@@ -8,9 +8,21 @@ This document contains instructions to reproduce results and figures from the pa
 # If you haven't done already, run the below code
 git clone --depth 1 https://github.com/Doug-Chang/ToxSynFilter.git
 cd ToxSynFilter
+uv sync
+```
+
+[uv](https://docs.astral.sh/uv/getting-started/installation/) installs the exact versions in
+`uv.lock`, which is the closest this repository gets to the environment the numbers came from,
+so prefer it for reproduction and prefix the commands below with `uv run`. Without uv, pip
+resolves afresh and may land on newer releases than the ones that produced the figures:
+
+```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
 ```
+
+Any Python 3.11 or newer works. `.python-version` pins 3.13 for uv; pyenv and similar
+managers read it too, so a pyenv `python3` needs 3.13 installed, or delete the file.
 
 Most figures redraw straight from the clone. Everything else needs the data bundle from
 Zenodo ([doi:10.5281/zenodo.21842544](https://doi.org/10.5281/zenodo.21842544)), unpacked

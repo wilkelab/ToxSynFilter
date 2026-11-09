@@ -1,7 +1,8 @@
 # Makes the shared modules importable from anywhere in the tree, so no script has to
 # search upward for the repo root before it can `import colors`. Install once with:
 #
-#     pip install -e .                 # fresh environment: also installs requirements.txt
+#     uv sync                          # fresh environment, exact versions from uv.lock
+#     pip install -e .                 # fresh environment without uv: resolves afresh
 #     pip install -e . --no-deps       # existing environment: adds nothing but this package
 #
 # The install records absolute paths, so re-run it after moving any file named below.
@@ -16,13 +17,44 @@ description = "Toxicity and naturalness filters for designed protein sequences"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
-dynamic = ["dependencies"]
 
-[tool.setuptools.dynamic]
-dependencies = { file = ["requirements.txt"] }
+# Version pins were needed for reproducibility of pickled models and embeddings; the rest
+# are loose to allow for flexibility in environments. These live here rather than in a
+# requirements.txt read through dynamic metadata, because uv caches build-backend metadata
+# and does not treat that file as an input: edits to it left uv.lock silently stale.
+dependencies = [
+    "polars",
+    "openpyxl",
+    "fastexcel",
+    "plotnine==0.15.7",
+    "numpy>=2",
+    "pandas",
+    "torch==2.6.0",              # compatibility with esm 3.2.1.post1 and cuda
+    "tqdm",
+    "scikit-learn==1.8.0",
+    "esm==3.2.1.post1",
+    # esm requires torchtext unconditionally, but torchtext stopped shipping wheels after
+    # 0.18.0 (cp311/cp312 only, no sdist), so nothing newer installs on 3.13. 0.6.0 is a
+    # pure-Python wheel and is what pip was already backtracking to under the 3.13 CI job;
+    # naming it keeps a universal resolver, such as uv's, off the uninstallable 0.18.0.
+    "torchtext==0.6.0",
+    "httpx",
+    "pyarrow",
+    "ipykernel",
+    "seaborn",
+    "umap-learn",
+    "xgboost",
+    "plotly",
+    "matplotlib",
+    "matplotlib-venn",
+    "venn",
+    "shap",
+    "dnachisel",
+    "biopython",
+]
 
 # A browser frontend for Example_Prediction.ipynb, for a reader who has none. VSCode and an
-# existing Jupyter need only ipykernel, which requirements.txt already installs, so the
+# existing Jupyter need only ipykernel, which the dependencies above already install, so the
 # much larger jupyterlab tree stays opt-in.
 [project.optional-dependencies]
 notebook = ["jupyterlab"]

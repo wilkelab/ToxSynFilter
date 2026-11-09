@@ -11,21 +11,37 @@ ToxSynFilter is a set of two ensembled classifiers, trained via ESM-C transfer l
 
 ## Run inference
 
+With [uv](https://docs.astral.sh/uv/getting-started/installation/):
+
 ```bash
 git clone --depth 1 https://github.com/Doug-Chang/ToxSynFilter.git
 cd ToxSynFilter
+uv run python predict.py --csv tests/Example_sequences.csv --seq Sequence
+```
+
+The first `uv run` builds `.venv` from `uv.lock`, so it installs the exact versions behind
+every published number. There is no separate install step and nothing to activate; prefix
+any later command with `uv run`. `uv sync` performs the install on its own if you would
+rather get the download over with first.
+
+Without uv, pip resolves the dependencies afresh instead of reading the lockfile:
+
+```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
 python predict.py --csv tests/Example_sequences.csv --seq Sequence
 ```
 
+Any Python 3.11 or newer works. `.python-version` pins 3.13 for uv; pyenv and similar
+managers read it too, so a pyenv `python3` needs 3.13 installed, or delete the file.
+
 `--depth 1` is recommended to reduce download size, due to the long repository history.
 
 Encoding requires ESM-C weights, which may need downloading on first use. The encode step uses a GPU when one is visible and falls back to CPU when none is; pass `--device cpu` to force CPU. We recommend
 GPU.
 
-**Example sequence prediction notebook:** [`Example_Prediction.ipynb`](Example_Prediction.ipynb) covers sequence embedding to toxicity and naturalness prediction. The input sequences can be changed within the notebook to try your own predictions. `pip install -e ".[notebook]"` adds JupyterLab optionally for CLI-only users. 
+**Example sequence prediction notebook:** [`Example_Prediction.ipynb`](Example_Prediction.ipynb) covers sequence embedding to toxicity and naturalness prediction. The input sequences can be changed within the notebook to try your own predictions. `uv sync --extra notebook`, or `pip install -e ".[notebook]"` without uv, adds JupyterLab optionally for CLI-only users. 
 
 **Example CLI run commands:**
 
