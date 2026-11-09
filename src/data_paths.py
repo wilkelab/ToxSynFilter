@@ -161,7 +161,11 @@ RESCUE_NOFIX_EMB         = _bundle_or_lab(
 # ── Write sink for the rescue pipeline ───────────────────────────────────────
 # Default write sink for the rescue stages that consume EXTERNAL_DATA. The two plotting
 # stages (07b, 09) instead write beside their own script.
-RESCUE_OUT = DATA_ROOT / "bindcraft_rescue_mfix"
+# Override: export TOXFILTER_RESCUE_OUT=/path/to/writable/rescue_run
+# A reproducer must set it: DATA_ROOT resolves inside the unpacked bundle for them, so the
+# stages would write into the delivery tree and stage 03 would overwrite a manifested file.
+RESCUE_OUT = Path(os.environ.get(
+    "TOXFILTER_RESCUE_OUT", DATA_ROOT / "bindcraft_rescue_mfix"))
 
 # ── Write sink for standalone runs ───────────────────────────────────────────
 # A bare `python 00_cluster_and_split.py` would overwrite the splits MODELS_ROOT

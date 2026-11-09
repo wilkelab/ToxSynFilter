@@ -22,7 +22,8 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from toxsynfilter import NAT_RATIO_DEFAULT, nat_out_suffix  # noqa: E402
 from data_paths import RESCUE_OUT  # noqa: E402
 
 BASE = RESCUE_OUT
@@ -31,7 +32,9 @@ BASE = RESCUE_OUT
 def parse_args():
     p = argparse.ArgumentParser(description="Merge all stage outputs + summarize rescue funnel.")
     p.add_argument("--mpnn-meta", type=Path, default=BASE / "mpnn_variants/mpnn_variants_metadata.csv")
-    p.add_argument("--pred-csv", type=Path, default=BASE / "doublefilter_predictions.csv")
+        # Matches stage 04's suffixed default; see 05's DEFAULT_PRED.
+    p.add_argument("--pred-csv", type=Path,
+                   default=BASE / f"doublefilter_predictions{nat_out_suffix(NAT_RATIO_DEFAULT)}.csv")
     p.add_argument("--af2-dir", type=Path, default=BASE / "af2_validation",
                    help="Directory containing per-parent subdirs with final_design_stats.csv.")
     p.add_argument("--tier2-csv", type=Path, default=BASE / "af2_validation/tier2_interface_stats.csv",
@@ -44,6 +47,22 @@ def parse_args():
     p.add_argument("--parent-col", default="parent_identifier")
     p.add_argument("--id-col", default="seq_id")
     return p.parse_args()
+
+
+def norm_temperature(df):
+    """Give every stage table the same dtype for temperature, so they group together.
+
+    Stage 03's metadata and stage 04's predictions carry it as a string, the AF2 and Tier-2
+    tables as a float; funnel_table keys on the union, so a mixed pair yields two
+    half-filled rows per (parent, temperature). Stage 03 writes temperature="control" for
+    the parent sequence, so non-numeric values are left as they are.
+    """
+    if df is None or "temperature" not in df.columns:
+        return df
+    num = pd.to_numeric(df["temperature"], errors="coerce")
+    df = df.copy()
+    df["temperature"] = num.where(num.notna(), df["temperature"])
+    return df
 
 
 def load(path, label):
@@ -128,7 +147,10 @@ def _grouped_counts(df, group_cols, col, predicate=None):
     """Count rows (optionally where predicate True) grouped by group_cols."""
     if df is None or not set(group_cols) <= set(df.columns):
         return {}
-    sub = df if predicate is None else df[predicate(df)]
+    # A predicate returns None when the column it tests is absent -- a hand-built metadata
+    # CSV has no "duplicate" column for the n_unique count -- and then every row counts.
+    mask = None if predicate is None else predicate(df)
+    sub = df if mask is None else df[mask]
     return sub.groupby(group_cols).size().to_dict()
 
 
@@ -226,9 +248,10 @@ def main():
     af2 = build_merged(args.af2_dir, args.pred_csv, args.tier2_csv, args.id_col, args.merged_out)
 
     print("\nLoading stage outputs for funnel stats:")
-    mpnn = load(args.mpnn_meta, "mpnn-meta")
-    pred = load(args.pred_csv, "pred")
-    tier2 = load(args.tier2_csv, "tier2")
+    mpnn = norm_temperature(load(args.mpnn_meta, "mpnn-meta"))
+    pred = norm_temperature(load(args.pred_csv, "pred"))
+    tier2 = norm_temperature(load(args.tier2_csv, "tier2"))
+    af2 = norm_temperature(af2)
     if mpnn is None and pred is None and af2 is None:
         sys.exit("ERROR: no stage outputs found. Run Stages 03-05b first.")
 

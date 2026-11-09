@@ -18,7 +18,7 @@ from matplotlib.lines import Line2D
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT))
+sys.path.insert(0, str(REPO_ROOT / "src"))
 from figures.figure_style import apply_style, FS, save_figure  # shared manuscript convention
 from figures.ggplot_theme import ggplot_panel  # noqa: E402
 from data_paths import RESCUE_UMAP_CACHE  # noqa: E402

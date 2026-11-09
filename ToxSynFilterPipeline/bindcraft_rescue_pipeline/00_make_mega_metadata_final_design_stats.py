@@ -15,10 +15,13 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from data_paths import RESCUE_OUT  # noqa: E402
 
 # ==================== CONFIGURATION ====================
+# site-specific: the BindCraft design campaign is not in the analysis bundle, so pass
+# --workbook and --bindcraft-roots for your own. A reproducer skips stages 00 and 01
+# entirely: the bundle ships their output under rescue_inputs/.
 DEFAULT_WORKBOOK = Path(
     "/stor/work/Ellington/DougC/DARPA-RIDDL/03_Anti-CRISPRs/BindCraft/"
     "bindcraft_designs_as_of_2025-08-10.xlsx"

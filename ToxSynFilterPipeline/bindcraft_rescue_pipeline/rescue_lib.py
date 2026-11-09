@@ -1,7 +1,7 @@
 """Rescue-pipeline PDB parsing, parent-structure resolution, and provenance id handling.
 
-Model-bundle helpers and the NatFilter rule live in the repo-root `toxsynfilter` module
-because upstream stages need them too; they are re-exported here so existing
+Model-bundle helpers and the NatFilter rule live in the shared `toxsynfilter` module
+under src/ because upstream stages need them too; they are re-exported here so existing
 `rescue_lib.*` callers keep working.
 """
 
@@ -9,8 +9,10 @@ import re
 import sys
 from pathlib import Path
 
+# The shared modules live in src/, and the BindCraft interpreter that runs
+# _bindcraft_af2_driver.py has no editable install of this repo to supply them.
 REPO_ROOT = Path(__file__).resolve().parents[2]          # the ToxSynFilter repo root
-sys.path.insert(0, str(REPO_ROOT))
+sys.path.insert(0, str(REPO_ROOT / "src"))
 from data_paths import RESCUE_PARENT_STRUCTURES  # noqa: E402
 from toxsynfilter import (  # noqa: E402,F401  re-exported for rescue-internal callers
     ALL_SEEDS,

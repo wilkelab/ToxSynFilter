@@ -19,19 +19,26 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from toxsynfilter import NAT_RATIO_DEFAULT, nat_out_suffix  # noqa: E402
 from data_paths import RESCUE_PARENTS_CSV, RESCUE_OUT  # noqa: E402
 from rescue_lib import resolve_parent_pdb  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_PRED = RESCUE_OUT / "doublefilter_predictions.csv"
+# Stage 04 records the NatFilter rule it ran in its filename, so this default carries the
+# same suffix; otherwise the chain looks for a name stage 04 never writes.
+DEFAULT_PRED = RESCUE_OUT / f"doublefilter_predictions{nat_out_suffix(NAT_RATIO_DEFAULT)}.csv"
 DEFAULT_OUT = RESCUE_OUT / "af2_validation"
 DEFAULT_DRIVER = HERE / "_bindcraft_af2_driver.py"
-CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"  # site-specific: replace with your own conda prefix (needs a BindCraft env)
+# site-specific: set TOXFILTER_CONDA_BASE to your own conda prefix (needs a BindCraft env),
+# or pass --bindcraft-python. It also supplies the subprocess LD_LIBRARY_PATH below.
+CONDA_BASE = os.environ.get("TOXFILTER_CONDA_BASE", "/stor/work/Ellington/drg3433/Global_Conda")
 DEFAULT_BC_PYTHON = f"{CONDA_BASE}/envs/BindCraft/bin/python"
 # This config sets predict_initial_guess=true: AF2 starts from the parent pose instead of redocking.
 DEFAULT_ADVANCED = HERE / "configs" / "bindcraft_advanced_rescue.json"
-DEFAULT_FILTERS = Path("/stor/work/Ellington/DougC/BindCraft/settings_filters/default_filters.json")  # site-specific: point at your own BindCraft checkout
+# site-specific: set BINDCRAFT_FOLDER to your own checkout, or pass --bindcraft-folder.
+DEFAULT_BC_FOLDER = os.environ.get("BINDCRAFT_FOLDER", "/stor/work/Ellington/DougC/BindCraft")
+DEFAULT_FILTERS = Path(DEFAULT_BC_FOLDER) / "settings_filters/default_filters.json"
 
 
 def parse_args():
@@ -54,6 +61,9 @@ def parse_args():
     p.add_argument("--bindcraft-python", default=DEFAULT_BC_PYTHON,
                    help="Absolute path to the BindCraft env python (avoids conda-run venv shadowing).")
     p.add_argument("--cuda-device", default="1", help="GPU index for CUDA_VISIBLE_DEVICES (cuda1 free).")
+    p.add_argument("--bindcraft-folder", default=DEFAULT_BC_FOLDER,
+                   help="BindCraft checkout. Forwarded to the driver, which resolves the AF2 "
+                        "weights and dalphaball underneath it.")
     p.add_argument("--advanced-json", type=Path, default=DEFAULT_ADVANCED)
     p.add_argument("--filters-json", type=Path, default=DEFAULT_FILTERS)
     p.add_argument("--run", action="store_true", help="Launch the BindCraft AF2 driver (GPU).")
@@ -161,6 +171,7 @@ def main():
             cmd = [args.bindcraft_python, str(args.driver),
                    "--jobs", str(man), "--accepted-pdb", str(pdb),
                    "--advanced-json", str(args.advanced_json), "--filters-json", str(args.filters_json),
+                   "--bindcraft-folder", str(args.bindcraft_folder),
                    "--out-dir", str(args.out_dir / pid)]
             gpu_env = {**os.environ, "CUDA_VISIBLE_DEVICES": args.cuda_device,
                        "XLA_PYTHON_CLIENT_PREALLOCATE": "false",

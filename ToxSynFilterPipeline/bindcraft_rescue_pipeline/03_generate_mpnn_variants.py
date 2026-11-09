@@ -18,15 +18,19 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from data_paths import RESCUE_PARENTS_CSV, RESCUE_OUT  # noqa: E402
 from rescue_lib import resolve_parent_pdb  # noqa: E402
 
 DEFAULT_PARENTS = RESCUE_PARENTS_CSV
 DEFAULT_OUT = RESCUE_OUT / "mpnn_variants"
-LIGANDMPNN_RUN = Path("/stor/work/Ellington/drg3433/LigandMPNN/run.py")  # site-specific: replace with your own LigandMPNN checkout
+# site-specific: set LIGANDMPNN_RUN to your own LigandMPNN run.py, or pass --ligandmpnn-run.
+LIGANDMPNN_RUN = Path(os.environ.get(
+    "LIGANDMPNN_RUN", "/stor/work/Ellington/drg3433/LigandMPNN/run.py"))
 # Invoke the env python by abs path (conda run mis-resolves to the repo .venv when it's active).
-CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"  # site-specific: replace with your own conda prefix (needs a ligandmpnn_env)
+# site-specific: set TOXFILTER_CONDA_BASE to your own conda prefix (needs a LigandMPNN
+# env), or pass --ligandmpnn-python. It also supplies the subprocess LD_LIBRARY_PATH.
+CONDA_BASE = os.environ.get("TOXFILTER_CONDA_BASE", "/stor/work/Ellington/drg3433/Global_Conda")
 DEFAULT_LIGANDMPNN_PYTHON = f"{CONDA_BASE}/envs/ligandmpnn_env/bin/python"
 DEFAULT_TEMPS = [0.3, 0.5, 0.7, 1.0, 100.0]  # 100.0 = "infinite" temp (randomize)
 

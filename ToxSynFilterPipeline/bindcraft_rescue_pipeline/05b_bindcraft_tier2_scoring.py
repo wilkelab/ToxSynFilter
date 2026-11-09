@@ -23,13 +23,15 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import rescue_lib as RL
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from data_paths import RESCUE_OUT  # noqa: E402
 
 BASE = RESCUE_OUT
-BINDCRAFT_FOLDER = "/stor/work/Ellington/DougC/BindCraft"  # site-specific: replace with your own BindCraft checkout
+# site-specific: set BINDCRAFT_FOLDER and TOXFILTER_CONDA_BASE to your own paths, or pass
+# --bindcraft-folder / --filters-json.
+BINDCRAFT_FOLDER = os.environ.get("BINDCRAFT_FOLDER", "/stor/work/Ellington/DougC/BindCraft")
 DEFAULT_FILTERS = Path(BINDCRAFT_FOLDER) / "settings_filters/default_filters.json"
-CONDA_BASE = "/stor/work/Ellington/drg3433/Global_Conda"  # site-specific: replace with your own conda prefix (needs a BindCraft env)
+CONDA_BASE = os.environ.get("TOXFILTER_CONDA_BASE", "/stor/work/Ellington/drg3433/Global_Conda")
 DEFAULT_BC_PYTHON = f"{CONDA_BASE}/envs/BindCraft/bin/python"
 
 
@@ -343,12 +345,15 @@ def run_tier2_scoring(args):
     val_dir = args.af2_validation_dir
     out_dir = args.out_dir or val_dir
 
-    # load optional filters
-    filters = {}
-    if args.filters_json and Path(args.filters_json).exists():
-        with open(args.filters_json) as fh:
-            filters = json.load(fh)
-        print(f"[tier2] loaded {len(filters)} filter keys from {args.filters_json}")
+    # Without the filters there is no pass_all_filters column at all, and nothing notices
+    # until stage 08. Must be the same JSON stage 05 used, or the two tiers differ by input.
+    if not args.filters_json or not Path(args.filters_json).exists():
+        sys.exit(f"ERROR: filters JSON not found: {args.filters_json}\n"
+                 "  Pass --filters-json <your BindCraft>/settings_filters/default_filters.json "
+                 "(the same one stage 05 used), or set BINDCRAFT_FOLDER.")
+    with open(args.filters_json) as fh:
+        filters = json.load(fh)
+    print(f"[tier2] loaded {len(filters)} filter keys from {args.filters_json}")
 
     _, design_labels, final_labels = F.generate_dataframe_labels()
 
@@ -608,6 +613,11 @@ def _build_metadata_lookups(metadata_csv):
     MPNN_score, MPNN_seq_recovery, parent run dir (from parent_pdb_path), parent_design."""
     lut = {}
     if not Path(metadata_csv).exists():
+        # Only the MPNN head fields come from here, so scoring still runs. Named loudly
+        # because the alternative is five columns that are silently blank.
+        print(f"  WARNING: metadata CSV not found, MPNN head fields will be blank: "
+              f"{metadata_csv}\n           Pass --metadata-csv "
+              f"<bundle>/rescue_inputs/T10_mpnn_variants/mpnn_variants_metadata.csv")
         return lut
     meta = pd.read_csv(metadata_csv, low_memory=False)
     for _, r in meta.iterrows():

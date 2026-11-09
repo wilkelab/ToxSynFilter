@@ -30,13 +30,13 @@ import rescue_lib as RL
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
-sys.path.insert(0, str(REPO_ROOT))
+sys.path.insert(0, str(REPO_ROOT / "src"))
 import colors as C  # noqa: E402
 from figures.figure_style import FS  # noqa: E402
 from figures.plotnine_style import legend_inside, paper_theme, save_plotnine  # noqa: E402
 
 # ----------------------------------------------------------------------------- paths
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from data_paths import (DATA_ROOT, RESCUE_T10_PRED, RESCUE_T10_EMB,  # noqa: E402
                         RESCUE_NOFIX_META, RESCUE_NOFIX_EMB)
 

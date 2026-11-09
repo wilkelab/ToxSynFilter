@@ -23,7 +23,10 @@ tar -xzf ../ToxSynFilter_large_data.tar.gz -C ..        # creates ../ToxSynFilte
 export TOXFILTER_STRICT_BUNDLE=1                     # only once the bundle is unpacked
 ```
 
-Scripts find the bundle themselves through `src/data_paths.py`; there is nothing else to configure. 
+Scripts find the bundle themselves through `src/data_paths.py`; for everything in this
+document there is nothing else to configure. The rescue pipeline is the exception: it
+writes run output, and takes two external tools, so it has its own environment variables.
+They are listed in its README, linked from step 3.
 
 Also needed, depending on how far you reproduce the pipeline:
 
@@ -130,6 +133,9 @@ SolubleMPNN resurfacing behind Figure 5. The rescue targets only redraw that pip
 output, so those Figure 5 panels always plot the published run. Resurfacing has its own
 instructions:
 [bindcraft_rescue_pipeline/README.md](../../ToxSynFilterPipeline/bindcraft_rescue_pipeline/README.md).
+That README is laid out in three tiers: redraw the panels from a bare clone, re-run the double
+filter over the published variants from the bundle on CPU, or install LigandMPNN and BindCraft and
+run the resurfacing, AF2 re-folding and PyRosetta scoring yourself. Only the third needs a GPU.
 
 Single figures and single panels run directly:
 

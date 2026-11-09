@@ -8,16 +8,18 @@ from pathlib import Path
 _REPO = Path(__file__).resolve().parents[2]
 
 import argparse
+import os
 import sys
 
 import pandas as pd
 
-sys.path.insert(0, str(_REPO))
+sys.path.insert(0, str(_REPO / "src"))
 from data_paths import RESCUE_DESIGN_INDEX, RESCUE_OUT  # noqa: E402
 
 DEFAULT_TOXIC = Path(str(_REPO / "paper/data/figure_inputs/unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv"))
 DEFAULT_INDEX = RESCUE_DESIGN_INDEX
 DEFAULT_OUT = RESCUE_OUT / "selected_parent_designs.csv"
+DEFAULT_DESEQ = Path(str(_REPO / "paper/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"))
 
 PREDICTED_CANDIDATES = ["removed_unanimous_toxic", "unanimous_toxic", "doublefilter_toxic"]
 ACTUAL_LABEL_CANDIDATES = ["label", "actually_toxic", "toxic"]
@@ -39,6 +41,16 @@ def parse_args():
                    help="Do not restrict to designs present in the structure index.")
     p.add_argument("--diversity", action="store_true",
                    help="Spread the selection across distinct nuclease/binder_length when ranks are redundant.")
+    p.add_argument("--parent-ids", nargs="+", default=None,
+                   help="Take exactly these design IDs from the index instead of ranking the "
+                        "toxic CSV. The published Figure 5 set is T01A1011 T01A1470. An ID the "
+                        "toxic CSV does not contain is still selected and marked parent_select, "
+                        "which is how T01A1011 enters: it was chosen for its measured depletion "
+                        "despite a non-unanimous ToxFilter call, so no automatic rule returns it.")
+    p.add_argument("--deseq-csv", type=Path, default=DEFAULT_DESEQ,
+                   help="Backfills log2FoldChange/padj for a --parent-ids design the toxic CSV "
+                        "omits, so the measured depletion that justified picking it is in the "
+                        "output rather than left blank.")
     p.add_argument("--force", action="store_true")
     return p.parse_args()
 
@@ -55,8 +67,61 @@ def pick_col(df, candidates, override, what):
     return found[0]
 
 
+def select_by_id(tox, idx, args):
+    """Build parent rows for exactly --parent-ids, pulling structure columns from the index.
+
+    Stage 03 needs accepted_pdb_path, accepted_pdb_basename, fixed_residues and
+    redesignable_residues, all of which the index carries, so a parent the toxic CSV omits
+    still yields a complete row. Its toxicity columns stay empty rather than being filled
+    from elsewhere, and parent_select marks it as selected outside the ranking rule.
+    """
+    missing = [i for i in args.parent_ids if i not in set(idx["identifier"])]
+    if missing:
+        sys.exit(f"ERROR: --parent-ids not in the index: {missing}")
+
+    deseq = pd.read_csv(args.deseq_csv) if args.deseq_csv.exists() else None
+    if deseq is None:
+        print(f"  WARNING: DESeq2 CSV not found, off-rule parents keep blank "
+              f"log2FoldChange: {args.deseq_csv}")
+
+    rows = []
+    for pid in args.parent_ids:
+        row = idx[idx["identifier"] == pid].iloc[0].to_dict()
+        row[args.id_col] = pid
+        hit = tox[tox[args.id_col] == pid]
+        row.update(hit.iloc[0].to_dict() if len(hit) else {})
+        row["parent_select"] = not len(hit)
+        if not len(hit) and deseq is not None:
+            dhit = deseq[deseq[deseq.columns[0]].astype(str).str.upper() == pid.upper()]
+            if len(dhit):
+                row.update({c: dhit.iloc[0][c] for c in ("baseMean", "log2FoldChange",
+                                                         "lfcSE", "pvalue", "padj")
+                            if c in deseq.columns})
+        rows.append(row)
+
+    selected = pd.DataFrame(rows)
+    selected.insert(0, "rescue_rank", range(1, len(selected) + 1))
+    off_rule = [r[args.id_col] for r in rows if r["parent_select"]]
+    print(f"  explicit --parent-ids: {len(rows)} parent(s)")
+    if off_rule:
+        print(f"  not in the toxic CSV, marked parent_select: {off_rule}")
+    return selected
+
+
+def write_selection(selected, args):
+    show = [c for c in ["rescue_rank", args.id_col, "Design", "targeted_nuclease",
+                        "log2FoldChange", "padj", "binder_length", "accepted_pdb_basename",
+                        "parent_select"]
+            if c in selected.columns]
+    print(f"\nSelected {len(selected)} parent design(s):")
+    print(selected[show].to_string(index=False))
+    selected.to_csv(args.out_csv, index=False)
+    print(f"\nSaved: {args.out_csv}")
+
+
 def main():
     args = parse_args()
+    os.makedirs(args.out_csv.parent, exist_ok=True)
     if args.out_csv.exists() and not args.force:
         sys.exit(f"ERROR: {args.out_csv} exists. Use --force to overwrite.")
     for pth, name in [(args.toxic_csv, "toxic CSV"), (args.index_csv, "index CSV")]:
@@ -66,6 +131,11 @@ def main():
     tox = pd.read_csv(args.toxic_csv, low_memory=False)
     idx = pd.read_csv(args.index_csv, low_memory=False)
     print(f"toxic rows: {len(tox):,} | index rows: {len(idx):,}")
+
+    if args.parent_ids:
+        selected = select_by_id(tox, idx, args)
+        write_selection(selected, args)
+        return
     if args.id_col not in tox.columns:
         sys.exit(f"ERROR: id col '{args.id_col}' not in toxic CSV. Columns: {list(tox.columns[:12])}")
 
@@ -134,16 +204,8 @@ def main():
 
     selected = selected.reset_index(drop=True)
     selected.insert(0, "rescue_rank", range(1, len(selected) + 1))
-    print(f"\nSelected {len(selected)} parent design(s) (top-n={args.top_n}):")
-    show = [c for c in ["rescue_rank", args.id_col, "Design", "targeted_nuclease",
-                        "log2FoldChange", "padj", "binder_length", "accepted_pdb_basename"]
-            if c in selected.columns]
-    print(selected[show].to_string(index=False))
-
-    import os
-    os.makedirs(args.out_csv.parent, exist_ok=True)
-    selected.to_csv(args.out_csv, index=False)
-    print(f"\nSaved: {args.out_csv}")
+    selected["parent_select"] = False
+    write_selection(selected, args)
 
 
 if __name__ == "__main__":

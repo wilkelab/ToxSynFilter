@@ -8,6 +8,189 @@ SolubleMPNN, drop every variant that ToxSynFilter rejects (run at relaxed thresh
 [root README](../../README.md) uses: the commands name their scripts by bare filename, and
 `paper/tools/render_all_figures.sh` launches these stages with this working directory.
 
+## Pick your depth first
+
+The three routes need very different things. Start at the shallowest one that answers your
+question; each is self-contained, and nothing in Tier 0 or Tier 1 needs a GPU.
+
+| | What you get | What you need |
+|---|---|---|
+| **[Tier 0](#tier-0--redraw-the-published-panels)** | The published Figure 5 panels, redrawn | A clone. No bundle, no GPU |
+| **[Tier 1](#tier-1--re-run-the-double-filter-from-the-bundle)** | The double filter re-run on the published variants, and the funnel it feeds | The data bundle. CPU only |
+| **[Tier 2](#tier-2--run-the-external-tools-yourself)** | SolubleMPNN resurfacing, AF2 re-folding and PyRosetta scoring, run by you | Your own LigandMPNN and BindCraft installs, and a GPU |
+
+## Prerequisites
+
+Tier 0 needs only the clone and `pip install -e .` (see
+[REPRODUCIBILITY.md](../../paper/docs/REPRODUCIBILITY.md) for the install). Tiers 1 and 2 read
+the data bundle, so export these first. Every path below is built from them, so nothing in this
+file needs editing by hand.
+
+```bash
+export TOXFILTER_EXTERNAL_DATA=/abs/path/to/ToxSynFilter_large_data  # the unpacked bundle
+export TOXFILTER_STRICT_BUNDLE=1                                     # refuse local fallbacks
+export TOXFILTER_RESCUE_OUT=/abs/path/to/your/scratch/rescue_run     # where YOUR output goes
+```
+
+| Variable | Used by | What it is |
+|---|---|---|
+| `TOXFILTER_EXTERNAL_DATA` | all | The unpacked bundle. Defaults to `ToxSynFilter_large_data/` beside the clone, so you can skip it if you unpacked it there |
+| `TOXFILTER_STRICT_BUNDLE` | all | `1` makes a path the bundle is missing fail here instead of quietly resolving to a local copy you do not have |
+| `TOXFILTER_RESCUE_OUT` | 02–08 | The write sink every stage default hangs off. **Set it.** Left unset it resolves under `TOXFILTER_EXTERNAL_DATA`, and the stages then write into the bundle you just unpacked |
+| `BINDCRAFT_FOLDER` | 05, 05b, 07 | Your BindCraft checkout. The AF2 weights, `dalphaball` and `settings_filters/default_filters.json` are all resolved underneath it |
+| `TOXFILTER_CONDA_BASE` | 03, 05, 05b | Your conda prefix, holding the `BindCraft` and `ligandmpnn_env` environments. Also supplies each GPU subprocess's `LD_LIBRARY_PATH` |
+| `LIGANDMPNN_RUN` | 03 | Your LigandMPNN `run.py` |
+
+Each of the last three also has a flag (`--bindcraft-folder`, `--bindcraft-python` /
+`--ligandmpnn-python`, `--ligandmpnn-run`) if you would rather pass it per run.
+
+## Tier 0 — redraw the published panels
+
+CPU, no bundle. These read tracked tables under `paper/data/figure_inputs/`, so they work in a
+bare clone:
+
+```bash
+python 09_plot_rescue_temperature_panels.py --panel bars
+python 09_plot_rescue_temperature_panels.py --panel violin
+python 09_plot_rescue_temperature_panels.py --panel aa_grouped
+```
+
+Stage 09 reads the tracked
+`paper/data/figure_inputs/rescue_funnel/funnel_per_temperature_canonical.csv` (its `FUNNELS`
+default); `_base.csv` and `_relaxed_meta.csv` sit alongside for the three-way rule comparison and
+are selected with `--funnels`. **Output lands in `./outputs_rescue_figure/` beside this script**
+whatever your working directory is; `--out-dir` is the only way to move it.
+
+Figure 5b redraws from the UMAP cache in the bundle, so it needs the Tier-1 exports:
+
+```bash
+python 07b_plot_temp_panels_umap_grouped.py --palette damped --parent all
+```
+
+## Tier 1 — re-run the double filter from the bundle
+
+CPU only. This takes the published SolubleMPNN variants and re-runs ToxSynFilter over them, which
+is the part of the pipeline that lives in this repo. It does not re-run SolubleMPNN or AF2.
+
+```bash
+B="$TOXFILTER_EXTERNAL_DATA/rescue_inputs"
+R="$TOXFILTER_RESCUE_OUT"
+
+python 04_predict_doublefilter_from_fasta.py \
+    --fasta          "$B/T10_mpnn_variants/mpnn_variants.fasta" \
+    --meta-csv       "$B/T10_mpnn_variants/mpnn_variants_metadata.csv" \
+    --embeddings-csv "$R/mpnn_variants_embeddings.csv" \
+    --out-csv        "$R/doublefilter_predictions.csv"
+python 06_summarize_rescue_funnel.py \
+    --mpnn-meta "$B/T10_mpnn_variants/mpnn_variants_metadata.csv" \
+    --out-dir "$R/summary" --merged-out "$R/summary"
+```
+
+Two things to know about stage 04. It writes
+`doublefilter_predictions_natrelaxed.csv`, not the name you passed: `--nat-threshold` defaults to
+0.2 and the rule that produced a row is recorded in the filename, because no column records it.
+Stages 05 and 06 default to that same suffixed name, so the chain lines up. And pass
+`--embeddings-csv`: without it the 41 MB embedding cache is written next to the input FASTA,
+which is inside the bundle. Encoding is the slow step — add `--device cuda:0` if you have a GPU,
+and keep the cache to re-run the filter without re-encoding.
+
+**Check your run against the paper.** `$R/summary/funnel_per_temperature.csv` should reproduce the
+T=10 rows of the published table exactly:
+
+```
+T01A1011  T=10   generated 1000   toxfilter_pass 997   naturalness_pass 1000   doublefilter_pass 997
+T01A1470  T=10   generated 1000   toxfilter_pass 991   naturalness_pass 1000   doublefilter_pass 991
+```
+
+The `n_af2_*` and `n_tier2_*` columns stay 0 until you run Tier 2 yourself. **Stage 06 logs a
+missing input and counts it as zero**, so a 0 in the funnel can mean the file was absent rather
+than that nothing passed. With no stage output at all it exits instead.
+
+## Tier 2 — run the external tools yourself
+
+### Install the two external tools
+
+They conflict with each other and with this repo's `.venv`; so must keep all three separate, unfortunately. 
+
+**BindCraft** (AF2 + PyRosetta, stages 05 and 05b) from
+<https://github.com/martinpacesa/BindCraft>. Needs a GPU, the AF2 weights, and a PyRosetta licence
+(free for academics, <https://els2.comotion.uw.edu/product/pyrosetta>). Point `BINDCRAFT_FOLDER`
+at the checkout and `TOXFILTER_CONDA_BASE` at the conda prefix holding its environment.
+
+**LigandMPNN / SolubleMPNN** (stage 03) from <https://github.com/dauparas/LigandMPNN>. Run its
+weight-download script; this pipeline calls `run.py --model_type soluble_mpnn`. Point
+`LIGANDMPNN_RUN` at that `run.py`. Stage 04 encodes with ESM-C from this repo's `.venv`.
+
+### The chain
+
+**Stages 03 and 05 dry-run by default**, writing their command and selection files without
+launching a GPU job; `--run` launches it. Dry-run first — the commands land in
+`<out-dir>/commands.log`, which is the fastest way to confirm every path resolved on your system.
+
+```bash
+R="$TOXFILTER_RESCUE_OUT"
+
+# the parents behind Figure 5; see "Which parents" below
+python 02_select_parent_designs.py --parent-ids T01A1011 T01A1470
+
+python 03_generate_mpnn_variants.py --parents-csv "$R/selected_parent_designs.csv" --temps 10
+python 03_generate_mpnn_variants.py --parents-csv "$R/selected_parent_designs.csv" --temps 10 --run
+
+python 04_predict_doublefilter_from_fasta.py            # writes *_natrelaxed.csv
+
+python 05_run_bindcraft_af2_validation.py --parents-csv "$R/selected_parent_designs.csv"
+python 05_run_bindcraft_af2_validation.py --parents-csv "$R/selected_parent_designs.csv" --run
+
+"$TOXFILTER_CONDA_BASE/envs/BindCraft/bin/python" 05b_bindcraft_tier2_scoring.py \
+    --filters-json "$BINDCRAFT_FOLDER/settings_filters/default_filters.json" \
+    --metadata-csv "$R/mpnn_variants/mpnn_variants_metadata.csv"
+
+python 06_summarize_rescue_funnel.py
+python 08_export_rescue_candidates.py
+```
+
+Stage 05b must run under the BindCraft interpreter: it imports pyrosetta. It also `chdir`s into
+`BINDCRAFT_FOLDER` before reading its arguments, so **every path you pass it must be absolute**.
+Give it the same `--filters-json` stage 05 used, or Tier 1 and Tier 2 are not comparable.
+
+## Which parents, and which set reproduces Figure 5
+
+Stage 02's automatic rule — predicted toxic by all 5 seeds, experimentally depleted, and
+structure-indexed — returns **T01A1279 and T01A1470**. The paper's Figure 5 uses **T01A1011 and
+T01A1470**.
+
+T01A1011 is not in the tracked toxic list, so no automatic rule returns it: ToxSynFilter called it
+toxic on 4 of 5 seeds, below the unanimous cut. It was chosen anyway for its measured depletion,
+which is the strongest of the three candidates — log2FoldChange −5.34 at padj 2.0e-09, against
+−3.67 for T01A1279 and −1.87 for T01A1470. Rescuing a design the model was *least* certain about
+is the harder test, which is why it is the one in the figure. See the paper Supplemental Methods.
+
+`--parent-ids` selects named designs directly, pulling their structure columns from the index and
+their measured depletion from the DESeq2 table, and marks any design the toxic list omits with
+`parent_select` so the exception stays visible in the output:
+
+```bash
+python 02_select_parent_designs.py --parent-ids T01A1011 T01A1470   # the Figure 5 pair
+python 02_select_parent_designs.py --top-n 5                        # the automatic rule
+```
+
+The bundle also ships both lists ready-made, as `rescue_inputs/selected_parent_designs.csv` and
+`rescue_inputs/selected_parent_designs_figure5.csv`.
+
+## What you cannot reproduce from the bundle
+
+- **Stages 00 and 01.** They read the BindCraft design campaign, which is not in the bundle. Their
+  output ships instead, as `rescue_inputs/mega_metadata_final_design_stats.csv` and
+  `rescue_inputs/bindcraft_accepted_design_index.csv`, already wired in as the next stage's
+  default. Reproducers start at stage 02. Pass `--workbook` and `--bindcraft-roots` to run them
+  over a campaign of your own.
+- **The full per-temperature funnel.** The bundle ships the T=10 variants, so Tier 1 reproduces the
+  T=10 rows. The other five temperatures came from a separate run whose variants are not shipped.
+- **`n_af2_*` and `n_tier2_*` in any funnel row.** Those need your own GPU run; see Tier 2.
+- **The Figure 5b UMAP *fit*.** The cache ships pre-built and 07b replots from it, but the driver
+  that assembled its combined inputs lives outside this repo. `07_plot_rescue_umap.py` refits only
+  from a rescue-variant embeddings matrix, which stage 04 writes with `--embeddings-csv`.
+
 ## The BindCraft funnel - Tier 1 and Tier 2
 
 Two different gates exist, post ToxSynFilter filtering. **Tier 1** (`pass_af2_filters`, stage 05) gates AF2
@@ -18,83 +201,15 @@ acceptance rates. Two consequences: `08_export_rescue_candidates.py` exports onl
 Tier 2 **and** `toxfilter_pass` **and** `naturalness_pass`; and the survival panel's `Tox+Nat+AF2`
 bar is `n_af2_pass / n_generated`, i.e. Tier 1 only, not the final Tier-2 yield.
 
-## Install the two external tools
-
-They conflict with each other and with this repo's `.venv`; so must keep all three separate, unfortunately. 
-
-**BindCraft** (AF2 + PyRosetta, stages 05 and 05b) from
-<https://github.com/martinpacesa/BindCraft>. Needs a GPU, the AF2 weights, and a PyRosetta licence
-(free for academics, <https://els2.comotion.uw.edu/product/pyrosetta>). Select it with
-`--bindcraft-python` and `--filters-json`; both defaults are this lab's absolute paths, and stage
-05 also builds its subprocess `LD_LIBRARY_PATH` from a hardcoded conda prefix you must edit.
-
-**LigandMPNN / SolubleMPNN** (stage 03) from <https://github.com/dauparas/LigandMPNN>. Run its
-weight-download script; this pipeline calls `run.py --model_type soluble_mpnn`. Select it with
-`--ligandmpnn-python` and `--ligandmpnn-run`. Stage 04 encodes with ESM-C from this repo's `.venv`.
-
 ## Inputs
 
 - **Models** — `models/ToxSynFilter_5seeds/seed_*/`, in this repo.
 - **Parent structures** — the bundle's `rescue_inputs/parent_structures/`, so you can enter at
-  stage 02 without running a design campaign. For your own designs, point
-  `01_build_bindcraft_design_index.py` at your `Accepted/` trees with `--bindcraft-roots`.
+  stage 02 without running a design campaign. The parent lists record the campaign paths, which
+  you will not have; `rescue_lib.resolve_parent_pdb` falls back to this mirror automatically.
 - **Toxic-design list** — `paper/data/figure_inputs/unanimous_tox_BC_GSAF/removed_unanimous_toxic.csv`,
   tracked here: designs called toxic by all 5 seeds *and* experimentally depleted. Substitute your
   own with `--toxic-csv`.
-
-**In the paper we highlight T01A1011 and T01A1470, while stage 02's automatic selection returns
-T01A1279 and T01A1470.** T01A1011 comes from a separate run where ToxSynFilter predicted 4/5 toxic initially. It was selected because of its high phenotypic toxicity despite the weaker toxicity prediction. See the paper Supplemental Methods for more information. Also see: 
-[REPRODUCIBILITY.md](../../paper/docs/REPRODUCIBILITY.md) for its layout and
-[the root README](../../README.md) for its environment variables.
-
-## Running it
-
-There is no global `--out-dir`. The stage defaults chain through one run root outside the repo, so
-pass each stage its own inputs and outputs when you work anywhere else. **Stages 03 and 05 dry-run
-by default**, writing their command and selection files without launching a GPU job; `--run`
-launches it. Stage 04 runs immediately and encodes if its embedding cache is missing (`--device
-cpu` by default; name a CUDA device for GPU encoding).
-
-Double-filter the bundle's stage-04 input, then redraw the survival panel — both CPU-only:
-
-```bash
-B="$TOXFILTER_EXTERNAL_DATA/rescue_inputs"
-python 04_predict_doublefilter_from_fasta.py \
-    --fasta    "$B/T10_mpnn_variants/mpnn_variants.fasta" \
-    --meta-csv "$B/T10_mpnn_variants/mpnn_variants_metadata.csv" \
-    --out-csv  /your/scratch/rescue/doublefilter_predictions.csv
-python 09_plot_rescue_temperature_panels.py --panel bars
-```
-
-Stage 09 reads the tracked
-`paper/data/figure_inputs/rescue_funnel/funnel_per_temperature_canonical.csv` (its `FUNNELS`
-default); `_base.csv` and `_relaxed_meta.csv` sit alongside for the three-way rule comparison and
-are selected with `--funnels`.
-
-Stage 06 merges the AF2 and Tier-2 tables, which exist only after stages 05 and 05b. **It logs a
-missing input and counts it as zero**, so a 0 in the funnel can mean the file was absent rather
-than that nothing passed. With no stage output at all it exits instead.
-
-The full chain for your own designs, on the stage defaults:
-
-```bash
-export TOXFILTER_EXTERNAL_DATA=/path/to/ToxSynFilter_large_data
-export TOXFILTER_DATA_ROOT="$TOXFILTER_EXTERNAL_DATA/ToxFilter_data"
-R="$TOXFILTER_DATA_ROOT/bindcraft_rescue_mfix"
-
-python 00_make_mega_metadata_final_design_stats.py
-python 01_build_bindcraft_design_index.py
-python 02_select_parent_designs.py --top-n 5
-python 03_generate_mpnn_variants.py --parents-csv "$R/selected_parent_designs.csv"   # dry run
-python 03_generate_mpnn_variants.py --parents-csv "$R/selected_parent_designs.csv" --run
-python 04_predict_doublefilter_from_fasta.py            # writes *_natrelaxed.csv
-python 05_run_bindcraft_af2_validation.py --pred-csv "$R/doublefilter_predictions_natrelaxed.csv"
-python 05_run_bindcraft_af2_validation.py --pred-csv "$R/doublefilter_predictions_natrelaxed.csv" --run
-/path/to/envs/BindCraft/bin/python 05b_bindcraft_tier2_scoring.py \
-    --bindcraft-folder /path/to/BindCraft   # must run under that interpreter: it imports pyrosetta
-python 06_summarize_rescue_funnel.py --pred-csv "$R/doublefilter_predictions_natrelaxed.csv"
-python 08_export_rescue_candidates.py
-```
 
 ## Caveats
 
@@ -106,17 +221,18 @@ python 08_export_rescue_candidates.py
   directly**, against one revision of its interface. The `mk_afdesign_model` and
   `predict_binder_complex` signatures and the AF2 weights directory have to match your BindCraft
   checkout.
-- **The Figure 5b UMAP cache ships pre-built in the bundle.** The driver that assembled its
-  combined inputs lives outside this repo, so that cache is not rebuildable from a clone.
+- **A non-toxic call is not evidence of good behaviour.** The assay measures host-fitness burden,
+  so lack of depletion does not mean a variant expresses, folds or binds. AF2 co-folding is a
+  structural check, not a binding measurement.
 
 ## Stages
 
 | Stage | Script | Compute | Reads |
 |---|---|---|---|
-| 00 | `00_make_mega_metadata_final_design_stats.py` | CPU | the BindCraft design campaign |
-| 01 | `01_build_bindcraft_design_index.py` | CPU | `Accepted/` PDB trees |
+| 00 | `00_make_mega_metadata_final_design_stats.py` | CPU | the BindCraft design campaign — **not in the bundle**, output ships instead |
+| 01 | `01_build_bindcraft_design_index.py` | CPU | `Accepted/` PDB trees — **not in the bundle**, output ships instead |
 | 02 | `02_select_parent_designs.py` | CPU | bundle design index + the tracked toxic list |
-| 03 | `03_generate_mpnn_variants.py` | **GPU** (LigandMPNN) | the bundle's parent list once it is unpacked — pass `--parents-csv` to use stage 02's own output — and the bundle parent structures |
+| 03 | `03_generate_mpnn_variants.py` | **GPU** (LigandMPNN) | a parent list from stage 02 or the bundle, and the bundle parent structures |
 | 04 | `04_predict_doublefilter_from_fasta.py` | GPU encode + CPU filter | 03's FASTA, or any protein FASTA |
 | 05 | `05_run_bindcraft_af2_validation.py` + `_bindcraft_af2_driver.py` | **GPU** (BindCraft) | 04's predictions |
 | 05b | `05b_bindcraft_tier2_scoring.py` | **GPU** + PyRosetta | 05's per-parent output |
@@ -133,15 +249,3 @@ on. `rescue_lib.py` holds PDB chain parsing and provenance-id handling,
 and re-exports the model-bundle loader and the NatFilter rule from `src/toxsynfilter.py`.
 [FIGURES.md](../../paper/docs/FIGURES.md) records which script draws which published panel, and
 the working directory each one needs.
-
-To refit the Figure 5b UMAP instead of loading the shipped cache, delete the `--umap-cache` file
-and pass the combined inputs from every rescue run:
-
-```bash
-python 07_plot_rescue_umap.py \
-  --rescue-embeddings <combined>/combined_embeddings.csv \
-  --doublefilter-csv  <combined>/doublefilter_predictions.csv \
-  --af2-merged-csv    <combined>/rescue_final_design_stats.csv \
-  --tier2-csv         <combined>/tier2_interface_stats.csv \
-  --out-dir <combined> --umap-cache <combined>/umap_cache.npz --no-final-figure
-```

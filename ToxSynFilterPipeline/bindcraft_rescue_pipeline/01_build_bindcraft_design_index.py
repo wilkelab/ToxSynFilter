@@ -17,10 +17,12 @@ import pandas as pd
 
 from rescue_lib import parse_pdb_chains
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from data_paths import RESCUE_MEGA_METADATA, RESCUE_OUT  # noqa: E402
 
 DEFAULT_MEGA = RESCUE_MEGA_METADATA
+# site-specific: pass --bindcraft-roots for your own campaign. Not in the analysis bundle;
+# a reproducer uses the shipped rescue_inputs/bindcraft_accepted_design_index.csv instead.
 DEFAULT_ROOTS = [Path("/stor/work/Ellington/DougC/DARPA-RIDDL/03_Anti-CRISPRs/BindCraft")]
 DEFAULT_OUT = RESCUE_OUT / "bindcraft_accepted_design_index.csv"
 
@@ -82,6 +84,7 @@ def interface_positions(interface_residues, binder_chain):
 
 def main():
     args = parse_args()
+    os.makedirs(args.out_csv.parent, exist_ok=True)
     if args.out_csv.exists() and not args.force:
         sys.exit(f"ERROR: {args.out_csv} exists. Use --force to overwrite.")
     if not args.mega_csv.exists():
@@ -179,7 +182,14 @@ def main():
         for w in warnings[:5]:
             print(f"    - {w}")
 
-    os.makedirs(args.out_csv.parent, exist_ok=True)
+    # An empty index means no Accepted/ tree resolved. Fatal because stage 02 defaults to
+    # the bundle's index, so an empty one here yields parents the user did not produce.
+    if idx_df.empty:
+        sys.exit("ERROR: indexed 0 designs — no Accepted/ structures found under "
+                 f"{[str(r) for r in args.bindcraft_roots]}.\n"
+                 "  Pass --bindcraft-roots pointing at your own BindCraft campaign, or skip "
+                 "stages 00-01: the analysis bundle ships their output as "
+                 "rescue_inputs/bindcraft_accepted_design_index.csv.")
     idx_df.to_csv(args.out_csv, index=False)
     print(f"\nSaved: {args.out_csv}")
 

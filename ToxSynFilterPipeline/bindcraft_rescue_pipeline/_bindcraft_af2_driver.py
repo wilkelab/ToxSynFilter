@@ -14,7 +14,9 @@ import os
 import sys
 from pathlib import Path
 
-BINDCRAFT_FOLDER = "/stor/work/Ellington/DougC/BindCraft"  # site-specific: replace with your own BindCraft checkout
+# site-specific: point BINDCRAFT_FOLDER at your own BindCraft checkout, or pass
+# --bindcraft-folder. The AF2 weights and dalphaball are resolved underneath it.
+BINDCRAFT_FOLDER = os.environ.get("BINDCRAFT_FOLDER", "/stor/work/Ellington/DougC/BindCraft")
 
 
 def parse_args():

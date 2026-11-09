@@ -22,7 +22,7 @@ import rescue_lib as RL
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data_prep"))
 import embed_runner as ER  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from data_paths import RESCUE_OUT  # noqa: E402
 
 DEFAULT_FASTA = RESCUE_OUT / "mpnn_variants/mpnn_variants.fasta"
@@ -84,12 +84,13 @@ def get_embeddings(args):
     ER.embed_to_csv(args.fasta, out_csv, prepend_m="m_conditional",
                     device=args.device, input_type="fasta")
     ids, X, _ = ER.load_embeddings_csv(out_csv)
-    if args.embeddings_csv:
-        df = pd.read_csv(out_csv, low_memory=False)
-        if "ID" in df.columns and args.id_col != "ID":
-            df = df.rename(columns={"ID": args.id_col})
-            df.to_csv(out_csv, index=False)
-        print(f"  cached embeddings -> {out_csv}")
+    # embed_to_csv's FASTA path writes an "ID" header, so every cache is renamed to --id-col.
+    # A cache that kept "ID" would be rejected when fed back as --embeddings-csv.
+    df = pd.read_csv(out_csv, low_memory=False)
+    if "ID" in df.columns and args.id_col != "ID":
+        df = df.rename(columns={"ID": args.id_col})
+        df.to_csv(out_csv, index=False)
+    print(f"  cached embeddings -> {out_csv}")
     return ids, X
 
 
@@ -101,6 +102,9 @@ def main():
             args.out_csv.stem + RL.nat_out_suffix(args.nat_threshold) + args.out_csv.suffix)
         print(f"NatFilter: relaxed at {args.nat_threshold} "
               f"-> {args.out_csv}")
+    # Checked before the encode, so an unwritable --out-csv fails now rather than after
+    # the embedding pass.
+    os.makedirs(args.out_csv.parent, exist_ok=True)
     if args.out_csv.exists() and not args.force:
         sys.exit(f"ERROR: {args.out_csv} exists. Use --force to overwrite.")
 
@@ -164,7 +168,6 @@ def main():
             out = out.merge(meta, left_on=args.id_col, right_on=mid, how="left", suffixes=("", "_meta"))
 
     assert out[args.id_col].is_unique, "duplicate seq_id in predictions!"
-    os.makedirs(args.out_csv.parent, exist_ok=True)
     out.to_csv(args.out_csv, index=False)
     print(f"\ndoublefilter_pass: {int(out['doublefilter_pass'].sum()):,} / {n:,}")
     print(f"Saved: {args.out_csv}")

@@ -18,10 +18,14 @@ import numpy as np
 import polars as pl
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT))
+sys.path.insert(0, str(REPO_ROOT / "src"))
 from data_paths import EMBEDDINGS_PCA_UMAP, RESCUE_OUT  # noqa: E402
 FEATURE_COLS = [f"column_{i}" for i in range(960)]
 BASE = RESCUE_OUT
+# site-specific: set BINDCRAFT_FOLDER to your own checkout, or pass --tier2-filters-json.
+DEFAULT_TIER2_FILTERS = Path(
+    os.environ.get("BINDCRAFT_FOLDER", "/stor/work/Ellington/DougC/BindCraft")
+) / "settings_filters/default_filters.json"
 DEFAULT_EMBED_DIR = EMBEDDINGS_PCA_UMAP
 DEFAULT_MPNN_EMB = BASE / "mpnn_variants/mpnn_variants_embeddings.csv"
 
@@ -58,8 +62,7 @@ def parse_args():
     p.add_argument("--tier2-csv", type=Path,
                    default=BASE / "af2_validation/tier2_interface_stats.csv",
                    help="Tier-2 PyRosetta results (for funnel-stage coloring in right panel).")
-    p.add_argument("--tier2-filters-json", type=Path,
-                   default=Path("/stor/work/Ellington/DougC/BindCraft/settings_filters/default_filters.json"),
+    p.add_argument("--tier2-filters-json", type=Path, default=DEFAULT_TIER2_FILTERS,
                    help="Filters JSON to determine Tier-2 pass/fail (default: BindCraft default_filters.json).")
     p.add_argument("--no-final-figure", action="store_true",
                    help="Skip the productive-parents-only 'final' figure (write only the all-variants figure).")
@@ -99,13 +102,16 @@ def mpnn_temp_group(seq_id):
 def main():
     args = parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
-    if not args.rescue_embeddings.exists():
-        sys.exit(f"ERROR: rescue embeddings not found: {args.rescue_embeddings}")
-
     # ---- background datasets (skip loading raw embeddings when cache will be used) ----
     cache = args.umap_cache
     bg_X = None
     if cache is None or not cache.exists():
+        # Gated on the refit branch because no rescue-variant embeddings matrix ships in
+        # the bundle, and a cached replot has no use for one.
+        if not args.rescue_embeddings.exists():
+            sys.exit(f"ERROR: rescue embeddings not found: {args.rescue_embeddings}\n"
+                     f"  Needed only to refit the UMAP. To replot from the shipped cache, "
+                     f"pass --umap-cache or use 07b_plot_temp_panels_umap_grouped.py.")
         bg_files = args.bg_files
         if bg_files is None:
             bg_files = sorted(f.name for f in args.embed_dir.glob("*.csv"))
