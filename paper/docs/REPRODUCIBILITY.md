@@ -21,6 +21,9 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
 ```
 
+Any Python 3.11 or newer works. `.python-version` pins 3.13 for uv; pyenv and similar
+managers read it too, so a pyenv `python3` needs 3.13 installed, or delete the file.
+
 Most figures redraw straight from the clone. Everything else needs the data bundle from
 Zenodo ([doi:10.5281/zenodo.21842544](https://doi.org/10.5281/zenodo.21842544)), unpacked
 *beside* the clone, not inside it:

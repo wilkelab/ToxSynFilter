@@ -33,6 +33,9 @@ pip install -e .
 python predict.py --csv tests/Example_sequences.csv --seq Sequence
 ```
 
+Any Python 3.11 or newer works. `.python-version` pins 3.13 for uv; pyenv and similar
+managers read it too, so a pyenv `python3` needs 3.13 installed, or delete the file.
+
 `--depth 1` is recommended to reduce download size, due to the long repository history.
 
 Encoding requires ESM-C weights, which may need downloading on first use. The encode step uses a GPU when one is visible and falls back to CPU when none is; pass `--device cpu` to force CPU. We recommend
