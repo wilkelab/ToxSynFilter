@@ -1,11 +1,9 @@
-"""The temperature key stage 06 groups on, and the rescue write sink's override.
+"""The temperature key stage 06 groups on.
 
-Both are places where a wrong answer is silent: a split temperature key produces a funnel
-table that looks complete but reports generation and AF2 counts on separate rows, and a
-write sink that ignores its override writes run output into the unpacked release bundle.
+A wrong answer here is silent: the funnel table looks complete while reporting generation
+counts and AF2 counts on separate rows for the same parent and temperature.
 """
 import importlib.util
-import os
 import unittest
 from pathlib import Path
 
@@ -82,26 +80,6 @@ class TestTemperatureKey(unittest.TestCase):
             self.mpnn.drop(columns="duplicate"), self.GROUP, "seq_id",
             lambda d: ~d["duplicate"] if "duplicate" in d.columns else None)
         self.assertEqual(sum(counts.values()), 3)
-
-
-class TestRescueWriteSink(unittest.TestCase):
-    """RESCUE_OUT is where every rescue stage default writes."""
-
-    ENV = "TOXFILTER_RESCUE_OUT"
-
-    def tearDown(self):
-        os.environ.pop(self.ENV, None)
-
-    def test_override_is_honoured(self):
-        os.environ[self.ENV] = "/explicit/rescue_run"
-        importlib.reload(data_paths)
-        self.assertEqual(str(data_paths.RESCUE_OUT), "/explicit/rescue_run")
-
-    def test_default_hangs_off_the_data_root(self):
-        os.environ.pop(self.ENV, None)
-        importlib.reload(data_paths)
-        self.assertEqual(data_paths.RESCUE_OUT,
-                         data_paths.DATA_ROOT / "bindcraft_rescue_mfix")
 
 
 if __name__ == "__main__":

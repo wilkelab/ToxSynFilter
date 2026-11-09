@@ -27,12 +27,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from data_paths import RESCUE_OUT  # noqa: E402
 
 BASE = RESCUE_OUT
-# site-specific: set BINDCRAFT_FOLDER and TOXFILTER_CONDA_BASE to your own paths, or pass
-# --bindcraft-folder / --filters-json.
+# site-specific: set BINDCRAFT_FOLDER to your own checkout, or pass --bindcraft-folder.
 BINDCRAFT_FOLDER = os.environ.get("BINDCRAFT_FOLDER", "/stor/work/Ellington/DougC/BindCraft")
 DEFAULT_FILTERS = Path(BINDCRAFT_FOLDER) / "settings_filters/default_filters.json"
-CONDA_BASE = os.environ.get("TOXFILTER_CONDA_BASE", "/stor/work/Ellington/drg3433/Global_Conda")
-DEFAULT_BC_PYTHON = f"{CONDA_BASE}/envs/BindCraft/bin/python"
 
 
 def parse_args():

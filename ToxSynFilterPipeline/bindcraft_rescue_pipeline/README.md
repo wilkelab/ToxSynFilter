@@ -38,7 +38,7 @@ export TOXFILTER_RESCUE_OUT=/abs/path/to/your/scratch/rescue_run     # where YOU
 | `TOXFILTER_STRICT_BUNDLE` | all | `1` makes a path the bundle is missing fail here instead of quietly resolving to a local copy you do not have |
 | `TOXFILTER_RESCUE_OUT` | 02–08 | The write sink every stage default hangs off. **Set it.** Left unset it resolves under `TOXFILTER_EXTERNAL_DATA`, and the stages then write into the bundle you just unpacked |
 | `BINDCRAFT_FOLDER` | 05, 05b, 07 | Your BindCraft checkout. The AF2 weights, `dalphaball` and `settings_filters/default_filters.json` are all resolved underneath it |
-| `TOXFILTER_CONDA_BASE` | 03, 05, 05b | Your conda prefix, holding the `BindCraft` and `ligandmpnn_env` environments. Also supplies each GPU subprocess's `LD_LIBRARY_PATH` |
+| `TOXFILTER_CONDA_BASE` | 03, 05 | Your conda prefix, holding the `BindCraft` and `ligandmpnn_env` environments. Also supplies each GPU subprocess's `LD_LIBRARY_PATH`. Stage 05b reads nothing from it, but the Tier-2 command below uses it to name that interpreter |
 | `LIGANDMPNN_RUN` | 03 | Your LigandMPNN `run.py` |
 
 Each of the last three also has a flag (`--bindcraft-folder`, `--bindcraft-python` /

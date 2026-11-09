@@ -32,7 +32,7 @@ BASE = RESCUE_OUT
 def parse_args():
     p = argparse.ArgumentParser(description="Merge all stage outputs + summarize rescue funnel.")
     p.add_argument("--mpnn-meta", type=Path, default=BASE / "mpnn_variants/mpnn_variants_metadata.csv")
-        # Matches stage 04's suffixed default; see 05's DEFAULT_PRED.
+    # Matches stage 04's suffixed default; see 05's DEFAULT_PRED.
     p.add_argument("--pred-csv", type=Path,
                    default=BASE / f"doublefilter_predictions{nat_out_suffix(NAT_RATIO_DEFAULT)}.csv")
     p.add_argument("--af2-dir", type=Path, default=BASE / "af2_validation",
@@ -52,10 +52,8 @@ def parse_args():
 def norm_temperature(df):
     """Give every stage table the same dtype for temperature, so they group together.
 
-    Stage 03's metadata and stage 04's predictions carry it as a string, the AF2 and Tier-2
-    tables as a float; funnel_table keys on the union, so a mixed pair yields two
-    half-filled rows per (parent, temperature). Stage 03 writes temperature="control" for
-    the parent sequence, so non-numeric values are left as they are.
+    Stages 03 and 04 write it as a string and the AF2/Tier-2 tables as a float, which keys
+    one (parent, temperature) twice. "control" rows are non-numeric and stay as they are.
     """
     if df is None or "temperature" not in df.columns:
         return df

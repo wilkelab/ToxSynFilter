@@ -43,14 +43,8 @@ def parse_args():
                    help="Spread the selection across distinct nuclease/binder_length when ranks are redundant.")
     p.add_argument("--parent-ids", nargs="+", default=None,
                    help="Take exactly these design IDs from the index instead of ranking the "
-                        "toxic CSV. The published Figure 5 set is T01A1011 T01A1470. An ID the "
-                        "toxic CSV does not contain is still selected and marked parent_select, "
-                        "which is how T01A1011 enters: it was chosen for its measured depletion "
-                        "despite a non-unanimous ToxFilter call, so no automatic rule returns it.")
-    p.add_argument("--deseq-csv", type=Path, default=DEFAULT_DESEQ,
-                   help="Backfills log2FoldChange/padj for a --parent-ids design the toxic CSV "
-                        "omits, so the measured depletion that justified picking it is in the "
-                        "output rather than left blank.")
+                        "toxic CSV; an ID the toxic CSV omits is marked parent_select. The "
+                        "published Figure 5 set is T01A1011 T01A1470 -- see the README.")
     p.add_argument("--force", action="store_true")
     return p.parse_args()
 
@@ -70,19 +64,14 @@ def pick_col(df, candidates, override, what):
 def select_by_id(tox, idx, args):
     """Build parent rows for exactly --parent-ids, pulling structure columns from the index.
 
-    Stage 03 needs accepted_pdb_path, accepted_pdb_basename, fixed_residues and
-    redesignable_residues, all of which the index carries, so a parent the toxic CSV omits
-    still yields a complete row. Its toxicity columns stay empty rather than being filled
-    from elsewhere, and parent_select marks it as selected outside the ranking rule.
+    A parent the toxic CSV omits still yields a row stage 03 can use, with parent_select set
+    and its measured depletion read from the DESeq2 table rather than left blank.
     """
     missing = [i for i in args.parent_ids if i not in set(idx["identifier"])]
     if missing:
         sys.exit(f"ERROR: --parent-ids not in the index: {missing}")
 
-    deseq = pd.read_csv(args.deseq_csv) if args.deseq_csv.exists() else None
-    if deseq is None:
-        print(f"  WARNING: DESeq2 CSV not found, off-rule parents keep blank "
-              f"log2FoldChange: {args.deseq_csv}")
+    deseq = pd.read_csv(DEFAULT_DESEQ) if DEFAULT_DESEQ.exists() else None
 
     rows = []
     for pid in args.parent_ids:
