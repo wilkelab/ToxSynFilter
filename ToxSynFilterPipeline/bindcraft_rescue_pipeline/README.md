@@ -21,10 +21,12 @@ question; each is self-contained, and nothing in Tier 0 or Tier 1 needs a GPU.
 
 ## Prerequisites
 
-Tier 0 needs only the clone and `pip install -e .` (see
-[REPRODUCIBILITY.md](../../paper/docs/REPRODUCIBILITY.md) for the install). Tiers 1 and 2 read
-the data bundle, so export these first. Every path below is built from them, so nothing in this
-file needs editing by hand.
+Tier 0 needs only the clone and an environment: `uv sync` installs the versions pinned in
+`uv.lock`, which is what the paper's numbers came from, and `pip install -e .` resolves afresh
+if you have no uv — [REPRODUCIBILITY.md](../../paper/docs/REPRODUCIBILITY.md) covers both. Either
+way, run the commands below with the environment active (`source .venv/bin/activate`) or prefix
+each with `uv run`. Tiers 1 and 2 read the data bundle, so export these first. Every path below
+is built from them, so nothing in this file needs editing by hand.
 
 ```bash
 export TOXFILTER_EXTERNAL_DATA=/abs/path/to/ToxSynFilter_large_data  # the unpacked bundle
