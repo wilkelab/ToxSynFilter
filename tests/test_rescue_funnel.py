@@ -11,16 +11,21 @@ import pandas as pd
 
 import data_paths
 
-_STAGE_06 = (Path(data_paths.REPO) / "ToxSynFilterPipeline" / "bindcraft_rescue_pipeline"
-             / "06_summarize_rescue_funnel.py")
+_RESCUE = Path(data_paths.REPO) / "ToxSynFilterPipeline" / "bindcraft_rescue_pipeline"
+_STAGE_06 = _RESCUE / "06_summarize_rescue_funnel.py"
+_STAGE_03B = _RESCUE / "03b_extract_variant_slice.py"
 
 
-def _load_stage_06():
-    """Import the stage by path: its filename starts with a digit, so it is not importable."""
-    spec = importlib.util.spec_from_file_location("stage_06", _STAGE_06)
+def _load_by_path(name, path):
+    """Import a stage by path: the filenames start with a digit, so they are not importable."""
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _load_stage_06():
+    return _load_by_path("stage_06", _STAGE_06)
 
 
 class TestTemperatureKey(unittest.TestCase):
@@ -80,6 +85,17 @@ class TestTemperatureKey(unittest.TestCase):
             self.mpnn.drop(columns="duplicate"), self.GROUP, "seq_id",
             lambda d: ~d["duplicate"] if "duplicate" in d.columns else None)
         self.assertEqual(sum(counts.values()), 3)
+
+
+class TestVariantSliceColumns(unittest.TestCase):
+    """Stage 03b stands in for stage 03, so its column set has to match what 04 and 05b read."""
+
+    def test_slice_carries_the_columns_05b_reads_back(self):
+        """mpnn_overall_confidence and mpnn_seq_rec feed 05b's head fields."""
+        cols = _load_by_path("stage_03b", _STAGE_03B).META_COLS
+        for required in ("seq_id", "sequence", "parent_identifier", "temperature",
+                         "mpnn_overall_confidence", "mpnn_seq_rec", "fixed_residues"):
+            self.assertIn(required, cols)
 
 
 if __name__ == "__main__":

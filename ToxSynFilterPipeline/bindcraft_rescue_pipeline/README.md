@@ -71,38 +71,55 @@ python 07b_plot_temp_panels_umap_grouped.py --palette damped --parent all
 
 ## Tier 1 — re-run the double filter from the bundle
 
-CPU only. This takes the published SolubleMPNN variants and re-runs ToxSynFilter over them, which
-is the part of the pipeline that lives in this repo. It does not re-run SolubleMPNN or AF2.
+Re-runs ToxSynFilter over the published SolubleMPNN variants, which is the part of the pipeline
+that lives in this repo. It does not re-run SolubleMPNN or AF2. The ESM-C encode uses a GPU when
+one is visible and falls back to CPU, which takes a few minutes either way.
+
+Stage 03 needs LigandMPNN, so stage 03b rebuilds its output for one temperature from the
+combined table the bundle ships:
 
 ```bash
-B="$TOXFILTER_EXTERNAL_DATA/rescue_inputs"
 R="$TOXFILTER_RESCUE_OUT"
+D="$R/T0p7_mpnn_variants"
 
+python 03b_extract_variant_slice.py --temperature 0.7
 python 04_predict_doublefilter_from_fasta.py \
-    --fasta          "$B/T10_mpnn_variants/mpnn_variants.fasta" \
-    --meta-csv       "$B/T10_mpnn_variants/mpnn_variants_metadata.csv" \
-    --embeddings-csv "$R/mpnn_variants_embeddings.csv" \
+    --fasta          "$D/mpnn_variants.fasta" \
+    --meta-csv       "$D/mpnn_variants_metadata.csv" \
+    --embeddings-csv "$D/mpnn_variants_embeddings.csv" \
     --out-csv        "$R/doublefilter_predictions.csv"
 python 06_summarize_rescue_funnel.py \
-    --mpnn-meta "$B/T10_mpnn_variants/mpnn_variants_metadata.csv" \
+    --mpnn-meta "$D/mpnn_variants_metadata.csv" \
     --out-dir "$R/summary" --merged-out "$R/summary"
 ```
+
+**Why 0.7 and not a higher temperature.** Resurfacing temperature trades sequence novelty against
+foldability, and the two filters disagree about it. Double-filter pass rises monotonically with
+temperature, reaching 997/1000 at T=10 — but AF2 survival peaks near 0.7 and is **zero** at T=10
+and above, so no design at those temperatures is rescued at all. 0.7 is the operating point the
+published rescue rests on. `09_plot_rescue_temperature_panels.py --panel bars` draws the whole
+ladder. Pass `--temperature` to stage 03b to re-run the filter at any of 0.3, 0.5, 0.7, 1.0, 10
+or 100.
 
 Two things to know about stage 04. It writes
 `doublefilter_predictions_natrelaxed.csv`, not the name you passed: `--nat-threshold` defaults to
 0.2 and the rule that produced a row is recorded in the filename, because no column records it.
 Stages 05 and 06 default to that same suffixed name, so the chain lines up. And pass
-`--embeddings-csv`: without it the 41 MB embedding cache is written next to the input FASTA,
-which is inside the bundle. Encoding is the slow step — add `--device cuda:0` if you have a GPU,
-and keep the cache to re-run the filter without re-encoding.
+`--embeddings-csv`: without it the embedding cache is written next to the input FASTA, and keeping
+it lets you re-run the filter without re-encoding.
 
-**Check your run against the paper.** `$R/summary/funnel_per_temperature.csv` should reproduce the
-T=10 rows of the published table exactly:
+**Check your run against the paper.** `$R/summary/funnel_per_temperature.csv` should match the
+T=0.7 rows of the published table:
 
 ```
-T01A1011  T=10   generated 1000   toxfilter_pass 997   naturalness_pass 1000   doublefilter_pass 997
-T01A1470  T=10   generated 1000   toxfilter_pass 991   naturalness_pass 1000   doublefilter_pass 991
+T01A1011  T=0.7  generated 1000   toxfilter_pass 944   naturalness_pass 607   doublefilter_pass 598
+T01A1470  T=0.7  generated 1000   toxfilter_pass 956   naturalness_pass 514   doublefilter_pass 508
 ```
+
+T01A1011 reproduces exactly. T01A1470 may come out one higher on the two naturalness columns:
+mid-ladder temperatures leave many variants close to a per-seed threshold, where a difference in
+the last digits of an embedding is enough to move one vote. Treat a discrepancy of a few
+sequences as agreement and a discrepancy of tens as a real problem.
 
 The `n_af2_*` and `n_tier2_*` columns stay 0 until you run Tier 2 yourself. **Stage 06 logs a
 missing input and counts it as zero**, so a 0 in the funnel can mean the file was absent rather
@@ -186,8 +203,9 @@ The bundle also ships both lists ready-made, as `rescue_inputs/selected_parent_d
   `rescue_inputs/bindcraft_accepted_design_index.csv`, already wired in as the next stage's
   default. Reproducers start at stage 02. Pass `--workbook` and `--bindcraft-roots` to run them
   over a campaign of your own.
-- **The full per-temperature funnel.** The bundle ships the T=10 variants, so Tier 1 reproduces the
-  T=10 rows. The other five temperatures came from a separate run whose variants are not shipped.
+- **The generated variants themselves.** Stage 03b recovers the sequences for any temperature
+  from the shipped combined table, so Tier 1 reproduces the filter columns of the funnel at each
+  of them. Re-running SolubleMPNN to generate fresh variants needs LigandMPNN and Tier 2.
 - **`n_af2_*` and `n_tier2_*` in any funnel row.** Those need your own GPU run; see Tier 2.
 - **The Figure 5b UMAP *fit*.** The cache ships pre-built and 07b replots from it, but the driver
   that assembled its combined inputs lives outside this repo. `07_plot_rescue_umap.py` refits only
@@ -235,7 +253,8 @@ bar is `n_af2_pass / n_generated`, i.e. Tier 1 only, not the final Tier-2 yield.
 | 01 | `01_build_bindcraft_design_index.py` | CPU | `Accepted/` PDB trees — **not in the bundle**, output ships instead |
 | 02 | `02_select_parent_designs.py` | CPU | bundle design index + the tracked toxic list |
 | 03 | `03_generate_mpnn_variants.py` | **GPU** (LigandMPNN) | a parent list from stage 02 or the bundle, and the bundle parent structures |
-| 04 | `04_predict_doublefilter_from_fasta.py` | GPU encode + CPU filter | 03's FASTA, or any protein FASTA |
+| 03b | `03b_extract_variant_slice.py` | CPU | the bundle's combined predictions table; writes one temperature back out as a stage-04 input |
+| 04 | `04_predict_doublefilter_from_fasta.py` | GPU encode when available, CPU filter | 03's or 03b's FASTA, or any protein FASTA |
 | 05 | `05_run_bindcraft_af2_validation.py` + `_bindcraft_af2_driver.py` | **GPU** (BindCraft) | 04's predictions |
 | 05b | `05b_bindcraft_tier2_scoring.py` | **GPU** + PyRosetta | 05's per-parent output |
 | 06 | `06_summarize_rescue_funnel.py` | CPU | 04, 05 and 05b outputs |

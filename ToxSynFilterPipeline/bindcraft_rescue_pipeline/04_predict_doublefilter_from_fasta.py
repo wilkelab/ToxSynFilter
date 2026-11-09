@@ -2,7 +2,7 @@
 """Apply the five-seed BindCraft ToxFilter and the NatFilter to rescue variants.
 
 Loads an existing --embeddings-csv or embeds --fasta with conditional start-Met
-prepending (--device cpu by default). Toxicity uses each bundle's threshold for the
+prepending (GPU when one is visible). Toxicity uses each bundle's threshold for the
 --bc-precision-target; naturalness means metagenomic or UniRef, with the relaxed ratio
 override applied unless --nat-threshold is 0. Default pass rules require 5/5 votes,
 including simultaneous nontoxic-and-natural votes per seed.
@@ -54,11 +54,29 @@ def parse_args():
     p.add_argument("--encode-only", action="store_true",
                    help="ESMC-encode the FASTA, cache --embeddings-csv, then STOP (run in the ESMC GPU env). "
                         "Re-run later with the cached --embeddings-csv (CPU env) to double-filter.")
-    p.add_argument("--device", default="cpu",
-                   help="Device for the ESMC encode step, e.g. cuda:1 (default cpu). "
-                        "Ignored when --embeddings-csv already exists.")
+    p.add_argument("--device", default=None,
+                   help="Device for the ESMC encode step, e.g. cuda:1. Default: cuda:0 when a "
+                        "GPU is visible, else cpu. Ignored when --embeddings-csv already exists.")
     p.add_argument("--force", action="store_true")
     return p.parse_args()
+
+
+def resolve_device(requested):
+    """Pick the encode device, preferring a GPU.
+
+    The ESM-C encode is the only slow step here and a GPU shortens it several-fold, so a
+    visible GPU is used unless --device names something else. The two devices agree on every
+    pass call in the rescue set, so this is a speed choice, not an accuracy one.
+    """
+    if requested:
+        return requested
+    try:
+        import torch
+        if torch.cuda.is_available():
+            return "cuda:0"
+    except ImportError:
+        pass
+    return "cpu"
 
 
 def get_embeddings(args):
@@ -96,6 +114,7 @@ def get_embeddings(args):
 
 def main():
     args = parse_args()
+    args.device = resolve_device(args.device)
     # No column records which naturalness rule produced a row, so the filename must.
     if args.nat_threshold:
         args.out_csv = args.out_csv.with_name(

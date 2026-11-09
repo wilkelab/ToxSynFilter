@@ -145,9 +145,12 @@ RESCUE_UMAP_CACHE        = _bundle_or_lab(
 
 # 09_plot_rescue_temperature_panels.py's violin + AA panels. The *_PRED / *_META tables
 # ship; the *_EMB matrices do NOT -- 09 reads its --export-slim tables instead.
+# The _natrelaxed suffix marks the shipped naturalness rule, as everywhere else. The
+# unsuffixed sibling beside it predates that rule and counts votes at 4/5 and 3/5, so it
+# cannot be compared against the published funnel.
 RESCUE_T10_PRED          = _bundle_or_lab(
-    "rescue_inputs/T10_combined_final/doublefilter_predictions.csv",
-    DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/doublefilter_predictions.csv")
+    "rescue_inputs/T10_combined_final/doublefilter_predictions_natrelaxed.csv",
+    DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/doublefilter_predictions_natrelaxed.csv")
 RESCUE_T10_EMB           = _bundle_or_lab(
     "rescue_inputs/T10_combined_final/combined_embeddings.csv",
     DATA_ROOT / "bindcraft_rescue_mfix_T10/combined_final/combined_embeddings.csv")
