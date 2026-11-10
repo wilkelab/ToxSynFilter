@@ -14,6 +14,7 @@ import data_paths
 _RESCUE = Path(data_paths.REPO) / "ToxSynFilterPipeline" / "bindcraft_rescue_pipeline"
 _STAGE_06 = _RESCUE / "06_summarize_rescue_funnel.py"
 _STAGE_03B = _RESCUE / "03b_extract_variant_slice.py"
+_STAGE_10 = _RESCUE / "10_compare_to_published_funnel.py"
 
 
 def _load_by_path(name, path):
@@ -96,6 +97,62 @@ class TestVariantSliceColumns(unittest.TestCase):
         for required in ("seq_id", "sequence", "parent_identifier", "temperature",
                          "mpnn_overall_confidence", "mpnn_seq_rec", "fixed_residues"):
             self.assertIn(required, cols)
+
+
+class TestFunnelComparison(unittest.TestCase):
+    """Stage 10's verdict: what can fail the run, and when the AF2 columns compare as counts."""
+
+    # One parent of the published T=0.7 row, which stage 10 joins your funnel against.
+    PUBLISHED = {"n_doublefilter_pass": 508, "n_af2_submitted": 508, "n_af2_pass": 388,
+                 "n_tier2_scored": 388, "n_tier2_allfilters_pass": 37}
+
+    def setUp(self):
+        self.stage = _load_by_path("stage_10", _STAGE_10)
+
+    def test_control_rows_drop_out_of_the_temperature_join(self):
+        """Stage 06 writes temperature as a string and includes a "control" row per parent."""
+        self.assertEqual(list(self.stage.norm_temp(["0.7", 0.7, "control"]).isna()),
+                         [False, False, True])
+        self.assertEqual(self.stage.norm_temp(["0.70"])[0], 0.7)
+
+    def test_one_survivor_of_drift_passes_at_the_default_tolerance(self):
+        rows, ok = self.stage.compare_row({"n_doublefilter_pass": 509}, self.PUBLISHED,
+                                          ["n_doublefilter_pass"], 5)
+        self.assertTrue(ok)
+        self.assertEqual(rows[0][3], 1.0)
+
+    def test_one_survivor_of_drift_fails_at_tolerance_zero(self):
+        _, ok = self.stage.compare_row({"n_doublefilter_pass": 509}, self.PUBLISHED,
+                                       ["n_doublefilter_pass"], 0)
+        self.assertFalse(ok)
+
+    def test_partial_budget_compares_as_rates(self):
+        yours = pd.Series({"n_doublefilter_pass": 509, "n_af2_submitted": 30, "n_af2_pass": 24,
+                           "n_tier2_scored": 24, "n_tier2_allfilters_pass": 3})
+        rows, note = self.stage.compare_gpu(yours, pd.Series(self.PUBLISHED), 5)
+        labels = {r[0]: r[1] for r in rows}
+        self.assertAlmostEqual(labels["af2_pass_rate_%"], 80.0)
+        self.assertIn("n_af2_submitted", labels)
+        self.assertIn("rates", note)
+
+    def test_full_budget_compares_as_counts_when_your_survivor_count_drifts(self):
+        """509 of your own 509 survivors is a full run, though the published total is 508.
+
+        Keying "full" on equality with the published total would report a complete run as
+        rates, which is the one case the README warns drifts by a sequence.
+        """
+        yours = pd.Series({"n_doublefilter_pass": 509, "n_af2_submitted": 509, "n_af2_pass": 389,
+                           "n_tier2_scored": 389, "n_tier2_allfilters_pass": 37})
+        rows, note = self.stage.compare_gpu(yours, pd.Series(self.PUBLISHED), 5)
+        self.assertEqual([r[0] for r in rows], self.stage.GPU_COLS)
+        self.assertIn("counts", note)
+        self.assertTrue(all(r[4] == "OK" for r in rows), rows)
+
+    def test_no_af2_rows_yet_explains_the_zero(self):
+        rows, note = self.stage.compare_gpu(pd.Series({"n_af2_submitted": 0}),
+                                            pd.Series(self.PUBLISHED), 5)
+        self.assertEqual(rows, [])
+        self.assertIn("run stage 05", note)
 
 
 if __name__ == "__main__":

@@ -33,7 +33,10 @@ FEATURE_COLS = [f"column_{i}" for i in range(RL.N_EMBED_DIMS)]
 def parse_args():
     p = argparse.ArgumentParser(description="FASTA -> ESMC -> 5-seed double-filter (reusable).")
     p.add_argument("--fasta", type=Path, default=DEFAULT_FASTA)
-    p.add_argument("--meta-csv", type=Path, default=None, help="Provenance CSV with an id col to merge back.")
+    p.add_argument("--meta-csv", type=Path, default=None,
+                   help="Provenance CSV with an id col to merge back. Defaults to "
+                        "<fasta stem>_metadata.csv beside --fasta, which is what stages 03 "
+                        "and 03b write.")
     p.add_argument("--embeddings-csv", type=Path, default=None,
                    help="Precomputed embeddings (id col + column_0..959). If present, skip GPU encode; "
                         "if absent path given, cache freshly-computed embeddings there.")
@@ -87,12 +90,10 @@ def get_embeddings(args):
         return ids, X
 
     if not args.fasta.exists():
-        # Stage 03 produces this file, and a reproducer working from the analysis bundle
-        # skips stage 03, so name the copy that ships rather than only what is absent.
         sys.exit(
             f"ERROR: FASTA not found: {args.fasta} (and no --embeddings-csv).\n"
-            f"  Run stage 03 to produce it, or pass the copy in the analysis bundle:\n"
-            "    --fasta $TOXFILTER_EXTERNAL_DATA/rescue_inputs/T10_mpnn_variants/mpnn_variants.fasta")
+            "  Tier 1: run 03b_extract_variant_slice.py --temperature 0.7, then pass the\n"
+            "  --fasta and --meta-csv it prints. Tier 2: run stage 03.")
 
     # embed_sequences.py always writes a CSV, so cache to --embeddings-csv when given and
     # to a sibling of the FASTA otherwise. Its FASTA path emits ID/Name/Protein, so the
@@ -115,6 +116,16 @@ def get_embeddings(args):
 def main():
     args = parse_args()
     args.device = resolve_device(args.device)
+    # Stage 05 groups by parent_identifier and dedups on sequence, and both columns reach it only
+    # through this merge, so default to the metadata stages 03 and 03b write beside the FASTA.
+    if args.meta_csv is None:
+        args.meta_csv = args.fasta.with_name(f"{args.fasta.stem}_metadata.csv")
+    if args.meta_csv.exists():
+        print(f"provenance: {args.meta_csv}")
+    else:
+        print(f"provenance: NOT FOUND at {args.meta_csv}; stage 05 needs parent_identifier "
+              "and sequence and will fail without it. Pass --meta-csv.")
+        args.meta_csv = None
     # No column records which naturalness rule produced a row, so the filename must.
     if args.nat_threshold:
         args.out_csv = args.out_csv.with_name(
@@ -178,7 +189,7 @@ def main():
     out["doublefilter_pass"] = double_counts >= args.min_double_seeds
 
     # merge provenance
-    if args.meta_csv and args.meta_csv.exists():
+    if args.meta_csv:
         meta = pd.read_csv(args.meta_csv, low_memory=False)
         mid = args.id_col if args.id_col in meta.columns else ("seq_id" if "seq_id" in meta.columns else None)
         if mid is None:

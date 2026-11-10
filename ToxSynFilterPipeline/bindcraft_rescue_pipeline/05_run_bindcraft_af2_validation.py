@@ -39,6 +39,7 @@ DEFAULT_ADVANCED = HERE / "configs" / "bindcraft_advanced_rescue.json"
 # site-specific: set BINDCRAFT_FOLDER to your own checkout, or pass --bindcraft-folder.
 DEFAULT_BC_FOLDER = os.environ.get("BINDCRAFT_FOLDER", "/stor/work/Ellington/DougC/BindCraft")
 DEFAULT_FILTERS = Path(DEFAULT_BC_FOLDER) / "settings_filters/default_filters.json"
+DEFAULT_AF2_BUDGET = 30
 
 
 def parse_args():
@@ -47,8 +48,9 @@ def parse_args():
     p.add_argument("--parents-csv", type=Path,
                    default=RESCUE_PARENTS_CSV)
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
-    p.add_argument("--af2-budget", type=int, default=30,
-                   help="Default sequences per parent submitted to AF2.")
+    p.add_argument("--af2-budget", type=int, default=DEFAULT_AF2_BUDGET,
+                   help=f"Sequences per parent submitted to AF2 (default {DEFAULT_AF2_BUDGET}, a "
+                        "sanity check). Raise it to submit every double-filter survivor.")
     p.add_argument("--per-parent-budget", type=str, default=None,
                    help="Per-parent budget overrides, comma-separated: 'T01A0936:1048,T01A1011:315'. "
                         "Overrides --af2-budget for listed parents.")
@@ -130,11 +132,19 @@ def main():
         parents = None
 
     sel = downselect(pred, args)
-    budget_desc = args.per_parent_budget or f"{args.af2_budget}/parent (default)"
-    print(f"double-filter survivors: {int((pred['doublefilter_pass']==True).sum()):,} "  # noqa: E712
+    n_surv = int((pred["doublefilter_pass"] == True).sum())  # noqa: E712
+    budget_desc = args.per_parent_budget or (
+        f"{args.af2_budget}/parent"
+        + (" (default)" if args.af2_budget == DEFAULT_AF2_BUDGET else ""))
+    print(f"double-filter survivors: {n_surv:,} "
           f"| selected for AF2 (budget: {budget_desc}): {len(sel):,}")
+    if len(sel) < n_surv:
+        print("  NOTE: not every survivor was submitted, so these are the lowest-toxicity end "
+              "of the set and stage 10 compares the n_af2_* columns as rates. See the README "
+              'section "How much you actually fold".')
     if sel.empty:
-        print("No survivors to validate. (Run Stage 5 with real MPNN variants first.)")
+        print(f"No double-filter survivors to validate: nothing in {args.pred_csv.name} passed, "
+              "or --only-parents matched no parent.")
         return
 
     if args.run:

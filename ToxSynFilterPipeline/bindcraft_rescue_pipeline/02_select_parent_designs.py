@@ -20,6 +20,10 @@ DEFAULT_TOXIC = Path(str(_REPO / "paper/data/figure_inputs/unanimous_tox_BC_GSAF
 DEFAULT_INDEX = RESCUE_DESIGN_INDEX
 DEFAULT_OUT = RESCUE_OUT / "selected_parent_designs.csv"
 DEFAULT_DESEQ = Path(str(_REPO / "paper/data/T2_M1_vs_M2_DESeq2_shrunken_7k.csv"))
+# Per-seed toxicity calls for the candidate parents, tracked so the toxic_calls column needs
+# no ESM-C encode inside this pandas-only selection script.
+DEFAULT_TOXCALLS = Path(str(_REPO / "paper/data/figure_inputs/unanimous_tox_BC_GSAF/parent_toxic_calls.csv"))
+PUBLISHED_PARENT_IDS = ["T01A1011", "T01A1470"]
 
 PREDICTED_CANDIDATES = ["removed_unanimous_toxic", "unanimous_toxic", "doublefilter_toxic"]
 ACTUAL_LABEL_CANDIDATES = ["label", "actually_toxic", "toxic"]
@@ -31,7 +35,10 @@ def parse_args():
     p.add_argument("--index-csv", type=Path, default=DEFAULT_INDEX)
     p.add_argument("--out-csv", type=Path, default=DEFAULT_OUT)
     p.add_argument("--id-col", default="ID", help="ID column in toxic CSV (joins to index 'identifier').")
-    p.add_argument("--top-n", type=int, default=5)
+    p.add_argument("--toxcalls-csv", type=Path, default=DEFAULT_TOXCALLS,
+                   help="Per-seed toxicity calls (ID,n_toxic_seeds,n_seeds), for toxic_calls.")
+    p.add_argument("--top-n", type=int, default=None,
+                   help="Run the automatic rule and keep this many parents, instead of --parent-ids.")
     p.add_argument("--predicted-tox-col", default=None, help="Override predicted-toxic boolean column.")
     p.add_argument("--use-deseq", action="store_true",
                    help="Define actual-toxic from DESeq2 (padj<thr & log2FC<lfc) instead of a label column.")
@@ -41,10 +48,10 @@ def parse_args():
                    help="Do not restrict to designs present in the structure index.")
     p.add_argument("--diversity", action="store_true",
                    help="Spread the selection across distinct nuclease/binder_length when ranks are redundant.")
-    p.add_argument("--parent-ids", nargs="+", default=None,
+    p.add_argument("--parent-ids", nargs="+", default=PUBLISHED_PARENT_IDS,
                    help="Take exactly these design IDs from the index instead of ranking the "
-                        "toxic CSV; an ID the toxic CSV omits is marked parent_select. The "
-                        "published Figure 5 set is T01A1011 T01A1470 -- see the README.")
+                        "toxic CSV. Defaults to the published Figure 5 pair "
+                        f"({' '.join(PUBLISHED_PARENT_IDS)}); see the README.")
     p.add_argument("--force", action="store_true")
     return p.parse_args()
 
@@ -64,8 +71,8 @@ def pick_col(df, candidates, override, what):
 def select_by_id(tox, idx, args):
     """Build parent rows for exactly --parent-ids, pulling structure columns from the index.
 
-    A parent the toxic CSV omits still yields a row stage 03 can use, with parent_select set
-    and its measured depletion read from the DESeq2 table rather than left blank.
+    A parent the toxic CSV omits still yields a row stage 03 can use: its measured depletion
+    comes from the DESeq2 table rather than being left blank.
     """
     missing = [i for i in args.parent_ids if i not in set(idx["identifier"])]
     if missing:
@@ -79,7 +86,7 @@ def select_by_id(tox, idx, args):
         row[args.id_col] = pid
         hit = tox[tox[args.id_col] == pid]
         row.update(hit.iloc[0].to_dict() if len(hit) else {})
-        row["parent_select"] = not len(hit)
+        row["in_unanimous_toxic_list"] = bool(len(hit))
         if not len(hit) and deseq is not None:
             dhit = deseq[deseq[deseq.columns[0]].astype(str).str.upper() == pid.upper()]
             if len(dhit):
@@ -90,17 +97,39 @@ def select_by_id(tox, idx, args):
 
     selected = pd.DataFrame(rows)
     selected.insert(0, "rescue_rank", range(1, len(selected) + 1))
-    off_rule = [r[args.id_col] for r in rows if r["parent_select"]]
-    print(f"  explicit --parent-ids: {len(rows)} parent(s)")
+    off_rule = [r[args.id_col] for r in rows if not r["in_unanimous_toxic_list"]]
+    print(f"  --parent-ids: {len(rows)} parent(s)")
     if off_rule:
-        print(f"  not in the toxic CSV, marked parent_select: {off_rule}")
+        print(f"  below the unanimous cut, so absent from the toxic list: {off_rule}")
+    return selected
+
+
+def add_toxic_calls(selected, args):
+    """Attach toxic_calls, "<seeds calling toxic>/<seeds scored>", from the tracked call table.
+
+    No later stage reads this column, so a parent with no row gets NA and a missing table is
+    a warning rather than an error.
+    """
+    if not args.toxcalls_csv.exists():
+        print(f"  WARNING: no toxic-call table at {args.toxcalls_csv}; toxic_calls left NA.")
+        selected["toxic_calls"] = pd.NA
+        return selected
+
+    # drop_duplicates because --toxcalls-csv may be a reproducer's own table, and a repeated
+    # ID would make the map below raise instead of picking a row.
+    calls = pd.read_csv(args.toxcalls_csv).drop_duplicates("ID").set_index("ID")
+    fraction = calls["n_toxic_seeds"].astype(str) + "/" + calls["n_seeds"].astype(str)
+    selected["toxic_calls"] = selected[args.id_col].map(fraction)
+    for pid in selected.loc[selected["toxic_calls"].isna(), args.id_col]:
+        print(f"  note: {pid} has no row in {args.toxcalls_csv.name}; toxic_calls NA.")
     return selected
 
 
 def write_selection(selected, args):
+    selected = add_toxic_calls(selected, args)
     show = [c for c in ["rescue_rank", args.id_col, "Design", "targeted_nuclease",
                         "log2FoldChange", "padj", "binder_length", "accepted_pdb_basename",
-                        "parent_select"]
+                        "toxic_calls", "in_unanimous_toxic_list"]
             if c in selected.columns]
     print(f"\nSelected {len(selected)} parent design(s):")
     print(selected[show].to_string(index=False))
@@ -121,10 +150,12 @@ def main():
     idx = pd.read_csv(args.index_csv, low_memory=False)
     print(f"toxic rows: {len(tox):,} | index rows: {len(idx):,}")
 
-    if args.parent_ids:
+    # --top-n opts into the automatic rule; without it PUBLISHED_PARENT_IDS wins.
+    if args.top_n is None:
         selected = select_by_id(tox, idx, args)
         write_selection(selected, args)
         return
+    top_n = args.top_n
     if args.id_col not in tox.columns:
         sys.exit(f"ERROR: id col '{args.id_col}' not in toxic CSV. Columns: {list(tox.columns[:12])}")
 
@@ -176,24 +207,24 @@ def main():
             k = tuple(row[c] for c in key_cols)
             if k not in seen_keys:
                 picked.append(row); seen_keys.add(k)
-            if len(picked) >= args.top_n:
+            if len(picked) >= top_n:
                 break
         # backfill from the ranked remainder if diversity didn't reach top_n
-        if len(picked) < args.top_n:
+        if len(picked) < top_n:
             picked_ids = {r[args.id_col] for r in picked}
             for _, row in merged.iterrows():
                 if row[args.id_col] not in picked_ids:
                     picked.append(row)
-                if len(picked) >= args.top_n:
+                if len(picked) >= top_n:
                     break
         selected = pd.DataFrame(picked)
         print(f"  diversity-aware selection across {key_cols}")
     else:
-        selected = merged.head(args.top_n).copy()
+        selected = merged.head(top_n).copy()
 
     selected = selected.reset_index(drop=True)
     selected.insert(0, "rescue_rank", range(1, len(selected) + 1))
-    selected["parent_select"] = False
+    selected["in_unanimous_toxic_list"] = True
     write_selection(selected, args)
 
 
