@@ -45,7 +45,7 @@ Also needed, depending on how far you reproduce the pipeline:
 
 ## 2 · Sanity check
 
-**Is the train/test split is clean?**
+**Is the train/test split clean?**
 
 ```bash
 python - <<'EOF'
