@@ -58,16 +58,18 @@ Each of the last three also has a flag (`--bindcraft-folder`, `--bindcraft-pytho
 
 ## Tier 0 — redraw the published panels
 
-This works from a bare clone as it just uses data previously generated:
+The three panel commands work from a bare clone: they read tracked tables under
+`paper/data/figure_inputs/`. The UMAP below replots from a cache the bundle ships, so it needs
+`TOXFILTER_EXTERNAL_DATA` set.
 
 ```bash
 python 09_plot_rescue_temperature_panels.py --panel bars
 python 09_plot_rescue_temperature_panels.py --panel violin
 python 09_plot_rescue_temperature_panels.py --panel aa_grouped
 ```
- **Output lands in `./outputs_rescue_figure/` beside this script**
+**Output lands in `./outputs_rescue_figure/` beside this script**
 whatever your working directory is; `--out-dir` is the only way to move it.
-For UMAP: 
+For Figure 5b's UMAP:
 
 ```bash
 python 07b_plot_temp_panels_umap_grouped.py --palette damped --parent all
@@ -111,11 +113,14 @@ T01A1011  T=0.7  generated 1000   toxfilter_pass 944   naturalness_pass 607   do
 T01A1470  T=0.7  generated 1000   toxfilter_pass 956   naturalness_pass 514   doublefilter_pass 508
 ```
 
-T01A1470 may come out one higher on the two naturalness columns:
-At T=0.7, the prediction distribution is wide; many variants are close to a per-seed decision threshold, where a difference in
-the last digits of an embedding is enough to move one vote. 
+T01A1470 may come out one higher on the two naturalness columns: many variants sit close to a
+per-seed decision threshold, where a difference in the last digits of an embedding is enough to
+move one vote. Stage 10's default `--tolerance 5` allows that — a few sequences is agreement,
+tens is a real problem.
 
-The `n_af2_*` and `n_tier2_*` columns stay 0 until you run Tier 2 yourself. 
+The `n_af2_*` and `n_tier2_*` columns stay 0 until you run Tier 2 yourself. **Stage 06 logs a
+missing input and counts it as zero**, so a 0 can mean the file was absent rather than that
+nothing passed.
 
 ## Tier 2 — run the external tools yourself
 
@@ -150,14 +155,16 @@ to localise. What produced the numbers in this file:
 
 AF2 is not reproducible to the same standard: the GPU, the JAX build and the XLA version can all move the last digits of a confidence metric.
 
-### How much to actually fold
+### How much you actually fold
 
-**The default folds 30 sequences per parent — 60 in all — as a smaller reproduction dataset.**
-Stage 05's `--af2-budget` defaults to 30, so of the ~1100 T=0.7 double-filter survivors only the
-30 lowest-toxicity ones per parent reach AF2. That is enough to prove your BindCraft install,
+**The default folds 30 sequences per parent — 60 in all — as a smoke test, not a smaller
+reproduction.** Stage 05's `--af2-budget` defaults to 30, so of the ~1100 T=0.7 double-filter
+survivors only the 30 lowest-toxicity ones per parent reach AF2 — the cleanest end of the
+distribution, so the pass rate reads high. That is enough to prove your BindCraft install,
 AF2 weights and PyRosetta scoring work end to end, and it finishes in about an hour on one GPU.
 
-A full run at all temperatures is needed, and all sequences that pass must be folded too, to recreate the results fully. 
+To recreate the published result you need every survivor folded, at every temperature. Stage 10
+labels the AF2 columns `indicative` until you do, and compares them as rates rather than counts.
 
 To reproduce the AF2 and Tier-2 columns properly, raise the budget and run the rest unchanged:
 
@@ -172,7 +179,8 @@ python 05_run_bindcraft_af2_validation.py \
 ```bash
 R="$TOXFILTER_RESCUE_OUT"
 
-# defaults to the Figure 5 pair; see "Which parents" below
+# defaults to the Figure 5 pair, T01A1011 + T01A1470; --top-n 5 runs the
+# automatic all-5-seeds rule instead, which returns T01A1279 + T01A1470
 python 02_select_parent_designs.py
 
 python 03_generate_mpnn_variants.py --parents-csv "$R/selected_parent_designs.csv" --temps 0.7  #dry-run
@@ -183,6 +191,9 @@ python 04_predict_doublefilter_from_fasta.py            # writes *_natrelaxed.cs
 python 05_run_bindcraft_af2_validation.py --parents-csv "$R/selected_parent_designs.csv"        #dry-run
 python 05_run_bindcraft_af2_validation.py --parents-csv "$R/selected_parent_designs.csv" --run
 
+# 05b needs the BindCraft interpreter (pyrosetta), and importing BindCraft chdirs into
+# BINDCRAFT_FOLDER before any path is opened, so any path you pass it must be ABSOLUTE.
+# Give it the same --filters-json stage 05 used, or Tier 1 and Tier 2 are not comparable.
 "$TOXFILTER_CONDA_BASE/envs/BindCraft/bin/python" 05b_bindcraft_tier2_scoring.py
 
 python 06_summarize_rescue_funnel.py
