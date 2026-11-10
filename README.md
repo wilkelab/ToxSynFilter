@@ -16,7 +16,7 @@ Select uv or pip to set up the environment.
 **With [uv](https://docs.astral.sh/uv/getting-started/installation/):**
 
 ```bash
-git clone --depth 1 https://github.com/Doug-Chang/ToxSynFilter.git
+git clone --depth 1 https://github.com/wilkelab/ToxSynFilter.git
 cd ToxSynFilter
 uv run python predict.py --csv tests/Example_sequences.csv --seq Sequence
 ```
@@ -24,7 +24,7 @@ uv run python predict.py --csv tests/Example_sequences.csv --seq Sequence
 **With pip:**
 
 ```bash
-git clone --depth 1 https://github.com/Doug-Chang/ToxSynFilter.git
+git clone --depth 1 https://github.com/wilkelab/ToxSynFilter.git
 cd ToxSynFilter
 python3 -m venv .venv
 source .venv/bin/activate
@@ -73,7 +73,7 @@ Per-seed probabilities and naturalness classes are also included. `--seeds` chan
 Pre-rendered paper panels are accessible within the repository:
 [main figures](paper/figures/main/) and [supplemental figures](paper/figures/supplemental/).
 
-Most figures are reproducible off the git clone. The remaining figures require additional Zenodo datasets
+Most figures are reproducible off the git clone, as most figure inputs are saved in the repo: [figure_inputs](paper/data/figure_inputs). The remaining figures require additional Zenodo datasets
 that were too large for git, at [doi:10.5281/zenodo.21842544](https://doi.org/10.5281/zenodo.21842544):
 
 - **`ToxSynFilter_large_data.tar.gz`** (2.8 GB, 7.2 GB unpacked) — download this to retrain the
