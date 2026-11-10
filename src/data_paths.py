@@ -135,7 +135,11 @@ RESCUE_INPUTS            = _bundle_or_lab("rescue_inputs",
                                           DATA_ROOT / "bindcraft_rescue_mfix")
 RESCUE_MEGA_METADATA     = RESCUE_INPUTS / "mega_metadata_final_design_stats.csv"
 RESCUE_DESIGN_INDEX      = RESCUE_INPUTS / "bindcraft_accepted_design_index.csv"
-RESCUE_PARENTS_CSV       = RESCUE_INPUTS / "selected_parent_designs.csv"
+# The Figure 5 pair, which is also what a bare 02_select_parent_designs.py writes. Stage 02's
+# automatic rule picks a different pair, so the two must not disagree on the default.
+RESCUE_PARENTS_CSV       = _bundle_or_lab(
+    "rescue_inputs/selected_parent_designs_figure5.csv",
+    DATA_ROOT / "bindcraft_rescue_mfix_T10/selected_parent_designs.csv")
 # Mirror of the two Accepted complexes named by selected_parent_designs.csv, whose
 # accepted_pdb_path holds unshipped absolute paths. rescue_lib.resolve_parent_pdb() remaps.
 RESCUE_PARENT_STRUCTURES = RESCUE_INPUTS / "parent_structures"
