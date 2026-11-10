@@ -11,7 +11,9 @@ ToxSynFilter is a set of two ensembled classifiers, trained via ESM-C transfer l
 
 ## Run inference
 
-With [uv](https://docs.astral.sh/uv/getting-started/installation/):
+Select uv or pip to set up the environment.
+
+**With [uv](https://docs.astral.sh/uv/getting-started/installation/):**
 
 ```bash
 git clone --depth 1 https://github.com/Doug-Chang/ToxSynFilter.git
@@ -19,12 +21,7 @@ cd ToxSynFilter
 uv run python predict.py --csv tests/Example_sequences.csv --seq Sequence
 ```
 
-The first `uv run` builds `.venv` from `uv.lock`, so it installs the exact versions behind
-every published number. There is no separate install step and nothing to activate; prefix
-any later command with `uv run`. `uv sync` performs the install on its own if you would
-rather get the download over with first.
-
-Without uv, pip resolves the dependencies afresh instead of reading the lockfile:
+**With pip:**
 
 ```bash
 python3 -m venv .venv
@@ -33,13 +30,9 @@ pip install -e .
 python predict.py --csv tests/Example_sequences.csv --seq Sequence
 ```
 
-Any Python 3.11 or newer works. `.python-version` pins 3.13 for uv; pyenv and similar
-managers read it too, so a pyenv `python3` needs 3.13 installed, or delete the file.
-
 `--depth 1` is recommended to reduce download size, due to the long repository history.
 
-Encoding requires ESM-C weights, which may need downloading on first use. The encode step uses a GPU when one is visible and falls back to CPU when none is; pass `--device cpu` to force CPU. We recommend
-GPU.
+Encoding requires ESM-C weights, which may need downloading on first use. The encode step uses a GPU when one is visible and falls back to CPU when none is; pass `--device cpu` to force CPU. We recommend GPU.
 
 **Example sequence prediction notebook:** [`Example_Prediction.ipynb`](Example_Prediction.ipynb) covers sequence embedding to toxicity and naturalness prediction. The input sequences can be changed within the notebook to try your own predictions. `uv sync --extra notebook`, or `pip install -e ".[notebook]"` without uv, adds JupyterLab optionally for CLI-only users. 
 
@@ -75,26 +68,16 @@ Per-seed probabilities and naturalness classes are also included. `--seeds` chan
 
 ## Reproducing results
 
-Every panel in the paper is browsable without running anything:
+Pre-rendered paper panels are accessible within the repository:
 [main figures](paper/figures/main/) and [supplemental figures](paper/figures/supplemental/).
 
-The repository ships the trained models, the DESeq2 count tables and every figure input
-under [paper/data/figure_inputs/](paper/data/figure_inputs/), so most figures are
-reproducible off the git clone. The remaining figures require additional Zenodo datasets
-that were too large for git, at
-[doi:10.5281/zenodo.21842544](https://doi.org/10.5281/zenodo.21842544):
+Most figures are reproducible off the git clone. The remaining figures require additional Zenodo datasets
+that were too large for git, at [doi:10.5281/zenodo.21842544](https://doi.org/10.5281/zenodo.21842544):
 
 - **`ToxSynFilter_large_data.tar.gz`** (2.8 GB, 7.2 GB unpacked) — download this to retrain the
   models and rebuild every figure. It does not cover the two GPU steps below.
 - **`NGS_raw_toxicity.tar.gz`** (18.2 GB) — raw sequencing data. Not necessary unless you
   want to reproduce the entire NGS count processing from the FASTQ files.
-
-Two steps need a GPU and their own environments, so they are separate from the figure runner:
-ESM-C embedding, and the SolubleMPNN resurfacing pipeline behind Figure 5. The resurfacing
-scripts are in this repo and its starting structures ship in the bundle, so it is reproducible
-— just not in one command. Its own
-[workflow](ToxSynFilterPipeline/bindcraft_rescue_pipeline/README.md) has the LigandMPNN and
-BindCraft install steps.
 
 See [REPRODUCIBILITY.md](paper/docs/REPRODUCIBILITY.md) in `paper/docs/` for full details.
 
@@ -131,7 +114,7 @@ ToxSynFilter/
 Embeddings are 960-dimensional ESM-C mean pools. Toxicity labels are `0` = nontoxic and
 `1` = toxic; use the `label` column, not `log2FoldChange`.
 
-## Caveats
+## Notes
 
 **Nontoxic predictions only predict lack of phenotypic toxicity.** They do not mean sequences
 will be functional or well-expressed and folded well. We recommend adding this filter on top of

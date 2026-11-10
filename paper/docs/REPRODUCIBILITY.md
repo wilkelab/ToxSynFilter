@@ -20,10 +20,6 @@ resolves afresh and may land on newer releases than the ones that produced the f
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
 ```
-
-Any Python 3.11 or newer works. `.python-version` pins 3.13 for uv; pyenv and similar
-managers read it too, so a pyenv `python3` needs 3.13 installed, or delete the file.
-
 Most figures redraw straight from the clone. Everything else needs the data bundle from
 Zenodo ([doi:10.5281/zenodo.21842544](https://doi.org/10.5281/zenodo.21842544)), unpacked
 *beside* the clone, not inside it:
@@ -47,11 +43,9 @@ Also needed, depending on how far you reproduce the pipeline:
 - `Rscript` plus `paper/R_scripts/requirements-R.txt` for the DESeq2 labels and the R panels.
 - A GPU only for ESM-C embedding and the resurfacing pipeline. Everything else is CPU.
 
-## 2 · Check your copy before trusting any number
+## 2 · Sanity check
 
-**The train/test split is clean** — no test sequence shares an MMseqs2 cluster with a
-training sequence (clusters cut at 30% identity over 80% coverage). Anything but zero here
-means the scores are inflated.
+**Is the train/test split is clean?**
 
 ```bash
 python - <<'EOF'
@@ -74,7 +68,7 @@ EOF
 # sentinels leaked in : []
 ```
 
-**The models give their published answers** — CPU, about 5 minutes.
+**Do the models give their published answers?**
 
 ```bash
 cd ToxSynFilterPipeline
@@ -88,17 +82,9 @@ cat /tmp/verify_03/summary_counts.csv
 # nontoxic_bc_natfilter_bindcraft,1362,1289,53,20
 ```
 
-Different counts mean your splits or models are not the ones this project shipped. The
-scikit-learn version warning is expected and changes no answer.
-
-Compare the CSV, not the console. These counts use the plain-argmax naturalness rule, while
-the same run writes a second copy under `--output-dir-thresh` using the relaxed rule that the
-published figures read. The last summary block printed to the terminal is that relaxed copy,
-so its numbers differ from the file above.
-
 ## 3 · Rebuild the figures
 
-One script does all of it. You can pick how much it recomputes and you do not have to run the cheaper ones first.
+Rebuilding is done with one script, and can be done at different extents. 
 
 ```bash
 # What can run on this machine? Executes nothing.
@@ -161,8 +147,7 @@ run from. Panels 3e and 4b carry the double-filter and naturalness results.
 
 ## 4 · From scratch (GPU)
 
-Starting from sequences instead of stored embeddings. Steps 2 and 3 need a GPU, the rest is
-CPU. Resurfacing is out of scope — see the rescue README above. Steps 4 and 5 are unseeded
+Starting from sequences instead of stored embeddings. Steps 4 and 5 are unseeded
 (MMseqs2 clustering, the 5-class matrix, the UMAP sweep caches, SHAP), so they move the
 published values rather than reproduce them.
 
