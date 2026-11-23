@@ -65,6 +65,15 @@ non-zero value suffixes the output directory `_natrelaxed` ([FIGURES.md](FIGURES
 "Supplemental"). `paper/tools/render_all_figures.sh` drives the manuscript panels; every other
 branch is launched one script at a time. No single command rebuilds every stage from FASTQ.
 
+## Supplementary analyses
+
+`paper/tools/cart_recovery_rule_sensitivity.py` → `paper/data/cart_recovery_rule_sensitivity.csv`.
+Re-scores the CAR-T transfer result under a CD20-negative-only recovery rule, which drops the
+antigen-exposed cocultures from the recovery definition. Reads the tracked
+`figure_inputs/figure_tables/leah_canonical/predictions.csv` and the external
+`12k_all_results.csv` (`data_paths.LEAH_RESULTS`). It renders no panel, so no figure
+regeneration follows it.
+
 ## Known gaps
 
 - `esmc_pll_vs_natfilter.ipynb` also needs the seed-5132030 splits and the three gitignored

@@ -1,0 +1,3 @@
+recovery_rule,n_designs,n_non_recovered,pct_non_recovered,n_predicted_toxic,n_true_positive,precision,recall,auroc,average_precision
+All six samples (published),8961,4928,55.0,218,205,0.94,0.042,0.771,0.768
+CD20-negative cultures only,8961,4868,54.3,218,205,0.94,0.042,0.769,0.761
