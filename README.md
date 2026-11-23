@@ -2,7 +2,7 @@
 
 # ToxSynFilter
 
-![tests](https://github.com/Doug-Chang/ToxSynFilter/actions/workflows/tests.yml/badge.svg)
+![tests](https://github.com/wilkelab/ToxSynFilter/actions/workflows/tests.yml/badge.svg)
 
 ToxSynFilter is a set of two ensembled classifiers, trained via ESM-C transfer learning:
 

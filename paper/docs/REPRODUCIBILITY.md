@@ -6,7 +6,7 @@ This document contains instructions to reproduce results and figures from the pa
 
 ```bash
 # If you haven't done already, run the below code
-git clone --depth 1 https://github.com/Doug-Chang/ToxSynFilter.git
+git clone --depth 1 https://github.com/wilkelab/ToxSynFilter.git
 cd ToxSynFilter
 uv sync
 ```
